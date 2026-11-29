@@ -52,6 +52,18 @@ describe("the Inbox's state", () => {
     expect(loaded({ rows: [row("a")], more: true })).toMatchObject({ more: true });
   });
 
+  it("an Inbox with no row it can show that says more are shared lists nothing and keeps the limit note", () => {
+    const state = loaded({ rows: [], more: true });
+    expect(state).toEqual({
+      state: "listed",
+      rows: [],
+      more: true,
+      filter: "all",
+      limit: PAGE_ROWS,
+    });
+    expect(shown(state)).toEqual({ rows: [], following: false });
+  });
+
   it("Show more adds the next 50 rows, and then no more follow", () => {
     const first = loaded({ rows: many(80), more: false });
     const next = withMore(first);

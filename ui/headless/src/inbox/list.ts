@@ -112,9 +112,14 @@ export function counts(rows: readonly InboxRow[]): Readonly<Record<InboxFilter, 
   };
 }
 
-/** The Inbox after `page` loaded. */
+/**
+ * The Inbox after `page` loaded. A page with no rows is empty only when no
+ * more flares are shared: the server answers no rows and `more` when every
+ * one of the newest 500 grants names a flare the reader lost, and the page
+ * then lists nothing and keeps the note that older flares exist.
+ */
 export function loaded(page: InboxPage): InboxState {
-  if (page.rows.length === 0) return { state: "empty" };
+  if (page.rows.length === 0 && !page.more) return { state: "empty" };
   return { state: "listed", rows: page.rows, more: page.more, filter: "all", limit: PAGE_ROWS };
 }
 
