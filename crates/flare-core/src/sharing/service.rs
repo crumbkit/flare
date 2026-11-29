@@ -7,6 +7,8 @@ mod groups;
 mod images;
 mod lists;
 
+pub(crate) use groups::CallerTeams;
+
 use super::error::ShareError;
 use super::{Decision, ShareAction, Standing, Step, decide_actor};
 use crate::auth::Principal;
@@ -241,22 +243,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         id: &ShareId,
     ) -> Result<(Share, Standing), ShareError> {
         let share = self.shares.get(id).await?;
-        if share.owner() == &actor.id {
-            return Ok((share, Standing::Owner));
-        }
-        let grant = self
-            .grants
-            .get(id, &actor.id)
-            .await
-            .map_err(|_| ShareError::Unavailable)?;
-        let standing = match grant.map(|grant| grant.role()) {
-            Some(Role::Admin) => Standing::Admin,
-            Some(Role::Reader) => Standing::Reader,
-            // A group grant gives Reader at most, so it is read only when
-            // the actor holds no grant of their own.
-            None if self.opens_through_group(actor, id).await? => Standing::Reader,
-            None => Standing::Stranger,
-        };
+        let standing = self.standing_in(actor, &share, None).await?;
         Ok((share, standing))
     }
 

@@ -18,16 +18,23 @@ out. The list holds at most the 500 most recently granted shares
 (`MAX_LISTED`). When more are granted, the call answers `more: true` and the
 page says that only those 500 show and that `flare search` finds older ones.
 
-For each share the Inbox opens the share again, as `Flares::activity` does,
-so a share the caller lost since the list was read is left out. It then
-reads:
+After the list, the Inbox reads the caller's active teams once for the whole
+call. For each share it then checks the caller's standing again with
+`Shares::still_readable`, which reads the caller's grant and, when the
+caller holds none, the share's grants. A share the caller lost since the list
+was read, by a revoke or by leaving the team, is left out. The listed share
+is not read a second time. It then reads:
 
+- the latest version, only when the share has more than one, for the time it
+  was published;
 - the share's newest 51 comments and replies (`MAX_COUNTED`), with
   `CommentStore::latest`;
-- the newest 8 index entries of the caller and of each team the share was
-  granted to them through, with `ResponseStore::latest_visible`, and the
-  share of each entry until it finds one the caller can open and does not
-  own;
+- the newest 32 index entries of the caller and of each team the share was
+  granted to them through, with `ResponseStore::latest_visible`. An entry
+  whose response the caller owns is passed over with no read. Of the others,
+  at most 2 are checked, newest first, until one opens to the caller
+  (`RESPONSES_CHECKED`). An entry names a response its reader could open when
+  it was written, so the first check normally answers;
 - the share's response links, with `ResponseStore::of_response`, when the
   caller owns any share, to name the caller's flares this one responds to.
 
@@ -57,11 +64,42 @@ nothing new shows its comment count, written 50+ past 50.
 
 ### Read budget
 
-Each share costs about seven store reads: the share and its version, the
-comments, one index read for the caller and one for each team, the share of
-each index entry examined, and the response links. With 500 shares, one
-Inbox call makes about 3,500 store reads. Nothing here measures their
-latency on DynamoDB or Lambda.
+A store read here is one store call, such as one DynamoDB `GetItem` or
+`Query`. The figures below are counted by the tests in
+crates/flare-core/tests/inbox.rs, which run the Inbox over stores that count
+their calls.
+
+The call itself makes 4 reads for a caller in no team: the caller's teams for
+the list, the caller's grants, the caller's own shares, and the caller's
+teams again for the checks. Each team the caller belongs to adds 3 more: its
+state twice and its grants. The seen markers add one batch read per 100
+shares.
+
+A typical row costs 4 reads: the share in the list, the caller's grant, the
+comments and the caller's index entries. A row adds one read for the
+response links when the caller owns any flare, one for its latest version
+when it has more than one, one for the index of each team it reached the
+caller through, and the checks of responses. A check of a response the
+caller can open directly costs 2 reads, and one the caller opens through a
+team or cannot open costs 3. With 500 shares granted directly, never republished and with no
+responses, one call makes 2,004 reads, or 2,504 when the caller owns a flare.
+
+The worst case at 500 shares is 7,100 reads. It is a caller in 32 teams
+(`MAX_TEAMS_JOINED`), each share granted only through one of them,
+republished, and with at least 2 index entries of responses the caller can
+no longer open: 100 reads for the call and 14 for each row. The same shares
+granted directly cost 6,004. Two limits bound it: the list holds at most 500
+grants, so a share granted through many teams leaves room for fewer rows,
+and a row checks at most 2 responses.
+
+The worst case exceeds the 2,500 reads per call that the Inbox was designed
+for. Reaching 2,500 needs store reads of many shares and many grants in one
+batch, which the stores do not offer yet.
+
+The cost of a read on DynamoDB depends on the item's size. A version read
+holds the whole document, up to 256 KiB, and a comments read holds up to 51
+comments of up to 8,000 characters each. Nothing here measures the latency
+of these reads on DynamoDB or Lambda.
 
 ## The routes
 

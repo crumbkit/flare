@@ -7,9 +7,11 @@
 //! The Inbox reads the caller's shared-with-me list (shares open to
 //! everyone signed in are left out), the caller's seen markers in batches
 //! of [`MAX_SEEN_BATCH`](crate::MAX_SEEN_BATCH), and the shares the caller
-//! owns. Then, for each share, at most [`MAX_READS_AT_ONCE`] shares at a
-//! time, it opens the share again as [`Flares::activity`] does, so a share
-//! the caller lost since the list was read is left out, and reads the
+//! owns, and then the caller's active teams once for every check that
+//! follows. Then, for each share, at most [`MAX_READS_AT_ONCE`] shares at
+//! a time, it checks the caller's standing in the listed share again, so a
+//! share the caller lost since the list was read is left out, reads the
+//! time of its latest version when that is not version 1, and reads the
 //! share's newest [`MAX_COUNTED`] comments, the newest index entries of
 //! the caller and of each team the share was granted to the caller
 //! through, and the flares the share responds to.
@@ -188,10 +190,17 @@ impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorS
             .into_iter()
             .map(|share| (share.id().clone(), share))
             .collect();
+        // The teams are read after the list, so a team the caller left
+        // while the list was read refuses its rows.
+        let teams = self
+            .shares
+            .caller_teams(who)
+            .await
+            .map_err(FlareError::Share)?;
         let reads = entries
             .into_iter()
             .zip(marks)
-            .map(|(entry, mark)| self.row(who, &person, entry, mark, &owned))
+            .map(|(entry, mark)| self.row(who, &person, &teams, entry, mark, &owned))
             .collect();
         let mut rows = Vec::with_capacity(ids.len());
         for answer in together(reads, MAX_READS_AT_ONCE).await {
