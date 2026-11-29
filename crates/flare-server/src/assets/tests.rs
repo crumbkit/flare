@@ -39,13 +39,15 @@ fn every_embedded_file_name_holds_a_content_hash() {
 
 #[test]
 fn each_entry_is_one_of_the_embedded_files() {
-    for entry in [entry(), comments_entry()] {
+    for entry in [entry(), comments_entry(), inbox_entry(), seen_entry()] {
         match entry {
             Some(entry) => assert!(files().iter().any(|(name, _)| *name == entry)),
             None => assert!(files().is_empty()),
         }
     }
     assert_eq!(entry().is_some(), comments_entry().is_some());
+    assert_eq!(entry().is_some(), inbox_entry().is_some());
+    assert_eq!(entry().is_some(), seen_entry().is_some());
 }
 
 #[test]

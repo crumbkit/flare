@@ -1,7 +1,8 @@
 //! The reading page's script files, which the build script embeds from
 //! `ui/flare/dist/assets`, served at `/flare/assets/<file>`: the reading
-//! entry, which colours code, the comments entry, and
-//! the chunks they import. Each name
+//! entry, which colours code, the comments entry, the Inbox entry, the
+//! seen entry, which stores a reading page's seen marker, and the chunks
+//! they import. Each name
 //! holds a hash of the file's content, so a reply is cached for a year.
 //! A build with no bundle embeds no file, and the reading page then loads
 //! no script. The same route serves the two fonts that the stylesheet
@@ -26,6 +27,18 @@ pub(crate) fn entry() -> Option<&'static str> {
 /// bundle.
 pub(crate) fn comments_entry() -> Option<&'static str> {
     embedded::COMMENTS
+}
+
+/// The Inbox page's entry script's file name, when the build embedded
+/// the bundle.
+pub(crate) fn inbox_entry() -> Option<&'static str> {
+    embedded::INBOX
+}
+
+/// The file name of the entry script that stores a reading page's seen
+/// marker, when the build embedded the bundle.
+pub(crate) fn seen_entry() -> Option<&'static str> {
+    embedded::SEEN
 }
 
 /// The embedded files, by name.

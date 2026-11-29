@@ -20,7 +20,7 @@ fn nobody() -> Refusal {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F> {
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     /// The share API of `self`, where an everyone grant under an `anyone`
     /// admit rule opens the share to every signed-in person while `on` is
     /// true. While it is false such a grant is refused, and a stored one
@@ -39,7 +39,7 @@ impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F>
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
 where
     S: ShareStore,
     G: GrantStore,

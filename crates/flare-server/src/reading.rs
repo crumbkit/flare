@@ -3,8 +3,14 @@
 //! reader's initials, then the article with a line naming who shared it,
 //! with whom, the version and the date, the comment count linked to the
 //! comments, the response count linked to the responses, the title, and
-//! the rendered Markdown. The page has no Inbox, Shared by me or Search
-//! link; the changes that build those add them.
+//! the rendered Markdown. The header links to the Inbox with no count;
+//! the Inbox page alone shows what is new. It has no Shared by me or
+//! Search link; the changes that build those pages add them.
+//!
+//! The body names the share, the version shown and the activity cursor
+//! of the head read before the page's other reads, and the seen entry
+//! script stores them as the reader's seen marker once the page loads. A
+//! page whose head did not read names none, so it stores no marker.
 //!
 //! Below the article, the responses section of artboard 04 and then the
 //! comments section of artboard 03 each hold only a heading and a loading
@@ -211,19 +217,26 @@ pub(crate) struct Entries<'a> {
     pub(crate) reading: Option<&'a str>,
     /// The script that draws the comments section.
     pub(crate) comments: Option<&'a str>,
+    /// The script that stores the reader's seen marker.
+    pub(crate) seen: Option<&'a str>,
 }
 
-/// The entry scripts the page loads: the comments entry always, and the
-/// reading entry only when the article has code, so a page without code
-/// never fetches Shiki. The server draws diagrams, so they need no script.
-fn scripts<'a>(article: &Article, entries: Entries<'a>) -> Vec<&'a str> {
-    let reading = entries.reading.filter(|_| article.needs_script());
-    reading.into_iter().chain(entries.comments).collect()
+/// The entry scripts the page loads: the comments entry always, the seen
+/// entry when the page names a marker, and the reading entry only when
+/// the article has code, so a page without code never fetches Shiki. The
+/// server draws diagrams, so they need no script.
+fn scripts<'a>(reading: &Reading, article: &Article, entries: Entries<'a>) -> Vec<&'a str> {
+    let code = entries.reading.filter(|_| article.needs_script());
+    let seen = entries.seen.filter(|_| reading.head.is_some());
+    code.into_iter()
+        .chain(entries.comments)
+        .chain(seen)
+        .collect()
 }
 
 /// Whether the page loads any script, so its reply needs the script policy.
-pub(crate) fn loads_script(article: &Article, entries: Entries<'_>) -> bool {
-    !scripts(article, entries).is_empty()
+pub(crate) fn loads_script(reading: &Reading, article: &Article, entries: Entries<'_>) -> bool {
+    !scripts(reading, article, entries).is_empty()
 }
 
 /// The whole reading page for `reader`, loading the scripts of `entries`
@@ -238,25 +251,26 @@ pub(crate) fn document(
         reading,
         reader,
         article.html().as_str(),
-        &scripts(article, entries),
+        &scripts(reading, article, entries),
     )
 }
 
 /// The whole reading page of an uploaded HTML share: `frame` takes the
-/// article's place, and only the comments entry loads.
+/// article's place, and the reading entry does not load.
 pub(crate) fn framed_document(
     reading: &Reading,
     reader: &str,
     frame: &str,
     entries: Entries<'_>,
 ) -> String {
-    let scripts: Vec<&str> = entries.comments.into_iter().collect();
+    let seen = entries.seen.filter(|_| reading.head.is_some());
+    let scripts: Vec<&str> = entries.comments.into_iter().chain(seen).collect();
     page(reading, reader, frame, &scripts)
 }
 
-/// The page around `body`, loading the entry scripts in `files`.
-fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
-    let script: String = files
+/// The module script tags of the entry scripts in `files`.
+pub(crate) fn script_tags(files: &[&str]) -> String {
+    files
         .iter()
         .map(|file| {
             format!(
@@ -264,12 +278,40 @@ fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
                 escape(file)
             )
         })
-        .collect();
+        .collect()
+}
+
+/// The header of a hosted Flare page for `reader`, with the links of
+/// `nav` after the flare name.
+pub(crate) fn header(reader: &str, nav: &str) -> String {
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\">\n<header class=\"bar\"><span class=\"brand\">flare</span><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
-        title = escape(&reading.title),
+        "<header class=\"bar\"><div class=\"row\"><span class=\"brand\">flare</span><nav aria-label=\"Flare\">{nav}</nav></div><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n",
         reader = escape(reader),
         reader_initials = escape(&initials(reader)),
+    )
+}
+
+/// The body's data attributes that the seen entry script stores as the
+/// reader's marker, or nothing when the page names no head.
+fn seen_data(reading: &Reading) -> String {
+    reading.head.as_deref().map_or_else(String::new, |head| {
+        format!(
+            " data-seen-flare=\"{id}\" data-seen-cursor=\"{head}\" data-seen-version=\"{version}\"",
+            id = escape(&reading.id),
+            head = escape(head),
+            version = reading.version,
+        )
+    })
+}
+
+/// The page around `body`, loading the entry scripts in `files`.
+fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
+    format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        title = escape(&reading.title),
+        script = script_tags(files),
+        seen = seen_data(reading),
+        header = header(reader, "<a href=\"/inbox\">Inbox</a>"),
         meta = meta_line(reading),
         responses = responses(reading),
         comments = comments(reading),

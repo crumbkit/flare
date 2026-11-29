@@ -30,7 +30,7 @@ pub(crate) fn list_after(cursors: Vec<String>, scope: Scope) -> Result<Option<Li
     list_key(cursor).map(Some)
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F>
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
 where
     S: ShareStore,
     G: GrantStore,

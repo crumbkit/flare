@@ -4,7 +4,8 @@
 //! does: a browser session, `/cli/login`, then the code exchange.
 
 use crate::faulty::{
-    Faults, FaultyCreators, FaultyRecipients, FaultyResponses, FaultyShares, FaultyTokens,
+    Faults, FaultyCreators, FaultyRecipients, FaultyResponses, FaultySeen, FaultyShares,
+    FaultyTokens,
 };
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Hosted, HostedApp, SESSION};
@@ -179,7 +180,11 @@ impl Api {
             };
             let sharing = Sharing::new(flares, tokens, recipients, admit)
                 .with_everyone_signed_in(everyone_signed_in)
-                .with_files(MemoryFileStore::new());
+                .with_files(MemoryFileStore::new())
+                .with_seen(FaultySeen {
+                    fail: switches.seen.clone(),
+                    ..FaultySeen::default()
+                });
             let sharing = match get_flare {
                 Some(address) => sharing.with_get_flare(address),
                 None => sharing,

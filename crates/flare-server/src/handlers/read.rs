@@ -63,10 +63,11 @@ where
     let entries = reading::Entries {
         reading: assets::entry(),
         comments: assets::comments_entry(),
+        seen: assets::seen_entry(),
     };
     let document = reading::document(&reading, &reader, &article, entries);
     let reply = Reply::html(StatusCode::OK, document);
-    Ok(if reading::loads_script(&article, entries) {
+    Ok(if reading::loads_script(&reading, &article, entries) {
         reply.with_scripts()
     } else {
         reply
@@ -116,6 +117,7 @@ where
     let entries = reading::Entries {
         reading: None,
         comments: assets::comments_entry(),
+        seen: assets::seen_entry(),
     };
     let document = reading::framed_document(reading, &reader, &frame, entries);
     let reply =

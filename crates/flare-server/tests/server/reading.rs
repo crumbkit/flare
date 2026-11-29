@@ -87,7 +87,11 @@ async fn a_granted_reader_sees_the_latest_version_of_a_markdown_share() {
         "{body}"
     );
     assert!(body.contains("data-lang=\"rust\""), "{body}");
-    for absent in ["Inbox", "Shared by me", "Search", "responses"] {
+    assert!(
+        body.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+        "{body}"
+    );
+    for absent in ["Shared by me", "Search", "responses"] {
         assert!(!body.contains(absent), "{absent}");
     }
     assert!(
@@ -277,7 +281,7 @@ async fn a_page_that_loads_a_script_may_call_its_own_origin_and_no_policy_allows
 }
 
 #[tokio::test]
-async fn a_page_without_code_loads_only_the_comments_entry() {
+async fn a_page_without_code_loads_only_the_comments_and_seen_entries() {
     let (api, bob, id) = shared("Prose and a table.\n\n| a |\n|---|\n| 1 |\n").await;
     let page = read(&api, &bob, &format!("/s/{id}")).await;
     let scripts: Vec<&str> = page
@@ -288,14 +292,15 @@ async fn a_page_without_code_loads_only_the_comments_entry() {
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 1, "{scripts:?}");
+        assert_eq!(scripts.len(), 2, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
+        assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
     }
 }
 
 #[tokio::test]
-async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_entry()
-{
+async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_and_seen_entries()
+ {
     let (api, bob, id) = shared(
         "```mermaid\nflowchart LR\n  a[Forecast] --> b{Held?}\n```\n\nFigure 1. A forecast.\n",
     )
@@ -318,8 +323,9 @@ async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_t
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 1, "{scripts:?}");
+        assert_eq!(scripts.len(), 2, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
+        assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
     }
 }
 

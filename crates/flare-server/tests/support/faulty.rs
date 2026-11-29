@@ -1,13 +1,16 @@
 //! Store and directory wrappers that fail every call while a test holds
 //! their switch on, and pass every call through otherwise.
 
-use flare_core::memory::{MemoryResponseStore, MemoryShareStore, MemoryTokenStore};
+use flare_core::memory::{
+    MemoryResponseStore, MemorySeenStore, MemoryShareStore, MemoryTokenStore,
+};
 use flare_core::{
     ByIdentity, CreatorList, Creators, CreatorsError, Digest, IdentityKind, IndexEntry, Listing,
     LoginCode, NewEntry, NewLink, NewShare, NewToken, NewVersion, Person, Position, Principal,
     PrincipalId, Reader, RecipientError, Recipients, ResponseLink, ResponseStore,
-    ResponseStoreError, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
-    StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
+    ResponseStoreError, SeenMark, SeenStore, SeenStoreError, Share, ShareId, ShareStore,
+    ShareStoreError, ShareVersion, SharedVersion, StoredToken, Timestamp, TokenId, TokenStore,
+    TokenStoreError, UsedCode,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -27,6 +30,8 @@ pub struct Faults {
     pub recipients: Arc<AtomicBool>,
     /// Fails the creators rule.
     pub creators: Arc<AtomicBool>,
+    /// Fails the seen store.
+    pub seen: Arc<AtomicBool>,
     /// Counts the calls the share and response stores answer or refuse.
     pub calls: Arc<AtomicUsize>,
 }
@@ -229,6 +234,15 @@ impl ResponseStore for FaultyResponses {
         self.check()?;
         self.inner.visible(reader, flare, after, upto, limit).await
     }
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        self.check()?;
+        self.inner.latest_visible(reader, flare, limit).await
+    }
 }
 
 /// The address-only recipients, failing while its switch is on.
@@ -262,5 +276,45 @@ impl Creators for FaultyCreators {
             return Err(CreatorsError::Unavailable);
         }
         self.inner.may_create(who).await
+    }
+}
+
+/// A seen store that fails while its switch is on.
+#[derive(Debug, Default, Clone)]
+pub struct FaultySeen {
+    /// The store that answers while the switch is off.
+    pub inner: Arc<MemorySeenStore>,
+    /// The switch.
+    pub fail: Arc<AtomicBool>,
+}
+
+impl FaultySeen {
+    fn check(&self) -> Result<(), SeenStoreError> {
+        if on(&self.fail) {
+            Err(SeenStoreError::Unavailable)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl SeenStore for FaultySeen {
+    async fn mark(
+        &self,
+        reader: &PrincipalId,
+        flare: &ShareId,
+        mark: SeenMark,
+    ) -> Result<SeenMark, SeenStoreError> {
+        self.check()?;
+        self.inner.mark(reader, flare, mark).await
+    }
+
+    async fn get_many(
+        &self,
+        reader: &PrincipalId,
+        flares: &[ShareId],
+    ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
+        self.check()?;
+        self.inner.get_many(reader, flares).await
     }
 }
