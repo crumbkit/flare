@@ -11,8 +11,8 @@ const fonts = join(import.meta.dirname, "../../../../crates/flare-server/fonts")
 
 /**
  * Serves the sample page, the stylesheet, the built files and the fonts that
- * flare-server vendors from one origin, and answers the comments section's
- * read with an empty thread. The comments journey, comments.spec.ts, runs
+ * flare-server vendors from one origin, answers the comments section's
+ * read with an empty thread, and takes the seen entry's marker write. The comments journey, comments.spec.ts, runs
  * against a real server.
  */
 async function serve(page: Page): Promise<void> {
@@ -27,6 +27,8 @@ async function serve(page: Page): Promise<void> {
       });
     } else if (path === "/api/comments") {
       await route.fulfill({ json: { flare: "sample", comments: [] } });
+    } else if (path.startsWith("/api/seen/") && route.request().method() === "PUT") {
+      await route.fulfill({ json: route.request().postDataJSON() });
     } else if (path === "/flare/style.css") {
       await route.fulfill({
         contentType: "text/css; charset=utf-8",
