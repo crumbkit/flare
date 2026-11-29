@@ -6,7 +6,8 @@
   "exports": {
     "./useComposer": "./src/useComposer.ts",
     "./useThread": "./src/useThread.ts",
-    "./useResponses": "./src/useResponses.ts"
+    "./useResponses": "./src/useResponses.ts",
+    "./useInbox": "./src/useInbox.ts"
   },
   "scripts": {
     "typecheck": "tsc",

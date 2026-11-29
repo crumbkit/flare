@@ -1,0 +1,81 @@
+// The Inbox resource: the schemas of the contract's InboxList, InboxRow and
+// SeenMarker (schema/flare-api.schema.json), the loader that reads the
+// reader's Inbox into the headless Inbox's rows, and the write that stores a
+// reading page's seen marker. Both answer a result for every outcome, so
+// neither the Inbox nor the reading page sees a thrown error.
+import type { InboxResult, InboxRow } from "@flare/headless/inbox/list";
+import { z } from "zod";
+import { ApiError, request } from "./client.ts";
+
+const wireFlareRef = z.object({ id: z.string(), title: z.string() });
+
+export const wireInboxRow = z.object({
+  share: z.string(),
+  title: z.string(),
+  format: z.enum(["markdown", "html"]),
+  by: z.string(),
+  version: z.number().int().positive(),
+  team: z.string().optional(),
+  new: z.enum(["share", "response", "comments", "version"]).optional(),
+  new_comments: z.number().int().nonnegative(),
+  comments: z.number().int().nonnegative(),
+  responds_to: z.array(wireFlareRef),
+  at: z.string(),
+});
+
+export const wireInboxList = z.object({
+  rows: z.array(wireInboxRow),
+  more: z.boolean(),
+});
+
+export const wireSeenMarker = z.object({
+  cursor: z.string(),
+  version: z.number().int().positive(),
+});
+
+function row(wire: z.infer<typeof wireInboxRow>): InboxRow {
+  return {
+    id: wire.share,
+    title: wire.title,
+    format: wire.format,
+    owner: wire.by,
+    version: wire.version,
+    ...(wire.team === undefined ? {} : { team: wire.team }),
+    ...(wire.new === undefined ? {} : { new: wire.new }),
+    newComments: wire.new_comments,
+    comments: wire.comments,
+    respondsTo: wire.responds_to,
+    at: wire.at,
+  };
+}
+
+/** Reads the reader's Inbox. */
+export function inboxLoader(): () => Promise<InboxResult> {
+  return async () => {
+    try {
+      const wire = await request("/api/inbox", wireInboxList);
+      return { kind: "page", page: { rows: wire.rows.map(row), more: wire.more } };
+    } catch (error) {
+      const signedOut = error instanceof ApiError && error.kind === "signed-out";
+      return { kind: "failed", failure: signedOut ? "signed-out" : "no-answer" };
+    }
+  };
+}
+
+/**
+ * Stores that the reader's page showed `flare` at `cursor` and `version`,
+ * and answers whether the server kept it. A write that fails leaves the
+ * flare new in the Inbox until the next open stores it.
+ */
+export async function markSeen(flare: string, cursor: string, version: number): Promise<boolean> {
+  try {
+    await request(`/api/seen/${encodeURIComponent(flare)}`, wireSeenMarker, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ cursor, version }),
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
