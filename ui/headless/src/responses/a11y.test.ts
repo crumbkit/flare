@@ -16,6 +16,10 @@ describe("the words of the responses section", () => {
     expect(responsesSummary(50, true)).toBe("50+ shares respond to this page");
   });
 
+  it("a first page with no row that says more follow counts nothing", () => {
+    expect(responsesSummary(0, true)).toBe("More responses may follow");
+  });
+
   it("a row names its format, the version it responds to and its comments", () => {
     expect(formatLabel("markdown")).toBe("Markdown");
     expect(formatLabel("html")).toBe("HTML · sandboxed");

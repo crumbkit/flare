@@ -11,6 +11,11 @@ use flare_core::{
     ResponseStore, ShareId, ShareStore, Teams, TokenStore,
 };
 
+/// How many responses the first page of a flare's responses holds when
+/// the caller names no limit. The reading page counts that many, so its
+/// count chip describes the page the responses section shows first.
+pub(crate) const FIRST_PAGE: usize = 50;
+
 /// How many responses the first page of a flare's responses holds, as
 /// the reading page counts them, and whether more may follow.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

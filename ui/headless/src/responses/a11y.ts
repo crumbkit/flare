@@ -28,9 +28,11 @@ function plural(count: number, one: string, many: string): string {
 
 /**
  * The count beside the heading, such as "3 shares respond to this page", or
- * "50+ shares respond to this page" while more pages follow.
+ * "50+ shares respond to this page" while more pages follow. A first page
+ * with no row that says more follow names no count.
  */
 export function responsesSummary(shown: number, more: boolean): string {
+  if (more && shown === 0) return "More responses may follow";
   if (more) return `${shown}+ shares respond to this page`;
   return shown === 1 ? "1 share responds to this page" : `${shown} shares respond to this page`;
 }

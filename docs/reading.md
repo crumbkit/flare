@@ -144,7 +144,8 @@ every response, each labelled with the version it named.
 The line under the header gains the response count beside the comment
 count, as a link to the section. The server counts the first page of 50,
 so the count says "50+ responses" when more follow, because counting every
-response would open each one. A page with no response the reader can open
+response would open each one. To count, the server checks that the reader
+can open each response and reads nothing else of it. A page with no response the reader can open
 has no count and no section. When the response store does not answer, the
 page shows no count and keeps the section, whose script tries again and
 offers Retry. An uploaded HTML page has no responses section yet.
@@ -152,9 +153,11 @@ offers Retry. An uploaded HTML page has no responses section yet.
 The script reads `GET /api/shares/<id>/responses?before=<cursor>&limit=<n>`
 with the session cookie. A cursor names one flare and a position, so a
 cursor from another flare is refused with `flare::responses::bad_cursor`. A
-call opens each response again for the caller and reads at most 1,000
-links; when hidden responses fill those, the page is short and names the
-cursor where the next call reads on.
+call reads the links in batches of up to 100, checks that the caller can
+open each response, and reads at most 1,000 links; when hidden responses
+fill those, the page is short, its summary reads "More responses may
+follow" when it has no row, and it names the cursor where the next call
+reads on.
 
 ## What the scripts do
 

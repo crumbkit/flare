@@ -100,10 +100,12 @@ body.reading a.chip:focus-visible { outline: 2px solid var(--accent); outline-of
 .responses .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
 .responses .item:last-child { border-bottom: 0; }
 .responses .item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-.responses .item-title { font-size: 15px; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; }
+.responses .item-title { font-size: 15px; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; text-decoration: none; }
+.responses .item-meta a { text-decoration: none; }
+.responses :is(.item-title, .item-meta a):hover { text-decoration: underline; }
 .responses .item-meta { font-size: 13px; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
 .responses .item-side { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-.responses .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 0 6px; font-size: 12px; background: var(--card); white-space: nowrap; }
+.responses .chip { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: var(--card); color: var(--fg); white-space: nowrap; }
 .responses .more { align-self: flex-start; }
 /* The command wraps on a narrow screen, so its box never scrolls. */
 .responses .code pre { white-space: pre-wrap; overflow-wrap: anywhere; }

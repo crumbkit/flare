@@ -18,6 +18,8 @@ pub(crate) struct Instrumented {
     /// The links and entries that flare reads returned since the last
     /// [`Instrumented::take_examined`].
     examined: AtomicUsize,
+    /// The calls of `to_flare_newest`.
+    pub(crate) newest_reads: AtomicUsize,
     /// Fails `index` while on.
     pub(crate) fail_index: AtomicBool,
     /// Fails `unindex` while on.
@@ -72,6 +74,7 @@ impl ResponseStore for Instrumented {
         before: Position,
         limit: usize,
     ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        self.newest_reads.fetch_add(1, Ordering::SeqCst);
         let read = self.inner.to_flare_newest(flare, before, limit).await?;
         self.count(read.len());
         Ok(read)

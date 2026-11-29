@@ -346,11 +346,22 @@ impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorS
         response: &ShareId,
         flare: &ShareId,
     ) -> Result<Option<(Share, Vec<Share>)>, FlareError> {
-        let opened = match self.shares.open(who, response, None).await {
-            Ok(opened) => opened.share,
+        let opened = match self.shares.readable(who, response).await {
+            Ok((share, _)) => share,
             Err(ShareError::NotFound) => return Ok(None),
             Err(other) => return Err(FlareError::Share(other)),
         };
+        Ok(Some((opened, self.also(who, response, flare).await?)))
+    }
+
+    /// The flares other than `flare` that `response` responds to and the
+    /// caller can open.
+    pub(super) async fn also(
+        &self,
+        who: &Principal,
+        response: &ShareId,
+        flare: &ShareId,
+    ) -> Result<Vec<Share>, FlareError> {
         let others = self
             .responses
             .of_response(response)
@@ -358,13 +369,13 @@ impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorS
             .map_err(|_| FlareError::ResponsesUnavailable)?;
         let mut also = Vec::new();
         for other in others.iter().filter(|other| &other.flare != flare) {
-            match self.shares.open(who, &other.flare, None).await {
-                Ok(opened) => also.push(opened.share),
+            match self.shares.readable(who, &other.flare).await {
+                Ok((share, _)) => also.push(share),
                 Err(ShareError::NotFound) => {}
                 Err(error) => return Err(FlareError::Share(error)),
             }
         }
-        Ok(Some((opened, also)))
+        Ok(also)
     }
 }
 

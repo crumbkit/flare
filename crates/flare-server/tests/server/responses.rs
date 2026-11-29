@@ -302,3 +302,49 @@ async fn a_reader_sees_two_responses_newest_first_in_a_browser() {
     .unwrap();
     assert!(status.success(), "the responses journey failed: {status}");
 }
+
+/// The share and response store calls that a reading page of `flare`
+/// costs carol.
+async fn render_calls(api: &Api, cookie: &str, flare: &str) -> usize {
+    let before = api.faults.calls.load(Ordering::SeqCst);
+    let page = api
+        .hosted
+        .get(&format!("/s/{flare}"))
+        .cookie(cookie)
+        .send()
+        .await;
+    assert_eq!(page.status, 200, "{}", page.body);
+    api.faults.calls.load(Ordering::SeqCst) - before
+}
+
+#[tokio::test]
+async fn the_reading_page_counts_its_responses_with_one_share_read_for_each() {
+    let api = Api::start().await;
+    let (alice, bob, _carol, flare) = three(&api).await;
+    let other = api
+        .share(
+            &alice,
+            "Other",
+            &["bob@example.com", "carol@example.com"],
+            &[],
+        )
+        .await;
+    let quiet = api
+        .share(
+            &alice,
+            "Quiet",
+            &["bob@example.com", "carol@example.com"],
+            &[],
+        )
+        .await;
+    for _ in 0..50 {
+        api.share(&bob, "Reply", &["carol@example.com"], &[&flare, &other])
+            .await;
+    }
+    let cookie = api.session("carol").await;
+    let none = render_calls(&api, &cookie, &quiet).await;
+    let fifty = render_calls(&api, &cookie, &flare).await;
+    let extra = fifty - none;
+    println!("a page with 50 responses costs {extra} more store calls than one with none");
+    assert!(extra <= 52, "{extra} store calls for 50 responses");
+}

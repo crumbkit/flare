@@ -41,7 +41,7 @@ pub use people::{
     AllAdmitted, ByIdentity, CreatorDomain, CreatorList, Creators, CreatorsError, NamedRecipients,
     RecipientError, Recipients,
 };
-pub use responses::ResponsesPage;
+pub use responses::{ResponseTally, ResponsesPage};
 pub use search::{Found, MAX_HITS, SearchError, SearchHit};
 pub use team_life::{MAX_SWEPT, TeamDeletion};
 

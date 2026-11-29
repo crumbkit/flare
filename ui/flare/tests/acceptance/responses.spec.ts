@@ -72,6 +72,17 @@ test("a reader sees the two shares that respond to a page, newest first, above i
   await expect(list.getByRole("listitem").first()).toContainText("responds to version 1");
   await expect(section.getByText(`flare share <file> --re ${share}`)).toBeVisible();
 
+  // As artboard 04 draws them, titles carry no underline until hovered and
+  // the format chip has the page chips' padding and text colour.
+  const title = list.locator(".item-title").first();
+  await expect(title).toHaveCSS("text-decoration-line", "none");
+  await title.hover();
+  await expect(title).toHaveCSS("text-decoration-line", "underline");
+  const chip = list.locator(".chip").first();
+  await expect(chip).toHaveCSS("padding", "2px 8px");
+  const ink = await page.evaluate(() => getComputedStyle(document.body).color);
+  await expect(chip).toHaveCSS("color", ink);
+
   // The section sits between the article and the comments.
   const order = await page.evaluate(() => {
     const article = document.querySelector("main article.doc");

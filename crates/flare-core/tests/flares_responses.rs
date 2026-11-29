@@ -2,6 +2,9 @@
 //! listed only to a caller who can open both the response and the flare.
 #![cfg(test)]
 
+#[path = "support/instrumented_responses.rs"]
+mod instrumented_responses;
+
 use flare_core::contract::block_on;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
@@ -12,11 +15,13 @@ use flare_core::{
     Position, Principal, PrincipalId, ResponsesPage, ShareContent, ShareId, ShareTitle,
     ShareVersion, Timestamp,
 };
+use instrumented_responses::Instrumented;
+use std::sync::atomic::Ordering;
 
 type Memory = Flares<
     MemoryShareStore,
     MemoryGrantStore,
-    MemoryResponseStore,
+    Instrumented,
     MemoryCommentStore,
     MemoryCursorStore,
     NoTeams,
@@ -28,7 +33,7 @@ fn memory() -> Memory {
     Flares::new(
         MemoryShareStore::new(),
         MemoryGrantStore::new(),
-        MemoryResponseStore::with_sequence(sequence.clone()),
+        Instrumented::over(MemoryResponseStore::with_sequence(sequence.clone())),
         MemoryCommentStore::with_sequence(sequence),
         MemoryCursorStore::new(),
         AllAdmitted,
@@ -264,4 +269,72 @@ fn the_limit_is_held_between_one_and_the_largest_page() {
     let page =
         block_on(flares.responses_to(&carol(), &id(1), Some(Position::new(u64::MAX)), 0)).unwrap();
     assert_eq!(listed(&page), vec![id(2)]);
+}
+
+#[test]
+fn a_page_that_fills_early_reads_its_hidden_links_in_full_batches() {
+    let flares = with_flare();
+    let owners: Vec<Person> = (0..4)
+        .map(|n| email(&format!("p{n}@example.com")))
+        .collect();
+    block_on(flares.grant(&alice(), &id(1), &owners, &[], at(2))).unwrap();
+    for number in 0..60 {
+        let owner = person(&format!("p{}@example.com", number % 4));
+        block_on(flares.share(&owner, new_flare(wide_id(number), &[], &[id(1)]), at(3))).unwrap();
+    }
+    for share in [2, 3] {
+        block_on(flares.share(
+            &bob(),
+            new_flare(id(share), &["carol@example.com"], &[id(1)]),
+            at(4),
+        ))
+        .unwrap();
+    }
+    flares.responses().newest_reads.store(0, Ordering::SeqCst);
+    flares.responses().take_examined();
+    let page = first_page(&flares, &carol(), 3).unwrap();
+    assert_eq!(listed(&page), vec![id(3), id(2)]);
+    assert_eq!(page.before, None);
+    assert_eq!(flares.responses().newest_reads.load(Ordering::SeqCst), 1);
+    assert_eq!(flares.responses().take_examined(), 62);
+}
+
+#[test]
+fn a_page_full_inside_a_batch_stops_at_its_last_row_and_names_it() {
+    let flares = with_flare();
+    for (share, second) in [(2, 3), (3, 4), (4, 5), (5, 6)] {
+        block_on(flares.share(
+            &bob(),
+            new_flare(id(share), &["carol@example.com"], &[id(1)]),
+            at(second),
+        ))
+        .unwrap();
+    }
+    let first = first_page(&flares, &carol(), 2).unwrap();
+    let rest = block_on(flares.responses_to(&carol(), &id(1), first.before, 50)).unwrap();
+    assert_eq!(listed(&first), vec![id(5), id(4)]);
+    assert_eq!(listed(&rest), vec![id(3), id(2)]);
+}
+
+#[test]
+fn the_count_of_a_first_page_agrees_with_the_page_and_skips_what_the_reader_cannot_open() {
+    let flares = with_flare();
+    block_on(flares.share(&bob(), new_flare(id(2), &[], &[id(1)]), at(3))).unwrap();
+    for (share, second) in [(3, 4), (4, 5), (5, 6)] {
+        block_on(flares.share(
+            &bob(),
+            new_flare(id(share), &["carol@example.com"], &[id(1)]),
+            at(second),
+        ))
+        .unwrap();
+    }
+    let cut = block_on(flares.responses_counted(&carol(), &id(1), 2)).unwrap();
+    assert_eq!((cut.shown, cut.more), (2, true));
+    let whole = block_on(flares.responses_counted(&carol(), &id(1), 50)).unwrap();
+    assert_eq!((whole.shown, whole.more), (3, false));
+    let stranger = person("dan@example.com");
+    assert_eq!(
+        block_on(flares.responses_counted(&stranger, &id(1), 50)).unwrap_err(),
+        FlareError::NotFound
+    );
 }

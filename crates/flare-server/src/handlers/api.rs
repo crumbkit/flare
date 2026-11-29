@@ -18,7 +18,7 @@ use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
-use crate::sharing::{Api, Call, Refusal, Scope, list_after, search_call};
+use crate::sharing::{Api, Call, FIRST_PAGE, Refusal, Scope, list_after, search_call};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
@@ -340,7 +340,7 @@ where
             if before.len() > 1 {
                 Err(ApiCode::BadQuery.into())
             } else {
-                number(ctx, flare_core::MAX_PAGE, DEFAULT_LIST).map(|limit| Call::Responses {
+                number(ctx, flare_core::MAX_PAGE, FIRST_PAGE).map(|limit| Call::Responses {
                     flare: name.to_owned(),
                     before: before.into_iter().next(),
                     limit,

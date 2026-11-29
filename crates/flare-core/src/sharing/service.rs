@@ -327,6 +327,24 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         })
     }
 
+    /// The share `id` and the caller's standing in it, when the caller may
+    /// read it, with no version read. A caller that only checks a share
+    /// can be opened, such as a list that names it, reads this and not
+    /// [`Shares::open`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusals of [`Shares::open`] other than
+    /// [`ShareError::VersionNotFound`].
+    pub async fn readable(
+        &self,
+        who: &Principal,
+        id: &ShareId,
+    ) -> Result<(Share, Standing), ShareError> {
+        let actor = self.actor(who)?;
+        self.admit(&actor, id, ShareAction::Read).await
+    }
+
     /// Publishes `content` as the next version of a share that the caller
     /// owns.
     ///

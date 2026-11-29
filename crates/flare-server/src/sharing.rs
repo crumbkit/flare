@@ -39,7 +39,7 @@ mod upload;
 pub use files::NoFiles;
 pub(crate) use list::list_after;
 pub use read::{GetFlare, NotGetFlare};
-pub(crate) use responses::ResponseCount;
+pub(crate) use responses::{FIRST_PAGE, ResponseCount};
 pub(crate) use search::search_call;
 pub(crate) use tokens::{LoginRedirect, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
