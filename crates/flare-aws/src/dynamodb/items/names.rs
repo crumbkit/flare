@@ -55,6 +55,8 @@ pub(crate) mod attr {
     pub(crate) const HTML_FILE: &str = "html_file";
     /// An HTML version's size in bytes.
     pub(crate) const HTML_SIZE: &str = "html_size";
+    /// When a seen marker was last moved, in seconds since 1970.
+    pub(crate) const MARKED: &str = "marked";
 }
 
 /// The kinds of item, which a log line names in place of the item's key.
@@ -86,6 +88,7 @@ pub(crate) enum ItemKind {
     IndexMarker,
     Identity,
     TeamsMarker,
+    Seen,
 }
 
 impl ItemKind {
@@ -118,6 +121,7 @@ impl ItemKind {
             Self::IndexMarker => "activity index marker",
             Self::Identity => "identity marker",
             Self::TeamsMarker => "teams marker",
+            Self::Seen => "seen marker",
         }
     }
 }

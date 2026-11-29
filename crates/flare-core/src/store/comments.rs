@@ -124,6 +124,18 @@ pub trait CommentStore: Send + Sync {
         upto: Position,
         limit: usize,
     ) -> impl Future<Output = Result<Vec<CommentEvent>, CommentStoreError>> + Send;
+
+    /// The comments and replies of `flare`, deleted ones included, newest
+    /// first by the position of their creation, at most `limit` of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CommentStoreError::Unavailable`].
+    fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<Comment>, CommentStoreError>> + Send;
 }
 
 /// Keeps each person's named cursors, which remember a position of the

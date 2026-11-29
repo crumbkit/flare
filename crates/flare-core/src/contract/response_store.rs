@@ -2,6 +2,9 @@
 //! needs, so the caller passes a new, empty store.
 
 pub mod index;
+mod latest;
+
+pub use latest::the_latest_entries_list_holds_a_readers_entries_newest_first;
 
 use super::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{NewLink, Position, ResponseStore, ShareId, ShareVersion, Timestamp};

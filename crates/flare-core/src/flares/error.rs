@@ -71,4 +71,8 @@ pub enum FlareError {
     /// The comment or cursor store could not answer.
     #[error("the comment store is unavailable")]
     CommentsUnavailable,
+    /// The seen store could not answer. After a mark the outcome is
+    /// unknown.
+    #[error("the seen store is unavailable")]
+    SeenUnavailable,
 }

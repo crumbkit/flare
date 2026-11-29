@@ -263,4 +263,13 @@ impl ResponseStore for DynamoResponseStore {
     ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
         index::visible(&self.table, reader, flare, (after, upto), limit).await
     }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        index::latest_visible(&self.table, reader, flare, limit).await
+    }
 }

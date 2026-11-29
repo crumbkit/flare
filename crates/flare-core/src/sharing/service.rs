@@ -17,7 +17,7 @@ use crate::share::{
     NewShare, NewVersion, Share, ShareContent, ShareId, ShareTitle, ShareVersion, SharedVersion,
 };
 use crate::store::{GrantStore, ShareStore, ShareStoreError};
-use crate::teams::{Admission, NoTeams, Teams};
+use crate::teams::{Admission, Group, NoTeams, Teams};
 use crate::time::Timestamp;
 
 /// One version of a share that a caller opened, with what the caller is to
@@ -56,6 +56,14 @@ pub struct SharedWithMe {
     pub share: Share,
     /// The caller's role on it.
     pub role: Role,
+    /// Whether one of the grants the listing read names the caller.
+    pub direct: bool,
+    /// The groups whose grants the listing read, in the order read, each
+    /// once: the caller's active teams, and everyone when the listing
+    /// reads everyone grants.
+    pub groups: Vec<Group>,
+    /// When the newest of those grants was made.
+    pub granted: Timestamp,
 }
 
 /// Decides and applies every request about a share, from the principal, the

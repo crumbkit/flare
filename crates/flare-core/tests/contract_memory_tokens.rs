@@ -83,6 +83,7 @@ mod responses {
         the_limit_bounds_a_list_oldest_first,
         the_newest_list_holds_links_below_the_bound_newest_first,
         the_newest_list_agrees_with_the_oldest_first_list,
+        the_latest_entries_list_holds_a_readers_entries_newest_first,
     );
 
     concurrent_suite!(response_store, MemoryResponseStore, ResponseFixture;

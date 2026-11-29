@@ -124,4 +124,13 @@ impl ResponseStore for Instrumented {
         self.count(read.len());
         Ok(read)
     }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        self.inner.latest_visible(reader, flare, limit).await
+    }
 }

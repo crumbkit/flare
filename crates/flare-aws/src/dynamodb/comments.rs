@@ -6,6 +6,7 @@
 //! response link is.
 
 mod items;
+mod latest;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
@@ -375,5 +376,13 @@ impl CommentStore for DynamoCommentStore {
                 malformed(error);
                 CommentStoreError::Unavailable
             })
+    }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        latest::latest(&self.table, flare, limit).await
     }
 }

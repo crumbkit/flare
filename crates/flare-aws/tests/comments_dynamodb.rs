@@ -1,6 +1,6 @@
-//! Runs the comment and cursor suites against `DynamoCommentStore` and
-//! `DynamoCursorStore` on the DynamoDB stand-in, and checks what only a
-//! durable table shows: comments and responses share one position counter,
+//! Runs the comment, cursor and seen suites against `DynamoCommentStore`,
+//! `DynamoCursorStore` and `DynamoSeenStore` on the DynamoDB stand-in, and
+//! checks what only a durable table shows: comments and responses share one position counter,
 //! a second store on the same table sees every write, and a lost answer or
 //! a dropped request behaves as the stores promise.
 #![cfg(test)]
@@ -15,6 +15,7 @@ pub mod stand_in;
 use flare_aws::{Fault, Stores};
 use flare_core::contract::comment_store::{self, CommentFixture};
 use flare_core::contract::cursor_store::{self, CursorFixture};
+use flare_core::contract::seen_store::{self, SeenFixture};
 use flare_core::{
     Added, CommentBody, CommentId, CommentKey, CommentStore, CommentStoreError, CursorName,
     CursorStore, NewComment, NewLink, Position, PrincipalId, ResponseStore, ShareId, ShareVersion,
@@ -57,6 +58,7 @@ mod comments {
         a_delete_erases_the_text_and_keeps_the_rest,
         an_anchor_reads_back_and_a_delete_erases_it,
         an_unknown_comment_is_not_found,
+        the_latest_comments_list_holds_a_flares_comments_newest_first,
     );
 
     concurrent_suite!(comment_store, comments, CommentFixture;
@@ -93,6 +95,21 @@ mod cursors {
             .await
             .unwrap();
     }
+}
+
+mod seen {
+    use super::*;
+
+    suite!(seen_store, seen, SeenFixture;
+        a_mark_reads_back,
+        a_marker_never_moves_back,
+        markers_are_kept_apart,
+        a_read_of_many_flares_answers_each_in_order,
+    );
+
+    concurrent_suite!(seen_store, seen, SeenFixture;
+        concurrent_marks_keep_the_largest,
+    );
 }
 
 fn flare() -> ShareId {

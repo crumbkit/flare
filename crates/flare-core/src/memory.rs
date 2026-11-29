@@ -1,5 +1,5 @@
-//! In-memory stores for tests. The share, grant, file, token, response and
-//! team stores exist only under the `testing` feature and in this crate's own tests.
+//! In-memory stores for tests. The share, grant, file, token, response,
+//! seen and team stores exist only under the `testing` feature and in this crate's own tests.
 //!
 //! Each store is a [`std::sync::Mutex`] over maps. Every operation is one
 //! step under the lock, so no state sits between two steps. A binding's
@@ -30,6 +30,8 @@ mod records;
 mod responses;
 mod sealing;
 #[cfg(any(test, feature = "testing"))]
+mod seen;
+#[cfg(any(test, feature = "testing"))]
 mod sequence;
 mod sessions;
 #[cfg(any(test, feature = "testing"))]
@@ -50,6 +52,8 @@ pub use records::MemoryRecordStore;
 #[cfg(any(test, feature = "testing"))]
 pub use responses::MemoryResponseStore;
 pub use sealing::MemorySealingKeys;
+#[cfg(any(test, feature = "testing"))]
+pub use seen::MemorySeenStore;
 #[cfg(any(test, feature = "testing"))]
 pub use sequence::MemorySequence;
 pub use sessions::{MAX_MEMORY_SESSIONS, MemorySessionStore};

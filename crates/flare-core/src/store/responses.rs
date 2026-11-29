@@ -130,4 +130,17 @@ pub trait ResponseStore: Send + Sync {
         upto: Position,
         limit: usize,
     ) -> impl Future<Output = Result<Vec<IndexEntry>, ResponseStoreError>> + Send;
+
+    /// The entries of `reader` on `flare`, newest first, at most `limit`
+    /// of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResponseStoreError::Unavailable`].
+    fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<IndexEntry>, ResponseStoreError>> + Send;
 }
