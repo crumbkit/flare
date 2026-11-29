@@ -2,7 +2,7 @@
 //! foot links a reader to when that reader has never shared a flare.
 
 use super::convert::grant_entry;
-use super::{ReadRefusal, Reading, Sharing};
+use super::{ReadRefusal, Reading, ResponseCount, Sharing};
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
     ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
@@ -153,9 +153,37 @@ where
             html,
             images: image_sources(&id, &opened.version),
             badge: self.badge(who, opened.standing).await,
+            responses: if html {
+                None
+            } else {
+                self.response_count(who, &id).await
+            },
         })
     }
+
+    /// The count of the first page of the responses to `id` that `who`
+    /// can open, or `None` when a store did not answer, so the page's
+    /// script reads them again.
+    async fn response_count(&self, who: &Principal, id: &ShareId) -> Option<ResponseCount> {
+        match self.flares.responses_to(who, id, None, FIRST_PAGE).await {
+            Ok(page) => Some(ResponseCount {
+                shown: page.items.len(),
+                more: page.before.is_some(),
+            }),
+            Err(error) => {
+                tracing::warn!(
+                    error = ?error,
+                    "the responses could not be read, so the reading page shows no response count"
+                );
+                None
+            }
+        }
+    }
 }
+
+/// The responses the reading page counts, which is the page the responses
+/// section shows first.
+const FIRST_PAGE: usize = 50;
 
 /// The file route of each image that `version` of share `id` lists, by
 /// the path its Markdown wrote.

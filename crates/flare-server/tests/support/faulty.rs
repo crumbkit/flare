@@ -172,6 +172,15 @@ impl ResponseStore for FaultyResponses {
         self.check()?;
         self.inner.to_flare(flare, after, upto, limit).await
     }
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        self.check()?;
+        self.inner.to_flare_newest(flare, before, limit).await
+    }
     async fn of_response(
         &self,
         response: &ShareId,

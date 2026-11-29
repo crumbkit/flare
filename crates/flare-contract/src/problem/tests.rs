@@ -11,6 +11,7 @@ fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
         "creators",
         "tokens",
         "activity",
+        "responses",
         "requests",
         "teams",
         "comments",

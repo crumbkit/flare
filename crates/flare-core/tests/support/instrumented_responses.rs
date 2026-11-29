@@ -9,7 +9,7 @@ use flare_core::{
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The memory store, with a count of the links and entries that
-/// `to_flare` and `visible` returned, and switches that fail `index` and
+/// `to_flare`, `to_flare_newest` and `visible` returned, and switches that fail `index` and
 /// `unindex`.
 #[derive(Debug, Default)]
 pub(crate) struct Instrumented {
@@ -62,6 +62,17 @@ impl ResponseStore for Instrumented {
         limit: usize,
     ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
         let read = self.inner.to_flare(flare, after, upto, limit).await?;
+        self.count(read.len());
+        Ok(read)
+    }
+
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        let read = self.inner.to_flare_newest(flare, before, limit).await?;
         self.count(read.len());
         Ok(read)
     }

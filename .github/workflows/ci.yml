@@ -163,8 +163,8 @@ jobs:
 
   # The reading page's scripts in ui/: lint, types, unused code, unit tests
   # and the build, then flare-server's reading tests with the bundle
-  # required, the acceptance journey in Chromium, and the comments journey
-  # against a running server (docs/reading.md).
+  # required, the acceptance journey in Chromium, and the comments and
+  # responses journeys against a running server (docs/reading.md).
   reading:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
@@ -238,6 +238,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_COMMENTS_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The responses journey runs against a flare-server test that starts
+      # the hosted server, shares a page and responds to it twice.
+      - name: responses journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server a_reader_sees_two_responses_newest_first
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_RESPONSES_JOURNEY: ${{ github.workspace }}/ui/flare
       # The HTML journey uploads a Compliance file that flightdeck built and
       # checks that Chromium and WebKit draw it in the sandboxed frame.
       - name: html journey

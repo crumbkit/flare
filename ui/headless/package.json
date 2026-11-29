@@ -9,7 +9,9 @@
     "./comments/a11y": "./src/comments/a11y.ts",
     "./comments/anchor": "./src/comments/anchor.ts",
     "./comments/margin": "./src/comments/margin.ts",
-    "./comments/passage": "./src/comments/passage.ts"
+    "./comments/passage": "./src/comments/passage.ts",
+    "./responses/list": "./src/responses/list.ts",
+    "./responses/a11y": "./src/responses/a11y.ts"
   },
   "scripts": {
     "typecheck": "tsc",

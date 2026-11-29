@@ -123,7 +123,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 43] = [
+pub(crate) static ROUTES: [Route; 44] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -252,6 +252,15 @@ pub(crate) static ROUTES: [Route; 43] = [
         "/api/shares/<name>/versions/<n>/files/<file>",
         BROWSER,
         Handler::Api(ApiRoute::ShareFile),
+        Sites::Hosted,
+    ),
+    // The responses route comes before the share's own, whose pattern
+    // ends in <name> and would otherwise take `abc/responses` as the name.
+    route(
+        Method::GET,
+        "/api/shares/<name>/responses",
+        BROWSER,
+        Handler::Api(ApiRoute::Responses),
         Sites::Hosted,
     ),
     route(

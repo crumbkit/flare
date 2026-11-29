@@ -2,15 +2,18 @@
 //! mockup's layout (artboard 01): a header with the flare name and the
 //! reader's initials, then the article with a line naming who shared it,
 //! with whom, the version and the date, the comment count linked to the
-//! comments, the title, and the rendered Markdown. The page has no Inbox,
-//! Shared by me or Search link and no response count; the changes that
-//! build those add them.
+//! comments, the response count linked to the responses, the title, and
+//! the rendered Markdown. The page has no Inbox, Shared by me or Search
+//! link; the changes that build those add them.
 //!
-//! Below the article, the comments section of artboard 03 holds only its
-//! heading and "Loading comments". The comments entry script, which every
-//! page loads, reads the thread and draws the section in its place. When
-//! that script never runs, a line saying the comments did not load shows
-//! after ten seconds (the `.late` rule in docs.rs).
+//! Below the article, the responses section of artboard 04 and then the
+//! comments section of artboard 03 each hold only a heading and a loading
+//! line. The comments entry script, which every page loads, reads the
+//! responses and the thread and draws each section in its place. When that
+//! script never runs, a line saying the section did not load shows after
+//! ten seconds (the `.late` rule in docs.rs). A Markdown page with no
+//! response the reader can open has no responses section and no response
+//! count; an HTML page has neither yet.
 //!
 //! Below the article, the foot says the page was shared with Flare. For a
 //! reader who has never shared a flare on a site that sets a get flare
@@ -18,7 +21,7 @@
 //! mockup (option a), which opens that address in a new tab.
 
 use crate::docs::escape;
-use crate::sharing::{Count, Reading};
+use crate::sharing::{Count, Reading, ResponseCount};
 use flare_render::Article;
 
 /// The months, as the date on the page names them.
@@ -82,8 +85,57 @@ fn count(count: Count) -> String {
     }
 }
 
+/// The response count as the line under the header shows it, such as
+/// "3 responses", or "50+ responses" when more follow the first page, or
+/// `None` when the reader can open no response on the first page.
+fn response_count(count: ResponseCount) -> Option<String> {
+    if count.shown == 0 {
+        return None;
+    }
+    let more = if count.more { "+" } else { "" };
+    let noun = if count.shown == 1 && !count.more {
+        "response"
+    } else {
+        "responses"
+    };
+    Some(format!("{}{more} {noun}", count.shown))
+}
+
+/// Whether the page holds the responses section: a Markdown page whose
+/// responses did not load, so its script tries again, or one whose first
+/// page holds a response or says more follow.
+fn lists_responses(reading: &Reading) -> bool {
+    !reading.html
+        && reading
+            .responses
+            .is_none_or(|count| count.shown > 0 || count.more)
+}
+
+/// The chips under the line: the comment count and the response count,
+/// each linked to its section, or nothing when there is neither.
+fn chips(reading: &Reading) -> String {
+    let comments = reading.comments.map(|comments| {
+        format!(
+            "<a class=\"chip\" href=\"#comments\">{}</a>",
+            count(comments)
+        )
+    });
+    let responses = reading
+        .responses
+        .filter(|_| !reading.html)
+        .and_then(response_count)
+        .map(|text| format!("<a class=\"chip\" href=\"#responses\">{text}</a>"));
+    let links: String = comments.into_iter().chain(responses).collect();
+    if links.is_empty() {
+        links
+    } else {
+        format!("<div class=\"row\">{links}</div>")
+    }
+}
+
 /// The line under the header: who shared the share, with whom, the version
-/// and the date, then the comment count linked to the comments section.
+/// and the date, then the comment and response counts linked to their
+/// sections.
 fn meta_line(reading: &Reading) -> String {
     let owner = if reading.own {
         String::from("you")
@@ -100,12 +152,7 @@ fn meta_line(reading: &Reading) -> String {
             .join(", "),
     };
     let (shown, stamp) = date(reading.published);
-    let chips = reading.comments.map_or_else(String::new, |comments| {
-        format!(
-            "<div class=\"row\"><a class=\"chip\" href=\"#comments\">{}</a></div>",
-            count(comments)
-        )
-    });
+    let chips = chips(reading);
     format!(
         "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} version {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{chips}</div>\n",
         initials = escape(&initials(&reading.owner)),
@@ -129,6 +176,19 @@ fn foot(reading: &Reading) -> String {
     });
     format!(
         "<footer class=\"share-foot\"><span class=\"note\">Shared with Flare</span>{link}</footer>\n"
+    )
+}
+
+/// The responses section between the article and the comments, or nothing
+/// when the page lists no responses. The comments entry script reads the
+/// share from its data attribute.
+fn responses(reading: &Reading) -> String {
+    if !lists_responses(reading) {
+        return String::new();
+    }
+    format!(
+        "<section id=\"responses\" class=\"responses\" aria-labelledby=\"responses-heading\" data-flare=\"{id}\"><div class=\"thread\"><div class=\"section-head\"><h2 id=\"responses-heading\">Responses</h2><span class=\"status\">Loading responses</span></div><p class=\"late\">The responses did not load. Reload the page to try again.</p></div></section>\n",
+        id = escape(&reading.id),
     )
 }
 
@@ -206,11 +266,12 @@ fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
         })
         .collect();
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\">\n<header class=\"bar\"><span class=\"brand\">flare</span><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{comments}</main>\n{foot}</body>\n</html>\n",
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\">\n<header class=\"bar\"><span class=\"brand\">flare</span><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
         title = escape(&reading.title),
         reader = escape(reader),
         reader_initials = escape(&initials(reader)),
         meta = meta_line(reading),
+        responses = responses(reading),
         comments = comments(reading),
         foot = foot(reading),
     )

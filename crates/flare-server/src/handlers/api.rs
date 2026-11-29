@@ -2,7 +2,8 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes and `/api/activity` also take the session cookie when
+//! comment routes, `/api/activity` and a flare's responses also take the
+//! session cookie when
 //! the request has no Authorization header, after `hosted::check` has
 //! required the headers that a page of this site sends. No other `/api/`
 //! path reads a cookie, so a page on another site cannot make a browser act
@@ -72,6 +73,8 @@ pub(crate) enum ApiRoute {
     AddMembers,
     /// `DELETE /api/teams/{name}/members`.
     RemoveMembers,
+    /// `GET /api/shares/{id}/responses`.
+    Responses,
     /// `GET /api/activity`.
     Activity,
     /// `GET /api/comments`.
@@ -328,6 +331,18 @@ where
                     flares,
                     since: since.into_iter().next(),
                     since_last: since_last.into_iter().next(),
+                    limit,
+                })
+            }
+        }
+        ApiRoute::Responses => {
+            let before = every(ctx.uri, "before");
+            if before.len() > 1 {
+                Err(ApiCode::BadQuery.into())
+            } else {
+                number(ctx, flare_core::MAX_PAGE, DEFAULT_LIST).map(|limit| Call::Responses {
+                    flare: name.to_owned(),
+                    before: before.into_iter().next(),
                     limit,
                 })
             }
