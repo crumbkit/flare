@@ -246,6 +246,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_RESPONSES_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The Inbox journey runs against a flare-server test that starts the
+      # hosted server and shares a page with the reader for each project.
+      - name: inbox journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server a_reader_sees_a_new_share_clear
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_INBOX_JOURNEY: ${{ github.workspace }}/ui/flare
       # The HTML journey uploads a Compliance file that flightdeck built and
       # checks that Chromium and WebKit draw it in the sandboxed frame.
       - name: html journey
