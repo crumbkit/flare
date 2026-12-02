@@ -585,6 +585,12 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- When the system clock moves back past the time flare last fetched the
+  key set, the key cache counts from the clock's new time. The set is
+  fetched again one hour later, held keys stop answering a day later, and
+  an unknown key id is fetched again a minute later. Before this fix the
+  cache waited for the clock to catch up, so a clock that ran a week fast
+  kept a rotated-out key working for that week.
 - `flare teams create` on a server whose teams come from another directory
   answers `flare::teams::managed_elsewhere` without removing any grant.
   Before this fix it first removed every grant other owners had made to a
