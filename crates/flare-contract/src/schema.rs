@@ -3,10 +3,10 @@
 
 use crate::{
     ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread, ExchangeRequest, GrantList,
-    GrantRequest, MembersChanged, MembersRequest, NamedCursor, NewComment, OpenedShare,
-    ProblemDocument, Reply, RevokeRequest, Revoked, SearchAnswer, SearchFields, ShareList,
-    ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown, TokenIssued,
-    TransferRequest, VersionRequest,
+    GrantRequest, InboxList, MembersChanged, MembersRequest, NamedCursor, NewComment, OpenedShare,
+    ProblemDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields,
+    SeenMarker, ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown,
+    TokenIssued, TransferRequest, VersionRequest,
 };
 use schemars::generate::SchemaSettings;
 use std::fmt;
@@ -27,6 +27,9 @@ pub fn generate() -> String {
     generator.subschema_for::<ShareList>();
     generator.subschema_for::<OpenedShare>();
     generator.subschema_for::<ActivityPage>();
+    generator.subschema_for::<ResponseList>();
+    generator.subschema_for::<InboxList>();
+    generator.subschema_for::<SeenMarker>();
     generator.subschema_for::<ExchangeRequest>();
     generator.subschema_for::<TokenIssued>();
     generator.subschema_for::<RevokeRequest>();

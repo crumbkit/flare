@@ -615,6 +615,132 @@
         }
       ]
     },
+    "InboxList": {
+      "description": "`GET /api/inbox`: every flare granted to the caller directly or through\na team, newest activity first. Flares open to everyone signed in are\nleft out.",
+      "properties": {
+        "more": {
+          "description": "Whether more flares are shared with the caller than the 500 most\nrecently shared that the list holds.",
+          "type": "boolean"
+        },
+        "rows": {
+          "description": "The rows, newest activity first.",
+          "items": {
+            "$ref": "#/$defs/InboxRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "rows",
+        "more"
+      ],
+      "type": "object"
+    },
+    "InboxNew": {
+      "description": "What is new on a row since the caller last opened its flare.",
+      "oneOf": [
+        {
+          "const": "share",
+          "description": "The caller has never opened the flare.",
+          "type": "string"
+        },
+        {
+          "const": "response",
+          "description": "A response the caller can open, by someone else, arrived.",
+          "type": "string"
+        },
+        {
+          "const": "comments",
+          "description": "Comments or replies by others arrived; `new_comments` counts them.",
+          "type": "string"
+        },
+        {
+          "const": "version",
+          "description": "A version newer than the one the caller opened exists.",
+          "type": "string"
+        }
+      ]
+    },
+    "InboxRow": {
+      "description": "One flare shared with the caller.",
+      "properties": {
+        "at": {
+          "description": "The time of its newest activity, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "by": {
+          "description": "Its owner's identifier.",
+          "type": "string"
+        },
+        "comments": {
+          "description": "The comments and replies that are not deleted, counted to 51.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "Its markup."
+        },
+        "new": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InboxNew"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What is new since the caller last opened it, absent when nothing is."
+        },
+        "new_comments": {
+          "description": "The comments and replies by others since the caller last opened it,\ncounted to 51, when `new` is `comments`; otherwise 0.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "responds_to": {
+          "description": "The flares the caller owns that this flare responds to.",
+          "items": {
+            "$ref": "#/$defs/FlareRef"
+          },
+          "type": "array"
+        },
+        "share": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "team": {
+          "description": "The team it was shared with the caller through, absent when a grant\nnames the caller.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its latest version.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "share",
+        "title",
+        "format",
+        "by",
+        "version",
+        "new_comments",
+        "comments",
+        "responds_to",
+        "at"
+      ],
+      "type": "object"
+    },
     "MembersChanged": {
       "description": "The answer to adding or removing members.",
       "properties": {
@@ -903,6 +1029,89 @@
         "author",
         "at",
         "deleted"
+      ],
+      "type": "object"
+    },
+    "ResponseList": {
+      "description": "`GET /api/shares/{id}/responses?before=<cursor>&limit=N`: the shares\nthat respond to a flare and that the caller can open, newest first. A\nresponse the caller cannot open is left out with no count and no gap.",
+      "properties": {
+        "before": {
+          "description": "The cursor to pass as `before` for the page that follows, present\nonly when more responses may follow. A page can hold fewer than\n`limit` responses and still name one, when the call read past many\nresponses the caller cannot open.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flare": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "responses": {
+          "description": "The responses, newest first.",
+          "items": {
+            "$ref": "#/$defs/ResponseRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "responses"
+      ],
+      "type": "object"
+    },
+    "ResponseRow": {
+      "description": "One share that responds to a flare, as the flare's page lists it.",
+      "properties": {
+        "also": {
+          "description": "The other flares it responds to that the caller can open.",
+          "items": {
+            "$ref": "#/$defs/FlareRef"
+          },
+          "type": "array"
+        },
+        "at": {
+          "description": "When it named the flare, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "by": {
+          "description": "Its owner's identifier.",
+          "type": "string"
+        },
+        "comments": {
+          "description": "How many top-level comments its own comments section shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "Its markup."
+        },
+        "share": {
+          "description": "The responding share's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of the flare it responds to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "share",
+        "title",
+        "format",
+        "by",
+        "version",
+        "at",
+        "also",
+        "comments"
       ],
       "type": "object"
     },
@@ -1212,6 +1421,27 @@
       "required": [
         "text",
         "span"
+      ],
+      "type": "object"
+    },
+    "SeenMarker": {
+      "additionalProperties": false,
+      "description": "`PUT /api/seen/{flare}`: what the caller's reading page showed of a\nflare. The answer is the marker held after, in the same shape.",
+      "properties": {
+        "cursor": {
+          "description": "The activity cursor the page showed. A cursor above the head is\ntaken as the head.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version the page showed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cursor",
+        "version"
       ],
       "type": "object"
     },

@@ -1,11 +1,12 @@
-//! Runs the comment and cursor store suites against the in-memory stores,
+//! Runs the comment, cursor and seen store suites against the in-memory stores,
 //! so each suite is known to pass on a correct implementation.
 #![cfg(test)]
 
 use flare_core::contract::comment_store::{self, CommentFixture};
 use flare_core::contract::cursor_store::{self, CursorFixture};
+use flare_core::contract::seen_store::{self, SeenFixture};
 use flare_core::contract::{Threads, block_on};
-use flare_core::memory::{MemoryCommentStore, MemoryCursorStore};
+use flare_core::memory::{MemoryCommentStore, MemoryCursorStore, MemorySeenStore};
 
 macro_rules! suite {
     ($module:ident, $store:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
@@ -30,6 +31,7 @@ mod comments {
         a_delete_erases_the_text_and_keeps_the_rest,
         an_anchor_reads_back_and_a_delete_erases_it,
         an_unknown_comment_is_not_found,
+        the_latest_comments_list_holds_a_flares_comments_newest_first,
     );
 
     #[test]
@@ -76,5 +78,38 @@ mod cursors {
         let fixture = CursorFixture::standard().unwrap();
         let store = MemoryCursorStore::new().with_limit(3);
         block_on(cursor_store::the_cursor_limit_holds(&store, &fixture, 3)).unwrap();
+    }
+}
+
+mod seen {
+    use super::*;
+
+    suite!(seen_store, MemorySeenStore, SeenFixture;
+        a_mark_reads_back,
+        a_marker_never_moves_back,
+        markers_are_kept_apart,
+        a_read_of_many_flares_answers_each_in_order,
+    );
+
+    #[test]
+    fn concurrent_marks_keep_the_largest() {
+        let fixture = SeenFixture::standard().unwrap();
+        let store = MemorySeenStore::new();
+        block_on(seen_store::concurrent_marks_keep_the_largest(
+            &store, &fixture, &Threads,
+        ))
+        .unwrap();
+    }
+
+    #[test]
+    fn a_read_of_many_flares_asks_in_batches_of_one_hundred() {
+        let fixture = SeenFixture::standard().unwrap();
+        let store = MemorySeenStore::new();
+        block_on(seen_store::a_read_of_many_flares_answers_each_in_order(
+            &store, &fixture,
+        ))
+        .unwrap();
+        // The clause reads 205 flares twice, which is three batches each.
+        assert_eq!(store.batches(), 6);
     }
 }

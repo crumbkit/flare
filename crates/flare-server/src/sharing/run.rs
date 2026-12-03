@@ -14,9 +14,9 @@ use flare_contract::{
 };
 use flare_core::{
     CommentStore, Creators, CursorStore, FileStore, FlareError, Flared, GrantStore, LoginCode,
-    NewFlare, NewToken, Principal, Recipients, ResponseStore, ShareContent, ShareError, ShareId,
-    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenLabel, TokenStore,
-    TokenStoreError,
+    NewFlare, NewToken, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError,
+    ShareId, ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenLabel,
+    TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
@@ -64,7 +64,7 @@ pub(super) fn shared(flared: &Flared, role: WireRole) -> Shared {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F>
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
 where
     S: ShareStore,
     G: GrantStore,
@@ -242,7 +242,7 @@ where
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Api for Sharing<S, G, R, C, U, T, X, M, K, F>
+impl<S, G, R, C, U, T, X, M, K, F, E> Api for Sharing<S, G, R, C, U, T, X, M, K, F, E>
 where
     S: ShareStore,
     G: GrantStore,
@@ -254,6 +254,7 @@ where
     M: Teams,
     K: Creators,
     F: FileStore,
+    E: SeenStore,
 {
     fn admits(&self, who: &Principal) -> bool {
         who.person()
@@ -321,6 +322,11 @@ where
                     )
                     .await
                 }
+                Call::Responses {
+                    flare,
+                    before,
+                    limit,
+                } => self.responses(who, &flare, before.as_deref(), limit).await,
                 Call::Comments(flare) => self.thread(who, &flare).await,
                 Call::Post(request) => self.post(who, request, now).await,
                 Call::Edit(id, request) => self.edit(who, &id, request, now).await,
@@ -334,6 +340,8 @@ where
                     everyone,
                 } => self.search(who, &text, limit, everyone).await,
                 Call::SearchFields => super::search::fields(),
+                Call::Inbox => self.inbox(who).await,
+                Call::Seen(id, marker) => self.mark_seen(who, &id, &marker, now).await,
             }
         })
     }

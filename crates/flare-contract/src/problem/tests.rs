@@ -11,6 +11,7 @@ fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
         "creators",
         "tokens",
         "activity",
+        "responses",
         "requests",
         "teams",
         "comments",
@@ -18,6 +19,8 @@ fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
         "images",
         "search",
         "html",
+        "inbox",
+        "markers",
     ];
     for code in ApiCode::ALL {
         let parts: Vec<&str> = code.text().split("::").collect();
@@ -120,6 +123,8 @@ fn the_comment_and_cursor_codes_carry_the_statuses_the_routes_answer() {
             "flare::comments::unavailable",
             503,
         ),
+        (ApiCode::InboxUnavailable, "flare::inbox::unavailable", 503),
+        (ApiCode::SeenUnavailable, "flare::markers::unavailable", 503),
         (ApiCode::CursorNotFound, "flare::cursors::not_found", 404),
         (ApiCode::TooManyCursors, "flare::cursors::too_many", 409),
     ] {

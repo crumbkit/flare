@@ -1,5 +1,6 @@
-//! [`Cursor`]: the text that names a place in the activity sequence, and
-//! [`ShareCursor`]: the text that names a place in a list of shares.
+//! [`Cursor`]: the text that names a place in the activity sequence,
+//! [`ShareCursor`]: the text that names a place in a list of shares, and
+//! [`ResponseCursor`]: the text that names a place in a flare's responses.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -131,15 +132,7 @@ impl ShareCursor {
     /// Returns [`CursorError`] when `hex` is not 32 lower-case hexadecimal
     /// characters.
     pub fn from_hex(scope: ListScope, seconds: u64, hex: &str) -> Result<Self, CursorError> {
-        let (pairs, rest) = hex.as_bytes().as_chunks::<2>();
-        if pairs.len() != SHARE_BYTES || !rest.is_empty() {
-            return Err(CursorError);
-        }
-        let mut share = [0; SHARE_BYTES];
-        for (byte, [high, low]) in share.iter_mut().zip(pairs) {
-            *byte = (nibble(*high)? << 4) | nibble(*low)?;
-        }
-        Ok(Self::new(scope, seconds, share))
+        Ok(Self::new(scope, seconds, share_bytes(hex)?))
     }
 
     /// The list the cursor names a place in.
@@ -157,16 +150,34 @@ impl ShareCursor {
     /// The entry's share id as 32 lower-case hexadecimal characters.
     #[must_use]
     pub fn share_hex(self) -> String {
-        const DIGITS: &[u8; 16] = b"0123456789abcdef";
-        let mut text = String::with_capacity(SHARE_BYTES * 2);
-        for byte in self.share {
-            for half in [byte >> 4, byte & 0x0f] {
-                let digit = DIGITS.get(usize::from(half)).copied().unwrap_or(b'0');
-                text.push(char::from(digit));
-            }
-        }
-        text
+        share_hex(self.share)
     }
+}
+
+/// The bytes of the share id `hex`, 32 lower-case hexadecimal characters.
+fn share_bytes(hex: &str) -> Result<[u8; SHARE_BYTES], CursorError> {
+    let (pairs, rest) = hex.as_bytes().as_chunks::<2>();
+    if pairs.len() != SHARE_BYTES || !rest.is_empty() {
+        return Err(CursorError);
+    }
+    let mut share = [0; SHARE_BYTES];
+    for (byte, [high, low]) in share.iter_mut().zip(pairs) {
+        *byte = (nibble(*high)? << 4) | nibble(*low)?;
+    }
+    Ok(share)
+}
+
+/// The share id of `share` as 32 lower-case hexadecimal characters.
+fn share_hex(share: [u8; SHARE_BYTES]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut text = String::with_capacity(SHARE_BYTES * 2);
+    for byte in share {
+        for half in [byte >> 4, byte & 0x0f] {
+            let digit = DIGITS.get(usize::from(half)).copied().unwrap_or(b'0');
+            text.push(char::from(digit));
+        }
+    }
+    text
 }
 
 /// The value of one lower-case hexadecimal digit.
@@ -208,6 +219,80 @@ impl TryFrom<&str> for ShareCursor {
         let seconds: [u8; 8] = seconds.try_into().map_err(|_| CursorError)?;
         let share: [u8; SHARE_BYTES] = share.try_into().map_err(|_| CursorError)?;
         Ok(Self::new(scope, u64::from_be_bytes(seconds), share))
+    }
+}
+
+/// The version prefix of every response cursor this contract writes.
+const RESPONSE_PREFIX: &str = "fr1.";
+
+/// The bytes of a response cursor: the flare's id and the position.
+const RESPONSE_CURSOR_BYTES: usize = SHARE_BYTES + 8;
+
+/// The place below the last response of one page of a flare's responses:
+/// `fr1.` followed by base64url, without padding, of 24 bytes. The first
+/// sixteen are the flare's id and the last eight the position, big-endian.
+/// The next page holds the responses to that flare below the position,
+/// newest first. The server refuses a cursor for another flare, and it
+/// checks access on each call, so a cursor grants nothing by itself.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct ResponseCursor {
+    flare: [u8; SHARE_BYTES],
+    position: u64,
+}
+
+impl ResponseCursor {
+    /// The cursor below `position` in the responses to the flare whose id
+    /// is `hex`, 32 lower-case hexadecimal characters.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CursorError`] when `hex` is not 32 lower-case hexadecimal
+    /// characters.
+    pub fn from_hex(hex: &str, position: u64) -> Result<Self, CursorError> {
+        Ok(Self {
+            flare: share_bytes(hex)?,
+            position,
+        })
+    }
+
+    /// The flare's id as 32 lower-case hexadecimal characters.
+    #[must_use]
+    pub fn flare_hex(self) -> String {
+        share_hex(self.flare)
+    }
+
+    /// The position the next page reads below.
+    #[must_use]
+    pub const fn position(self) -> u64 {
+        self.position
+    }
+}
+
+impl fmt::Display for ResponseCursor {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut bytes = [0; RESPONSE_CURSOR_BYTES];
+        let (flare, position) = bytes.split_at_mut(SHARE_BYTES);
+        flare.copy_from_slice(&self.flare);
+        position.copy_from_slice(&self.position.to_be_bytes());
+        formatter.write_str(RESPONSE_PREFIX)?;
+        formatter.write_str(&URL_SAFE_NO_PAD.encode(bytes))
+    }
+}
+
+impl TryFrom<&str> for ResponseCursor {
+    type Error = CursorError;
+
+    fn try_from(text: &str) -> Result<Self, CursorError> {
+        let body = text.strip_prefix(RESPONSE_PREFIX).ok_or(CursorError)?;
+        let bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| CursorError)?;
+        let bytes: [u8; RESPONSE_CURSOR_BYTES] = bytes.try_into().map_err(|_| CursorError)?;
+        let (flare, position) = bytes.split_at(SHARE_BYTES);
+        let flare: [u8; SHARE_BYTES] = flare.try_into().map_err(|_| CursorError)?;
+        let position: [u8; 8] = position.try_into().map_err(|_| CursorError)?;
+        Ok(Self {
+            flare,
+            position: u64::from_be_bytes(position),
+        })
     }
 }
 

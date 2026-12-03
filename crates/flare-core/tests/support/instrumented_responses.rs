@@ -9,7 +9,7 @@ use flare_core::{
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The memory store, with a count of the links and entries that
-/// `to_flare` and `visible` returned, and switches that fail `index` and
+/// `to_flare`, `to_flare_newest` and `visible` returned, and switches that fail `index` and
 /// `unindex`.
 #[derive(Debug, Default)]
 pub(crate) struct Instrumented {
@@ -18,6 +18,8 @@ pub(crate) struct Instrumented {
     /// The links and entries that flare reads returned since the last
     /// [`Instrumented::take_examined`].
     examined: AtomicUsize,
+    /// The calls of `to_flare_newest`.
+    pub(crate) newest_reads: AtomicUsize,
     /// Fails `index` while on.
     pub(crate) fail_index: AtomicBool,
     /// Fails `unindex` while on.
@@ -66,6 +68,18 @@ impl ResponseStore for Instrumented {
         Ok(read)
     }
 
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        self.newest_reads.fetch_add(1, Ordering::SeqCst);
+        let read = self.inner.to_flare_newest(flare, before, limit).await?;
+        self.count(read.len());
+        Ok(read)
+    }
+
     async fn of_response(
         &self,
         response: &ShareId,
@@ -109,5 +123,14 @@ impl ResponseStore for Instrumented {
             .await?;
         self.count(read.len());
         Ok(read)
+    }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        self.inner.latest_visible(reader, flare, limit).await
     }
 }

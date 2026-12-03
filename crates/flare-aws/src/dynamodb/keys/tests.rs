@@ -40,6 +40,7 @@ fn every_key(
             Position::new(created.as_secs()),
         ),
         Key::index_marker(&Reader::Person(person.clone()), share, other),
+        Key::seen(person, share),
     ]
 }
 

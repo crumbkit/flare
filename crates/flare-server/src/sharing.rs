@@ -22,22 +22,29 @@
 //! characters of 32 random bytes, and the store keeps its SHA-256.
 
 mod activity;
+mod call;
 mod comments;
 mod convert;
 mod files;
 mod grants;
+mod inbox;
 mod list;
 mod open;
 mod read;
+mod responses;
 mod run;
 mod search;
 mod teams;
 mod tokens;
 mod upload;
 
+pub(crate) use call::Call;
 pub use files::NoFiles;
+pub use inbox::NoSeen;
 pub(crate) use list::list_after;
+pub(crate) use read::{Count, ReadRefusal, Reading};
 pub use read::{GetFlare, NotGetFlare};
+pub(crate) use responses::{FIRST_PAGE, ResponseCount};
 pub(crate) use search::search_call;
 pub(crate) use tokens::{LoginRedirect, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
@@ -46,13 +53,10 @@ use convert::content_error;
 
 use crate::clock::Clock;
 use flare_auth_oidc::Admit;
-use flare_contract::{
-    ApiCode, CommentEdit, ExchangeRequest, Format, GrantRequest, MembersRequest, NamedCursor,
-    NewComment, RevokeRequest, ShareRequest, TeamRequest, TransferRequest, VersionRequest,
-};
+use flare_contract::{ApiCode, ExchangeRequest, Format, ShareRequest, VersionRequest};
 use flare_core::{
-    Admission, AllAdmitted, DocumentText, Flares, ListKey, MAX_HTML, MailDomain, NoTeams,
-    Principal, ShareTitle, ShareVersion, StoredFile, Timestamp,
+    Admission, AllAdmitted, DocumentText, Flares, MAX_HTML, MailDomain, NoTeams, Principal,
+    ShareTitle, StoredFile, Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -65,10 +69,12 @@ pub(crate) type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// The share API's parts: the [`Flares`] service with its teams and its
 /// creators rule, the token store, the directory that resolves `--with`
 /// identifiers, the admit rule that every token's owner must still pass,
-/// and the get flare address that [`Sharing::with_get_flare`] sets.
-pub struct Sharing<S, G, R, C, U, T, X, M = NoTeams, K = AllAdmitted, F = NoFiles> {
+/// the get flare address that [`Sharing::with_get_flare`] sets, and the
+/// seen store that [`Sharing::with_seen`] sets.
+pub struct Sharing<S, G, R, C, U, T, X, M = NoTeams, K = AllAdmitted, F = NoFiles, E = NoSeen> {
     flares: Flares<S, G, R, C, U, M, K>,
     files: F,
+    seen: E,
     tokens: T,
     recipients: X,
     admit: Admit,
@@ -104,6 +110,7 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
         Self {
             flares: flares.admitting(admission(&admit), false),
             files: NoFiles,
+            seen: NoSeen,
             tokens,
             recipients,
             admit,
@@ -112,7 +119,7 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> fmt::Debug for Sharing<S, G, R, C, U, T, X, M, K, F> {
+impl<S, G, R, C, U, T, X, M, K, F, E> fmt::Debug for Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_struct("Sharing").finish_non_exhaustive()
     }
@@ -121,74 +128,6 @@ impl<S, G, R, C, U, T, X, M, K, F> fmt::Debug for Sharing<S, G, R, C, U, T, X, M
 /// Which shares a list shows: the caller's own, or those granted to the
 /// caller. It is the contract's scope, which a share cursor also names.
 pub(crate) use flare_contract::ListScope as Scope;
-
-/// One request to the share API, parsed from its route, query and body.
-#[derive(Debug)]
-pub(crate) enum Call {
-    /// `POST /api/shares`.
-    Create(ShareRequest),
-    /// `GET /api/shares`, from the first entry or after a key.
-    List {
-        scope: Scope,
-        after: Option<ListKey>,
-        limit: usize,
-        everyone: bool,
-    },
-    /// `GET /api/shares/{id}`, at a version or at the latest.
-    Open(String, Option<ShareVersion>),
-    /// `POST /api/shares/{id}/versions`.
-    Publish(String, VersionRequest),
-    /// `POST /api/grants/{id}`.
-    Grant(String, GrantRequest),
-    /// `GET /api/grants/{id}`.
-    ListGrants(String),
-    /// `DELETE /api/grants/{id}`.
-    RevokeGrants(String, RevokeRequest),
-    /// `POST /api/teams`.
-    CreateTeam(TeamRequest),
-    /// `GET /api/teams`.
-    ListTeams,
-    /// `GET /api/teams/{name}`.
-    ShowTeam(String),
-    /// `DELETE /api/teams/{name}`.
-    DeleteTeam(String),
-    /// `PUT /api/teams/{name}/owner`.
-    TransferTeam(String, TransferRequest),
-    /// `POST /api/teams/{name}/members`.
-    AddMembers(String, MembersRequest),
-    /// `DELETE /api/teams/{name}/members`.
-    RemoveMembers(String, MembersRequest),
-    /// `GET /api/activity`.
-    Activity {
-        flares: Vec<String>,
-        since: Option<String>,
-        since_last: Option<String>,
-        limit: usize,
-    },
-    /// `GET /api/comments`.
-    Comments(String),
-    /// `POST /api/comments`.
-    Post(NewComment),
-    /// `PATCH /api/comments/{id}`.
-    Edit(String, CommentEdit),
-    /// `DELETE /api/comments/{id}`.
-    Delete(String),
-    /// `GET /api/cursors/{name}`.
-    Cursor(String),
-    /// `PUT /api/cursors/{name}`.
-    SaveCursor(String, NamedCursor),
-    /// `DELETE /api/tokens/{id}`.
-    Revoke(String),
-    /// `GET /api/search`, with its query text, the most results and
-    /// whether to search the shares open to everyone signed in.
-    Search {
-        text: String,
-        limit: usize,
-        everyone: bool,
-    },
-    /// `GET /api/search/fields`.
-    SearchFields,
-}
 
 /// A refusal of the share API: its code, and what the document adds.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -357,60 +296,6 @@ pub(crate) enum TokenCheck {
     /// A flare token that does not authenticate, whose owner the admit
     /// rule no longer admits, or a store failure.
     Refused(ApiCode),
-}
-
-/// The comments and replies of a share, as the reading page counts them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub(crate) struct Count {
-    /// The top-level comments the section shows.
-    pub(crate) comments: u32,
-    /// The replies that are not deleted.
-    pub(crate) replies: u32,
-}
-
-/// One version of a share, as the reading page shows it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Reading {
-    /// The share's id, which the comments section reads its thread by.
-    pub(crate) id: String,
-    /// The share's comments and replies as its comments section counts
-    /// them, or `None` when the comment store did not answer.
-    pub(crate) comments: Option<Count>,
-    /// The share's title.
-    pub(crate) title: String,
-    /// The owner's address.
-    pub(crate) owner: String,
-    /// Whether the reader is the owner.
-    pub(crate) own: bool,
-    /// The addresses the share is granted to, for its owner and its
-    /// admins. A reader may not list the grants, so the page says it is
-    /// shared with them.
-    pub(crate) with: Option<Vec<String>>,
-    /// The version shown.
-    pub(crate) version: u32,
-    /// When the version was published, in seconds since 1970.
-    pub(crate) published: u64,
-    /// The version's Markdown, empty for an HTML share.
-    pub(crate) markdown: String,
-    /// Whether the version is an uploaded HTML file, which the page shows
-    /// in a frame from the content host.
-    pub(crate) html: bool,
-    /// Where the page loads each image the version lists.
-    pub(crate) images: flare_render::ImageSources,
-    /// The get flare address the page's foot links to, for a reader who
-    /// has never shared a flare on a site that sets one.
-    pub(crate) badge: Option<String>,
-}
-
-/// Why the reading page cannot show a share.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum ReadRefusal {
-    /// The share is missing, the reader has no standing in it, the version
-    /// does not exist or the share is not Markdown. Each answers the same,
-    /// so a reader cannot tell a refused share from a missing one.
-    NotFound,
-    /// A store did not answer.
-    Unavailable,
 }
 
 /// The share API with its stores' types erased.

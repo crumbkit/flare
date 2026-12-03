@@ -87,7 +87,11 @@ async fn a_granted_reader_sees_the_latest_version_of_a_markdown_share() {
         "{body}"
     );
     assert!(body.contains("data-lang=\"rust\""), "{body}");
-    for absent in ["Inbox", "Shared by me", "Search", "responses"] {
+    assert!(
+        body.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+        "{body}"
+    );
+    for absent in ["Shared by me", "Search", "responses"] {
         assert!(!body.contains(absent), "{absent}");
     }
     assert!(
@@ -277,7 +281,7 @@ async fn a_page_that_loads_a_script_may_call_its_own_origin_and_no_policy_allows
 }
 
 #[tokio::test]
-async fn a_page_without_code_loads_only_the_comments_entry() {
+async fn a_page_without_code_loads_only_the_comments_and_seen_entries() {
     let (api, bob, id) = shared("Prose and a table.\n\n| a |\n|---|\n| 1 |\n").await;
     let page = read(&api, &bob, &format!("/s/{id}")).await;
     let scripts: Vec<&str> = page
@@ -288,14 +292,15 @@ async fn a_page_without_code_loads_only_the_comments_entry() {
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 1, "{scripts:?}");
+        assert_eq!(scripts.len(), 2, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
+        assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
     }
 }
 
 #[tokio::test]
-async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_entry()
-{
+async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_and_seen_entries()
+ {
     let (api, bob, id) = shared(
         "```mermaid\nflowchart LR\n  a[Forecast] --> b{Held?}\n```\n\nFigure 1. A forecast.\n",
     )
@@ -318,8 +323,9 @@ async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_t
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 1, "{scripts:?}");
+        assert_eq!(scripts.len(), 2, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
+        assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
     }
 }
 
@@ -513,4 +519,77 @@ async fn a_reader_comments_and_replies_in_a_browser_and_sees_both_after_a_reload
     })
     .unwrap();
     assert!(status.success(), "the comments journey failed: {status}");
+}
+
+#[tokio::test]
+async fn a_reader_who_can_open_a_response_sees_its_count_and_the_responses_section_and_one_who_cannot_sees_neither()
+ {
+    let api = Api::start().await;
+    let alice = api.token_for("alice").await;
+    let bob_token = api.token_for("bob").await;
+    let id = api
+        .share_markdown(
+            &alice,
+            TITLE,
+            "Text.\n",
+            &["bob@example.com", "carol@example.com"],
+        )
+        .await;
+    api.share(&bob_token, "Review", &["carol@example.com"], &[&id])
+        .await;
+    api.share(&bob_token, "Private", &[], &[&id]).await;
+    let carol = api.session("carol").await;
+    let page = read(&api, &carol, &format!("/s/{id}")).await;
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert!(
+        page.body
+            .contains("<a class=\"chip\" href=\"#responses\">1 response</a>"),
+        "{}",
+        page.body
+    );
+    assert!(
+        page.body.contains(&format!(
+            "<section id=\"responses\" class=\"responses\" aria-labelledby=\"responses-heading\" data-flare=\"{id}\">"
+        )),
+        "{}",
+        page.body
+    );
+    // Dan can open the flare and neither response.
+    api.json(
+        "POST",
+        &format!("/api/grants/{id}"),
+        Some(&alice),
+        serde_json::json!({"with": ["dan@example.com"]}),
+    )
+    .await;
+    let dan = api.session("dan").await;
+    let hidden = read(&api, &dan, &format!("/s/{id}")).await;
+    assert_eq!(hidden.status, 200, "{}", hidden.body);
+    assert!(!hidden.body.contains("responses"), "{}", hidden.body);
+    assert!(!hidden.body.contains("response"), "{}", hidden.body);
+}
+
+#[tokio::test]
+async fn a_response_store_that_does_not_answer_leaves_the_page_and_the_section_for_its_script() {
+    let (api, bob, id) = shared("Text.\n").await;
+    api.faults.responses.store(true, Ordering::SeqCst);
+    let reply = read(&api, &bob, &format!("/s/{id}")).await;
+    api.faults.responses.store(false, Ordering::SeqCst);
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert!(
+        reply.body.contains("<section id=\"responses\""),
+        "{}",
+        reply.body
+    );
+    assert!(
+        !reply.body.contains("href=\"#responses\""),
+        "{}",
+        reply.body
+    );
+    let again = read(&api, &bob, &format!("/s/{id}")).await;
+    assert!(
+        !again.body.contains("<section id=\"responses\""),
+        "{}",
+        again.body
+    );
 }

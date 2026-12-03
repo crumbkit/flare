@@ -2,7 +2,8 @@
 //! foot links a reader to when that reader has never shared a flare.
 
 use super::convert::grant_entry;
-use super::{ReadRefusal, Reading, Sharing};
+use super::{FIRST_PAGE, ResponseCount, Sharing};
+use flare_contract::Cursor;
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
     ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
@@ -60,7 +61,68 @@ impl GetFlare {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F> {
+/// The comments and replies of a share, as the reading page counts them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Count {
+    /// The top-level comments the section shows.
+    pub(crate) comments: u32,
+    /// The replies that are not deleted.
+    pub(crate) replies: u32,
+}
+
+/// One version of a share, as the reading page shows it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct Reading {
+    /// The share's id, which the comments section reads its thread by.
+    pub(crate) id: String,
+    /// The share's comments and replies as its comments section counts
+    /// them, or `None` when the comment store did not answer.
+    pub(crate) comments: Option<Count>,
+    /// The share's title.
+    pub(crate) title: String,
+    /// The owner's address.
+    pub(crate) owner: String,
+    /// Whether the reader is the owner.
+    pub(crate) own: bool,
+    /// The addresses the share is granted to, for its owner and its
+    /// admins. A reader may not list the grants, so the page says it is
+    /// shared with them.
+    pub(crate) with: Option<Vec<String>>,
+    /// The version shown.
+    pub(crate) version: u32,
+    /// When the version was published, in seconds since 1970.
+    pub(crate) published: u64,
+    /// The version's Markdown, empty for an HTML share.
+    pub(crate) markdown: String,
+    /// Whether the version is an uploaded HTML file, which the page shows
+    /// in a frame from the content host.
+    pub(crate) html: bool,
+    /// Where the page loads each image the version lists.
+    pub(crate) images: flare_render::ImageSources,
+    /// The get flare address the page's foot links to, for a reader who
+    /// has never shared a flare on a site that sets one.
+    pub(crate) badge: Option<String>,
+    /// The responses the reader can open, or `None` when a store did not
+    /// answer.
+    pub(crate) responses: Option<ResponseCount>,
+    /// The activity cursor of the head read before the page's other reads,
+    /// which the page's seen marker stores, or `None` when the response
+    /// store did not answer, so the page stores no marker.
+    pub(crate) head: Option<String>,
+}
+
+/// Why the reading page cannot show a share.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReadRefusal {
+    /// The share is missing, the reader has no standing in it, the version
+    /// does not exist or the share is not Markdown. Each answers the same,
+    /// so a reader cannot tell a refused share from a missing one.
+    NotFound,
+    /// A store did not answer.
+    Unavailable,
+}
+
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     /// The share API of `self`, whose reading pages link a reader who has
     /// never shared a flare to `address`.
     #[must_use]
@@ -70,7 +132,7 @@ impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F> Sharing<S, G, R, C, U, T, X, M, K, F>
+impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
 where
     S: ShareStore,
     G: GrantStore,
@@ -123,6 +185,9 @@ where
             .transpose()?;
         let shares = self.flares.shares();
         let opened = shares.open(who, &id, number).await.map_err(refused)?;
+        // The head is read before the page's other reads, so the marker
+        // the page stores never covers activity the page did not read.
+        let head = self.head_cursor().await;
         let (markdown, html) = match opened.version.content() {
             ShareContent::Document(text) => (text.as_str().to_owned(), false),
             ShareContent::Html(_) => (String::new(), true),
@@ -153,7 +218,47 @@ where
             html,
             images: image_sources(&id, &opened.version),
             badge: self.badge(who, opened.standing).await,
+            responses: if html {
+                None
+            } else {
+                self.response_count(who, &id).await
+            },
+            head,
         })
+    }
+
+    /// The activity cursor of the head, which a reading page stores as
+    /// its seen marker, or `None` when the response store did not answer.
+    async fn head_cursor(&self) -> Option<String> {
+        match self.flares.activity_head().await {
+            Ok(head) => Some(Cursor::new(head.get()).to_string()),
+            Err(error) => {
+                tracing::warn!(
+                    error = ?error,
+                    "the activity head could not be read, so the reading page stores no seen marker"
+                );
+                None
+            }
+        }
+    }
+
+    /// The count of the first page of the responses to `id` that `who`
+    /// can open, or `None` when a store did not answer, so the page's
+    /// script reads them again.
+    async fn response_count(&self, who: &Principal, id: &ShareId) -> Option<ResponseCount> {
+        match self.flares.responses_counted(who, id, FIRST_PAGE).await {
+            Ok(tally) => Some(ResponseCount {
+                shown: tally.shown,
+                more: tally.more,
+            }),
+            Err(error) => {
+                tracing::warn!(
+                    error = ?error,
+                    "the responses could not be read, so the reading page shows no response count"
+                );
+                None
+            }
+        }
     }
 }
 

@@ -182,6 +182,29 @@ impl ResponseStore for DynamoResponseStore {
         links(read)
     }
 
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        let Some(high) = before.get().checked_sub(1) else {
+            return Ok(Vec::new());
+        };
+        let low = link_sort_key(Position::new(0));
+        let high = link_sort_key(Position::new(high));
+        let read = self
+            .table
+            .query_between_descending(
+                &flare_partition(flare),
+                (&low, &high),
+                limit,
+                ItemKind::Link,
+            )
+            .await;
+        links(read)
+    }
+
     async fn of_response(
         &self,
         response: &ShareId,
@@ -239,5 +262,14 @@ impl ResponseStore for DynamoResponseStore {
         limit: usize,
     ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
         index::visible(&self.table, reader, flare, (after, upto), limit).await
+    }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        index::latest_visible(&self.table, reader, flare, limit).await
     }
 }

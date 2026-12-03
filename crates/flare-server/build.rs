@@ -1,6 +1,6 @@
-//! Embeds the reading page's scripts: every file Vite wrote to
-//! `ui/flare/dist/assets`, and the names of the two entry files, reading
-//! and comments, from Vite's manifest. flare-server serves each file at
+//! Embeds the pages' scripts: every file Vite wrote to
+//! `ui/flare/dist/assets`, and the names of the four entry files, reading,
+//! comments, inbox and seen, from Vite's manifest. flare-server serves each file at
 //! `/flare/assets/<file>`.
 //!
 //! With no bundle, which is the case when Node has not run, the build warns
@@ -17,6 +17,13 @@ const ENTRY_SOURCE: &str = "src/main.ts";
 
 /// The manifest's key for the comments entry module.
 const COMMENTS_SOURCE: &str = "src/comments.tsx";
+
+/// The manifest's key for the Inbox page's entry module.
+const INBOX_SOURCE: &str = "src/inbox.tsx";
+
+/// The manifest's key for the entry module that stores a reading page's
+/// seen marker.
+const SEEN_SOURCE: &str = "src/seen.ts";
 
 /// Why the bundle could not be embedded.
 #[derive(Debug)]
@@ -74,7 +81,7 @@ fn main() {
                 "warning={reason}; pages will show plain, uncoloured code"
             ));
             String::from(
-                "pub(crate) const ENTRY: Option<&str> = None;\npub(crate) const COMMENTS: Option<&str> = None;\npub(crate) static FILES: &[(&str, &[u8])] = &[];\n",
+                "pub(crate) const ENTRY: Option<&str> = None;\npub(crate) const COMMENTS: Option<&str> = None;\npub(crate) const INBOX: Option<&str> = None;\npub(crate) const SEEN: Option<&str> = None;\npub(crate) static FILES: &[(&str, &[u8])] = &[];\n",
             )
         }
     };
@@ -129,6 +136,8 @@ fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
         .map_err(|error| Missing::Broken(format!("{} is not JSON: {error}", manifest.display())))?;
     let entry = entry_file(&parsed, manifest, ENTRY_SOURCE)?;
     let comments = entry_file(&parsed, manifest, COMMENTS_SOURCE)?;
+    let inbox = entry_file(&parsed, manifest, INBOX_SOURCE)?;
+    let seen = entry_file(&parsed, manifest, SEEN_SOURCE)?;
     let assets = dist.join("assets");
     let listing = std::fs::read_dir(&assets).map_err(|error| {
         Missing::Broken(format!("could not list {}: {error}", assets.display()))
@@ -150,7 +159,7 @@ fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
         }
     }
     files.sort();
-    for file in [entry, comments] {
+    for file in [entry, comments, inbox, seen] {
         if !files.iter().any(|(name, _)| name == file) {
             return Err(Missing::Broken(format!(
                 "the entry file {file} is not in {}",
@@ -159,7 +168,7 @@ fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
         }
     }
     let mut source = format!(
-        "pub(crate) const ENTRY: Option<&str> = Some({entry:?});\npub(crate) const COMMENTS: Option<&str> = Some({comments:?});\n"
+        "pub(crate) const ENTRY: Option<&str> = Some({entry:?});\npub(crate) const COMMENTS: Option<&str> = Some({comments:?});\npub(crate) const INBOX: Option<&str> = Some({inbox:?});\npub(crate) const SEEN: Option<&str> = Some({seen:?});\n"
     );
     source.push_str("pub(crate) static FILES: &[(&str, &[u8])] = &[\n");
     for (name, path) in &files {

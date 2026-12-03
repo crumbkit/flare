@@ -100,6 +100,23 @@ impl ResponseStore for MemoryResponseStore {
             .collect())
     }
 
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        let state = locked(&self.state).ok_or(ResponseStoreError::Unavailable)?;
+        Ok(state
+            .links
+            .iter()
+            .rev()
+            .filter(|link| &link.flare == flare && link.position < before)
+            .take(limit)
+            .cloned()
+            .collect())
+    }
+
     async fn of_response(
         &self,
         response: &ShareId,
@@ -173,6 +190,23 @@ impl ResponseStore for MemoryResponseStore {
                     && entry.position > after
                     && entry.position <= upto
             })
+            .take(limit)
+            .cloned()
+            .collect())
+    }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        let state = locked(&self.state).ok_or(ResponseStoreError::Unavailable)?;
+        Ok(state
+            .entries
+            .iter()
+            .rev()
+            .filter(|entry| &entry.reader == reader && &entry.flare == flare)
             .take(limit)
             .cloned()
             .collect())

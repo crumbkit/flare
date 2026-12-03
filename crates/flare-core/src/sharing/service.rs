@@ -7,6 +7,8 @@ mod groups;
 mod images;
 mod lists;
 
+pub(crate) use groups::CallerTeams;
+
 use super::error::ShareError;
 use super::{Decision, ShareAction, Standing, Step, decide_actor};
 use crate::auth::Principal;
@@ -17,7 +19,7 @@ use crate::share::{
     NewShare, NewVersion, Share, ShareContent, ShareId, ShareTitle, ShareVersion, SharedVersion,
 };
 use crate::store::{GrantStore, ShareStore, ShareStoreError};
-use crate::teams::{Admission, NoTeams, Teams};
+use crate::teams::{Admission, Group, NoTeams, Teams};
 use crate::time::Timestamp;
 
 /// One version of a share that a caller opened, with what the caller is to
@@ -56,6 +58,14 @@ pub struct SharedWithMe {
     pub share: Share,
     /// The caller's role on it.
     pub role: Role,
+    /// Whether one of the grants the listing read names the caller.
+    pub direct: bool,
+    /// The groups whose grants the listing read, in the order read, each
+    /// once: the caller's active teams, and everyone when the listing
+    /// reads everyone grants.
+    pub groups: Vec<Group>,
+    /// When the newest of those grants was made.
+    pub granted: Timestamp,
 }
 
 /// Decides and applies every request about a share, from the principal, the
@@ -233,22 +243,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         id: &ShareId,
     ) -> Result<(Share, Standing), ShareError> {
         let share = self.shares.get(id).await?;
-        if share.owner() == &actor.id {
-            return Ok((share, Standing::Owner));
-        }
-        let grant = self
-            .grants
-            .get(id, &actor.id)
-            .await
-            .map_err(|_| ShareError::Unavailable)?;
-        let standing = match grant.map(|grant| grant.role()) {
-            Some(Role::Admin) => Standing::Admin,
-            Some(Role::Reader) => Standing::Reader,
-            // A group grant gives Reader at most, so it is read only when
-            // the actor holds no grant of their own.
-            None if self.opens_through_group(actor, id).await? => Standing::Reader,
-            None => Standing::Stranger,
-        };
+        let standing = self.standing_in(actor, &share, None).await?;
         Ok((share, standing))
     }
 
@@ -325,6 +320,24 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             version,
             standing,
         })
+    }
+
+    /// The share `id` and the caller's standing in it, when the caller may
+    /// read it, with no version read. A caller that only checks a share
+    /// can be opened, such as a list that names it, reads this and not
+    /// [`Shares::open`].
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusals of [`Shares::open`] other than
+    /// [`ShareError::VersionNotFound`].
+    pub async fn readable(
+        &self,
+        who: &Principal,
+        id: &ShareId,
+    ) -> Result<(Share, Standing), ShareError> {
+        let actor = self.actor(who)?;
+        self.admit(&actor, id, ShareAction::Read).await
     }
 
     /// Publishes `content` as the next version of a share that the caller

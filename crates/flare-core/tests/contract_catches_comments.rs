@@ -43,6 +43,14 @@ impl CommentStore for Wrapped {
     ) -> Result<Vec<CommentEvent>, CommentStoreError> {
         self.0.events(flare, after, upto, limit).await
     }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        self.0.latest(flare, limit).await
+    }
 }
 
 /// Gives every comment its own key, so no repeat is ever found.
@@ -79,6 +87,14 @@ impl CommentStore for IgnoresKeys {
     ) -> Result<Vec<CommentEvent>, CommentStoreError> {
         self.0.events(flare, after, upto, limit).await
     }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        self.0.latest(flare, limit).await
+    }
 }
 
 /// Answers a delete without erasing the text.
@@ -113,6 +129,14 @@ impl CommentStore for KeepsTheText {
         limit: usize,
     ) -> Result<Vec<CommentEvent>, CommentStoreError> {
         self.0.events(flare, after, upto, limit).await
+    }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        self.0.latest(flare, limit).await
     }
 }
 
@@ -173,6 +197,14 @@ impl CommentStore for KeepsTheAnchor {
         limit: usize,
     ) -> Result<Vec<CommentEvent>, CommentStoreError> {
         self.0.events(flare, after, upto, limit).await
+    }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        self.0.latest(flare, limit).await
     }
 }
 

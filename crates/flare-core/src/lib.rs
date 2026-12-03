@@ -36,6 +36,7 @@ mod provenance;
 mod record;
 mod response;
 mod sealing;
+mod seen;
 mod session;
 mod share;
 mod sharing;
@@ -61,8 +62,9 @@ pub use file::{
 pub use flares::{
     ActivityItem, ActivityPage, AllAdmitted, ByIdentity, CommentActivity, CommentDraft,
     CommentThread, CreatorDomain, CreatorList, Creators, CreatorsError, FlareError, Flared, Flares,
-    MAX_EXAMINED, MAX_FLARES, MAX_SWEPT, NamedRecipients, NewFlare, Posted, RecipientError,
-    Recipients, ResponseActivity, Revoked, TeamDeletion,
+    Fresh, Inbox, InboxRow, MAX_COUNTED, MAX_EXAMINED, MAX_FLARES, MAX_READS_AT_ONCE, MAX_SWEPT,
+    NamedRecipients, NewFlare, Posted, RecipientError, Recipients, ResponseActivity, ResponseTally,
+    ResponsesPage, Revoked, TeamDeletion,
 };
 pub use flares::{Found, MAX_HITS, SearchError, SearchHit};
 pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Role};
@@ -77,6 +79,7 @@ pub use response::{IndexEntry, MAX_PAGE, NewEntry, NewLink, Position, Reader, Re
 pub use sealing::{
     KEY_GRACE, KEY_ROTATE_AFTER, KeyBytes, KeyId, SealingKey, SealingKeys, SealingKeysError,
 };
+pub use seen::{MAX_SEEN_BATCH, SeenMark};
 pub use session::{
     MAX_SESSIONS_PER_PERSON, NewSession, SESSION_CAP, SESSION_IDLE, SESSION_REFRESH, SessionRule,
     SessionStore, SessionStoreError,
@@ -91,8 +94,8 @@ pub use store::{
     Added, CommentStore, CommentStoreError, CursorStore, FileCursor, FilePage, FileStore,
     FileStoreError, FillTypes, GrantStore, GrantStoreError, ListKey, ListPage, ListedFile,
     MAX_FILE_PAGE, MoveError, PageStore, PageStoreError, ReadError, RecordStore, Rejection,
-    ResponseStore, ResponseStoreError, ShareStore, ShareStoreError, TokenStore, TokenStoreError,
-    WriteError,
+    ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
+    TokenStore, TokenStoreError, WriteError,
 };
 pub use teams::{
     Admission, Audience, DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable,

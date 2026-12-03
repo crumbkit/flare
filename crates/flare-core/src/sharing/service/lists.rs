@@ -1,17 +1,59 @@
 //! The [`Shares`] methods that list the caller's shares and the shares
 //! granted to the caller, whole or one page after a key.
 
-use super::groups::rank;
-use super::{Actor, SharedWithMe, Shares};
+use super::groups::{CallerTeams, rank};
+use super::{Actor, SharedWithMe, Shares, allowed};
 use crate::auth::Principal;
 use crate::grant::Grant;
 use crate::share::{Listing, MAX_LISTED, Share, ShareId};
 use crate::sharing::error::ShareError;
+use crate::sharing::{ShareAction, Standing, decide_actor};
 use crate::store::{GrantStore, ListKey, ListPage, ShareStore, ShareStoreError};
 use crate::teams::{Group, Teams};
+use crate::time::Timestamp;
 use std::collections::HashMap;
 
 impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
+    /// What the caller is to `listed`, a share that
+    /// [`Shares::shared_with_me`] just answered, worked out again with the
+    /// caller's `teams` read after the list, so a grant revoked since the
+    /// list was read refuses the share. The share itself is not read a
+    /// second time.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShareError::NotFound`] when the caller can no longer read
+    /// `listed`, [`ShareError::NoPerson`] and [`ShareError::Unavailable`].
+    pub(crate) async fn still_readable(
+        &self,
+        who: &Principal,
+        listed: &Share,
+        teams: &CallerTeams,
+    ) -> Result<Standing, ShareError> {
+        let actor = self.actor(who)?;
+        let standing = self.standing_in(&actor, listed, Some(teams)).await?;
+        allowed(decide_actor(standing, ShareAction::Read))?;
+        Ok(standing)
+    }
+
+    /// [`Shares::readable`] with the caller's `teams` already read.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusals of [`Shares::readable`].
+    pub(crate) async fn readable_with(
+        &self,
+        who: &Principal,
+        id: &ShareId,
+        teams: &CallerTeams,
+    ) -> Result<(Share, Standing), ShareError> {
+        let actor = self.actor(who)?;
+        let share = self.shares.get(id).await?;
+        let standing = self.standing_in(&actor, &share, Some(teams)).await?;
+        allowed(decide_actor(standing, ShareAction::Read))?;
+        Ok((share, standing))
+    }
+
     /// The shares that the caller owns, newest first.
     ///
     /// # Errors
@@ -152,38 +194,73 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let next = more.then(|| grants.last().map(ListKey::of_grant)).flatten();
         let mut order: Vec<ShareId> = Vec::with_capacity(grants.len());
-        let mut best: HashMap<ShareId, Grant> = HashMap::new();
+        let mut best: HashMap<ShareId, Reached> = HashMap::new();
         let opens = |grant: &Grant| {
             Group::of_grantee(grant.grantee()) != Some(Group::Everyone)
                 || self.everyone_opens(grant, who)
         };
         for grant in grants.into_iter().filter(opens) {
-            match best.get(grant.share()) {
+            let group = Group::of_grantee(grant.grantee());
+            match best.get_mut(grant.share()) {
                 None => {
                     order.push(grant.share().clone());
-                    best.insert(grant.share().clone(), grant);
+                    best.insert(grant.share().clone(), Reached::from(grant, group));
                 }
-                Some(held) if rank(grant.role()) > rank(held.role()) => {
-                    best.insert(grant.share().clone(), grant);
-                }
-                Some(_) => {}
+                Some(held) => held.add(grant, group),
             }
         }
         let mut entries = Vec::with_capacity(order.len());
         for id in order {
-            let Some(grant) = best.remove(&id) else {
+            let Some(reached) = best.remove(&id) else {
                 continue;
             };
             match self.shares.get(&id).await {
                 Ok(share) if share.owner() == &actor => {}
                 Ok(share) => entries.push(SharedWithMe {
                     share,
-                    role: grant.role(),
+                    role: reached.grant.role(),
+                    direct: reached.direct,
+                    groups: reached.groups,
+                    granted: reached.granted,
                 }),
                 Err(ShareStoreError::NotFound) => {}
                 Err(_) => return Err(ShareError::Unavailable),
             }
         }
         Ok(ListPage::new(entries, next))
+    }
+}
+
+/// How the grants of one listed share reached the caller: the grant with
+/// the highest role, whether one names the caller, the groups whose grants
+/// were read and the newest grant's time.
+struct Reached {
+    grant: Grant,
+    direct: bool,
+    groups: Vec<Group>,
+    granted: Timestamp,
+}
+
+impl Reached {
+    fn from(grant: Grant, group: Option<Group>) -> Self {
+        let granted = grant.created();
+        Self {
+            direct: group.is_none(),
+            groups: group.into_iter().collect(),
+            granted,
+            grant,
+        }
+    }
+
+    fn add(&mut self, grant: Grant, group: Option<Group>) {
+        self.granted = self.granted.max(grant.created());
+        match group {
+            None => self.direct = true,
+            Some(group) if !self.groups.contains(&group) => self.groups.push(group),
+            Some(_) => {}
+        }
+        if rank(grant.role()) > rank(self.grant.role()) {
+            self.grant = grant;
+        }
     }
 }

@@ -241,6 +241,14 @@ impl Key {
     pub(crate) fn cursor_count(owner: &PrincipalId) -> Self {
         Self::new(cursor_partition(owner), "COUNT")
     }
+
+    /// A reader's seen marker on a flare: `SEEN#<reader>` / `F#<flare>`.
+    pub(crate) fn seen(reader: &PrincipalId, flare: &ShareId) -> Self {
+        Self::new(
+            format!("SEEN#{}", reader.as_str()),
+            format!("F#{}", flare.as_str()),
+        )
+    }
 }
 
 /// The sort key prefix of a comment under its flare's comment partition.

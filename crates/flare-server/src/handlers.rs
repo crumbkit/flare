@@ -5,6 +5,7 @@
 
 mod api;
 mod edit;
+mod inbox;
 mod index;
 mod oidc;
 mod read;
@@ -336,7 +337,8 @@ where
         (Handler::Probe, _) => probe(ctx),
         (Handler::Launch, _) => launch::launch(ctx),
         (Handler::Finish, _) => launch::finish(ctx).await,
-        (Handler::Root, Some(_)) => Ok(Reply::see_other("/flare/".to_owned())),
+        (Handler::Root, Some(_)) => Ok(Reply::see_other(root(ctx).to_owned())),
+        (Handler::Inbox, Some((admitted, _))) => inbox::page(ctx, &admitted),
         (Handler::Index, Some((admitted, _))) => index::index(ctx, &admitted, access).await,
         (Handler::Page, Some((admitted, _))) => {
             let answer = view::page(ctx, &admitted, access, name).await;
@@ -353,6 +355,15 @@ where
         }
         (Handler::Codes, Some(_)) => launch::codes(ctx),
         _ => Err(ctx.sign_in_needed()),
+    }
+}
+
+/// Where `/` leads: the Inbox on a hosted site with the share API, and
+/// the index of pages otherwise.
+fn root<P, R, S, K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, P, R, S, K, H>) -> &'static str {
+    match (ctx.shared.site.kind(), &ctx.shared.sharing) {
+        (SiteKind::Hosted, Some(_)) => "/inbox",
+        _ => "/flare/",
     }
 }
 

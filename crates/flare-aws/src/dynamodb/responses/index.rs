@@ -230,3 +230,30 @@ pub(super) async fn visible(
             ResponseStoreError::Unavailable
         })
 }
+
+/// The entries of `reader` on `flare`, newest first, at most `limit`.
+pub(super) async fn latest_visible(
+    table: &Table,
+    reader: &Reader,
+    flare: &ShareId,
+    limit: usize,
+) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+    let low = index_entry_sort_key(flare, Position::new(0));
+    let high = index_entry_sort_key(flare, Position::new(u64::MAX));
+    let read = table
+        .query_between_descending(
+            &index_partition(reader),
+            (&low, &high),
+            limit,
+            ItemKind::IndexEntry,
+        )
+        .await
+        .map_err(|_| ResponseStoreError::Unavailable)?;
+    read.iter()
+        .map(|item| entry_from(item, reader, ItemKind::IndexEntry))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| {
+            malformed(error);
+            ResponseStoreError::Unavailable
+        })
+}

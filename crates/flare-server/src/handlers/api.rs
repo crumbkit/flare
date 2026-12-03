@@ -2,7 +2,8 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes and `/api/activity` also take the session cookie when
+//! comment routes, `/api/activity`, a flare's responses, the Inbox and the
+//! seen marker also take the session cookie when
 //! the request has no Authorization header, after `hosted::check` has
 //! required the headers that a page of this site sends. No other `/api/`
 //! path reads a cookie, so a page on another site cannot make a browser act
@@ -17,7 +18,7 @@ use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
-use crate::sharing::{Api, Call, Refusal, Scope, list_after, search_call};
+use crate::sharing::{Api, Call, FIRST_PAGE, Refusal, Scope, list_after, search_call};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
@@ -72,6 +73,8 @@ pub(crate) enum ApiRoute {
     AddMembers,
     /// `DELETE /api/teams/{name}/members`.
     RemoveMembers,
+    /// `GET /api/shares/{id}/responses`.
+    Responses,
     /// `GET /api/activity`.
     Activity,
     /// `GET /api/comments`.
@@ -96,6 +99,10 @@ pub(crate) enum ApiRoute {
     Search,
     /// `GET /api/search/fields`.
     SearchFields,
+    /// `GET /api/inbox`.
+    Inbox,
+    /// `PUT /api/seen/{id}`.
+    Seen,
 }
 
 /// The most entries a share list holds, and its default.
@@ -332,6 +339,18 @@ where
                 })
             }
         }
+        ApiRoute::Responses => {
+            let before = every(ctx.uri, "before");
+            if before.len() > 1 {
+                Err(ApiCode::BadQuery.into())
+            } else {
+                number(ctx, flare_core::MAX_PAGE, FIRST_PAGE).map(|limit| Call::Responses {
+                    flare: name.to_owned(),
+                    before: before.into_iter().next(),
+                    limit,
+                })
+            }
+        }
         ApiRoute::Comments => ctx
             .query("flare")
             .map(Call::Comments)
@@ -350,6 +369,10 @@ where
                 .and_then(|limit| search_call(every(ctx.uri, "q"), limit, everyone))
         }),
         ApiRoute::SearchFields => Ok(Call::SearchFields),
+        ApiRoute::Inbox => Ok(Call::Inbox),
+        ApiRoute::Seen => body_of(ctx, body)
+            .await?
+            .map(|marker| Call::Seen(name.to_owned(), marker)),
         ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile => {
             Err(ApiCode::BadQuery.into())
         }
