@@ -227,3 +227,75 @@ pub async fn the_limit_bounds_a_list_oldest_first<R: ResponseStore>(
         || format!("{listed:?}"),
     )
 }
+
+/// A flare's newest-first list holds the links below the given position,
+/// newest first, at most the limit.
+///
+/// # Errors
+///
+/// Returns [`Clause::TheNewestListHoldsLinksBelowTheBoundNewestFirst`]
+/// otherwise.
+pub async fn the_newest_list_holds_links_below_the_bound_newest_first<R: ResponseStore>(
+    store: &R,
+    contract_fixture: &ResponseFixture,
+) -> Result<(), Violation> {
+    let mut stored = Vec::new();
+    for response in 2..=6 {
+        stored.push(unexpected(
+            store.link(contract_fixture.link(response, 1, 30)).await,
+        )?);
+    }
+    let positions: Vec<Position> = stored.iter().map(|link| link.position).collect();
+    let Some(fourth) = positions.get(3).copied() else {
+        return Err(Violation::new(
+            Clause::TheNewestListHoldsLinksBelowTheBoundNewestFirst,
+            "no links",
+        ));
+    };
+    let below = unexpected(store.to_flare_newest(&id(1), fourth, 2).await)?;
+    let got: Vec<Position> = below.iter().map(|link| link.position).collect();
+    let wanted: Vec<Position> = positions
+        .get(1..3)
+        .unwrap_or_default()
+        .iter()
+        .rev()
+        .copied()
+        .collect();
+    let top = unexpected(store.to_flare_newest(&id(1), ALL, 1).await)?;
+    let none = unexpected(store.to_flare_newest(&id(1), Position::new(0), 10).await)?;
+    ensure(
+        got == wanted
+            && top == stored.last().cloned().into_iter().collect::<Vec<_>>()
+            && none.is_empty(),
+        Clause::TheNewestListHoldsLinksBelowTheBoundNewestFirst,
+        || {
+            format!(
+                "positions {positions:?}, two below the fourth {got:?}, top {top:?}, below 0 {none:?}"
+            )
+        },
+    )
+}
+
+/// A flare's newest-first list holds the same links as its oldest-first
+/// list, in reverse order, and only that flare's.
+///
+/// # Errors
+///
+/// Returns [`Clause::TheNewestListAgreesWithTheOldestFirstList`] otherwise.
+pub async fn the_newest_list_agrees_with_the_oldest_first_list<R: ResponseStore>(
+    store: &R,
+    contract_fixture: &ResponseFixture,
+) -> Result<(), Violation> {
+    for response in 2..=5 {
+        unexpected(store.link(contract_fixture.link(response, 1, 30)).await)?;
+        unexpected(store.link(contract_fixture.link(response, 7, 30)).await)?;
+    }
+    let oldest = unexpected(store.to_flare(&id(1), Position::new(0), ALL, 10).await)?;
+    let mut newest = unexpected(store.to_flare_newest(&id(1), ALL, 10).await)?;
+    newest.reverse();
+    ensure(
+        newest == oldest && newest.len() == 4 && newest.iter().all(|link| link.flare == id(1)),
+        Clause::TheNewestListAgreesWithTheOldestFirstList,
+        || format!("oldest first {oldest:?}, newest first reversed {newest:?}"),
+    )
+}

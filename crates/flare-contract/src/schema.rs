@@ -4,8 +4,8 @@
 use crate::{
     ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread, ExchangeRequest, GrantList,
     GrantRequest, MembersChanged, MembersRequest, NamedCursor, NewComment, OpenedShare,
-    ProblemDocument, Reply, RevokeRequest, Revoked, SearchAnswer, SearchFields, ShareList,
-    ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown, TokenIssued,
+    ProblemDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields,
+    ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown, TokenIssued,
     TransferRequest, VersionRequest,
 };
 use schemars::generate::SchemaSettings;
@@ -27,6 +27,7 @@ pub fn generate() -> String {
     generator.subschema_for::<ShareList>();
     generator.subschema_for::<OpenedShare>();
     generator.subschema_for::<ActivityPage>();
+    generator.subschema_for::<ResponseList>();
     generator.subschema_for::<ExchangeRequest>();
     generator.subschema_for::<TokenIssued>();
     generator.subschema_for::<RevokeRequest>();

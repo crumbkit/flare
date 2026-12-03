@@ -29,6 +29,7 @@ mod groups;
 mod index;
 mod owners;
 mod people;
+mod responses;
 mod search;
 mod team_life;
 
@@ -40,6 +41,7 @@ pub use people::{
     AllAdmitted, ByIdentity, CreatorDomain, CreatorList, Creators, CreatorsError, NamedRecipients,
     RecipientError, Recipients,
 };
+pub use responses::{ResponseTally, ResponsesPage};
 pub use search::{Found, MAX_HITS, SearchError, SearchHit};
 pub use team_life::{MAX_SWEPT, TeamDeletion};
 

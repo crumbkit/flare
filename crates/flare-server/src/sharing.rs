@@ -29,6 +29,7 @@ mod grants;
 mod list;
 mod open;
 mod read;
+mod responses;
 mod run;
 mod search;
 mod teams;
@@ -38,6 +39,7 @@ mod upload;
 pub use files::NoFiles;
 pub(crate) use list::list_after;
 pub use read::{GetFlare, NotGetFlare};
+pub(crate) use responses::{FIRST_PAGE, ResponseCount};
 pub(crate) use search::search_call;
 pub(crate) use tokens::{LoginRedirect, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
@@ -163,6 +165,12 @@ pub(crate) enum Call {
         flares: Vec<String>,
         since: Option<String>,
         since_last: Option<String>,
+        limit: usize,
+    },
+    /// `GET /api/shares/{id}/responses`.
+    Responses {
+        flare: String,
+        before: Option<String>,
         limit: usize,
     },
     /// `GET /api/comments`.
@@ -400,6 +408,9 @@ pub(crate) struct Reading {
     /// The get flare address the page's foot links to, for a reader who
     /// has never shared a flare on a site that sets one.
     pub(crate) badge: Option<String>,
+    /// The responses the reader can open, or `None` when a store did not
+    /// answer.
+    pub(crate) responses: Option<ResponseCount>,
 }
 
 /// Why the reading page cannot show a share.

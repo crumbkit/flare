@@ -10,7 +10,7 @@ use flare_core::{
     StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
 };
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 /// The switches of the four wrappers.
 #[derive(Debug, Clone, Default)]
@@ -27,6 +27,8 @@ pub struct Faults {
     pub recipients: Arc<AtomicBool>,
     /// Fails the creators rule.
     pub creators: Arc<AtomicBool>,
+    /// Counts the calls the share and response stores answer or refuse.
+    pub calls: Arc<AtomicUsize>,
 }
 
 fn on(switch: &AtomicBool) -> bool {
@@ -41,10 +43,13 @@ pub struct FaultyShares {
     pub inner: Arc<MemoryShareStore>,
     /// The switch.
     pub fail: Arc<AtomicBool>,
+    /// Counts each call.
+    pub calls: Arc<AtomicUsize>,
 }
 
 impl FaultyShares {
     fn check(&self) -> Result<(), ShareStoreError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
         if on(&self.fail) {
             Err(ShareStoreError::Unavailable)
         } else {
@@ -141,10 +146,13 @@ pub struct FaultyResponses {
     pub fail: Arc<AtomicBool>,
     /// The switch of the index writes.
     pub fail_index: Arc<AtomicBool>,
+    /// Counts each call.
+    pub calls: Arc<AtomicUsize>,
 }
 
 impl FaultyResponses {
     fn check(&self) -> Result<(), ResponseStoreError> {
+        self.calls.fetch_add(1, Ordering::SeqCst);
         if on(&self.fail) {
             Err(ResponseStoreError::Unavailable)
         } else {
@@ -171,6 +179,15 @@ impl ResponseStore for FaultyResponses {
     ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
         self.check()?;
         self.inner.to_flare(flare, after, upto, limit).await
+    }
+    async fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
+        self.check()?;
+        self.inner.to_flare_newest(flare, before, limit).await
     }
     async fn of_response(
         &self,

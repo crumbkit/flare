@@ -25,6 +25,13 @@ const KEYS_PER_BATCH: usize = 100;
 /// for keys it left unprocessed, before the read fails as unavailable.
 const UNPROCESSED_ROUNDS: u32 = 5;
 
+/// The order in which a query reads sort keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Scan {
+    Ascending,
+    Descending,
+}
+
 /// A read failed, so the store cannot answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Unavailable;
@@ -85,9 +92,36 @@ impl Table {
     pub(crate) async fn query_between(
         &self,
         partition: &str,
+        bounds: (&str, &str),
+        limit: usize,
+        kind: ItemKind,
+    ) -> Result<Vec<Item>, Unavailable> {
+        self.between(partition, bounds, limit, kind, Scan::Ascending)
+            .await
+    }
+
+    /// The consistent `Query` of the sort keys in `partition` from `high`
+    /// down to `low`, both included, descending, at most `limit` items.
+    pub(crate) async fn query_between_descending(
+        &self,
+        partition: &str,
+        bounds: (&str, &str),
+        limit: usize,
+        kind: ItemKind,
+    ) -> Result<Vec<Item>, Unavailable> {
+        self.between(partition, bounds, limit, kind, Scan::Descending)
+            .await
+    }
+
+    /// The consistent `Query` of the sort keys in `partition` from `low`
+    /// to `high`, both included, in the order `scan` names.
+    async fn between(
+        &self,
+        partition: &str,
         (low, high): (&str, &str),
         limit: usize,
         kind: ItemKind,
+        scan: Scan,
     ) -> Result<Vec<Item>, Unavailable> {
         let request = |wanted| {
             self.client()
@@ -98,7 +132,7 @@ impl Table {
                 .expression_attribute_values(":low", text(low))
                 .expression_attribute_values(":high", text(high))
                 .consistent_read(true)
-                .scan_index_forward(true)
+                .scan_index_forward(scan == Scan::Ascending)
                 .limit(wanted)
         };
         self.pages(request, limit, kind).await

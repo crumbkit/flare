@@ -1,6 +1,6 @@
-//! The reading page's markup, against artboards 01 and 03 of the signed
+//! The reading page's markup, against artboards 01, 03 and 04 of the signed
 //! mockup with the agreed differences: no Inbox, Shared by me or Search
-//! link and no response count, and the foot of the get flare badge mockup.
+//! link, and the foot of the get flare badge mockup.
 
 use super::*;
 
@@ -21,6 +21,10 @@ fn reading() -> Reading {
         html: false,
         images: flare_render::ImageSources::none(),
         badge: None,
+        responses: Some(ResponseCount {
+            shown: 0,
+            more: false,
+        }),
     }
 }
 
@@ -322,4 +326,106 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
         "{page}"
     );
     assert!(page.contains("id=\"comments\""), "{page}");
+}
+
+/// The text of the chip that links to `section`, when the page has one.
+fn chip<'a>(html: &'a str, section: &str) -> Option<&'a str> {
+    html.split_once(&format!("<a class=\"chip\" href=\"#{section}\">"))
+        .and_then(|(_, rest)| rest.split_once("</a>"))
+        .map(|(text, _)| text)
+}
+
+fn with_responses(shown: usize, more: bool) -> Reading {
+    let mut responded = reading();
+    responded.responses = Some(ResponseCount { shown, more });
+    responded
+}
+
+#[test]
+fn the_line_under_the_title_counts_the_responses_beside_the_comments_and_links_to_their_section() {
+    for (shown, more, text) in [
+        (1, false, "1 response"),
+        (3, false, "3 responses"),
+        (50, true, "50+ responses"),
+    ] {
+        let html = built(&with_responses(shown, more), "Text.\n");
+        assert_eq!(chip(&html, "responses"), Some(text), "{html}");
+        let comments = html.find("href=\"#comments\"").unwrap();
+        let responses = html.find("href=\"#responses\"").unwrap();
+        assert!(comments < responses, "{html}");
+    }
+    let none = built(&with_responses(0, false), "Text.\n");
+    assert_eq!(chip(&none, "responses"), None, "{none}");
+    let unknown = built(
+        &Reading {
+            responses: None,
+            ..reading()
+        },
+        "Text.\n",
+    );
+    assert_eq!(chip(&unknown, "responses"), None, "{unknown}");
+}
+
+/// The responses section, from its opening tag to its closing one.
+fn responses_section(html: &str) -> Option<&str> {
+    html.split_once("<section id=\"responses\"")
+        .and_then(|(_, rest)| rest.split_once("</section>"))
+        .map(|(section, _)| section)
+}
+
+#[test]
+fn the_responses_section_sits_between_the_article_and_the_comments_and_names_the_flare() {
+    let html = built(&with_responses(2, false), "Text.\n");
+    let section = responses_section(&html).unwrap();
+    assert!(
+        section.starts_with(" class=\"responses\" aria-labelledby=\"responses-heading\" data-flare=\"0123456789abcdef0123456789abcdef\">"),
+        "{section}"
+    );
+    assert!(
+        section.contains("<h2 id=\"responses-heading\">Responses</h2>"),
+        "{section}"
+    );
+    assert!(section.contains(">Loading responses</span>"), "{section}");
+    assert!(
+        section.contains(
+            "<p class=\"late\">The responses did not load. Reload the page to try again.</p>"
+        ),
+        "{section}"
+    );
+    let article = html.find("</article>").unwrap();
+    let responses = html.find("<section id=\"responses\"").unwrap();
+    let comments = html.find("<section id=\"comments\"").unwrap();
+    assert!(article < responses && responses < comments, "{html}");
+}
+
+#[test]
+fn a_page_with_no_response_the_reader_can_open_has_no_responses_section() {
+    let none = built(&with_responses(0, false), "Text.\n");
+    assert_eq!(responses_section(&none), None, "{none}");
+    // Hidden responses that fill the first read leave the section for the
+    // script, which reads on.
+    let unread = built(&with_responses(0, true), "Text.\n");
+    assert!(responses_section(&unread).is_some(), "{unread}");
+    assert_eq!(chip(&unread, "responses"), None, "{unread}");
+    let shown = built(&with_responses(1, false), "Text.\n");
+    assert!(responses_section(&shown).is_some(), "{shown}");
+}
+
+#[test]
+fn a_page_whose_responses_did_not_load_keeps_the_section_for_its_script_to_try_again() {
+    let unknown = Reading {
+        responses: None,
+        ..reading()
+    };
+    let html = built(&unknown, "Text.\n");
+    assert!(responses_section(&html).is_some(), "{html}");
+}
+
+#[test]
+fn an_html_share_page_has_no_responses_section() {
+    let mut html_share = with_responses(2, false);
+    html_share.html = true;
+    let page = framed_document(&html_share, "bo@example.com", "<iframe></iframe>", BUILT);
+    assert_eq!(responses_section(&page), None, "{page}");
+    assert_eq!(chip(&page, "responses"), None, "{page}");
 }

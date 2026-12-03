@@ -906,6 +906,89 @@
       ],
       "type": "object"
     },
+    "ResponseList": {
+      "description": "`GET /api/shares/{id}/responses?before=<cursor>&limit=N`: the shares\nthat respond to a flare and that the caller can open, newest first. A\nresponse the caller cannot open is left out with no count and no gap.",
+      "properties": {
+        "before": {
+          "description": "The cursor to pass as `before` for the page that follows, present\nonly when more responses may follow. A page can hold fewer than\n`limit` responses and still name one, when the call read past many\nresponses the caller cannot open.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flare": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "responses": {
+          "description": "The responses, newest first.",
+          "items": {
+            "$ref": "#/$defs/ResponseRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "responses"
+      ],
+      "type": "object"
+    },
+    "ResponseRow": {
+      "description": "One share that responds to a flare, as the flare's page lists it.",
+      "properties": {
+        "also": {
+          "description": "The other flares it responds to that the caller can open.",
+          "items": {
+            "$ref": "#/$defs/FlareRef"
+          },
+          "type": "array"
+        },
+        "at": {
+          "description": "When it named the flare, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "by": {
+          "description": "Its owner's identifier.",
+          "type": "string"
+        },
+        "comments": {
+          "description": "How many top-level comments its own comments section shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "Its markup."
+        },
+        "share": {
+          "description": "The responding share's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of the flare it responds to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "share",
+        "title",
+        "format",
+        "by",
+        "version",
+        "at",
+        "also",
+        "comments"
+      ],
+      "type": "object"
+    },
     "RevokeRequest": {
       "additionalProperties": false,
       "description": "`DELETE /api/grants/{id}`: the grants to end.",

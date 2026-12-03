@@ -321,6 +321,11 @@ where
                     )
                     .await
                 }
+                Call::Responses {
+                    flare,
+                    before,
+                    limit,
+                } => self.responses(who, &flare, before.as_deref(), limit).await,
                 Call::Comments(flare) => self.thread(who, &flare).await,
                 Call::Post(request) => self.post(who, request, now).await,
                 Call::Edit(id, request) => self.edit(who, &id, request, now).await,

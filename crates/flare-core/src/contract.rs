@@ -158,6 +158,8 @@ clauses! {
     AFlaresListHoldsOnlyItsLinks => "a flare's list holds only links to that flare",
     AResponsesListNamesEveryFlare => "a response's list names every flare it links to",
     TheLimitBoundsAListOldestFirst => "a flare's list holds at most the limit, oldest first",
+    TheNewestListHoldsLinksBelowTheBoundNewestFirst => "a flare's newest-first list holds the links below the given position, newest first, at most the limit",
+    TheNewestListAgreesWithTheOldestFirstList => "a flare's newest-first list holds the same links as its oldest-first list, in reverse order, and only that flare's",
     ACreatedTeamReadsBack => "a created team reads back active, with its owner as its only member",
     ATeamNameInUseIsTaken => "a team name is taken while its team is active or deleting, and a refused create writes nothing",
     MemberPairsAgree => "after adds and removes, a team's member list and each person's team list agree",

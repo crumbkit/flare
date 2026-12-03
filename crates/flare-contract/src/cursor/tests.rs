@@ -126,3 +126,36 @@ fn a_share_cursor_is_refused_as_an_activity_cursor() {
     let text = ShareCursor::new(ListScope::Mine, 47, SHARE).to_string();
     assert_eq!(Cursor::try_from(text.as_str()), Err(CursorError));
 }
+
+#[test]
+fn a_response_cursor_names_its_flare_and_position_after_a_version_prefix() {
+    let hex = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
+    let cursor = ResponseCursor::from_hex(hex, 47).unwrap();
+    let text = cursor.to_string();
+    assert!(text.starts_with("fr1."), "{text}");
+    let read = ResponseCursor::try_from(text.as_str()).unwrap();
+    assert_eq!(read.flare_hex(), hex);
+    assert_eq!(read.position(), 47);
+}
+
+#[test]
+fn a_response_cursor_of_another_kind_or_length_is_refused_and_its_own_text_is_admitted() {
+    let own = ResponseCursor::from_hex("3f9c0a17e2b44d6f8a1c5b7e9d20f4a6", u64::MAX)
+        .unwrap()
+        .to_string();
+    let activity = Cursor::new(47).to_string();
+    let shares = ShareCursor::new(ListScope::Mine, 1, SHARE).to_string();
+    let short = own.get(..own.len() - 2).unwrap_or_default().to_owned();
+    for bad in [
+        "",
+        "fr1.",
+        "fr2.AAAA",
+        activity.as_str(),
+        shares.as_str(),
+        short.as_str(),
+    ] {
+        assert_eq!(ResponseCursor::try_from(bad), Err(CursorError), "{bad}");
+    }
+    assert!(ResponseCursor::try_from(own.as_str()).is_ok());
+    assert_eq!(ResponseCursor::from_hex("not hex", 1), Err(CursorError));
+}

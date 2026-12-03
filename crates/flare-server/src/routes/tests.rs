@@ -177,7 +177,7 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
 }
 
 #[test]
-fn only_the_comment_routes_activity_and_the_file_route_take_the_session_cookie() {
+fn only_the_comment_routes_activity_responses_and_the_file_route_take_the_session_cookie() {
     let mut taking: Vec<(String, &str)> = ROUTES
         .iter()
         .filter(|route| route.credential == Need::TokenOrCookie)
@@ -190,6 +190,7 @@ fn only_the_comment_routes_activity_and_the_file_route_take_the_session_cookie()
             ("DELETE".to_owned(), "/api/comments/<name>"),
             ("GET".to_owned(), "/api/activity"),
             ("GET".to_owned(), "/api/comments"),
+            ("GET".to_owned(), "/api/shares/<name>/responses"),
             (
                 "GET".to_owned(),
                 "/api/shares/<name>/versions/<n>/files/<file>"
@@ -230,6 +231,30 @@ fn a_file_path_finds_the_file_route_and_names_the_rest_of_the_path_and_a_share_p
     ));
     assert!(matches!(
         find(&Method::GET, file, SiteKind::Local),
+        Found::Nothing
+    ));
+}
+
+#[test]
+fn a_share_id_followed_by_responses_finds_the_responses_route_and_a_share_id_alone_finds_the_share()
+{
+    let found = find(&Method::GET, "/api/shares/abc/responses", SiteKind::Hosted);
+    assert!(
+        matches!(found, Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::Responses)),
+        "{found:?}"
+    );
+    for other in ["/api/shares//responses", "/api/shares/a/b/responses"] {
+        assert!(
+            !matches!(find(&Method::GET, other, SiteKind::Hosted), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::Responses)),
+            "{other}"
+        );
+    }
+    assert!(matches!(
+        find(&Method::GET, "/api/shares/abc", SiteKind::Hosted),
+        Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::OpenShare)
+    ));
+    assert!(matches!(
+        find(&Method::GET, "/api/shares/abc/responses", SiteKind::Local),
         Found::Nothing
     ));
 }
