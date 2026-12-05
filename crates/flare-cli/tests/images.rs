@@ -367,3 +367,48 @@ fn share_refuses_before_any_request_images_that_together_pass_the_upload_limit_a
     let sent = &api.requests_to("/api/shares")[0];
     assert!(sent.body.len() <= limit, "{}", sent.body.len());
 }
+
+/// The `recovery` object of the JSON failure document that `ran` printed
+/// with `code`.
+fn printed_recovery(ran: &run::Ran, code: &str) -> Value {
+    ran.assert_failed(code);
+    let printed: Value =
+        serde_json::from_str(&ran.stdout).unwrap_or_else(|error| panic!("{error}: {}", ran.all()));
+    assert_eq!(printed["code"], code, "{}", ran.all());
+    printed["recovery"].clone()
+}
+
+#[test]
+fn an_image_too_large_for_flare_or_for_the_upload_asks_for_a_smaller_image_then_the_same_share() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let folder = home.path().join("docs");
+    let smaller = json!({
+        "kind": "after",
+        "repair": "make the image smaller, such as by saving a screenshot as JPEG",
+        "then": {"kind": "retry"},
+    });
+    put(&folder.join("large.gif"), &gif_of(5 * 1024 * 1024 + 1));
+    let file = document(&home, "![x](large.gif)\n");
+    let ran = home.sharing(&["share", file.to_str().unwrap(), "--json"]);
+    assert_eq!(
+        printed_recovery(&ran, "flare::images::too_large"),
+        smaller,
+        "{}",
+        ran.all()
+    );
+    let limit = flare_core::MAX_UPLOAD_BYTES;
+    put(&folder.join("large.gif"), &gif_of(limit + limit / 8));
+    let ran = home.sharing(&["share", file.to_str().unwrap(), "--json"]);
+    assert_eq!(
+        printed_recovery(&ran, "flare::images::body_too_large"),
+        smaller,
+        "{}",
+        ran.all()
+    );
+    assert!(api.requests_to("/api/shares").is_empty());
+    put(&folder.join("large.gif"), &gif_of(1024));
+    created(&api);
+    home.sharing(&["share", file.to_str().unwrap(), "--json"])
+        .assert_ok();
+}

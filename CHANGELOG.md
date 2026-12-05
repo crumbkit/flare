@@ -137,6 +137,16 @@ This file records the notable changes to flare. The format follows
 ### Changed
 
 - flare takes crumbkit 0.6.5.
+- The sharing failures that asked in prose for a repair and another share
+  now give a typed recovery in the failure document. An image or HTML file
+  that is too large, an image with too many pixels and an HTML file that is
+  not UTF-8 give `after` with the repair and then `retry`, so the same
+  command runs again; `flare::images::body_too_large` for one image does the
+  same. `flare::versions::too_many`, `flare::versions::kind_changed` and
+  `flare::comments::too_many` give `run` with `flare share <FILE>`. A
+  `flare::tokens::sign_in_needed` refusal of a token command's token gives
+  `after` with signing in the way that command expects and then `retry`.
+  The share API's own problem documents keep their hints.
 - The reading page's Mermaid diagrams are drawn as SVG by flare-server
   with limu-rs 0.2.1 (MIT), so they show with no script, and Mermaid and
   its elkjs layout, whose licence is EPL-2.0 or GPL-3.0-or-later, leave the

@@ -8,13 +8,14 @@ mod calls;
 mod next_run;
 mod refused;
 
+use calls::SMALLER_IMAGE;
 pub(crate) use calls::{activity_call, shares_call};
 pub use next_run::NextRun;
 pub use refused::Refused;
 
 use super::Failed;
 use super::sign_in::sign_in;
-use crumbkit::{Code, Failure, Recovery};
+use crumbkit::{Code, Failure, Recovery, Then};
 use flare_contract::ApiCode;
 use flare_core::ShareId;
 use next_run::{bad_answer, retry};
@@ -267,7 +268,7 @@ pub enum SharingFailed {
     )]
     #[failure(
         code = IMAGES_BODY_TOO_LARGE,
-        hint = "make the image smaller, such as by saving a screenshot as JPEG, and share again",
+        recovery = Recovery::after(SMALLER_IMAGE, Then::Retry),
         field(image = image)
     )]
     ImageOverUpload {
