@@ -190,6 +190,10 @@ fn read_server_refuses_a_file_with_a_second_link_until_it_is_put_right() {
     state.write_server(&loopback().server_record()).unwrap();
     let file = state.path().join("server.json");
     let second = scratch.path().join("second.json");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test gives the server file a second link, which read_server must refuse (KIT-DUR-1)"
+    )]
     std::fs::hard_link(&file, &second).unwrap();
     assert_eq!(
         untrusted(state.read_server().unwrap_err()),

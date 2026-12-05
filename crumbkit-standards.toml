@@ -1,0 +1,123 @@
+# flare's adoption map of crumbkit's standard (docs/standards/adoption.md
+# of https://github.com/crumbkit/crumbkit). `standards` names the crumbkit
+# version that flare's packages name and that version's release tag commit,
+# which is also the commit of the committed index, standards/crumbkit.toml.
+# Taking a new crumbkit release moves Cargo.toml, Cargo.lock, this table and
+# the index together, as crates/flare-cli/tests/standards.rs checks.
+
+schema = "crumbkit/adoption/v1"
+standards = { version = "0.6.5", commit = "345875840f1149c9655afd554b6c69e1a499e551" }
+
+# crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
+# crumbkit-process and crumbkit-skills, crates/flare-auth-loopback names
+# crumbkit-durable, and crates/flare-auth-oidc and crates/flare-board name
+# crumbkit-process. crates/flare-cli/Cargo.toml names crumbkit-test as a
+# dev-dependency, which the crumbkit profile covers. crumbkit-usage has no
+# profile (KIT-7).
+profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills"]
+
+# One binding for each rule of the adopted profiles, so `trew report` lists
+# each rule with where flare meets it. CI's `lane` job judges every rule but
+# KIT-1, KIT-3 and KIT-SKILL-1, and its `skill` job judges KIT-SKILL-1,
+# through scripts/compliance-results.sh. A review in standards.toml judges
+# KIT-1 and KIT-3.
+
+[[binding]]
+rule = "KIT-1"
+owners = ["crates/flare-cli/src/lib.rs", "crates/flare-cli/src/cli.rs"]
+checks = [
+  "check_mounts, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs",
+  "`flare commands list --json --full --all --no-input`, `flare schemas list --json --full --all --no-input` and `flare schemas show --json --no-input -- <id>...` exit with 0, and `flightdeck open flare` loads flare",
+]
+note = "cli.rs mounts crumbkit's commands list, schemas list and schemas show with crumbkit's argument types, lib.rs prints their documents through crumbkit::finish, and `flare --version`, which flightdeck runs first, prints the version."
+
+[[binding]]
+rule = "KIT-2"
+owners = ["crates/flare-cli/src/lib.rs", "crates/flare-cli/src/main.rs"]
+checks = ["check_help, check_document_ids and check_listings, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs"]
+note = "flare_cli::run parses with crumbkit::parse and prints every command's result through crumbkit::finish, or through crumbkit_skills::run, which calls finish. `flare serve` prints its document through finish when it stops; while it runs, crates/flare-cli/src/log.rs writes the server's request log to standard error, which is a log and not a command's result. No flare command hands the terminal to another program."
+
+[[binding]]
+rule = "KIT-3"
+owners = [
+  "crates/flare-cli/src/codes.rs",
+  "crates/flare-cli/src/codes/spelled.rs",
+  "crates/flare-cli/src/codes/sharing.rs",
+  "crates/flare-cli/src/codes/sharing/refused.rs",
+  "crates/flare-cli/src/codes/search.rs",
+  "crates/flare-cli/src/codes/teams.rs",
+  "crates/flare-contract/src/problem.rs",
+]
+checks = ["review of each new code's area; check_recoveries and check_twins are skipped as the KIT-6 exception below says, and tests/open.rs, tests/serve.rs and tests/sharing.rs assert each failure, the command its recovery names and its admitted twin"]
+note = "Each failure of the flare command derives crumbkit's Failure, and a refusal of the share API carries the server's code from flare-contract's problem.rs. Every area is a noun from flare's domain: activity, bindings, board, comments, config, creators, cursors, files, grants, html, images, keychain, login, metrics, network, oidc, opener, pages, proxy, recipients, requests, search, server, shares, state, stores, system, teams, tokens and versions. login names the saved login and search names a search query, as in flare::login::needed and flare::search::invalid. crumbkit's built-in commands print their own codes under flare's prefix, such as flare::schemas::not_found."
+
+[[binding]]
+rule = "KIT-4"
+owners = ["crates/flare-cli/tests/golden/schemas"]
+checks = ["check_schema_goldens, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs"]
+note = "Each document's schema is pinned in a golden file under crates/flare-cli/tests/golden/schemas."
+
+[[binding]]
+rule = "KIT-5"
+owners = ["crates/flare-cli/src/cli.rs"]
+checks = ["check_help, check_effects and check_examples, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs"]
+note = "flare's Help gives every visible leaf an example, its effects and its document. The examples that need a board, a running server, a browser or the stores declare that precondition, and tests/golden/opt-outs.txt lists each one."
+
+[[binding]]
+rule = "KIT-6"
+owners = ["crates/flare-cli/tests/conventions.rs"]
+checks = ["crumbkit_test::conventions! runs the crumbkit-test checks, and check_opt_outs pins the opt-outs in crates/flare-cli/tests/golden/opt-outs.txt and opt-outs.json"]
+note = "One Suite holds every check's inputs, and each opt-out is an Allow with a reason. The suite skips check_recoveries and check_twins as whole checks, as the exception below says; check_opt_outs pins both skips as suite/skip entries with their reasons."
+
+[[binding]]
+rule = "KIT-7"
+owners = [
+  "crumbkit-standards.toml",
+  "crates/flare-auth-loopback/Cargo.toml",
+  "crates/flare-auth-oidc/Cargo.toml",
+  "crates/flare-board/Cargo.toml",
+  "crates/flare-cli/Cargo.toml",
+]
+checks = ["crates/flare-cli/tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
+note = "profiles names crumbkit, crumbkit-durable, crumbkit-process and crumbkit-skills, the crumbkit crates with a profile that flare's packages name."
+
+[[binding]]
+rule = "KIT-DUR-1"
+owners = [
+  "crates/flare-auth-loopback/src/state/files.rs",
+  "crates/flare-cli/src/login/saved.rs",
+  "crates/flare-cli/src/sharing/dry_run.rs",
+]
+checks = ["the KIT-DUR-1 entries of clippy.toml, which DUR-1's entries and the std::fs::hard_link entry make up"]
+note = "flare replaces a file only through crumbkit_durable::write_atomically: the server file in state/files.rs, the saved login in login/saved.rs, and the preview that `flare share --dry-run --out` writes in sharing/dry_run.rs. state/files.rs also writes new opener files with create_new, which never replace a file. No other flare code renames, copies or hard-links a file; one test in crates/flare-auth-loopback/tests/state.rs hard-links the server file under #[expect] with a reason, to check that a second link is refused."
+
+[[binding]]
+rule = "KIT-DUR-2"
+owners = ["clippy.toml"]
+checks = ["the DUR-2 entries of clippy.toml, which are the KIT-DUR-2 entries"]
+note = "flare takes no file lock, so it does not use crumbkit_durable::PathLock, and clippy.toml refuses each std::fs::File lock method everywhere."
+
+[[binding]]
+rule = "KIT-PROC-1"
+owners = [
+  "crates/flare-auth-oidc/src/keychain.rs",
+  "crates/flare-board/src/process.rs",
+  "crates/flare-cli/src/keychain.rs",
+  "crates/flare-cli/src/opener.rs",
+  "crates/flare-cli/src/token_command.rs",
+]
+checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside the process modules"]
+note = "Each of flare's child processes, the Keychain reads and writes, the board program, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
+
+[[binding]]
+rule = "KIT-SKILL-1"
+owners = ["crates/flare-cli/skill/SKILL.md"]
+checks = ["`cargo crumbkit tool-skill check --bin flare`, the `skill` job in .github/workflows/ci.yml"]
+note = "Every command line in flare's embedded skill parses against flare's command tree."
+
+[[exception]]
+rule = "KIT-6"
+paths = ["crates/flare-cli/tests/conventions.rs"]
+owner = "the owner"
+reason = "The convention suite skips check_recoveries and check_twins as whole checks. The recovery of flare::server::not_running is `flare serve`, which does not exit, the other recoveries and refusals need a scratch board or a running flare server, and crumbkit-test runs these checks with neither. tests/open.rs, tests/serve.rs, tests/pages.rs and tests/sharing.rs assert each failure, the command its recovery names and the admitted twin of each refusal instead, and check_opt_outs pins both skips."
+correction = "a later flare change gives check_recoveries and check_twins the scratch board and the test server they need, or crumbkit-test comes to run a check with the preconditions that flare's examples already declare"
