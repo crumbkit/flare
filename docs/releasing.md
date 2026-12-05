@@ -36,7 +36,7 @@ Only the owner cuts a release.
    version. Every build runs with `--locked`, so a pull request that changes
    Cargo.toml without Cargo.lock fails CI. The version has no pre-release
    part such as `-rc.1`, because the `version` job refuses one.
-2. Run the full audit that rule `/rules/hangar/full-audit-before-release`
+2. Run the full audit that rule `/rules/flare/full-audit-before-release`
    requires. Every high or medium finding is fixed or recorded as an
    accepted risk before the tag.
 3. Tag the merge commit on main:

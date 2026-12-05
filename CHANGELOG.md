@@ -8,6 +8,14 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- flare publishes a compliance report. `standards.toml` adopts the Rust
+  standards and, in `crumbkit-standards.toml`, the rules of crumbkit's
+  standard for the crumbkit crates flare uses. CI's `lane` job judges
+  KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-DUR-1, KIT-DUR-2 and KIT-PROC-1
+  and a new `skill` job, which checks the embedded skill's command lines,
+  judges KIT-SKILL-1, through `scripts/compliance-results.sh`, and a review
+  in `standards.toml` judges KIT-1 and KIT-3. Both jobs also run on the
+  daily schedule.
 - A reader of a Markdown flare comments on text they select in its
   article. A card opens with the quote, and once sent the comment shows
   in a margin beside the article, or under the paragraph on a phone,
@@ -128,6 +136,7 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare takes crumbkit 0.6.5.
 - The reading page's Mermaid diagrams are drawn as SVG by flare-server
   with limu-rs 0.2.1 (MIT), so they show with no script, and Mermaid and
   its elkjs layout, whose licence is EPL-2.0 or GPL-3.0-or-later, leave the
