@@ -268,3 +268,37 @@ fn logout_of_a_saved_login_whose_token_is_gone_from_the_keychain_says_nothing_wa
             .is_empty()
     );
 }
+
+#[test]
+fn a_refused_token_asks_to_sign_in_the_helpers_way_then_run_the_same_command() {
+    let api = FakeApi::start();
+    let body = format!("printf '%s\\n' '{PROXY_TOKEN}'\n");
+    let (home, helper) = with_helper(&api, &body, None);
+    api.route(
+        "GET",
+        "/api/shares",
+        401,
+        &problem("flare::tokens::sign_in_needed", 401, &api.origin),
+    );
+    let ran = home.sharing(&["shares", "--json"]);
+    ran.assert_failed("flare::tokens::sign_in_needed");
+    let printed: Value = serde_json::from_str(ran.stdout.trim())
+        .unwrap_or_else(|error| panic!("{error}: {}", ran.all()));
+    assert_eq!(
+        printed["recovery"],
+        json!({
+            "kind": "after",
+            "repair": format!("sign in the way the token command {helper} expects; client.token_command in flare's config file names it"),
+            "then": {"kind": "retry"},
+        }),
+        "{}",
+        ran.all()
+    );
+    api.route(
+        "GET",
+        "/api/shares",
+        200,
+        &json!({"items": [], "more": false}),
+    );
+    home.sharing(&["shares", "--json"]).assert_ok();
+}
