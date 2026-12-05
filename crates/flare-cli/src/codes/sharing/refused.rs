@@ -118,7 +118,10 @@ impl Failure for Refused {
     /// The recovery for the code. A `shares::unavailable` refusal of a
     /// write checks `flare shares` first, and a `comments::unavailable`
     /// refusal of a keyed write repeats the command with its key. `partly_shared` and `bad_cursor`
-    /// take the typed call that `Refused::typed_call` builds. `not_found`
+    /// and the codes whose API hints say to share again take the typed
+    /// recovery that `Refused::typed_call` builds. A `sign_in_needed`
+    /// refusal of a token command's token signs in that command's way and
+    /// runs the same command again. `not_found`
     /// takes the first of the API hint's two repairs, and
     /// `Refused::alternatives` gives the second. Every other
     /// code takes the API's recovery, where a `run` recovery, which the API
@@ -138,9 +141,12 @@ impl Failure for Refused {
             return Recovery::hint("check the flare id");
         }
         if let (ApiCode::SignInNeeded, Some(helper)) = (self.code, &self.helper) {
-            return Recovery::hint(format!(
-                "sign in the way the token command {helper} expects, then run the command again; client.token_command in flare's config file names it"
-            ));
+            return Recovery::after(
+                format!(
+                    "sign in the way the token command {helper} expects; client.token_command in flare's config file names it"
+                ),
+                Then::Retry,
+            );
         }
         match self.code.recovery(&self.server) {
             ApiRecovery::Run { .. } => sign_in(Some(&self.server)),
