@@ -68,6 +68,7 @@ hyper-util = { workspace = true, features = ["tokio"] }
 rcgen.workspace = true
 tokio = { workspace = true, features = ["net"] }
 tokio-rustls.workspace = true
+toml.workspace = true
 url.workspace = true
 
 # cargo-shear reads only the files under this crate, and the two SDK crates
