@@ -141,7 +141,7 @@ fn publish_refuses_a_file_that_is_neither_html_nor_markdown() {
 }
 
 #[test]
-fn publish_refuses_a_page_file_it_cannot_read() {
+fn publish_refuses_a_page_or_slots_file_it_cannot_read() {
     let setup = Setup::new();
     let before = setup.board.commits();
     let missing = setup.home.path().join("missing.html");
