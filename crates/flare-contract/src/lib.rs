@@ -8,6 +8,7 @@
 
 mod cursor;
 mod groups;
+mod inbox;
 mod problem;
 pub mod schema;
 mod search;
@@ -20,6 +21,7 @@ pub use groups::{
     Revoked, TeamDeleted, TeamList, TeamManagedBy, TeamRequest, TeamRole, TeamShown, TeamSummary,
     TransferRequest,
 };
+pub use inbox::{InboxList, InboxNew, InboxRow, SeenMarker};
 pub use problem::{ApiCode, ProblemDocument, Recovery};
 pub use search::{
     FieldKind, SearchAnswer, SearchError, SearchField, SearchFields, SearchPart, SearchSpan,

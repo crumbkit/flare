@@ -6,7 +6,7 @@ use super::{Actor, ListedGrant, Shares};
 use crate::auth::Principal;
 use crate::grant::{Grant, Role};
 use crate::person::Person;
-use crate::share::ShareId;
+use crate::share::{Share, ShareId};
 use crate::sharing::error::ShareError;
 use crate::sharing::{ShareAction, Standing};
 use crate::store::{GrantStore, ShareStore};
@@ -20,7 +20,53 @@ pub(super) fn rank(role: Role) -> u8 {
     }
 }
 
+/// The active teams of one caller, read once by [`Shares::caller_teams`]
+/// so that the many access checks of one call, such as an Inbox call's,
+/// read the caller's teams once in place of once per check. A check that
+/// takes them sees a team the caller left after they were read as still
+/// joined, so a call reads them after the list it checks again.
+#[derive(Debug, Clone)]
+pub(crate) struct CallerTeams(Vec<TeamName>);
+
 impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
+    /// The caller's active teams, for the checks of one call.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShareError::NoPerson`] and [`ShareError::Unavailable`].
+    pub(crate) async fn caller_teams(&self, who: &Principal) -> Result<CallerTeams, ShareError> {
+        let actor = self.actor(who)?;
+        Ok(CallerTeams(self.active_teams(actor.person).await?))
+    }
+
+    /// What `actor` is to `share`, a share already read: its owner, or the
+    /// role of the actor's own grant, or a reader through a group grant,
+    /// or a stranger. The actor's teams are `known`, or read when a team
+    /// grant needs them.
+    pub(super) async fn standing_in(
+        &self,
+        actor: &Actor<'_>,
+        share: &Share,
+        known: Option<&CallerTeams>,
+    ) -> Result<Standing, ShareError> {
+        if share.owner() == &actor.id {
+            return Ok(Standing::Owner);
+        }
+        let grant = self
+            .grants
+            .get(share.id(), &actor.id)
+            .await
+            .map_err(|_| ShareError::Unavailable)?;
+        Ok(match grant.map(|grant| grant.role()) {
+            Some(Role::Admin) => Standing::Admin,
+            Some(Role::Reader) => Standing::Reader,
+            // A group grant gives Reader at most, so it is read only when
+            // the actor holds no grant of their own.
+            None if self.opens_through_group(actor, share.id(), known).await? => Standing::Reader,
+            None => Standing::Stranger,
+        })
+    }
+
     /// The active teams that `person` belongs to.
     pub(super) async fn active_teams(&self, person: &Person) -> Result<Vec<TeamName>, ShareError> {
         let mut active = Vec::new();
@@ -51,29 +97,31 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
 
     /// Whether the actor opens the share through one of its group grants.
     /// The share's group grants are read first, so a share with none never
-    /// reads the teams. A failed read is `Unavailable` and never a partial
-    /// answer.
+    /// reads the teams, and teams that are `known` are not read at all. A
+    /// failed read is `Unavailable` and never a partial answer.
     pub(super) async fn opens_through_group(
         &self,
         actor: &Actor<'_>,
         id: &ShareId,
+        known: Option<&CallerTeams>,
     ) -> Result<bool, ShareError> {
         let grants = self
             .grants
             .of_share(id)
             .await
             .map_err(|_| ShareError::Unavailable)?;
-        let mut teams: Option<Vec<TeamName>> = None;
+        let mut read: Option<Vec<TeamName>> = None;
         for grant in &grants {
             match Group::of_grantee(grant.grantee()) {
                 Some(Group::Everyone) if self.everyone_opens(grant, actor.who) => {
                     return Ok(true);
                 }
                 Some(Group::Team(name)) => {
-                    if teams.is_none() {
-                        teams = Some(self.active_teams(actor.person).await?);
+                    if known.is_none() && read.is_none() {
+                        read = Some(self.active_teams(actor.person).await?);
                     }
-                    if teams.as_ref().is_some_and(|teams| teams.contains(&name)) {
+                    let teams = known.map_or(read.as_deref(), |known| Some(known.0.as_slice()));
+                    if teams.is_some_and(|teams| teams.contains(&name)) {
                         return Ok(true);
                     }
                 }

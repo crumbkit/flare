@@ -1,0 +1,64 @@
+//! `GET /inbox` on the hosted site: the Inbox page of artboard 05 of the
+//! signed Flare mockup v2, for a signed-in reader. The server writes the
+//! header, with the Inbox link marked as the current page, the heading and
+//! a loading line. The Inbox entry script reads `GET /api/inbox` and draws
+//! the summary, the filters and the rows in their place, and writes the
+//! count of new rows beside the Inbox link. When that script never runs, a
+//! line saying the Inbox did not load shows after ten seconds (the `.late`
+//! rule in docs.rs). A site without the share API has no Inbox page.
+
+use super::Ctx;
+use crate::assets;
+use crate::auth::Admitted;
+use crate::problem::{Code, Problem};
+use crate::reading::{header, script_tags};
+use crate::reply::Reply;
+use crate::schemas::Schemas;
+use crate::sign_in::HostedSignIn;
+use flare_auth_oidc::Clock as OidcClock;
+use flare_core::{PageStore, RecordStore};
+use http::StatusCode;
+
+/// The Inbox link of the Inbox page's header, which the script gives its
+/// count of new rows.
+const NAV: &str = "<a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox <span class=\"count\" hidden></span></a>";
+
+/// The Inbox page for `reader`, loading the entry script `entry` when the
+/// build embedded one.
+fn document(reader: &str, entry: Option<&str>) -> String {
+    let files: Vec<&str> = entry.into_iter().collect();
+    format!(
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Inbox - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare inbox\">\n{header}<main class=\"screen\" id=\"inbox\">\n<div class=\"narrow\"><div class=\"page-head\"><h1>Inbox</h1><span class=\"muted status\">Loading the Inbox</span></div><p class=\"late\">The Inbox did not load. Reload the page to try again.</p></div>\n</main>\n</body>\n</html>\n",
+        script = script_tags(&files),
+        header = header(reader, NAV),
+    )
+}
+
+/// The Inbox page of the signed-in reader.
+pub(super) fn page<P, R, S, K, H>(
+    ctx: &Ctx<'_, P, R, S, K, H>,
+    admitted: &Admitted,
+) -> Result<Reply, Problem>
+where
+    P: PageStore,
+    R: RecordStore,
+    S: Schemas,
+    K: OidcClock,
+    H: HostedSignIn<K>,
+{
+    ctx.shared.sharing.as_deref().ok_or(Code::NotFound)?;
+    let reader = admitted.principal.email().map_or_else(
+        || admitted.principal.id().as_str().to_owned(),
+        |email| email.as_str().to_owned(),
+    );
+    let entry = assets::inbox_entry();
+    let reply = Reply::html(StatusCode::OK, document(&reader, entry));
+    Ok(if entry.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    })
+}
+
+#[cfg(test)]
+mod tests;

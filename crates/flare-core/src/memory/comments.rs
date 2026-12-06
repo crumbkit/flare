@@ -186,6 +186,22 @@ impl CommentStore for MemoryCommentStore {
             .cloned()
             .collect())
     }
+
+    async fn latest(
+        &self,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<Comment>, CommentStoreError> {
+        let state = locked(&self.state).ok_or(CommentStoreError::Unavailable)?;
+        Ok(state
+            .comments
+            .iter()
+            .rev()
+            .filter(|held| &held.flare == flare)
+            .take(limit)
+            .cloned()
+            .collect())
+    }
 }
 
 /// A [`CursorStore`] that keeps its cursors in memory.

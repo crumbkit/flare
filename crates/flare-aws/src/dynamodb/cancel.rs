@@ -81,7 +81,8 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::CursorItem
         | ItemRole::IndexMarker
         | ItemRole::IdentityMarker
-        | ItemRole::TeamsMarker => 1,
+        | ItemRole::TeamsMarker
+        | ItemRole::SeenMarker => 1,
         ItemRole::GrantCount
         | ItemRole::ShareCount
         | ItemRole::LabelSlot

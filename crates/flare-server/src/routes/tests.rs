@@ -46,11 +46,12 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
                 route.pattern
             );
             let exchange = route.pattern == "/api/tokens/exchange";
-            let comments = route.pattern.starts_with("/api/comments");
+            let page = route.pattern.starts_with("/api/comments")
+                || route.pattern.starts_with("/api/seen/");
             assert!(
                 route.credential == Need::Token
                     || (exchange && route.credential == Need::Nothing)
-                    || (comments && route.credential == Need::TokenOrCookie),
+                    || (page && route.credential == Need::TokenOrCookie),
                 "{} {}",
                 route.method,
                 route.pattern
@@ -177,7 +178,8 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
 }
 
 #[test]
-fn only_the_comment_routes_activity_responses_and_the_file_route_take_the_session_cookie() {
+fn only_the_comment_routes_activity_responses_the_inbox_seen_and_the_file_route_take_the_session_cookie()
+ {
     let mut taking: Vec<(String, &str)> = ROUTES
         .iter()
         .filter(|route| route.credential == Need::TokenOrCookie)
@@ -190,6 +192,7 @@ fn only_the_comment_routes_activity_responses_and_the_file_route_take_the_sessio
             ("DELETE".to_owned(), "/api/comments/<name>"),
             ("GET".to_owned(), "/api/activity"),
             ("GET".to_owned(), "/api/comments"),
+            ("GET".to_owned(), "/api/inbox"),
             ("GET".to_owned(), "/api/shares/<name>/responses"),
             (
                 "GET".to_owned(),
@@ -197,6 +200,7 @@ fn only_the_comment_routes_activity_responses_and_the_file_route_take_the_sessio
             ),
             ("PATCH".to_owned(), "/api/comments/<name>"),
             ("POST".to_owned(), "/api/comments"),
+            ("PUT".to_owned(), "/api/seen/<name>"),
         ]
     );
 }

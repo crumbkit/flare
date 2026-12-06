@@ -8,6 +8,22 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A signed-in reader opens `/inbox` on a hosted site to see every flare
+  granted to them directly or through a team, newest activity first, with
+  what is new on each since they last opened it: a new share, a new
+  response they can open, new comments by others (counted to 50+) or a new
+  version. The filters All, New and Responses to mine filter the rows in
+  the page, 50 at a time with Show more, and the header counts the new
+  rows. Flares open to everyone signed in are left out. The hosted `/`
+  leads to the Inbox, and each reading page's header links to it.
+  `GET /api/inbox` answers the rows, and `PUT /api/seen/<id>`, which each
+  reading page sends once it loads, stores the reader's seen marker. Both
+  take the page's session cookie under the comment routes' headers. The
+  new failure codes are `flare::inbox::unavailable` and
+  `flare::markers::unavailable`. flare-core gains `SeenStore`,
+  `ResponseStore::latest_visible` and `CommentStore::latest`, with
+  contract suites, and flare-aws gains `DynamoSeenStore`. docs/inbox.md
+  describes it.
 - flare publishes a compliance report. `standards.toml` adopts the Rust
   standards and, in `crumbkit-standards.toml`, the rules of crumbkit's
   standard for the crumbkit crates flare uses. CI's `lane` job judges

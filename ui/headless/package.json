@@ -11,7 +11,9 @@
     "./comments/margin": "./src/comments/margin.ts",
     "./comments/passage": "./src/comments/passage.ts",
     "./responses/list": "./src/responses/list.ts",
-    "./responses/a11y": "./src/responses/a11y.ts"
+    "./responses/a11y": "./src/responses/a11y.ts",
+    "./inbox/list": "./src/inbox/list.ts",
+    "./inbox/a11y": "./src/inbox/a11y.ts"
   },
   "scripts": {
     "typecheck": "tsc",

@@ -194,4 +194,21 @@ impl ResponseStore for MemoryResponseStore {
             .cloned()
             .collect())
     }
+
+    async fn latest_visible(
+        &self,
+        reader: &Reader,
+        flare: &ShareId,
+        limit: usize,
+    ) -> Result<Vec<IndexEntry>, ResponseStoreError> {
+        let state = locked(&self.state).ok_or(ResponseStoreError::Unavailable)?;
+        Ok(state
+            .entries
+            .iter()
+            .rev()
+            .filter(|entry| &entry.reader == reader && &entry.flare == flare)
+            .take(limit)
+            .cloned()
+            .collect())
+    }
 }

@@ -89,6 +89,8 @@ mod hosted_site;
 mod html;
 #[path = "server/images.rs"]
 mod images;
+#[path = "server/inbox.rs"]
+mod inbox;
 #[path = "server/limits.rs"]
 mod limits;
 #[path = "server/loopback.rs"]

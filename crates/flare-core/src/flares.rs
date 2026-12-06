@@ -26,6 +26,7 @@ mod activity;
 mod comments;
 mod error;
 mod groups;
+mod inbox;
 mod index;
 mod owners;
 mod people;
@@ -37,6 +38,7 @@ pub use activity::{ActivityItem, ActivityPage, CommentActivity, MAX_EXAMINED, Re
 pub use comments::{CommentDraft, CommentThread, Posted};
 pub use error::FlareError;
 pub use groups::Revoked;
+pub use inbox::{Fresh, Inbox, InboxRow, MAX_COUNTED, MAX_READS_AT_ONCE};
 pub use people::{
     AllAdmitted, ByIdentity, CreatorDomain, CreatorList, Creators, CreatorsError, NamedRecipients,
     RecipientError, Recipients,

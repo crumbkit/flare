@@ -30,6 +30,7 @@ pub mod page_store;
 pub mod record_store;
 pub mod response_store;
 pub mod sealing_keys;
+pub mod seen_store;
 pub mod session_store;
 pub mod share_store;
 pub mod team_store;
@@ -211,6 +212,13 @@ clauses! {
     AnIndexOfManyEntriesWritesEach => "one index call of 120 entries writes each of them with its own position",
     PairsNameTheLinksFromEachResponseToTheFlare => "pairs answers the link from each named response to the flare, and nothing for a response without one",
     ConcurrentIndexesGetDistinctPositions => "two index calls that run together give their entries distinct positions, all at or below the head",
+    TheLatestEntriesListHoldsAReadersEntriesNewestFirst => "a reader's newest list on a flare holds that reader's entries on that flare, newest first, at most the limit",
+    TheLatestCommentsListHoldsAFlaresCommentsNewestFirst => "a flare's newest list holds its comments and replies, deleted ones included, newest first by creation, at most the limit, and none of another flare",
+    AMarkReadsBack => "a flare never marked has no marker, and a mark makes the marker and reads back",
+    AMarkerNeverMovesBack => "a mark at or below the marker changes nothing, and a mark that raises the position or the version keeps the larger of each",
+    MarkersAreKeptApart => "markers of two readers or of two flares do not meet",
+    AReadOfManyFlaresAnswersEachInOrder => "a read of more flares than one batch holds answers one marker or none for each flare, in the order asked",
+    ConcurrentMarksKeepTheLargest => "two marks of one marker that run together leave the larger position and the larger version of both",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }
