@@ -33,7 +33,7 @@ checks = [
   "`trew report`'s judgement of the pin that standards/rust-standards.toml declares, in the `compliance` job in .github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
   "review of the `rustup toolchain install` steps in the workflows under .github/workflows, and the `rustup target add` step of release.yml's build job",
 ]
-note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds or runs cargo runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same. Two jobs differ: ci.yml's `board` job builds the board program in its own checkout of crumbkit/board, with that repository's toolchain, and release.yml's build job runs `rustup target add`, which installs the pinned release as it adds the target."
+note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds or runs cargo runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same. Three jobs differ: ci.yml's `board` job builds the board program in its own checkout of crumbkit/board, with that repository's toolchain; release.yml's build job runs `rustup target add`, which installs the pinned release as it adds the target; and release.yml's `version` job runs only `cargo pkgid` to read the version, builds nothing, and has no `rustup toolchain install` step."
 
 [[binding]]
 rule = "BASE-24"

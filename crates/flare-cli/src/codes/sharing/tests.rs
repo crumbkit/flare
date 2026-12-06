@@ -15,15 +15,19 @@ fn commands() -> Vec<String> {
 }
 
 /// Whether `text` names a flare command, as `flare grant` or `flare
-/// activity`.
+/// activity`. `flare` counts only as a whole word, at the start of the text
+/// or after whitespace or a backtick, so `reflare grant` names no command.
 fn names_a_command(text: &str, commands: &[String]) -> bool {
-    text.split("flare ").skip(1).any(|after| {
-        let word: String = after
-            .chars()
-            .take_while(|letter| letter.is_ascii_alphanumeric() || *letter == '-')
-            .collect();
-        commands.contains(&word)
-    })
+    text.split(|letter: char| letter.is_whitespace() || letter == '`')
+        .collect::<Vec<_>>()
+        .windows(2)
+        .any(|pair| {
+            let word: String = pair[1]
+                .chars()
+                .take_while(|letter| letter.is_ascii_alphanumeric() || *letter == '-')
+                .collect();
+            pair[0] == "flare" && commands.contains(&word)
+        })
 }
 
 #[test]
@@ -63,6 +67,15 @@ fn a_hint_that_names_flare_without_a_command_is_not_a_command() {
         &commands
     ));
     assert!(!names_a_command("check the flare id", &commands));
+}
+
+#[test]
+fn a_hint_that_holds_flare_inside_another_word_names_no_command() {
+    let commands = commands();
+    assert!(!names_a_command("run reflare grant", &commands));
+    assert!(names_a_command("run flare grant", &commands));
+    assert!(names_a_command("run `flare grant`", &commands));
+    assert!(names_a_command("flare grant with the share id", &commands));
 }
 
 #[test]
