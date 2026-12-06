@@ -24,6 +24,14 @@ This file records the notable changes to flare. The format follows
   `ResponseStore::latest_visible` and `CommentStore::latest`, with
   contract suites, and flare-aws gains `DynamoSeenStore`. docs/inbox.md
   describes it.
+- flare publishes a compliance report. `standards.toml` adopts the Rust
+  standards and, in `crumbkit-standards.toml`, the rules of crumbkit's
+  standard for the crumbkit crates flare uses. CI's `lane` job judges
+  KIT-2, KIT-4, KIT-5, KIT-6, KIT-7, KIT-DUR-1, KIT-DUR-2 and KIT-PROC-1
+  and a new `skill` job, which checks the embedded skill's command lines,
+  judges KIT-SKILL-1, through `scripts/compliance-results.sh`, and a review
+  in `standards.toml` judges KIT-1 and KIT-3. Both jobs also run on the
+  daily schedule.
 - A reader of a Markdown flare comments on text they select in its
   article. A card opens with the quote, and once sent the comment shows
   in a margin beside the article, or under the paragraph on a phone,
@@ -144,6 +152,17 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare takes crumbkit 0.6.5.
+- The sharing failures that asked in prose for a repair and another share
+  now give a typed recovery in the failure document. An image or HTML file
+  that is too large, an image with too many pixels and an HTML file that is
+  not UTF-8 give `after` with the repair and then `retry`, so the same
+  command runs again; `flare::images::body_too_large` for one image does the
+  same. `flare::versions::too_many`, `flare::versions::kind_changed` and
+  `flare::comments::too_many` give `run` with `flare share <FILE>`. A
+  `flare::tokens::sign_in_needed` refusal of a token command's token gives
+  `after` with signing in the way that command expects and then `retry`.
+  The share API's own problem documents keep their hints.
 - The reading page's Mermaid diagrams are drawn as SVG by flare-server
   with limu-rs 0.2.1 (MIT), so they show with no script, and Mermaid and
   its elkjs layout, whose licence is EPL-2.0 or GPL-3.0-or-later, leave the
@@ -601,6 +620,12 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- When the system clock moves back past the time flare last fetched the
+  key set, the key cache counts from the clock's new time. The set is
+  fetched again one hour later, held keys stop answering a day later, and
+  an unknown key id is fetched again a minute later. Before this fix the
+  cache waited for the clock to catch up, so a clock that ran a week fast
+  kept a rotated-out key working for that week.
 - `flare teams create` on a server whose teams come from another directory
   answers `flare::teams::managed_elsewhere` without removing any grant.
   Before this fix it first removed every grant other owners had made to a

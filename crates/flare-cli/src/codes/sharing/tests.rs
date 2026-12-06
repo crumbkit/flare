@@ -1,7 +1,7 @@
 use super::{NextRun, Refused, SharingFailed};
 use crate::cli::Cli;
 use clap::CommandFactory as _;
-use crumbkit::{Failure as _, Recovery};
+use crumbkit::{Call, Failure as _, Recovery, Then};
 use flare_contract::{ApiCode, Recovery as ApiRecovery};
 
 const SERVER: &str = "https://flare.example.org";
@@ -15,10 +15,17 @@ fn commands() -> Vec<String> {
 }
 
 /// Whether `text` names a flare command, as `flare grant` or `flare
-/// activity`.
+/// activity`. `flare` counts only as a whole word: at the start of the text
+/// or after a character that cannot be part of a name, such as a space, a
+/// backtick, a bracket or a quote. So `reflare grant` and `re_flare grant`
+/// name no command, and `(flare grant)` names one.
 fn names_a_command(text: &str, commands: &[String]) -> bool {
-    text.split("flare ").skip(1).any(|after| {
-        let word: String = after
+    let in_a_name = |letter: char| letter.is_alphanumeric() || letter == '_' || letter == '-';
+    text.match_indices("flare ").any(|(at, found)| {
+        if text[..at].chars().next_back().is_some_and(in_a_name) {
+            return false;
+        }
+        let word: String = text[at + found.len()..]
             .chars()
             .take_while(|letter| letter.is_ascii_alphanumeric() || *letter == '-')
             .collect();
@@ -66,6 +73,24 @@ fn a_hint_that_names_flare_without_a_command_is_not_a_command() {
 }
 
 #[test]
+fn a_hint_that_holds_flare_inside_another_word_names_no_command() {
+    let commands = commands();
+    assert!(!names_a_command("run reflare grant", &commands));
+    assert!(names_a_command("run flare grant", &commands));
+    assert!(names_a_command("run `flare grant`", &commands));
+    assert!(names_a_command("flare grant with the share id", &commands));
+}
+
+#[test]
+fn a_hint_that_holds_flare_after_punctuation_names_a_command() {
+    let commands = commands();
+    assert!(names_a_command("run it (flare grant)", &commands));
+    assert!(names_a_command("run 'flare grant'", &commands));
+    assert!(names_a_command("run \"flare grant\"", &commands));
+    assert!(!names_a_command("run re_flare grant", &commands));
+}
+
+#[test]
 fn the_repair_after_an_unreadable_write_names_a_flare_command() {
     let failed = SharingFailed::BadAnswer {
         server: SERVER.to_owned(),
@@ -82,4 +107,110 @@ fn the_repair_after_an_unreadable_write_names_a_flare_command() {
 fn a_not_found_refusal_with_no_server_and_no_share_has_no_fields() {
     let refused = Refused::new(ApiCode::ShareNotFound, None, "");
     assert!(refused.fields().is_empty(), "{:?}", refused.fields());
+}
+
+/// `flare share <FILE>`, the new share that a full share or comment thread
+/// moves to.
+fn new_share() -> Recovery {
+    Recovery::Run(Call::new(&["share"]).arg("file"))
+}
+
+#[test]
+fn a_share_api_refusal_that_asks_for_a_smaller_or_re_saved_file_repairs_then_retries() {
+    let cases = [
+        (
+            ApiCode::ImageTooLarge,
+            "make the image smaller, such as by saving a screenshot as JPEG",
+        ),
+        (ApiCode::TooManyPixels, "scale the image down"),
+        (
+            ApiCode::HtmlTooLarge,
+            "make the file smaller, such as by inlining fewer or smaller assets",
+        ),
+        (ApiCode::HtmlNotUtf8, "save the file as UTF-8"),
+    ];
+    for (code, repair) in cases {
+        assert_eq!(
+            Refused::new(code, None, SERVER).recovery(),
+            Recovery::after(repair, Then::Retry),
+            "{}",
+            code.text()
+        );
+    }
+}
+
+#[test]
+fn a_full_share_a_changed_kind_and_a_full_comment_thread_run_flare_share_for_a_new_share() {
+    for code in [
+        ApiCode::TooManyVersions,
+        ApiCode::VersionKindChanged,
+        ApiCode::TooManyComments,
+    ] {
+        assert_eq!(
+            Refused::new(code, None, SERVER).recovery(),
+            new_share(),
+            "{}",
+            code.text()
+        );
+    }
+}
+
+#[test]
+fn no_share_api_hint_that_says_to_share_again_reaches_the_cli_as_a_hint() {
+    let mut checked = 0;
+    for code in ApiCode::ALL.iter().copied() {
+        let ApiRecovery::Hint { text } = code.recovery(SERVER) else {
+            continue;
+        };
+        if !(text.contains("share again") || text.contains("as a new")) {
+            continue;
+        }
+        checked += 1;
+        let recovery = Refused::new(code, None, SERVER).recovery();
+        assert!(
+            matches!(recovery, Recovery::Run(_) | Recovery::After { .. }),
+            "{}: the hint `{text}` says to share again, and the CLI prints {recovery:?}",
+            code.text()
+        );
+    }
+    assert_eq!(checked, 7, "seven share API hints say to share again");
+}
+
+#[test]
+fn a_sign_in_needed_refusal_of_a_token_commands_token_signs_in_its_way_then_retries() {
+    let refused = Refused::new(ApiCode::SignInNeeded, None, SERVER)
+        .with_helper(Some("/usr/local/bin/sso-token"));
+    assert_eq!(
+        refused.recovery(),
+        Recovery::after(
+            "sign in the way the token command /usr/local/bin/sso-token expects; client.token_command in flare's config file names it",
+            Then::Retry,
+        )
+    );
+}
+
+#[test]
+fn a_sign_in_needed_refusal_with_no_token_command_still_hands_flare_login_to_a_person() {
+    let refused = Refused::new(ApiCode::SignInNeeded, None, SERVER);
+    assert!(
+        matches!(refused.recovery(), Recovery::Terminal(_)),
+        "{:?}",
+        refused.recovery()
+    );
+}
+
+#[test]
+fn an_image_over_the_upload_limit_asks_for_a_smaller_image_then_retries() {
+    let failed = SharingFailed::ImageOverUpload {
+        image: "shot.png".to_owned(),
+        bytes: 5_000_000,
+        limit: "4 MiB".to_owned(),
+    };
+    assert_eq!(
+        failed.recovery(),
+        Recovery::after(
+            "make the image smaller, such as by saving a screenshot as JPEG",
+            Then::Retry,
+        )
+    );
 }
