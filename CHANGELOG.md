@@ -24,6 +24,10 @@ This file records the notable changes to flare. The format follows
   `ResponseStore::latest_visible` and `CommentStore::latest`, with
   contract suites, and flare-aws gains `DynamoSeenStore`. docs/inbox.md
   describes it.
+- flare's compliance report holds the suite `gates`, whose cases are the CI
+  jobs that main requires, `board`, `lane`, `flare`, `reading`, `ui` and
+  `hosted`, and names the crumbkit/standards commit that its rules' groups
+  come from. Those jobs now all run on the daily schedule.
 - flare publishes a compliance report. `standards.toml` adopts the Rust
   standards and, in `crumbkit-standards.toml`, the rules of crumbkit's
   standard for the crumbkit crates flare uses. CI's `lane` job judges
