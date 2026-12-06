@@ -15,10 +15,17 @@ fn commands() -> Vec<String> {
 }
 
 /// Whether `text` names a flare command, as `flare grant` or `flare
-/// activity`.
+/// activity`. `flare` counts only as a whole word: at the start of the text
+/// or after a character that cannot be part of a name, such as a space, a
+/// backtick, a bracket or a quote. So `reflare grant` and `re_flare grant`
+/// name no command, and `(flare grant)` names one.
 fn names_a_command(text: &str, commands: &[String]) -> bool {
-    text.split("flare ").skip(1).any(|after| {
-        let word: String = after
+    let in_a_name = |letter: char| letter.is_alphanumeric() || letter == '_' || letter == '-';
+    text.match_indices("flare ").any(|(at, found)| {
+        if text[..at].chars().next_back().is_some_and(in_a_name) {
+            return false;
+        }
+        let word: String = text[at + found.len()..]
             .chars()
             .take_while(|letter| letter.is_ascii_alphanumeric() || *letter == '-')
             .collect();
@@ -63,6 +70,24 @@ fn a_hint_that_names_flare_without_a_command_is_not_a_command() {
         &commands
     ));
     assert!(!names_a_command("check the flare id", &commands));
+}
+
+#[test]
+fn a_hint_that_holds_flare_inside_another_word_names_no_command() {
+    let commands = commands();
+    assert!(!names_a_command("run reflare grant", &commands));
+    assert!(names_a_command("run flare grant", &commands));
+    assert!(names_a_command("run `flare grant`", &commands));
+    assert!(names_a_command("flare grant with the share id", &commands));
+}
+
+#[test]
+fn a_hint_that_holds_flare_after_punctuation_names_a_command() {
+    let commands = commands();
+    assert!(names_a_command("run it (flare grant)", &commands));
+    assert!(names_a_command("run 'flare grant'", &commands));
+    assert!(names_a_command("run \"flare grant\"", &commands));
+    assert!(!names_a_command("run re_flare grant", &commands));
 }
 
 #[test]

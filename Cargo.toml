@@ -140,7 +140,8 @@ html5ever = "0.40.1"
 proptest = "1.12.0"
 # Test-only: flare-cli's tests/standards.rs reads standards.toml,
 # crumbkit-standards.toml, the indexes under standards/ and Cargo.lock, as
-# trew does. basic-toml refuses the date of a [[review]] row. Evaluated in
+# trew does. basic-toml refuses the date of a [[review]] row. The serde
+# feature is on because toml::Table needs it. Evaluated in
 # /evals/flare-standards-toml-reader.
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # Test-only: flare-cli's hosted_stores test makes a CA and a leaf certificate
