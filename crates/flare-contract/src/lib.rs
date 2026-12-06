@@ -14,7 +14,7 @@ mod search;
 mod time;
 mod wire;
 
-pub use cursor::{Cursor, CursorError, ListScope, ShareCursor};
+pub use cursor::{Cursor, CursorError, ListScope, ResponseCursor, ShareCursor};
 pub use groups::{
     GrantEntry, GrantList, GrantState, GranteeKind, MembersChanged, MembersRequest, RevokeRequest,
     Revoked, TeamDeleted, TeamList, TeamManagedBy, TeamRequest, TeamRole, TeamShown, TeamSummary,
@@ -29,5 +29,6 @@ pub use time::utc;
 pub use wire::{
     ActivityItem, ActivityPage, Anchor, Comment, CommentEdit, CommentOrReply, CommentThread,
     ExchangeRequest, FlareRef, Format, GrantRequest, NamedCursor, NewComment, OpenedShare, Reply,
-    Role, ShareList, ShareRequest, ShareSummary, Shared, TokenIssued, VersionRequest,
+    ResponseList, ResponseRow, Role, ShareList, ShareRequest, ShareSummary, Shared, TokenIssued,
+    VersionRequest,
 };

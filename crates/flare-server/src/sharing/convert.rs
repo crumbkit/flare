@@ -4,8 +4,8 @@
 use super::{BodyRefused, Refusal};
 use flare_contract::{
     ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantState, GranteeKind,
-    ListScope, Role as WireRole, ShareCursor, ShareSummary, TeamManagedBy, TeamRole, TeamSummary,
-    utc,
+    ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, TeamManagedBy, TeamRole,
+    TeamSummary, utc,
 };
 use flare_core::{
     ActivityItem, FlareError, Group, IdentityKind, ListKey, ListedGrant, ManagedBy, ParseError,
@@ -14,7 +14,7 @@ use flare_core::{
 };
 
 /// The contract's format of the content that `share` holds.
-fn format_of(share: &Share) -> Format {
+pub(super) fn format_of(share: &Share) -> Format {
     match share.kind() {
         ShareKind::Html => Format::Html,
         _ => Format::Markdown,
@@ -70,14 +70,33 @@ fn response_item(item: &ResponseActivity) -> WireItem {
         by: item.response.owner().as_str().to_owned(),
         version: item.version.get(),
         at: utc(item.at.as_secs()),
-        also: item
-            .also
-            .iter()
-            .map(|share| FlareRef {
-                id: share.id().as_str().to_owned(),
-                title: share.title().as_str().to_owned(),
-            })
-            .collect(),
+        also: also(item),
+    }
+}
+
+/// The other flares a response responds to that the caller can open.
+fn also(item: &ResponseActivity) -> Vec<FlareRef> {
+    item.also
+        .iter()
+        .map(|share| FlareRef {
+            id: share.id().as_str().to_owned(),
+            title: share.title().as_str().to_owned(),
+        })
+        .collect()
+}
+
+/// The contract's row of a response, whose comments section shows
+/// `comments` top-level comments.
+pub(super) fn response_row(item: &ResponseActivity, comments: u32) -> ResponseRow {
+    ResponseRow {
+        share: item.response.id().as_str().to_owned(),
+        title: item.response.title().as_str().to_owned(),
+        format: format_of(&item.response),
+        by: item.response.owner().as_str().to_owned(),
+        version: item.version.get(),
+        at: utc(item.at.as_secs()),
+        also: also(item),
+        comments,
     }
 }
 

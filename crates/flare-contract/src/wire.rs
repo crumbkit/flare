@@ -252,6 +252,44 @@ pub enum ActivityItem {
     },
 }
 
+/// One share that responds to a flare, as the flare's page lists it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ResponseRow {
+    /// The responding share's id.
+    pub share: String,
+    /// Its title.
+    pub title: String,
+    /// Its markup.
+    pub format: Format,
+    /// Its owner's identifier.
+    pub by: String,
+    /// The version of the flare it responds to.
+    pub version: u32,
+    /// When it named the flare, in RFC 3339 UTC.
+    pub at: String,
+    /// The other flares it responds to that the caller can open.
+    pub also: Vec<FlareRef>,
+    /// How many top-level comments its own comments section shows.
+    pub comments: u32,
+}
+
+/// `GET /api/shares/{id}/responses?before=<cursor>&limit=N`: the shares
+/// that respond to a flare and that the caller can open, newest first. A
+/// response the caller cannot open is left out with no count and no gap.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ResponseList {
+    /// The flare's id.
+    pub flare: String,
+    /// The responses, newest first.
+    pub responses: Vec<ResponseRow>,
+    /// The cursor to pass as `before` for the page that follows, present
+    /// only when more responses may follow. A page can hold fewer than
+    /// `limit` responses and still name one, when the call read past many
+    /// responses the caller cannot open.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+}
+
 /// `GET` and `PUT /api/cursors/{name}`: a named position in the activity
 /// feed, kept for the caller.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

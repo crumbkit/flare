@@ -56,6 +56,19 @@ pub trait ResponseStore: Send + Sync {
         limit: usize,
     ) -> impl Future<Output = Result<Vec<ResponseLink>, ResponseStoreError>> + Send;
 
+    /// The links to `flare` whose position is below `before`, newest
+    /// first, at most `limit` of them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ResponseStoreError::Unavailable`].
+    fn to_flare_newest(
+        &self,
+        flare: &ShareId,
+        before: Position,
+        limit: usize,
+    ) -> impl Future<Output = Result<Vec<ResponseLink>, ResponseStoreError>> + Send;
+
     /// Every link from `response`, oldest first.
     ///
     /// # Errors

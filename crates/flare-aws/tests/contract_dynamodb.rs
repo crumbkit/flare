@@ -184,6 +184,8 @@ mod responses {
         a_flares_list_holds_only_its_links,
         a_responses_list_names_every_flare,
         the_limit_bounds_a_list_oldest_first,
+        the_newest_list_holds_links_below_the_bound_newest_first,
+        the_newest_list_agrees_with_the_oldest_first_list,
     );
 
     concurrent_suite!(response_store, responses, ResponseFixture;

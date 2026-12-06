@@ -136,6 +136,7 @@ impl Api {
         let switches = faults.clone();
         let shares = FaultyShares {
             fail: faults.shares.clone(),
+            calls: faults.calls.clone(),
             ..FaultyShares::default()
         };
         let store = shares.clone();
@@ -162,6 +163,7 @@ impl Api {
                     fail: switches.responses.clone(),
                     inner: MemoryResponseStore::with_sequence(sequence.clone()),
                     fail_index: switches.index.clone(),
+                    calls: switches.calls.clone(),
                 },
                 MemoryCommentStore::with_sequence(sequence),
                 MemoryCursorStore::new(),

@@ -2,7 +2,7 @@
 //! foot links a reader to when that reader has never shared a flare.
 
 use super::convert::grant_entry;
-use super::{ReadRefusal, Reading, Sharing};
+use super::{FIRST_PAGE, ReadRefusal, Reading, ResponseCount, Sharing};
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
     ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
@@ -153,7 +153,31 @@ where
             html,
             images: image_sources(&id, &opened.version),
             badge: self.badge(who, opened.standing).await,
+            responses: if html {
+                None
+            } else {
+                self.response_count(who, &id).await
+            },
         })
+    }
+
+    /// The count of the first page of the responses to `id` that `who`
+    /// can open, or `None` when a store did not answer, so the page's
+    /// script reads them again.
+    async fn response_count(&self, who: &Principal, id: &ShareId) -> Option<ResponseCount> {
+        match self.flares.responses_counted(who, id, FIRST_PAGE).await {
+            Ok(tally) => Some(ResponseCount {
+                shown: tally.shown,
+                more: tally.more,
+            }),
+            Err(error) => {
+                tracing::warn!(
+                    error = ?error,
+                    "the responses could not be read, so the reading page shows no response count"
+                );
+                None
+            }
+        }
     }
 }
 

@@ -146,6 +146,8 @@ codes! {
         |_| Recovery::Retry),
     BadCursor => ("flare::activity::bad_cursor", 400, "The cursor is not one this flare wrote.",
         |_| hint("pass the cursor that the last flare activity printed, or none to start over")),
+    ResponsesBadCursor => ("flare::responses::bad_cursor", 400, "The cursor is not one this flare wrote for this flare's responses.",
+        |_| hint("reload the page, or pass the before cursor of the last page of this flare's responses")),
     ActivityUnavailable => ("flare::activity::unavailable", 503, "The activity store did not answer.",
         |_| Recovery::Retry),
     CommentNotFound => ("flare::comments::not_found", 404, "No comment with this id is visible to you.",

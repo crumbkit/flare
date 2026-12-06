@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     "./useComposer": "./src/useComposer.ts",
-    "./useThread": "./src/useThread.ts"
+    "./useThread": "./src/useThread.ts",
+    "./useResponses": "./src/useResponses.ts"
   },
   "scripts": {
     "typecheck": "tsc",
