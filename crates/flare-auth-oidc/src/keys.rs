@@ -169,6 +169,16 @@ impl Cached {
     fn holds(&self, rule: KeyRule, now: SystemTime) -> bool {
         rule.keeps_held_keys && !has_passed(self.fetched, HELD_KEYS_LIFETIME, now)
     }
+
+    /// Moves the fetch times back to `now` when the system clock has moved
+    /// back past them. Without this, a set fetched while the clock ran
+    /// ahead would count as fetched in the future, so it would not go stale
+    /// or stop holding until the clock caught up. The hour, the day and the
+    /// minute between fetches count from the clock's new time instead.
+    fn follow_clock_back(&mut self, now: SystemTime) {
+        self.fetched = self.fetched.min(now);
+        self.last_attempt = self.last_attempt.map(|last| last.min(now));
+    }
 }
 
 /// The last checked key set. A fetched set replaces it only once it is
@@ -230,7 +240,8 @@ impl KeyCache {
     }
 
     fn look_up(&self, kid: &str, now: SystemTime) -> Lookup {
-        let cached = self.lock();
+        let mut cached = self.lock();
+        cached.follow_clock_back(now);
         let stale = has_passed(cached.fetched, KEY_SET_LIFETIME, now);
         let may_fetch = cached
             .last_attempt

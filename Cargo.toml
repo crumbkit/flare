@@ -33,8 +33,8 @@ aws-lc-rs = "1.19.0"
 # /evals/flare-board-dependencies.
 # Replaces flare-auth-loopback's server file atomically: a new file beside
 # it, synced, renamed, with the directory synced (DUR-1).
-crumbkit-durable = "=0.6.0"
-crumbkit-process = { version = "=0.6.0", default-features = false }
+crumbkit-durable = "=0.6.5"
+crumbkit-process = { version = "=0.6.5", default-features = false }
 # base64url for the state, nonce, PKCE verifier and session secrets.
 base64 = "0.23.1"
 # flare-aws keeps shares and grants in DynamoDB and files in S3 through the
@@ -43,9 +43,9 @@ base64 = "0.23.1"
 # starts child processes. default-https-client uses rustls on aws-lc-rs, the
 # version above. The SDK was compared with object_store and with a
 # hand-written client on aws-sigv4 before it was adopted.
-aws-config = { version = "=1.13.3", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-dynamodb = { version = "=1.140.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-s3 = { version = "=1.161.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
+aws-config = { version = "=1.13.4", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
+aws-sdk-dynamodb = { version = "=1.141.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
+aws-sdk-s3 = { version = "=1.162.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
 # The types and traits that flare-auth-oidc and flare-auth-loopback
 # implement and that flare-render builds on.
 flare-core = { path = "crates/flare-core", version = "0.1.0" }
@@ -98,14 +98,14 @@ flare-server = { path = "crates/flare-server", version = "0.1.0" }
 
 # The flare binary's command line, failures, documents and usage log
 # (the cli profile). Evaluated in /evals/flare-server-dependencies.
-clap = { version = "=4.6.7", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
-crumbkit = { version = "=0.6.0", features = ["derive"] }
-crumbkit-usage = "=0.6.0"
+clap = { version = "=4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
+crumbkit = { version = "=0.6.5", features = ["derive"] }
+crumbkit-usage = "=0.6.5"
 # Installs, checks and prints flare's agent skill (`flare skills`).
 # Evaluated in /evals/hangar-skills-dependencies.
-crumbkit-skills = "=0.6.0"
+crumbkit-skills = "=0.6.5"
 # Test-only: the cli profile's convention checks.
-crumbkit-test = "=0.6.0"
+crumbkit-test = "=0.6.5"
 # The JSON Schemas of the binary's documents, which crumbkit's Row and
 # Document need; crumbkit already brings it in.
 schemars = "1.2.3"
@@ -138,6 +138,12 @@ http-body-util = "0.1.5"
 html5ever = "0.40.1"
 # Test-only: flare-render's property tests.
 proptest = "1.12.0"
+# Test-only: flare-cli's tests/standards.rs reads standards.toml,
+# crumbkit-standards.toml, the indexes under standards/ and Cargo.lock, as
+# trew does. basic-toml refuses the date of a [[review]] row. The serde
+# feature is on because toml::Table needs it. Evaluated in
+# /evals/flare-standards-toml-reader.
+toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # Test-only: flare-cli's hosted_stores test makes a CA and a leaf certificate
 # for `localhost` on each run and serves its fake OpenID provider over TLS,
 # because the shipped `flare serve` accepts only an https issuer. Neither

@@ -213,3 +213,46 @@ fn show_of_a_markdown_share_names_its_format_and_prints_the_markdown() {
     assert!(human.stdout.contains("# Plan"), "{}", human.all());
     assert!(!human.stdout.contains("An HTML share"), "{}", human.all());
 }
+
+#[test]
+fn an_oversized_or_non_utf8_html_file_asks_for_the_repair_then_the_same_share() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let big = page(&home, "big.html", &"a".repeat(4 * 1024 * 1024 + 1));
+    let binary = home.path().join("binary.html");
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test writes its fixture files directly"
+    )]
+    std::fs::write(&binary, [0xff_u8, 0xfe, b'<']).unwrap();
+    let cases: [(&PathBuf, &str, &str); 2] = [
+        (
+            &big,
+            "flare::html::too_large",
+            "make the file smaller, such as by inlining fewer or smaller assets",
+        ),
+        (&binary, "flare::html::not_utf8", "save the file as UTF-8"),
+    ];
+    for (file, code, repair) in cases {
+        let ran = home.sharing(&["share", file.to_str().unwrap(), "--json"]);
+        ran.assert_failed(code);
+        let printed: Value = serde_json::from_str(&ran.stdout)
+            .unwrap_or_else(|error| panic!("{error}: {}", ran.all()));
+        assert_eq!(
+            printed["recovery"],
+            json!({"kind": "after", "repair": repair, "then": {"kind": "retry"}}),
+            "{}",
+            ran.all()
+        );
+    }
+    assert!(api.requests_to("/api/shares").is_empty());
+    let fixed = page(&home, "fixed.html", PAGE);
+    api.route(
+        "POST",
+        "/api/shares",
+        201,
+        &json!({"share": summary(1), "granted": [], "responds_to": []}),
+    );
+    home.sharing(&["share", fixed.to_str().unwrap(), "--json"])
+        .assert_ok();
+}

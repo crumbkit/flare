@@ -141,6 +141,34 @@ fn publish_refuses_a_file_that_is_neither_html_nor_markdown() {
 }
 
 #[test]
+fn publish_refuses_a_page_or_slots_file_it_cannot_read() {
+    let setup = Setup::new();
+    let before = setup.board.commits();
+    let missing = setup.home.path().join("missing.html");
+    let ran = setup.flare(&["publish", missing.to_str().unwrap(), "--name", "task-card"]);
+    ran.assert_failed("flare::pages::unreadable");
+    assert!(ran.all().contains("pass a readable file"), "{}", ran.all());
+    let page = setup.file("card.html", "<h1>{{task.title}}</h1>");
+    let no_slots = setup.home.path().join("missing.json");
+    let ran = setup.flare(&[
+        "publish",
+        page.to_str().unwrap(),
+        "--name",
+        "task-card",
+        "--slots",
+        no_slots.to_str().unwrap(),
+    ]);
+    ran.assert_failed("flare::pages::unreadable");
+    assert!(ran.all().contains("pass a readable file"), "{}", ran.all());
+    assert_eq!(setup.board.commits(), before);
+    let page = setup.file("missing.html", "<p>x</p>");
+    setup
+        .flare(&["publish", page.to_str().unwrap(), "--name", "task-card"])
+        .assert_ok();
+    assert!(setup.board.commits() > before);
+}
+
+#[test]
 fn publish_and_bind_refuse_names_that_are_not_one_segment() {
     let setup = Setup::new();
     let page = setup.file("card.html", "<p>x</p>");

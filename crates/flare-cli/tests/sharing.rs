@@ -477,6 +477,40 @@ fn share_update_refuses_title_with_and_re_before_any_request_and_a_plain_update_
 }
 
 #[test]
+fn share_update_of_a_share_at_its_version_limit_gives_flare_share_of_the_file_as_a_run_recovery() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let file = home.path().join("review.md");
+    write(&file, "# Review 101\n");
+    api.route(
+        "POST",
+        &format!("/api/shares/{FLARE}/versions"),
+        409,
+        &problem("flare::versions::too_many", 409, &api.origin),
+    );
+    let file = file.to_str().unwrap();
+    let ran = home.sharing(&["share", file, "--update", FLARE, "--json"]);
+    let printed = failure(&ran, "flare::versions::too_many");
+    assert_eq!(
+        printed["recovery"],
+        json!({"kind": "run", "call": "flare share <FILE>"}),
+        "{}",
+        ran.all()
+    );
+    api.route(
+        "POST",
+        "/api/shares",
+        201,
+        &json!({
+            "share": summary("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "review"),
+            "granted": [],
+            "responds_to": [],
+        }),
+    );
+    home.sharing(&["share", file, "--json"]).assert_ok();
+}
+
+#[test]
 fn share_update_keeps_the_servers_refusal_code_for_a_share_the_caller_cannot_publish() {
     let api = FakeApi::start();
     let home = logged_in(&api);

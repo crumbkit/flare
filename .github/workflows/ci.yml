@@ -16,7 +16,10 @@
 # those stand-ins, without --all-features, because the test must run the
 # flare command as it ships. The ui job installs, checks and tests the
 # TypeScript workspace in ui/. The scheduled advisories job checks the Rust
-# and the npm dependencies.
+# and the npm dependencies. The skill job checks the embedded skill's
+# command lines, and the compliance job uploads trew's report of
+# standards.toml from every run on main that is not a pull request, with
+# the results of the lane and skill jobs.
 name: CI
 
 on:
@@ -80,9 +83,11 @@ jobs:
   # Its check is `lane / lane`. flare adopts the library profile, so the lane
   # also runs its rustdoc and features steps (LIB-2, LIB-5). Its tests step
   # runs the default filter of .config/nextest.toml, which leaves out the
-  # tests that the flare and hosted jobs run.
+  # tests that the flare and hosted jobs run. The lane also runs on the daily
+  # schedule, so the scheduled run, whose report the compliance page reads
+  # until the next push to main, judges the crumbkit rules that
+  # scripts/compliance-results.sh maps onto this job's result.
   lane:
-    if: github.event_name != 'schedule'
     permissions:
       contents: read # The shared lane's actions/checkout reads the repository.
     uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb
@@ -90,6 +95,31 @@ jobs:
       library: true
       # The pull-request lane's time budget (BASE-25).
       timeout-minutes: 10
+
+  # Every command line in the embedded skill must parse against flare's
+  # command tree (crumbkit's KIT-SKILL-1). The shared lane is a reusable
+  # workflow, so the check runs in a job of its own, whose result judges
+  # KIT-SKILL-1 alone. It runs on the schedule too, for the compliance
+  # report. install-action offers no cargo-crumbkit binary, so cargo builds
+  # the pinned release, the one crumbkit-standards.toml adopts.
+  skill:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: rustup toolchain install
+      # Only a run on main saves the cache.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: install cargo-crumbkit
+        run: cargo install cargo-crumbkit --version 0.6.5 --locked
+      - name: skill check
+        run: cargo crumbkit tool-skill check --bin flare
 
   # The steps of flare's lane that the shared lane does not run: the check
   # that the flare command turns on no `testing` feature, the tests of
@@ -417,3 +447,59 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: ui
         run: pnpm audit
+
+  # The results file of the crumbkit rules that the `lane` and `skill` jobs
+  # check, which scripts/compliance-results.sh writes from the jobs' results
+  # and `compliance` reports with. It runs when a job fails too, so a
+  # failing job fails its rules on the page. The results reach the script
+  # through env, so no expression is interpolated into a shell command.
+  results:
+    needs: [lane, skill]
+    if: >-
+      !cancelled()
+      && github.event_name != 'pull_request'
+      && github.event_name != 'merge_group'
+      && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read # actions/checkout reads the repository.
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: results
+        env:
+          LANE: ${{ needs.lane.result }}
+          SKILL: ${{ needs.skill.result }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/results"
+          sh scripts/compliance-results.sh "lane=$LANE" "skill=$SKILL" > "$RUNNER_TEMP/results/lanes.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: compliance-results
+          path: ${{ runner.temp }}/results/lanes.json
+          if-no-files-found: error
+
+  # trew's report of standards.toml, which compliance-site's
+  # `github-artifact` source reads as the artifact `compliance`. The
+  # reusable workflow runs `trew validate` and `trew report` with the
+  # results file of the `results` job. `trew report` judges the
+  # language-version pin that standards/rust-standards.toml declares and
+  # the crumbkit rules that the results file names, and uploads the
+  # report. It runs after `results` in every run on main that is not a pull
+  # request or the merge queue: a push, a run started by hand on main and
+  # the daily schedule. When `results` fails, it does not run.
+  # compliance-site's fetch reads the newest finished run of ci.yml on
+  # main, so a scheduled run that uploaded nothing would make the column
+  # read no_report. Nothing waits for it. `trew report` exits with 0
+  # whatever state the rules are in, so the job fails only when
+  # standards.toml or an index is invalid.
+  compliance:
+    needs: [results]
+    if: ${{ !cancelled() && needs.results.result == 'success' }}
+    permissions:
+      contents: read # The reusable workflow's actions/checkout reads the repository.
+    uses: crumbkit/trew/.github/workflows/compliance.yml@0a812e558920213f93bbbf21a1cfdac56d73bdbe # v0.2.0
+    with:
+      results-artifact: compliance-results
