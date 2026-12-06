@@ -1,8 +1,9 @@
 //! The checks that flare's standards.toml adopts the Rust standards and the
 //! rules of crumbkit's standard for each crumbkit crate flare uses, that
-//! scripts/compliance-results.sh gives each rule that a CI job checks that
-//! job's result, and that the `skill` job runs the skill check that
-//! KIT-SKILL-1 names.
+//! scripts/compliance-results.sh gives each rule that a CI job checks, and
+//! each case of the suite `gates`, its job's result, that each of those jobs
+//! runs in every run that reports, and that the `skill` job runs the skill
+//! check that KIT-SKILL-1 names.
 #![cfg(test)]
 
 use std::collections::BTreeSet;
@@ -26,8 +27,14 @@ const JOB_RULES: [(&str, &str); 9] = [
     ("KIT-SKILL-1", "skill"),
 ];
 
-/// The jobs whose results the script takes, in the order CI passes them.
-const JOBS: [&str; 2] = ["lane", "skill"];
+/// The cases of the suite `gates`, in the order the script prints them. Each
+/// is the job of ci.yml with that name, and the ruleset of main requires all
+/// of them.
+const GATES: [&str; 6] = ["board", "lane", "flare", "reading", "ui", "hosted"];
+
+/// The jobs whose results the script takes, in the order CI passes them:
+/// the cases of the suite `gates` and the `skill` job, which is not required.
+const JOBS: [&str; 7] = ["board", "lane", "flare", "reading", "ui", "hosted", "skill"];
 
 /// Each profile of crumbkit 0.6.5 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
@@ -295,15 +302,20 @@ fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
     assert_eq!(judged, adopted);
 }
 
-/// Returns the text of the job `name` in ci.yml, up to the comment that
-/// opens the next job.
+/// Returns the lines of the job `name` in .github/workflows/ci.yml, from its
+/// key to the next line that is indented as little as the key, which is the
+/// next job or the comment above it.
 fn ci_job(name: &str) -> String {
     let ci = text(".github/workflows/ci.yml");
-    let job = ci
-        .split_once(&format!("\n  {name}:\n"))
-        .and_then(|(_, rest)| rest.split("\n\n  # ").next())
-        .unwrap_or_else(|| panic!("ci.yml has a `{name}` job"));
-    job.to_owned()
+    let key = format!("  {name}:");
+    let lines: Vec<&str> = ci
+        .lines()
+        .skip_while(|line| *line != key)
+        .skip(1)
+        .take_while(|line| line.is_empty() || line.starts_with("   "))
+        .collect();
+    assert!(!lines.is_empty(), "ci.yml has a `{name}` job");
+    lines.join("\n")
 }
 
 #[test]
@@ -315,13 +327,64 @@ fn the_skill_job_runs_the_skill_check_that_kit_skill_1_names() {
 }
 
 #[test]
-fn the_jobs_whose_results_judge_crumbkit_rules_also_run_on_the_schedule() {
+fn each_job_whose_result_the_script_takes_runs_in_every_run_and_hides_no_failure() {
     for job in JOBS {
-        assert!(
-            !ci_job(job).contains("github.event_name != 'schedule'"),
-            "the `{job}` job runs on the daily schedule, so the scheduled run's report judges its rules"
-        );
+        for line in ci_job(job).lines() {
+            assert!(
+                !line.starts_with("    if:"),
+                "the `{job}` job skips some runs, such as the daily schedule, and the report of a \
+                 run on main that skips it has no result for what it judges: {line}"
+            );
+            assert!(
+                !line.contains("continue-on-error"),
+                "the `{job}` job can succeed although a step failed: {line}"
+            );
+        }
     }
+}
+
+#[test]
+fn the_results_job_needs_each_job_and_gives_the_script_its_result() {
+    let results = ci_job("results");
+    let needs = format!("needs: [{}]", JOBS.join(", "));
+    assert!(results.contains(&needs), "no `{needs}`");
+    for job in JOBS {
+        let variable = job.to_uppercase();
+        let env = format!(" {variable}: ${{{{ needs.{job}.result }}}}");
+        assert!(results.contains(&env), "no `{env}`");
+        let argument = format!("\"{job}=${variable}\"");
+        assert!(results.contains(&argument), "no `{argument}`");
+    }
+}
+
+#[test]
+fn standards_toml_declares_the_suite_gates_with_the_cases_that_the_script_prints() {
+    let standards = table("standards.toml");
+    let suites = tables(&standards, "suite");
+    let [suite] = suites.as_slice() else {
+        panic!("standards.toml declares one suite: {suites:?}");
+    };
+    assert_eq!(string(suite, "name"), "gates");
+    assert_eq!(strings(suite, "groups"), BTreeSet::from(["testing".into()]));
+    assert_eq!(
+        strings(suite, "cases"),
+        GATES.iter().map(|case| (*case).to_owned()).collect()
+    );
+}
+
+#[test]
+fn every_index_names_the_same_commit_of_crumbkit_standards() {
+    let standards = table("standards.toml");
+    let commits: BTreeSet<String> = tables(&standards, "adopt")
+        .into_iter()
+        .map(|adopt| string(&table(string(adopt, "index")), "groups_commit").to_owned())
+        .collect();
+    assert_eq!(
+        commits.len(),
+        1,
+        "trew names the standards commit in the report only when every index names the same \
+         one: {commits:?}"
+    );
 }
 
 /// Runs scripts/compliance-results.sh with `args`.
@@ -351,50 +414,61 @@ fn entries(document: &serde_json::Value) -> Vec<serde_json::Value> {
     document["rules"].as_array().expect("a rules array").clone()
 }
 
-/// Returns the entry of `rule` in `entries`.
-fn entry<'a>(entries: &'a [serde_json::Value], rule: &str) -> &'a serde_json::Value {
-    let id = format!("crumbkit/{rule}");
-    entries
+/// Returns the script's arguments that give `job` the result `result` and
+/// every other job `others`.
+fn job_results(job: &str, result: &str, others: &str) -> Vec<String> {
+    JOBS.iter()
+        .map(|name| format!("{name}={}", if *name == job { result } else { others }))
+        .collect()
+}
+
+/// Returns the entries that the script prints when `job` has the result
+/// `result` and every other job `others`.
+fn entries_for(job: &str, result: &str, others: &str) -> Vec<serde_json::Value> {
+    let args = job_results(job, result, others);
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    entries(&results(&args))
+}
+
+/// Returns each id that the script prints with the job whose result it
+/// takes, in the order printed: the crumbkit rules, then the cases of the
+/// suite `gates`.
+fn judged() -> Vec<(String, &'static str)> {
+    let rules = JOB_RULES
         .iter()
-        .find(|entry| entry["id"] == id.as_str())
-        .unwrap_or_else(|| panic!("the results name {id}: {entries:?}"))
+        .map(|(rule, job)| (format!("crumbkit/{rule}"), *job));
+    let cases = GATES.iter().map(|case| (format!("gates/{case}"), *case));
+    rules.chain(cases).collect()
 }
 
 #[test]
-fn the_script_gives_each_rule_its_jobs_result() {
-    for (lane, skill) in [("success", "failure"), ("failure", "success")] {
-        let document = results(&[&format!("lane={lane}"), &format!("skill={skill}")]);
-        let entries = entries(&document);
-        let ids: Vec<String> = entries
-            .iter()
-            .map(|entry| entry["id"].as_str().expect("an id").to_owned())
-            .collect();
-        let expected_ids: Vec<String> = JOB_RULES
-            .iter()
-            .map(|(rule, _)| format!("crumbkit/{rule}"))
-            .collect();
-        assert_eq!(ids, expected_ids);
-        for (rule, job) in JOB_RULES {
-            let given = if job == "lane" { lane } else { skill };
-            let expected = if given == "success" { "pass" } else { "fail" };
-            assert_eq!(entry(&entries, rule)["result"], expected, "{rule}");
+fn the_script_passes_or_fails_each_rule_and_each_case_with_its_own_jobs_result() {
+    for job in JOBS {
+        for (result, others) in [("success", "failure"), ("failure", "success")] {
+            let entries = entries_for(job, result, others);
+            let ids: Vec<&str> = entries
+                .iter()
+                .map(|entry| entry["id"].as_str().expect("an id"))
+                .collect();
+            let judged = judged();
+            let expected_ids: Vec<&str> = judged.iter().map(|(id, _)| id.as_str()).collect();
+            assert_eq!(ids, expected_ids);
+            for (entry, (id, judge)) in entries.iter().zip(&judged) {
+                let given = if *judge == job { result } else { others };
+                let expected = if given == "success" { "pass" } else { "fail" };
+                assert_eq!(entry["result"], expected, "{job}={result}: {id}");
+            }
         }
     }
 }
 
 #[test]
-fn the_script_marks_each_rule_not_run_when_its_job_did_not_finish() {
+fn the_script_marks_each_rule_and_each_case_not_run_when_its_job_did_not_finish() {
     for unfinished in JOBS {
         for result in ["skipped", "cancelled"] {
-            let given = |job: &str| if job == unfinished { result } else { "success" };
-            let document = results(&[
-                &format!("lane={}", given("lane")),
-                &format!("skill={}", given("skill")),
-            ]);
-            let entries = entries(&document);
-            for (rule, job) in JOB_RULES {
-                let entry = entry(&entries, rule);
-                if job == unfinished {
+            let entries = entries_for(unfinished, result, "success");
+            for (entry, (_, judge)) in entries.iter().zip(judged()) {
+                if judge == unfinished {
                     assert_eq!(entry["result"], "not_run", "{unfinished}={result}: {entry}");
                     assert_eq!(
                         entry["code"],
@@ -409,30 +483,43 @@ fn the_script_marks_each_rule_not_run_when_its_job_did_not_finish() {
     }
 }
 
+/// Checks that the script refuses `args`: it exits with 2, says why on
+/// standard error and prints nothing on standard output.
+fn assert_refused(args: &[String]) {
+    let args: Vec<&str> = args.iter().map(String::as_str).collect();
+    let output = script(&args);
+    assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
+    assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
+    assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
+}
+
 #[test]
 fn the_script_refuses_a_missing_repeated_or_unknown_job_and_admits_each_job_once() {
-    for args in [
-        &[][..],
-        &["lane=success"][..],
-        &["skill=success"][..],
-        &["lane=success", "lane=success", "skill=success"][..],
-        &["lane=success", "skill=success", "advisories=success"][..],
-        &["lane=done", "skill=success"][..],
-        &["lane=success", "skill=done"][..],
-        &["lane", "skill=success"][..],
-        &["lane=", "skill=success"][..],
-        &["=success", "lane=success", "skill=success"][..],
-    ] {
-        let output = script(args);
-        assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
-        assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
-        assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
+    let all = job_results("lane", "success", "success");
+    assert_refused(&[]);
+    for (at, job) in JOBS.iter().enumerate() {
+        let mut missing = all.clone();
+        missing.remove(at);
+        assert_refused(&missing);
+        let mut repeated = all.clone();
+        repeated.push(format!("{job}=success"));
+        assert_refused(&repeated);
+        for wrong in [format!("{job}=done"), format!("{job}="), (*job).to_owned()] {
+            let mut args = all.clone();
+            args[at] = wrong;
+            assert_refused(&args);
+        }
     }
-    for args in [
-        &["lane=success", "skill=success"][..],
-        &["skill=skipped", "lane=failure"][..],
-    ] {
-        let output = script(args);
+    for unknown in ["advisories=success", "=success", "lane flare=success"] {
+        let mut args = all.clone();
+        args.push(unknown.to_owned());
+        assert_refused(&args);
+    }
+    let mut reversed = all.clone();
+    reversed.reverse();
+    for args in [all, reversed] {
+        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let output = script(&args);
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
     }
 }
