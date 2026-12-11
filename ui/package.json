@@ -14,7 +14,7 @@
     "acceptance": "pnpm --recursive --filter './*' run acceptance"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "knip": "6.49.0"
+    "@biomejs/biome": "2.6.10",
+    "knip": "6.51.1"
   }
 }
