@@ -45,7 +45,7 @@ base64 = "0.23.1"
 # hand-written client on aws-sigv4 before it was adopted.
 aws-config = { version = "=1.13.4", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
 aws-sdk-dynamodb = { version = "=1.141.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-s3 = { version = "=1.162.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
+aws-sdk-s3 = { version = "=1.163.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
 # The types and traits that flare-auth-oidc and flare-auth-loopback
 # implement and that flare-render builds on.
 flare-core = { path = "crates/flare-core", version = "0.1.0" }
@@ -150,7 +150,7 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 # crate is in the flare command's normal or build tree. Evaluated in
 # /evals/hangar-rcgen-test-certificates and
 # /evals/hangar-tokio-rustls-test-provider.
-rcgen = { version = "=0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
+rcgen = { version = "=0.14.11", default-features = false, features = ["aws_lc_rs", "pem"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 
 # BASE-27: an integer overflow panics in a release build as it does in a
