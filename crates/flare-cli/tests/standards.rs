@@ -152,6 +152,7 @@ fn standards_toml_adopts_the_rust_standards_and_crumbkits_standard_with_their_in
         [
             ("rust-standards.toml", "standards/rust-standards.toml"),
             ("crumbkit-standards.toml", "standards/crumbkit.toml"),
+            ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
     let map = table("crumbkit-standards.toml");
@@ -384,6 +385,48 @@ fn every_index_names_the_same_commit_of_crumbkit_standards() {
         1,
         "trew names the standards commit in the report only when every index names the same \
          one: {commits:?}"
+    );
+}
+
+#[test]
+fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_v0_4_0() {
+    let call = "uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57";
+    let standards = ci_job("standards");
+    assert!(
+        standards.contains("    if: github.event_name == 'pull_request'"),
+        "the `standards` job runs on pull requests: {standards}"
+    );
+    assert!(
+        standards.contains(call),
+        "the `standards` job calls trew's compliance.yml at v0.4.0: {standards}"
+    );
+    assert!(
+        standards.contains("      gate: true"),
+        "the `standards` job fails when a rule fails: {standards}"
+    );
+    let compliance = ci_job("compliance");
+    assert!(
+        compliance.contains(call),
+        "the `compliance` job calls trew's compliance.yml at v0.4.0: {compliance}"
+    );
+}
+
+#[test]
+fn repo_standards_toml_binds_repo_1_to_agents_md_with_no_exception() {
+    let map = table("repo-standards.toml");
+    assert_eq!(string(&map, "schema"), "repo-standards/adoption/v1");
+    let bindings = tables(&map, "binding");
+    let [binding] = bindings.as_slice() else {
+        panic!("repo-standards.toml binds one rule: {bindings:?}");
+    };
+    assert_eq!(string(binding, "rule"), "REPO-1");
+    assert_eq!(
+        strings(binding, "owners"),
+        BTreeSet::from(["AGENTS.md".to_owned()])
+    );
+    assert!(
+        tables(&map, "exception").is_empty(),
+        "REPO-1 holds every AGENTS.md to its limit"
     );
 }
 
