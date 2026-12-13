@@ -42,8 +42,8 @@ Only the owner cuts a release.
 3. Tag the merge commit on main:
 
    ```sh
-   board call github.tag --name v<version> --target <merge commit SHA> \
-     --message 'flare <version>'
+   git tag -a v<version> <merge commit SHA> -m 'flare <version>'
+   git push origin v<version>
    ```
 
 4. Watch the Release run in the repository's Actions tab. The release
@@ -58,11 +58,11 @@ failure below takes one of two recoveries.
 
 - **Re-run the failed jobs** from the run's page in the Actions tab.
 - **Retag**: delete the tag, merge the fix to main, and tag the new merge
-  commit with `board call github.tag` as in step 3. `board call github.tag`
-  never deletes or moves a tag, so delete it with git:
+  commit as in step 3. Delete the tag on GitHub and in your clone:
 
   ```sh
   git push origin :refs/tags/v<version>
+  git tag -d v<version>
   ```
 
 Delete and retag a version only while it has no published release. Once a
