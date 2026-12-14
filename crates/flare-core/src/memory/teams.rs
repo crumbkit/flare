@@ -2,9 +2,10 @@
 
 use super::locked;
 use crate::teams::{Team, TeamState, TeamStore, TeamStoreError};
+use crate::usage::{Tally, UsageError};
 use crate::{MAX_MEMBERS, Person, TeamName};
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// One team and its members, by id.
 struct Held {
@@ -15,9 +16,11 @@ struct Held {
 /// A [`TeamStore`] that keeps its teams in memory. Every operation is one
 /// step under one lock, so both entries of a member pair are one entry
 /// here and always agree.
-#[derive(Default)]
+/// A clone reads and writes the same state, so a test can hand one clone
+/// to the API and count usage from another.
+#[derive(Default, Clone)]
 pub struct MemoryTeamStore {
-    state: Mutex<BTreeMap<TeamName, Held>>,
+    state: Arc<Mutex<BTreeMap<TeamName, Held>>>,
 }
 
 impl std::fmt::Debug for MemoryTeamStore {
@@ -33,6 +36,18 @@ impl MemoryTeamStore {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// Adds each active team to `tally`, reading one item per team.
+    pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
+        let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
+        for held in state.values() {
+            tally.read(1)?;
+            if held.team.state() == TeamState::Active {
+                tally.team();
+            }
+        }
+        Ok(())
     }
 }
 

@@ -3,12 +3,13 @@
 use super::locked;
 use crate::share::{MAX_SHARES_PER_OWNER, MAX_VERSIONS};
 use crate::store::{ShareStore, ShareStoreError};
+use crate::usage::{Tally, UsageError};
 use crate::{
     Listing, NewShare, NewVersion, PrincipalId, Share, ShareId, ShareVersion, SharedVersion,
 };
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// One share and its versions, oldest first, so version `n` sits at index
 /// `n - 1`.
@@ -19,9 +20,11 @@ struct Entry {
 
 /// A [`ShareStore`] that keeps its shares in memory. Every operation is one
 /// step under one lock.
-#[derive(Default)]
+/// A clone reads and writes the same state, so a test can hand one clone
+/// to the API and count usage from another.
+#[derive(Default, Clone)]
 pub struct MemoryShareStore {
-    state: Mutex<BTreeMap<ShareId, Entry>>,
+    state: Arc<Mutex<BTreeMap<ShareId, Entry>>>,
 }
 
 impl std::fmt::Debug for MemoryShareStore {
@@ -37,6 +40,21 @@ impl MemoryShareStore {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+}
+
+impl MemoryShareStore {
+    /// Adds each share, its owner, its creation time and its versions to
+    /// `tally`, reading one item per share and one per version.
+    pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
+        let shares = locked(&self.state).ok_or(UsageError::Unavailable)?;
+        for entry in shares.values() {
+            let versions = u64::try_from(entry.versions.len()).unwrap_or(u64::MAX);
+            tally.read(versions.saturating_add(1))?;
+            tally.share(entry.share.owner(), entry.share.created());
+            tally.versions(versions);
+        }
+        Ok(())
     }
 }
 

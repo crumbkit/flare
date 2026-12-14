@@ -36,6 +36,7 @@ pub mod share_store;
 pub mod team_store;
 pub mod teams;
 pub mod token_store;
+pub mod usage_counts;
 
 pub use executor::{RunTogether, Threads, block_on};
 
@@ -219,6 +220,9 @@ clauses! {
     MarkersAreKeptApart => "markers of two readers or of two flares do not meet",
     AReadOfManyFlaresAnswersEachInOrder => "a read of more flares than one batch holds answers one marker or none for each flare, in the order asked",
     ConcurrentMarksKeepTheLargest => "two marks of one marker that run together leave the larger position and the larger version of both",
+    EachUsageCountMatchesTheStores => "each usage count equals what the stores hold, with weeks from Monday 00:00 to Sunday 23:59:59 UTC and each owner counted once a week",
+    EmptyStoresCountZero => "empty stores count zero everywhere and give twelve empty weeks",
+    ACountPastItsBudgetFails => "a count past its deadline or its item cap fails and returns no number",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

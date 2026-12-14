@@ -44,6 +44,7 @@ mod store;
 mod teams;
 mod time;
 mod token;
+mod usage;
 
 pub use auth::{Access, AuthError, Authenticator, Credential, Decision, Principal, Resource};
 pub use binding::Binding;
@@ -106,4 +107,7 @@ pub use teams::{
 pub use time::Timestamp;
 pub use token::{
     CODE_LIFE, Digest, LoginCode, NewToken, StoredToken, TOKEN_LIFE, TokenId, TokenLabel, UsedCode,
+};
+pub use usage::{
+    Budget, MAX_USAGE_ITEMS, Tally, USAGE_WEEKS, Usage, UsageCounts, UsageError, WeekCount, Weeks,
 };
