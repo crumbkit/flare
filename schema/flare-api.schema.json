@@ -1793,6 +1793,107 @@
       ],
       "type": "object"
     },
+    "UsageReport": {
+      "additionalProperties": false,
+      "description": "The counts of a deployment's usage page, as the stores held them when\nthey were counted.",
+      "properties": {
+        "comments": {
+          "description": "Comments and replies that exist and are not deleted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "counted_at": {
+          "description": "When the stores were counted, in UTC, such as\n`2026-12-13T21:05:00Z`. A count is kept for 15 minutes per server.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "Shares that exist, whatever their version.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "people_who_shared": {
+          "description": "Distinct owners of the shares that exist.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "responses": {
+          "description": "Shares linked as a response to another share.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shared_with_everyone": {
+          "description": "Shares with a grant to everyone signed in.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "description": "Active teams that flare keeps, or null when the deployment's\nteams come from a teams document that flare does not count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "versions_published": {
+          "description": "Every version of every share, the first included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weeks": {
+          "description": "The last 12 complete weeks, Monday to Sunday in UTC, oldest first.",
+          "items": {
+            "$ref": "#/$defs/UsageWeek"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "counted_at",
+        "documents",
+        "versions_published",
+        "people_who_shared",
+        "shared_with_everyone",
+        "comments",
+        "responses",
+        "weeks"
+      ],
+      "type": "object"
+    },
+    "UsageWeek": {
+      "additionalProperties": false,
+      "description": "The counts of one week.",
+      "properties": {
+        "documents_shared": {
+          "description": "Shares created in the week.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "people_who_shared": {
+          "description": "Distinct owners of the shares created in the week.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "week_of": {
+          "description": "The week's Monday, such as `2026-11-30`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "week_of",
+        "documents_shared",
+        "people_who_shared"
+      ],
+      "type": "object"
+    },
     "VersionRequest": {
       "additionalProperties": false,
       "description": "`POST /api/shares/{id}/versions`: the next version of a share, which\nonly its owner may publish. A new version changes the content and\nnothing else.",

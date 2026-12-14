@@ -150,26 +150,43 @@ async fn a_failed_count_after_an_earlier_result_shows_the_earlier_result_and_its
     assert_eq!(counted.at.as_secs(), 1_797_195_900);
 }
 
+/// Waits until the counter has started `calls` counts, then yields a few
+/// times so every other request reaches its wait, then releases the count.
+async fn release_after(counter: &Scripted, calls: u32, gate: &Notify) {
+    while counter.calls() < calls {
+        tokio::task::yield_now().await;
+    }
+    for _ in 0..8 {
+        tokio::task::yield_now().await;
+    }
+    gate.notify_one();
+}
+
+/// Waits until the counter has started `calls` counts, then asks for the
+/// counts.
+async fn counts_after(
+    usage: &UsagePage,
+    counter: &Scripted,
+    calls: u32,
+    clock: &Hand,
+) -> Result<Counted, UsageError> {
+    while counter.calls() < calls {
+        tokio::task::yield_now().await;
+    }
+    usage.counts(clock).await
+}
+
 #[tokio::test]
 async fn a_request_during_a_count_with_no_result_waits_and_starts_no_second_count() {
     let counter = Scripted::default();
     let gate = counter.hold();
-    let usage = Arc::new(page(&counter));
+    let usage = page(&counter);
     let clock = Hand::new();
-    let first = tokio::spawn({
-        let (usage, clock) = (usage.clone(), clock.clone());
-        async move { usage.counts(&clock).await }
-    });
-    while counter.calls() == 0 {
-        tokio::task::yield_now().await;
-    }
-    let second = tokio::spawn({
-        let (usage, clock) = (usage.clone(), clock.clone());
-        async move { usage.counts(&clock).await }
-    });
-    tokio::task::yield_now().await;
-    gate.notify_one();
-    let (first, second) = (first.await.unwrap(), second.await.unwrap());
+    let (first, second, ()) = tokio::join!(
+        usage.counts(&clock),
+        counts_after(&usage, &counter, 1, &clock),
+        release_after(&counter, 1, &gate),
+    );
     assert_eq!(versions(&first.unwrap()), 1);
     assert_eq!(versions(&second.unwrap()), 1);
     assert_eq!(counter.calls(), 1);
@@ -178,22 +195,19 @@ async fn a_request_during_a_count_with_no_result_waits_and_starts_no_second_coun
 #[tokio::test]
 async fn a_request_during_a_count_of_a_stale_result_gets_the_stale_result() {
     let counter = Scripted::default();
-    let usage = Arc::new(page(&counter));
+    let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
     clock.advance(FRESH);
     let gate = counter.hold();
-    let first = tokio::spawn({
-        let (usage, clock) = (usage.clone(), clock.clone());
-        async move { usage.counts(&clock).await }
-    });
-    while counter.calls() < 2 {
-        tokio::task::yield_now().await;
-    }
-    let during = usage.counts(&clock).await.unwrap();
-    assert_eq!(versions(&during), 1);
-    gate.notify_one();
-    assert_eq!(versions(&first.await.unwrap().unwrap()), 2);
+    let (first, during, ()) = tokio::join!(
+        usage.counts(&clock),
+        counts_after(&usage, &counter, 2, &clock),
+        release_after(&counter, 2, &gate),
+    );
+    assert_eq!(versions(&during.unwrap()), 1);
+    assert_eq!(versions(&first.unwrap()), 2);
+    assert_eq!(counter.calls(), 2);
 }
 
 #[tokio::test]
@@ -201,23 +215,15 @@ async fn a_request_that_waited_for_a_failed_count_answers_its_error_without_coun
     let counter = Scripted::default();
     counter.fail_with(Some(UsageError::Deadline));
     let gate = counter.hold();
-    let usage = Arc::new(page(&counter));
+    let usage = page(&counter);
     let clock = Hand::new();
-    let first = tokio::spawn({
-        let (usage, clock) = (usage.clone(), clock.clone());
-        async move { usage.counts(&clock).await }
-    });
-    while counter.calls() == 0 {
-        tokio::task::yield_now().await;
-    }
-    let second = tokio::spawn({
-        let (usage, clock) = (usage.clone(), clock.clone());
-        async move { usage.counts(&clock).await }
-    });
-    tokio::task::yield_now().await;
-    gate.notify_one();
-    assert_eq!(first.await.unwrap(), Err(UsageError::Deadline));
-    assert_eq!(second.await.unwrap(), Err(UsageError::Deadline));
+    let (first, second, ()) = tokio::join!(
+        usage.counts(&clock),
+        counts_after(&usage, &counter, 1, &clock),
+        release_after(&counter, 1, &gate),
+    );
+    assert_eq!(first, Err(UsageError::Deadline));
+    assert_eq!(second, Err(UsageError::Deadline));
     assert_eq!(counter.calls(), 1);
 }
 
