@@ -6,7 +6,7 @@
 //! the app keeps its four type parameters and no handler names a store
 //! type. `run.rs` holds the generic implementation, `read.rs` the reading
 //! page's read and its get flare address, `owned.rs` the Shared by me
-//! page's read, `convert.rs` turns
+//! page's read, `compare.rs` the compare page's read, `convert.rs` turns
 //! flare-core's values and refusals into the contract's, and `tokens.rs`
 //! mints and reads tokens and login codes. `upload.rs` runs a share or a
 //! version sent with its images, and `files.rs` holds the file store a
@@ -25,6 +25,7 @@
 mod activity;
 mod call;
 mod comments;
+mod compare;
 mod convert;
 mod files;
 mod grants;
@@ -41,6 +42,7 @@ mod tokens;
 mod upload;
 
 pub(crate) use call::Call;
+pub(crate) use compare::Versions;
 pub use files::NoFiles;
 pub use inbox::NoSeen;
 pub(crate) use list::list_after;
@@ -334,6 +336,16 @@ pub(crate) trait Api: Send + Sync {
         id: &'a str,
         version: Option<&'a str>,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>>;
+
+    /// Opens versions `older` and `newer` of share `id` for the compare
+    /// page, each through `Shares::open`.
+    fn versions<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        older: u32,
+        newer: u32,
+    ) -> Boxed<'a, Result<Versions, ReadRefusal>>;
 
     /// One page of the flares `who` owns for the Shared by me page, after
     /// the share cursor `after` when the page's link names one.

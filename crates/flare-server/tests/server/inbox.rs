@@ -335,7 +335,7 @@ async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a
     let alice_token = api.token_for("alice").await;
     let title = "Weather holds for the island ferry";
     let mut shares = Vec::new();
-    for project in ["light", "dark", "phone"] {
+    for project in ["light", "dark", "phone", "webkit"] {
         let flare = api
             .share(
                 &alice_token,

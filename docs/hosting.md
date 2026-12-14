@@ -14,6 +14,9 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
+- `/s/<id>/compare?from=<a>&to=<b>`, which compares two versions of a
+  Markdown share word by word. [reading.md](reading.md#versions)
+  describes it.
 - `/mine`, the Shared by me page, which lists the flares the signed-in
   person shared, 50 at a time. [shared-by-me.md](shared-by-me.md)
   describes the page.
