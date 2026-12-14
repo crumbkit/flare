@@ -40,8 +40,9 @@ script runs. Raw HTML in the Markdown shows as text.
 - `/s/<id>/compare?from=<a>&to=<b>` compares the Markdown source of two
   versions word by word, from the older to the newer whichever order the
   query names them in. Removed words are struck through and added words
-  underlined, and the page counts the words added and removed. Two or more
-  unchanged paragraphs in a row fold into one line that opens to show them.
+  underlined, and the page counts the words added and removed. More than
+  three unchanged paragraphs in a row fold into one line that opens to show
+  them, and an unchanged title heading at the top stays outside the fold.
   A form of two selects picks another pair.
 - The comparison stops after 500 ms, or when more than 5,000 runs of words
   changed. The page then compares whole lines, says "These versions differ

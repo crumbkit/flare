@@ -33,6 +33,28 @@ async fn four_versions() -> (Api, String, String) {
     (api, bob, id)
 }
 
+/// Version 1 of the share that [`fifteen_versions`] makes: a title heading,
+/// four paragraphs, a changed one, three more and a last changed one.
+const LONG_FIRST: &str = "# Ferry timetable\n\nThe ferry leaves at nine.\n\nIt calls at two islands.\n\nTickets are sold on board.\n\nBikes travel free.\n\nThe ferry keeps sailing.\n\nDogs travel on a lead.\n\nThe cafe opens at ten.\n\nSeats are not booked.\n\nThe last ferry ends the day.\n";
+
+/// The last version of that share, which inserts words in the two changed
+/// paragraphs.
+const LONG_LAST: &str = "# Ferry timetable\n\nThe ferry leaves at nine.\n\nIt calls at two islands.\n\nTickets are sold on board.\n\nBikes travel free.\n\nThe ferry keeps sailing on time.\n\nDogs travel on a lead.\n\nThe cafe opens at ten.\n\nSeats are not booked.\n\nThe last ferry ends the day early.\n";
+
+/// A share alice made with bob that has 15 versions: [`LONG_FIRST`], then
+/// 13 copies of it, then [`LONG_LAST`]. Returns its id.
+async fn fifteen_versions(api: &Api) -> String {
+    let token = api.token_for("alice").await;
+    let id = api
+        .share_markdown(&token, "Ferry timetable", LONG_FIRST, &["bob@example.com"])
+        .await;
+    for _ in 2..15 {
+        api.publish("alice", &id, LONG_FIRST).await;
+    }
+    api.publish("alice", &id, LONG_LAST).await;
+    id
+}
+
 async fn get(api: &Api, cookie: &str, path: &str) -> Reply {
     api.hosted.get(path).cookie(cookie).send().await
 }
@@ -244,8 +266,12 @@ async fn a_browser_with_no_session_is_asked_to_sign_in_before_a_comparison() {
 async fn a_reader_picks_an_older_version_sees_the_banner_and_compares_it_with_the_latest_in_a_browser()
  {
     let (api, bob, id) = four_versions().await;
+    let long = fifteen_versions(&api).await;
     let page = get(&api, &bob, &format!("/s/{id}?version=1")).await;
     assert!(page.body.contains("class=\"older\""), "{}", page.body);
+    let folded = get(&api, &bob, &format!("/s/{long}/compare?from=1&to=15")).await;
+    assert_eq!(folded.status, 200, "{}", folded.body);
+    assert_eq!(folded.body.matches("<details class=\"fold\">").count(), 1);
     #[expect(
         clippy::disallowed_methods,
         reason = "CI names the ui/flare directory for the journey this test starts"
@@ -270,6 +296,7 @@ async fn a_reader_picks_an_older_version_sees_the_banner_and_compares_it_with_th
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_FLARE", &id)
+            .env("FLARE_JOURNEY_LONG", &long)
             .status()
     })
     .unwrap();

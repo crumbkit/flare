@@ -3,8 +3,9 @@
 .picker summary { list-style: none; cursor: pointer; color: var(--accent); display: inline-flex; gap: 4px; align-items: center; }
 .picker summary::-webkit-details-marker { display: none; }
 .picker summary::after { content: ""; border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; margin-top: 2px; }
-.vlist { position: absolute; left: 0; top: calc(100% + 6px); z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(20% .02 240 / .14); min-width: 190px; max-height: 404px; overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
-body.reading .vlist a { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; color: var(--fg); text-decoration: none; font-size: 13px; }
+body.reading .vlist { display: block; position: absolute; left: 0; top: calc(100% + 6px); z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(20% .02 240 / .14); min-width: 190px; max-height: calc(12 * 33px + 10px); overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
+body.reading .vlist li { margin: 0; }
+body.reading .vlist a { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; line-height: 19px; white-space: nowrap; color: var(--fg); text-decoration: none; font-size: 13px; }
 body.reading .vlist a:hover { background: var(--surface-2); }
 body.reading .vlist a[aria-current] { background: var(--accent-tint); color: var(--accent-ink); font-weight: 500; }
 .vlist .tag { font-size: 12px; color: var(--muted); }
