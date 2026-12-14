@@ -236,7 +236,8 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers) {
+    let usage = ctx.shared.usage.is_some();
+    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers, usage) {
         Ok(credential) => routed(ctx, method, credential, body, SiteKind::Hosted).await,
         Err(code) => (Err(code.into()), "-"),
     }
@@ -261,14 +262,12 @@ where
     if let Err(code) = checks::cross_site(ctx.headers, credential.is_some()) {
         return (Err(code.into()), "-");
     }
-    let (route, name) = match routes::find(method, ctx.uri.path(), site) {
+    let usage = ctx.shared.usage.is_some();
+    let (route, name) = match routes::find_served(method, ctx.uri.path(), site, usage) {
         Found::Route(route, name) => (route, name),
         Found::MethodNotAllowed => return (Err(Code::MethodNotAllowed.into()), "-"),
         Found::Nothing => return (Err(Code::NotFound.into()), "-"),
     };
-    if route.handler == Handler::Usage && ctx.shared.usage.is_none() {
-        return (Err(Code::NotFound.into()), "-");
-    }
     let answer = match admit(ctx, route.credential, credential.as_ref()).await {
         Ok(admitted) => dispatch(ctx, route, name, admitted, credential, body).await,
         Err(problem) => Err(problem),

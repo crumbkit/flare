@@ -29,9 +29,9 @@ the signed Flare page mockups. It is off unless the config turns it on.
   `flare::config::invalid` and names the key. The refusal never repeats a
   value from the config.
 
-With `hosted.usage` left out, `GET /flare/usage` answers the same
-not-found page as any unknown path, whether the browser is signed in or
-not.
+With `hosted.usage` left out, a request to `/flare/usage` gets exactly
+the answer an unknown path gets, with any method, `Accept` header, session
+cookie or bearer token.
 
 ## What the page shows
 
@@ -65,9 +65,9 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
      -H "Accept: application/json" https://flare.example.com/flare/usage
 ```
 
-- The token is checked as every `/api/` route checks it. A missing,
-  unknown, expired or revoked token, or one whose owner the site no longer
-  admits, answers the same 401 `flare::tokens::sign_in_needed` problem
+- A request with no token answers 401 `auth::sign_in_needed`.
+- The token is checked as every `/api/` route checks it. An unknown,
+  expired or revoked token, or one whose owner the site no longer admits, answers the same 401 `flare::tokens::sign_in_needed` problem
   document as the `/api/` routes, with `flare login <origin>` as its
   recovery, and counts one `TokensRefused`, as on those routes
   ([metrics.md](metrics.md)).
@@ -113,9 +113,9 @@ The site's IAM policy needs `dynamodb:Scan` on the table.
 
 | Request | Answer |
 | --- | --- |
-| The page is off | 404 `request::not_found`, as for any unknown path |
-| No session | 401 with the sign-in link, as on every hosted page |
-| A CLI token asking for JSON that is missing, unknown, expired or revoked | 401 `flare::tokens::sign_in_needed`, as on the `/api/` routes |
+| The page is off | What any unknown path answers: 404 `request::not_found` to a GET with no credential, 401 `auth::bad_credential` to one with a bearer token |
+| No session and no token | 401 `auth::sign_in_needed` with the sign-in link, as on every hosted page |
+| A CLI token asking for JSON that is unknown, expired or revoked | 401 `flare::tokens::sign_in_needed`, as on the `/api/` routes |
 | A CLI token on a request that does not ask for JSON | 401 `auth::bad_credential`, as on every page |
 | Signed in, under `readers: admins`, and not in `hosted.admins` | 403 `usage::admins_only`, "Only this site's admins can see the usage page." Nothing is read. |
 | The count fails and the process has no kept count | 503 `usage::unavailable` with a Retry link to `/flare/usage`, and a title that names the limit the count hit |

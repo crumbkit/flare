@@ -142,7 +142,9 @@ mod table;
 
 pub(crate) use table::ROUTES;
 
-pub(crate) use find::{Found, find, listed};
+#[cfg(test)]
+pub(crate) use find::find;
+pub(crate) use find::{Found, find_served, listed};
 
 #[cfg(test)]
 mod tests;

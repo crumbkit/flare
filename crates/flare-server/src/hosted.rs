@@ -12,10 +12,12 @@
 //!    proxy sign-in) whose value is a token, or 401
 //!    `auth::bad_credential`. Every other cookie pair is skipped, even one
 //!    that is not ASCII, so a cookie set by a sibling domain cannot lock a
-//!    browser out. A GET of `/flare/usage` whose `Accept` header names
-//!    JSON instead takes one `Authorization: Bearer <token>` header as its
-//!    credential, as an API route does, so an agent reads the counts with
-//!    its CLI token; a browser cannot be made to send that header.
+//!    browser out. When the usage page is on, a GET of `/flare/usage` whose
+//!    `Accept` header names JSON instead takes one `Authorization: Bearer
+//!    <token>` header as its credential, as an API route does, so an agent
+//!    reads the counts with its CLI token; a browser cannot be made to send
+//!    that header. When the page is off, its path is checked as any unknown
+//!    path is.
 //!
 //! For a path under `/api/`, checks 2 and 3 are replaced. A request with an
 //! Authorization header, or for a route that takes no cookie, has at most
@@ -50,19 +52,21 @@ fn one<'h>(headers: &'h HeaderMap, name: &HeaderName) -> Option<&'h [u8]> {
 }
 
 /// Runs the three checks and returns the credential in the cookie named
-/// `session`, if the request carries one.
+/// `session`, if the request carries one. `usage` says whether the
+/// deployment turned the usage page on.
 pub(crate) fn check(
     origin: &PublicOrigin,
     session: &str,
     method: &Method,
     path: &str,
     headers: &HeaderMap,
+    usage: bool,
 ) -> Result<Option<Credential>, Code> {
     if one(headers, &HOST) != Some(origin.authority().as_bytes()) {
         return Err(Code::Host);
     }
     if path.starts_with("/api/") {
-        if headers.contains_key(AUTHORIZATION) || !takes_cookie(method, path) {
+        if headers.contains_key(AUTHORIZATION) || !takes_cookie(method, path, usage) {
             return bearer(headers);
         }
         return page_request(origin, session, method, headers);
@@ -75,7 +79,7 @@ pub(crate) fn check(
         }
     }
     if headers.contains_key(AUTHORIZATION) {
-        if wants_json(headers) && needs(method, path) == Some(Need::CookieOrJsonToken) {
+        if wants_json(headers) && needs(method, path, usage) == Some(Need::CookieOrJsonToken) {
             return bearer(headers);
         }
         return Err(Code::BadCredential);
@@ -88,13 +92,14 @@ pub(crate) fn check(
 }
 
 /// Whether the route table lets this API request carry the session cookie.
-fn takes_cookie(method: &Method, path: &str) -> bool {
-    needs(method, path) == Some(Need::TokenOrCookie)
+fn takes_cookie(method: &Method, path: &str, usage: bool) -> bool {
+    needs(method, path, usage) == Some(Need::TokenOrCookie)
 }
 
-/// The credential the route table's hosted route for this request needs.
-fn needs(method: &Method, path: &str) -> Option<Need> {
-    match routes::find(method, path, SiteKind::Hosted) {
+/// The credential the route table's hosted route for this request needs,
+/// among the routes the site serves with the usage page on or off.
+fn needs(method: &Method, path: &str, usage: bool) -> Option<Need> {
+    match routes::find_served(method, path, SiteKind::Hosted, usage) {
         Found::Route(route, _) => Some(route.credential),
         Found::MethodNotAllowed | Found::Nothing => None,
     }

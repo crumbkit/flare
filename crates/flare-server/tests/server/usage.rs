@@ -40,22 +40,80 @@ fn admins(names: &[&str]) -> UsageReaders {
     )
 }
 
+/// The reply with the `date` header's value blanked, since two replies a
+/// second apart carry different dates; every other byte is compared.
+fn undated(reply: Reply) -> (u16, Vec<(String, String)>, String) {
+    let headers = reply
+        .headers
+        .into_iter()
+        .map(|(name, value)| match name.as_str() {
+            "date" => (name, String::new()),
+            _ => (name, value),
+        })
+        .collect();
+    (reply.status, headers, reply.body)
+}
+
 #[tokio::test]
-async fn an_off_page_answers_the_unknown_path_page_signed_in_or_not() {
+async fn an_off_page_answers_exactly_what_an_unknown_path_answers_for_every_method_accept_and_credential()
+ {
     let api = Api::start().await;
-    let unknown = api.hosted.get("/flare/nothing-here").send().await;
+    let session = api.session("alice").await;
+    let token = api.token_for("alice").await;
+    let methods = ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"];
+    let accepts = [
+        None,
+        Some("text/html"),
+        Some("*/*"),
+        Some("application/json"),
+        Some("application/json; charset=utf-8"),
+        Some("application/problem+json"),
+        Some("text/html;q=0.5, application/json"),
+    ];
+    let credentials: [(&str, Option<&str>, Option<String>); 5] = [
+        ("none", None, None),
+        ("session", Some(session.as_str()), None),
+        ("bearer", None, Some(format!("Bearer {token}"))),
+        ("malformed bearer", None, Some("Bearer ".to_owned())),
+        (
+            "session and bearer",
+            Some(session.as_str()),
+            Some(format!("Bearer {token}")),
+        ),
+    ];
+    for method in methods {
+        for same_origin in [false, true] {
+            for accept in accepts {
+                for (named, cookie, authorization) in &credentials {
+                    let ask = |path: &str| {
+                        let mut call = api.hosted.request(method, path);
+                        if same_origin {
+                            call = call.same_origin();
+                        }
+                        if let Some(accept) = accept {
+                            call = call.header("accept", accept);
+                        }
+                        if let Some(cookie) = cookie {
+                            call = call.cookie(cookie);
+                        }
+                        if let Some(authorization) = authorization {
+                            call = call.header("authorization", authorization);
+                        }
+                        call.send()
+                    };
+                    let unknown = undated(ask("/flare/nothing-here").await);
+                    let off = undated(ask("/flare/usage").await);
+                    assert_eq!(
+                        off, unknown,
+                        "{method} same-origin {same_origin} accept {accept:?} credential {named}"
+                    );
+                }
+            }
+        }
+    }
     let signed_out = api.hosted.get("/flare/usage").send().await;
     assert_eq!(signed_out.status, 404, "{}", signed_out.body);
-    assert!(signed_out.body.contains("request::not_found"));
-    assert_eq!(signed_out.body, unknown.body);
-    let alice = api.session("alice").await;
-    let signed_in = usage(&api, &alice).await;
-    assert_eq!(signed_in.status, 404, "{}", signed_in.body);
-    assert!(signed_in.body.contains("request::not_found"));
-    let token = api.token_for("alice").await;
-    let as_json = usage_with_token(&api, &token, true).await;
-    assert_eq!(as_json.status, 404, "{}", as_json.body);
-    assert_eq!(as_json.code().as_deref(), Some("request::not_found"));
+    assert_eq!(signed_out.code().as_deref(), Some("request::not_found"));
     let on = Api::start_with_usage(UsageReaders::SignedIn).await;
     let alice = on.session("alice").await;
     assert_eq!(usage(&on, &alice).await.status, 200);
@@ -69,6 +127,14 @@ async fn a_browser_with_no_session_is_asked_to_sign_in_and_a_signed_in_one_sees_
     let signed_out = api.hosted.get("/flare/usage").send().await;
     assert_eq!(signed_out.status, 401, "{}", signed_out.body);
     assert!(!signed_out.body.contains("<h1>Usage</h1>"));
+    let no_token = api
+        .hosted
+        .get("/flare/usage")
+        .header("accept", "application/json")
+        .send()
+        .await;
+    assert_eq!(no_token.status, 401, "{}", no_token.body);
+    assert_eq!(no_token.code().as_deref(), Some("auth::sign_in_needed"));
     let bob = api.session("bob").await;
     let page = usage(&api, &bob).await;
     assert_eq!(page.status, 200, "{}", page.body);

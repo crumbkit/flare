@@ -1,4 +1,3 @@
-use super::check;
 use crate::problem::Code;
 use crate::secret::HOSTED_SESSION_COOKIE as SESSION;
 use crate::site::PublicOrigin;
@@ -6,6 +5,17 @@ use flare_core::Credential;
 use http::header::COOKIE;
 use http::{HeaderMap, HeaderValue, Method};
 use secrecy::ExposeSecret as _;
+
+/// The checks with the usage page on.
+fn check(
+    origin: &PublicOrigin,
+    session: &str,
+    method: &Method,
+    path: &str,
+    headers: &HeaderMap,
+) -> Result<Option<Credential>, Code> {
+    super::check(origin, session, method, path, headers, true)
+}
 
 const AUTHORITY: &str = "flare.example.com";
 const ORIGIN_TEXT: &str = "https://flare.example.com";
@@ -162,6 +172,15 @@ fn a_bearer_token_on_the_usage_page_is_its_credential_only_when_the_request_asks
     assert!(
         matches!(json, Ok(Some(Credential::Bearer(ref token))) if token.expose_secret() == "flare_abc")
     );
+    let off = super::check(
+        &public(),
+        SESSION,
+        &Method::GET,
+        "/flare/usage",
+        &bearer(b"application/json"),
+        false,
+    );
+    assert!(matches!(off, Err(Code::BadCredential)), "{off:?}");
     for (path, accept) in [
         ("/flare/usage", b"text/html".as_slice()),
         ("/mine", b"application/json".as_slice()),
