@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./session";
 
 // A signed-in owner in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/mine.rs starts it. That test
@@ -30,10 +31,7 @@ test("an owner of 51 flares sees the first 50, follows Show the next 50 and sees
   page,
   context,
 }, info) => {
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request carries the session cookie as a
-  // header instead.
-  await context.setExtraHTTPHeaders({ Cookie: ownerCookie });
+  await signIn(context, origin, ownerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./session";
 
 // A signed-in admin and a signed-in person who is not an admin, in a real
 // browser against flare-server with memory stores, as
@@ -41,10 +42,7 @@ test("an admin sees the counts, the weekly chart and its table of 12 weeks", asy
   page,
   context,
 }, info) => {
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request carries the session cookie as a
-  // header instead.
-  await context.setExtraHTTPHeaders({ Cookie: adminCookie });
+  await signIn(context, origin, adminCookie);
   const errors = watch(page);
 
   await page.goto(`${origin}/flare/usage`);
@@ -83,7 +81,7 @@ test("a signed-in person who is not an admin sees the refusal and no counts", as
   page,
   context,
 }, info) => {
-  await context.setExtraHTTPHeaders({ Cookie: otherCookie });
+  await signIn(context, origin, otherCookie);
 
   const response = await page.goto(`${origin}/flare/usage`);
   expect(response?.status()).toBe(403);

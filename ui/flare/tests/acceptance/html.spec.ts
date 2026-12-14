@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./session";
 
 // A signed-in reader opens an uploaded HTML share. The reading page frames
 // the file from the content host in a sandbox without allow-same-origin.
@@ -45,21 +46,7 @@ test("an uploaded Compliance page draws in the sandboxed frame with no policy vi
   context,
   browserName,
 }) => {
-  // A `__Host-` cookie cannot be set for an http origin, so the test sends
-  // the session cookie itself. Chromium applies extra headers to every
-  // request. WebKit on Linux does not apply them to a navigation, so the
-  // test adds the cookie to requests for the site origin there. The content
-  // host is another origin and reads no cookie.
-  if (browserName === "webkit") {
-    await context.route(`${origin}/**`, async (route) => {
-      const response = await route.fetch({
-        headers: { ...route.request().headers(), cookie },
-      });
-      await route.fulfill({ response });
-    });
-  } else {
-    await context.setExtraHTTPHeaders({ Cookie: cookie });
-  }
+  await signIn(context, origin, cookie);
   const { violations, errors } = await watch(page);
 
   await page.goto(`${origin}/s/${share}`);

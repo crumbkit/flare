@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./session";
 
 // A signed-in reader comments on a shared page and replies to the comment,
 // in a real browser against flare-server with memory stores, as
@@ -48,10 +49,7 @@ test("a signed-in reader comments on a shared page and replies, and both stay af
   page,
   context,
 }, info) => {
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request the page makes carries the
-  // session cookie as a header instead.
-  await context.setExtraHTTPHeaders({ Cookie: cookie });
+  await signIn(context, origin, cookie);
   const { violations, errors } = await watch(page);
   const comment = `Could the notice say when the next forecast arrives? (${info.project.name})`;
   const reply = `Only for a cancelled sailing. (${info.project.name})`;
@@ -195,7 +193,7 @@ test("a reader comments on selected text, sees the card beside it or under its p
   page,
   context,
 }, info) => {
-  await context.setExtraHTTPHeaders({ Cookie: cookie });
+  await signIn(context, origin, cookie);
   const { violations, errors } = await watch(page);
   const quote = "more than 5 knots above the limit cancels the sailing at once";
   const comment = `Does the 5 knot margin apply to the Curlew too? (${info.project.name})`;

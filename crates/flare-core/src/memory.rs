@@ -1,5 +1,5 @@
 //! In-memory stores for tests. The share, grant, file, token, response,
-//! seen and team stores, and [`MemoryUsage`], exist only under the `testing` feature and in this crate's own tests.
+//! seen and team stores, and `MemoryUsage`, exist only under the `testing` feature and in this crate's own tests.
 //!
 //! Each store is a [`std::sync::Mutex`] over maps. Every operation is one
 //! step under the lock, so no state sits between two steps. A binding's
