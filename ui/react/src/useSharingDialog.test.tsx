@@ -58,8 +58,8 @@ function Dialog({ given }: { readonly given: SharingDialogOptions }) {
       {suggestions && (
         <div {...suggestions.listboxProps}>
           {suggestions.groups.map((group) => (
-            <div key={group.label}>
-              <span>{group.label}</span>
+            <div key={group.label ?? "typed"} data-group={group.label ?? "typed"}>
+              {group.label && <span>{group.label}</span>}
               {group.options.map((option) => (
                 <div key={option.key} {...option.optionProps}>
                   {option.name} {option.meta}
@@ -359,5 +359,61 @@ describe("useSharingDialog", () => {
     answer = { kind: "listed", list: { items: [entry({})] } };
     await user.click(retry);
     expect(await screen.findByText(/ana@example.org/)).toBeInTheDocument();
+  });
+  it("puts the typed option after the teams, outside the Your teams group", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          suggest: async () => ({
+            recipients: [],
+            teams: [{ name: "design", members: 4, role: "owner" }],
+          }),
+        })}
+      />,
+    );
+    await user.type(screen.getByRole("combobox"), "de");
+    await screen.findByText(/team:design/);
+    const teams = document.querySelector('[data-group="Your teams"]');
+    const typed = document.querySelector('[data-group="typed"]');
+    expect(teams).toHaveTextContent("team:design");
+    expect(teams).not.toHaveTextContent('Use "de" as typed');
+    expect(typed).toHaveTextContent('Use "de" as typed');
+  });
+
+  it("shows each team row's member count, as artboard 04 draws it", async () => {
+    render(
+      <Dialog
+        given={options({
+          suggest: async () => ({
+            recipients: [],
+            teams: [{ name: "planning", members: 12, role: "member" }],
+          }),
+          loadGrants: async () => ({
+            kind: "listed",
+            list: { items: [entry({ grantee: "team:planning", kind: "team" })], everyone: choice },
+          }),
+        })}
+      />,
+    );
+    expect(await screen.findByText(/12 members\. Added by you,/)).toBeInTheDocument();
+  });
+
+  it("hides the everyone box once an everyone grant exists", async () => {
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({
+            kind: "listed",
+            list: {
+              items: [entry({ grantee: "everyone", kind: "everyone", audience: "example.org" })],
+              everyone: choice,
+            },
+          }),
+        })}
+      />,
+    );
+    await screen.findByText("everyone at example.org can read it.", { exact: false });
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 });

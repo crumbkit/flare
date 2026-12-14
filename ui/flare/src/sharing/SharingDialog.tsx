@@ -41,11 +41,26 @@ function Marked({ name, query }: { readonly name: string; readonly query: string
   );
 }
 
+/** The most characters of a flare's id the shown link keeps. */
+const SHOWN_ID = 8;
+
+/**
+ * The link as the footer shows it: without its scheme, and with a flare id
+ * longer than 8 characters cut to 8 and an ellipsis, so Copy link stays on
+ * one line. Copy link copies the whole link.
+ */
+function shownLink(link: string): string {
+  const bare = link.replace(/^https?:\/\//, "");
+  const at = bare.lastIndexOf("/");
+  const id = bare.slice(at + 1);
+  return id.length > SHOWN_ID ? `${bare.slice(0, at + 1)}${id.slice(0, SHOWN_ID)}…` : bare;
+}
+
 function CopyLink({ link }: { readonly link: string }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="link">
-      <code>{link.replace(/^https?:\/\//, "")}</code>
+      <code title={link}>{shownLink(link)}</code>
       <button
         type="button"
         className="text-btn"
@@ -104,9 +119,11 @@ export function SharingDialog(
           {suggestions && (
             <div className="lb" {...suggestions.listboxProps}>
               {suggestions.groups.map((group) => [
-                <div key={group.label} className="lb-group" role="presentation">
-                  {group.label}
-                </div>,
+                group.label === undefined ? null : (
+                  <div key={group.label} className="lb-group" role="presentation">
+                    {group.label}
+                  </div>
+                ),
                 ...group.options.map((option) => (
                   <div
                     key={option.key}

@@ -162,6 +162,11 @@ export function addedLine(grantedBy: string, viewer: string, when: string): stri
   return `Added by ${grantedBy === viewer ? "you" : grantedBy}, ${when}`;
 }
 
+/** A team grant's line, such as "12 members. Added by you, 24 Nov", when its member count is known. */
+export function teamRowLine(members: number | undefined, added: string): string {
+  return members === undefined ? added : `${plural(members, "member", "members")}. ${added}`;
+}
+
 /** The row's question before it removes a grant. */
 export function confirmQuestion(name: string): string {
   return `Remove access for ${name}? They can no longer open this flare.`;

@@ -251,3 +251,80 @@ async fn under_an_admit_rule_that_admits_anyone_the_owner_learns_everyone_is_not
     assert_eq!(list["everyone"]["available"], true);
     assert_eq!(list["everyone"]["audience"], "signed-in");
 }
+
+/// The sharing journey: the owner shares from the dialog in a real browser.
+/// For each Playwright project (light, dark and phone) alice shares one
+/// flare with nobody, and her team `design` holds her and bob, so the
+/// projects never read each other's grants. `FLARE_SHARING_JOURNEY` names
+/// the `ui/flare` directory, and `FLARE_JOURNEY_SHOTS`, when set, the
+/// directory for the light project's screenshots; with the first unset the
+/// test only checks that the owner's reading page holds the Share
+/// placeholder.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_owner_shares_from_the_dialog_and_removes_a_grant_in_a_browser() {
+    let api = Api::start_with_domain().await;
+    let token = api.token_for("alice").await;
+    let (status, _) = api
+        .json(
+            "POST",
+            "/api/teams",
+            Some(&token),
+            json!({"name": "design"}),
+        )
+        .await;
+    assert_eq!(status, 201);
+    let (status, _) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&token),
+            json!({"with": ["bob@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 200);
+    let mut shares = Vec::new();
+    for project in ["light", "dark", "phone"] {
+        let flare = api
+            .share(&token, &format!("Release notes ({project})"), &[], &[])
+            .await;
+        shares.push(format!("{project}:{flare}"));
+    }
+    let alice = api.session("alice").await;
+    let first = shares[0].split(':').nth(1).unwrap().to_owned();
+    let page = api
+        .hosted
+        .get(&format!("/s/{first}"))
+        .cookie(&alice)
+        .send()
+        .await;
+    assert!(page.body.contains("data-share-flare"), "{}", page.body);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CI names the ui/flare directory for the journey this test starts"
+    )]
+    let Some(ui) = std::env::var_os("FLARE_SHARING_JOURNEY") else {
+        return;
+    };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a local run names the directory for the journey's screenshots"
+    )]
+    let shots = std::env::var_os("FLARE_JOURNEY_SHOTS").unwrap_or_default();
+    let origin = api.hosted.origin.clone();
+    let status = tokio::task::block_in_place(|| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
+        )]
+        std::process::Command::new("pnpm")
+            .args(["exec", "playwright", "test", "tests/acceptance/sharing.spec.ts"])
+            .current_dir(ui)
+            .env("FLARE_JOURNEY_ORIGIN", &origin)
+            .env("FLARE_JOURNEY_COOKIE", &alice)
+            .env("FLARE_JOURNEY_SHARES", shares.join(","))
+            .env("FLARE_JOURNEY_SHOTS", shots)
+            .status()
+    })
+    .unwrap();
+    assert!(status.success(), "the sharing journey failed: {status}");
+}

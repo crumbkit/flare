@@ -65,6 +65,7 @@
 .sharing .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .sharing .dlg-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 20px 16px; border-top: 1px solid var(--line-soft); }
 .sharing .link { display: flex; gap: 8px; align-items: center; min-width: 0; flex: 1 1 220px; }
+.sharing .link .text-btn { flex: none; white-space: nowrap; }
 .sharing .link code { font: 12px var(--font-mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .sharing .alert { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 10px 12px; border-radius: var(--radius); background: var(--red-tint); color: var(--red-ink); font-size: 13px; }
 .sharing .alert b { font-weight: 600; }

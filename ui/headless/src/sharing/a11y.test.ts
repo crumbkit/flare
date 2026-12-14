@@ -7,6 +7,7 @@ import {
   recipientMeta,
   refusalMessage,
   shareLabel,
+  teamRowLine,
 } from "./a11y.ts";
 
 const DAY = 86_400_000;
@@ -79,5 +80,9 @@ describe("the sharing dialog's words", () => {
     expect(focusAfterTab(0, 3, true)).toBe(2);
     expect(focusAfterTab(-1, 3, false)).toBe(0);
     expect(focusAfterTab(1, 3, false)).toBe(2);
+  });
+  it("puts a team's member count before who added it, when the count is known", () => {
+    expect(teamRowLine(12, "Added by you, 24 Nov")).toBe("12 members. Added by you, 24 Nov");
+    expect(teamRowLine(undefined, "Added by you, 24 Nov")).toBe("Added by you, 24 Nov");
   });
 });

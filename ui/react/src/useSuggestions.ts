@@ -59,7 +59,8 @@ export interface OptionView {
 }
 
 export interface SuggestionGroup {
-  readonly label: string;
+  /** The group's heading; the typed option's group has none. */
+  readonly label?: string;
   readonly options: readonly OptionView[];
 }
 
@@ -91,6 +92,8 @@ export interface SuggestionsView {
   };
   /** The hint for an owner with no past recipients, shown while the list is closed. */
   readonly hint?: string;
+  /** How many members each of the caller's teams has, by name, once read. */
+  readonly members: ReadonlyMap<string, number>;
 }
 
 export interface SuggestionsOptions {
@@ -242,10 +245,8 @@ export function useSuggestions(options: SuggestionsOptions): SuggestionsView {
   const views = choices.map(view);
   const groups: SuggestionGroup[] = [
     { label: peopleGroup, options: views.filter((each) => each.kind === "person") },
-    {
-      label: teamsGroup,
-      options: views.filter((each) => each.kind === "team" || each.kind === "typed"),
-    },
+    { label: teamsGroup, options: views.filter((each) => each.kind === "team") },
+    { options: views.filter((each) => each.kind === "typed") },
   ].filter((group) => group.options.length > 0);
 
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
@@ -312,5 +313,6 @@ export function useSuggestions(options: SuggestionsOptions): SuggestionsView {
         }
       : {}),
     ...(none && !listed ? { hint: firstShareHint(identity) } : {}),
+    members: new Map(source.teams.map((team) => [team.name, team.members])),
   };
 }

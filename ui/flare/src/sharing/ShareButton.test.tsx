@@ -103,4 +103,24 @@ describe("ShareButton", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(grant).not.toHaveBeenCalled();
   });
+  it("shortens a long flare id in the shown link, and copies the whole link", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText");
+    render(
+      <ShareButton
+        flare="3f9c0a17d2b84e6f9a1c"
+        title="Release notes for 0.9"
+        own
+        identity="email"
+        viewer="alex@example.org"
+        origin="https://flare.example.org"
+        api={api()}
+        now={() => now}
+      />,
+    );
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    expect(screen.getByText("flare.example.org/s/3f9c0a17…")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Copy link" }));
+    expect(writeText).toHaveBeenCalledWith("https://flare.example.org/s/3f9c0a17d2b84e6f9a1c");
+  });
 });

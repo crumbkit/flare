@@ -24,6 +24,7 @@ import {
   refusalMessage,
   sharedAnnouncement,
   shareLabel,
+  teamRowLine,
   tryAgainText,
 } from "@flare/headless/sharing/a11y";
 import { type Grant, sharingDialog } from "@flare/headless/sharing/dialog";
@@ -169,7 +170,9 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   });
 
   const choice = grants.everyone;
-  useEffect(() => dialog.offerEveryone(choice?.available ?? false), [dialog, choice]);
+  // An everyone grant that exists hides the box, so it cannot be ticked.
+  const offered = (choice?.available ?? false) && grants.counts.everyone === undefined;
+  useEffect(() => dialog.offerEveryone(offered), [dialog, offered]);
   const focusField = suggestions.inputProps.ref;
   useEffect(() => focusField.current?.focus(), [focusField]);
 
@@ -217,7 +220,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   });
 
   let everyone: EveryoneView = { kind: "none" };
-  if (grants.state === "listed") {
+  if (grants.state === "listed" && grants.counts.everyone === undefined) {
     if (choice === undefined) {
       everyone = own ? { kind: "none" } : { kind: "note", note: adminEveryoneNote };
     } else {
@@ -284,7 +287,20 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
         }
       : {}),
     everyone,
-    grants,
+    grants: {
+      ...grants,
+      rows: grants.rows.map((row) =>
+        row.row.kind === "team" && row.removal === "idle"
+          ? {
+              ...row,
+              line: teamRowLine(
+                suggestions.members.get(row.row.grantee.replace(/^team:/, "")),
+                row.line,
+              ),
+            }
+          : row,
+      ),
+    },
     cancelProps: {
       type: "button",
       onClick: onClose,
