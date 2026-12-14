@@ -90,7 +90,7 @@ export function SharingDialog(
   const { field, suggestions, everyone, grants, refusal, noAnswer } = dialog;
   const link = `${props.origin}/s/${encodeURIComponent(props.flare)}`;
   return (
-    <div className="stage">
+    <div className="stage" {...dialog.backdropProps}>
       <div className="dlg" {...dialog.dialogProps}>
         <div className="dlg-head">
           <div>

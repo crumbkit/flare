@@ -80,7 +80,24 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   await snap("1-fresh-dialog", page);
   expect(await axe(page)).toEqual([]);
 
+  // A click on the backdrop keeps focus in the dialog and leaves it open,
+  // so Escape still closes it. At 390 px the dialog is a sheet that covers
+  // the backdrop, so the phone project has none to click.
   const field = dialog.getByRole("combobox");
+  if (info.project.name === "phone") {
+    const sheet = await dialog.boundingBox();
+    expect(sheet?.x).toBe(0);
+  } else {
+    await page.locator(".sharing .stage").click({ position: { x: 5, y: 5 } });
+    await expect(dialog).toBeVisible();
+    await expect(field).toBeFocused();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toHaveCount(0);
+    await expect(opener).toBeFocused();
+    await opener.click();
+    await expect(field).toBeFocused();
+  }
+
   await field.fill("de");
   const list = dialog.getByRole("listbox", { name: "Suggestions" });
   await expect(list.getByRole("option", { name: /team:design/ })).toBeVisible();

@@ -42,70 +42,72 @@ function Dialog({ given }: { readonly given: SharingDialogOptions }) {
   const dialog = useSharingDialog(given);
   const { field, suggestions, everyone, grants } = dialog;
   return (
-    <div {...dialog.dialogProps}>
-      <h2 {...dialog.titleProps} />
-      <p>{dialog.readers}</p>
-      <button {...dialog.closeProps} />
-      <label htmlFor={field.labelProps.htmlFor}>{field.labelProps.children}</label>
-      {field.picks.map((pick) => (
-        <span key={pick.name} data-bad={pick.bad}>
-          {pick.name}
-          <button {...pick.removeProps} />
-        </span>
-      ))}
-      <input {...field.inputProps} />
-      {field.hint && <p>{field.hint}</p>}
-      {suggestions && (
-        <div {...suggestions.listboxProps}>
-          {suggestions.groups.map((group) => (
-            <div key={group.label ?? "typed"} data-group={group.label ?? "typed"}>
-              {group.label && <span>{group.label}</span>}
-              {group.options.map((option) => (
-                <div key={option.key} {...option.optionProps}>
-                  {option.name} {option.meta}
-                  {option.forgetProps && <button {...option.forgetProps} />}
-                </div>
-              ))}
-            </div>
-          ))}
-        </div>
-      )}
-      {dialog.refusal && (
-        <div {...dialog.refusal.alertProps}>
-          {dialog.refusal.title} {dialog.refusal.code}
-        </div>
-      )}
-      {dialog.noAnswer && (
-        <div {...dialog.noAnswer.alertProps}>
-          {dialog.noAnswer.title}
-          <button {...dialog.noAnswer.retryProps} />
-        </div>
-      )}
-      {everyone.kind === "box" && (
-        <label>
-          <input {...everyone.inputProps} />
-          {everyone.label}
-        </label>
-      )}
-      {everyone.kind === "note" && <p>{everyone.note}</p>}
-      <span>{grants.label}</span>
-      {grants.retryProps && <button {...grants.retryProps} />}
-      <ul {...grants.listProps}>
-        {grants.rows.map((row) => (
-          <li key={row.key}>
-            {row.name} <span {...row.lineProps}>{row.line}</span>
-            {row.removeProps && <button {...row.removeProps} />}
-            {row.confirmProps && <button {...row.confirmProps} />}
-            {row.keepProps && <button {...row.keepProps} />}
-          </li>
+    <div data-testid="backdrop" {...dialog.backdropProps}>
+      <div {...dialog.dialogProps}>
+        <h2 {...dialog.titleProps} />
+        <p>{dialog.readers}</p>
+        <button {...dialog.closeProps} />
+        <label htmlFor={field.labelProps.htmlFor}>{field.labelProps.children}</label>
+        {field.picks.map((pick) => (
+          <span key={pick.name} data-bad={pick.bad}>
+            {pick.name}
+            <button {...pick.removeProps} />
+          </span>
         ))}
-      </ul>
-      <button {...dialog.cancelProps} />
-      {dialog.shareProps && <button {...dialog.shareProps} />}
-      <button type="button" tabIndex={-1} onClick={grants.reload}>
-        Reload
-      </button>
-      <span {...dialog.announcementProps} />
+        <input {...field.inputProps} />
+        {field.hint && <p>{field.hint}</p>}
+        {suggestions && (
+          <div {...suggestions.listboxProps}>
+            {suggestions.groups.map((group) => (
+              <div key={group.label ?? "typed"} data-group={group.label ?? "typed"}>
+                {group.label && <span>{group.label}</span>}
+                {group.options.map((option) => (
+                  <div key={option.key} {...option.optionProps}>
+                    {option.name} {option.meta}
+                    {option.forgetProps && <button {...option.forgetProps} />}
+                  </div>
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
+        {dialog.refusal && (
+          <div {...dialog.refusal.alertProps}>
+            {dialog.refusal.title} {dialog.refusal.code}
+          </div>
+        )}
+        {dialog.noAnswer && (
+          <div {...dialog.noAnswer.alertProps}>
+            {dialog.noAnswer.title}
+            <button {...dialog.noAnswer.retryProps} />
+          </div>
+        )}
+        {everyone.kind === "box" && (
+          <label>
+            <input {...everyone.inputProps} />
+            {everyone.label}
+          </label>
+        )}
+        {everyone.kind === "note" && <p>{everyone.note}</p>}
+        <span>{grants.label}</span>
+        {grants.retryProps && <button {...grants.retryProps} />}
+        <ul {...grants.listProps}>
+          {grants.rows.map((row) => (
+            <li key={row.key}>
+              {row.name} <span {...row.lineProps}>{row.line}</span>
+              {row.removeProps && <button {...row.removeProps} />}
+              {row.confirmProps && <button {...row.confirmProps} />}
+              {row.keepProps && <button {...row.keepProps} />}
+            </li>
+          ))}
+        </ul>
+        <button {...dialog.cancelProps} />
+        {dialog.shareProps && <button {...dialog.shareProps} />}
+        <button type="button" tabIndex={-1} onClick={grants.reload}>
+          Reload
+        </button>
+        <span {...dialog.announcementProps} />
+      </div>
     </div>
   );
 }
@@ -355,6 +357,18 @@ describe("useSharingDialog", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reload" }));
     await waitFor(() => expect(within(list).queryByText(/ana@example.org/)).toBeNull());
     expect(document.body).toHaveFocus();
+  });
+
+  it("keeps focus in the dialog when the backdrop is clicked, so Escape still closes it", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<Dialog given={options({ onClose })} />);
+    const field = screen.getByRole("combobox", { name: "Add people or teams" });
+    await waitFor(() => expect(field).toHaveFocus());
+    await user.click(screen.getByTestId("backdrop"));
+    expect(field).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("moves focus to the next row's Remove when the removed row's line goes", async () => {

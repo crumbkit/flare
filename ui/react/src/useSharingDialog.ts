@@ -2,8 +2,8 @@
 // sharing dialog mockup (Q3N6NoyCtCJSARfDHHVPJq, version 1795512509-2db6)
 // and artboard 05b of its copy (QcF7oxYSfkEcqzZUgvxNE3) draw it. It keeps
 // the headless dialog, joins it to the grant list and the suggestions, and
-// turns them into props: a modal dialog that keeps Tab inside it and closes
-// on Escape, the field and its picks, the everyone box or the reason an
+// turns them into props: a backdrop whose click leaves focus in the dialog,
+// a modal dialog that keeps Tab inside it and closes on Escape, the field and its picks, the everyone box or the reason an
 // admin has none, the refusal and no-answer alerts, the grant list, the
 // footer's buttons and one polite live region for what Share and Remove
 // did. Share reloads the grant list after every attempt, because a request
@@ -33,6 +33,7 @@ import { type IdentityKind, wireName } from "@flare/headless/sharing/picks";
 import type { Forget, LoadSuggestions } from "@flare/headless/sharing/suggestions";
 import {
   type KeyboardEvent,
+  type MouseEvent,
   type RefObject,
   useCallback,
   useEffect,
@@ -90,6 +91,10 @@ export type EveryoneView =
     };
 
 export interface SharingDialogProps {
+  /** The props of the backdrop the dialog sits on. */
+  readonly backdropProps: {
+    readonly onMouseDown: (event: MouseEvent<HTMLDivElement>) => void;
+  };
   readonly dialogProps: {
     readonly ref: RefObject<HTMLDivElement | null>;
     readonly role: "dialog";
@@ -271,6 +276,13 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
     : undefined;
 
   return {
+    // A press on the backdrop itself would move focus to the page body,
+    // where Escape and Tab no longer reach the dialog, so it moves nothing.
+    backdropProps: {
+      onMouseDown: (event) => {
+        if (event.target === event.currentTarget) event.preventDefault();
+      },
+    },
     dialogProps: {
       ref: dialogRef,
       role: "dialog",
