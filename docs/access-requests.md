@@ -1,0 +1,71 @@
+# Access requests
+
+On a hosted site whose config sets `hosted.no_access` to `"ask_owner"`, a
+signed-in person who opens a flare they cannot read can ask its owner for
+access. The pages follow artboards 16 to 22 of the signed Flare page
+mockups. Without the setting, or with `"not_found"`, that person gets the
+same not-found page as a missing flare, byte for byte, and nothing is
+written.
+
+## What the person without access sees
+
+- `/s/<id>` of a flare that exists, for a signed-in person with no grant,
+  answers 403 with the heading "You cannot open this flare", the line "A
+  flare is at this link, but it is not shared with you." and the button
+  "Ask the owner for access". The page shows no title and no owner.
+- The button posts a form to `POST /s/<id>/access`, which stores the
+  request and answers 303 back to `/s/<id>`. The page then says "Your
+  request for access was sent on 13 December 2026." with the date of the
+  request, and shows no button while the request lives.
+- A second press, from the same page or an old tab, writes nothing, and the
+  page keeps the first request's date.
+- A request lives 30 days. After that the page shows the button again.
+- When the store does not answer, the page answers 503 with "Your request
+  may not have been sent. Try again." and the button. A retry writes
+  nothing more if the first request was stored.
+- A missing flare and a malformed id still get the not-found page.
+
+The request carries no message. Flare sends no email or chat notice.
+
+## What the owner sees
+
+- The owner's reading page of the flare shows an "Asked for access" line
+  under the share line, naming who asked, newest first. Readers and share
+  admins never see it.
+- `flare requests` lists the live requests on every flare the owner owns,
+  newest first, at most 100, each with the `flare grant` command that
+  answers it. `--json`, `--long` and `--fields` work as in the other
+  commands. `GET /api/access-requests` answers the same list.
+- Granting access does not remove a request. The request drops out when it
+  expires after 30 days.
+
+## Refusals
+
+| Request | Answer |
+| --- | --- |
+| `POST /s/<id>/access` without the site's own `Origin` and `Sec-Fetch-Site: same-origin` | 403 `request::origin`. Nothing is written. |
+| `POST /s/<id>/access` with no session | 401 with the sign-in link, as on every hosted page |
+| `POST /s/<id>/access` for a missing flare, a malformed id, or a flare the caller can already open or owns | 404 `shares::not_found`. Nothing is written. |
+| `POST /s/<id>/access` on a site without `"ask_owner"` | 404 `shares::not_found`. Nothing is written. |
+
+## What is stored
+
+Each request is two items in the share table, one under the flare and one
+under its owner. Each holds the flare's id, the owner, the person who
+asked and the time they asked, and carries `expires_at` 30 days later, so
+DynamoDB's time-to-live deletes it. Flare also hides an expired item that
+the time-to-live has not yet deleted. The flare-aws README gives the item
+keys.
+
+## Reads and limits
+
+- A person without access who opens the flare makes one read of their own
+  request.
+- A press makes one conditional write of the flare's item and one write of
+  the owner's item.
+- The owner's reading page reads the flare's requests, at most 1,000.
+- `flare requests` reads the owner's 101 newest requests to fill a page of
+  100 and say whether more exist.
+- Each stored request counts once in the metric `AccessRequests`
+  ([metrics.md](metrics.md)). A press that finds a request already waiting
+  is not counted.

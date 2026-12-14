@@ -276,3 +276,72 @@ async fn a_store_that_does_not_answer_gives_the_try_again_page_and_a_retry_store
         Some(1)
     );
 }
+
+#[tokio::test]
+async fn a_press_with_no_session_asks_for_sign_in_and_writes_nothing() {
+    let api = Api::start_asking_owner().await;
+    let (alice, id) = shared(&api).await;
+    let anonymous = api
+        .hosted
+        .request("POST", &format!("/s/{id}/access"))
+        .browser_post_under(None)
+        .form(&[])
+        .send()
+        .await;
+    assert_eq!(anonymous.status, 401, "{}", anonymous.body);
+    assert_eq!(requests(&api, &alice).await["items"], serde_json::json!([]));
+    // The admitted twin: the same press with a session.
+    let carol = api.session("carol").await;
+    assert_eq!(ask(&api, &carol, &id).await.status, 303);
+}
+
+/// The access request journey of
+/// `ui/flare/tests/acceptance/access.spec.ts`, run in Chromium against
+/// this server and its memory stores, in the journey's light, dark and
+/// phone projects. alice owns one flare for each project, so each project
+/// asks for access once; carol's and alice's session cookies stand for
+/// their sign-ins in the browser. `FLARE_ACCESS_JOURNEY` names the
+/// `ui/flare` directory; with it unset the test only checks that carol
+/// sees the button.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked() {
+    let api = Api::start_asking_owner().await;
+    let alice = api.token_for("alice").await;
+    let mut flares = serde_json::Map::new();
+    for project in ["light", "dark", "phone"] {
+        let id = api
+            .share_markdown(&alice, TITLE, "# Plan\n\nText.\n", &["bob@example.com"])
+            .await;
+        flares.insert(project.to_owned(), serde_json::Value::String(id));
+    }
+    let carol = api.session("carol").await;
+    let owner = api.session("alice").await;
+    let first = flares["light"].as_str().unwrap_or_default();
+    let page = read(&api, &carol, &format!("/s/{first}")).await;
+    assert!(page.body.contains("Ask the owner for access</button>"), "{}", page.body);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CI names the ui/flare directory for the journey this test starts"
+    )]
+    let Some(ui) = std::env::var_os("FLARE_ACCESS_JOURNEY") else {
+        return;
+    };
+    let origin = api.hosted.origin.clone();
+    let flares = serde_json::Value::Object(flares).to_string();
+    let status = tokio::task::block_in_place(|| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
+        )]
+        std::process::Command::new("pnpm")
+            .args(["exec", "playwright", "test", "tests/acceptance/access.spec.ts"])
+            .current_dir(ui)
+            .env("FLARE_JOURNEY_ORIGIN", &origin)
+            .env("FLARE_JOURNEY_COOKIE", &carol)
+            .env("FLARE_JOURNEY_OWNER_COOKIE", &owner)
+            .env("FLARE_JOURNEY_FLARES", &flares)
+            .status()
+    })
+    .unwrap();
+    assert!(status.success(), "the access request journey failed: {status}");
+}

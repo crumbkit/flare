@@ -45,7 +45,7 @@ body.access { background: var(--app); color: var(--fg); font-family: var(--font-
 .gate form { margin: 0; }
 .gate .btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 0 16px; min-height: 36px; font: 500 14px var(--font-body); white-space: nowrap; cursor: pointer; }
 .gate .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-.gate .msg { border-radius: var(--radius); padding: 8px 12px; font-size: 13px; }
+.gate .msg { display: block; border-radius: var(--radius); padding: 8px 12px; font-size: 13px; }
 .gate .msg.good { background: var(--green-tint); color: var(--green-ink); }
 .gate .msg.bad { background: var(--red-tint); color: var(--red-ink); }
 .share-meta .asked { background: var(--accent-tint); color: var(--accent-ink); border-radius: var(--radius); padding: 8px 12px; font-size: 13px; display: flex; flex-wrap: wrap; gap: 4px 8px; }

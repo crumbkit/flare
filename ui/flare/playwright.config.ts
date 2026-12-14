@@ -10,13 +10,20 @@ import { defineConfig, devices } from "@playwright/test";
 // flare-server's comments journey test starts the server and then this
 // journey with FLARE_JOURNEY_ORIGIN set, so without it the journey is left
 // out of the run.
-// The responses, Inbox and Shared by me journeys need the same server,
-// which their own flare-server tests start.
+// The responses, Inbox, Shared by me and access request journeys need the
+// same server, which their own flare-server tests start.
 // The HTML journey needs the same server, and runs in Chromium and WebKit,
 // because a frame's sandbox and policy are the browser's to enforce.
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []
-  : ["comments.spec.ts", "responses.spec.ts", "inbox.spec.ts", "mine.spec.ts", "html.spec.ts"];
+  : [
+      "comments.spec.ts",
+      "responses.spec.ts",
+      "inbox.spec.ts",
+      "mine.spec.ts",
+      "access.spec.ts",
+      "html.spec.ts",
+    ];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 export default defineConfig({
   testDir: "tests/acceptance",
