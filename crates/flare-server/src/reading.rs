@@ -221,10 +221,13 @@ pub(crate) struct Entries<'a> {
     pub(crate) comments: Option<&'a str>,
     /// The script that stores the reader's seen marker.
     pub(crate) seen: Option<&'a str>,
+    /// The script that closes the header's menus with Escape and when
+    /// focus leaves them.
+    pub(crate) menus: Option<&'a str>,
 }
 
-/// The entry scripts the page loads: the comments entry always, the seen
-/// entry when the page names a marker, and the reading entry only when
+/// The entry scripts the page loads: the comments and menus entries
+/// always, the seen entry when the page names a marker, and the reading entry only when
 /// the article has code, so a page without code never fetches Shiki. The
 /// server draws diagrams, so they need no script.
 fn scripts<'a>(reading: &Reading, article: &Article, entries: Entries<'a>) -> Vec<&'a str> {
@@ -233,6 +236,7 @@ fn scripts<'a>(reading: &Reading, article: &Article, entries: Entries<'a>) -> Ve
     code.into_iter()
         .chain(entries.comments)
         .chain(seen)
+        .chain(entries.menus)
         .collect()
 }
 
@@ -266,7 +270,12 @@ pub(crate) fn framed_document(
     entries: Entries<'_>,
 ) -> String {
     let seen = entries.seen.filter(|_| reading.head.is_some());
-    let scripts: Vec<&str> = entries.comments.into_iter().chain(seen).collect();
+    let scripts: Vec<&str> = entries
+        .comments
+        .into_iter()
+        .chain(seen)
+        .chain(entries.menus)
+        .collect();
     page((look, reading), reader, frame, &scripts)
 }
 

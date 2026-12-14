@@ -36,7 +36,7 @@ fn the_header_marks_shared_by_me_as_the_current_page_beside_the_inbox_link() {
         &crate::appearance::plain(),
         "robin.ellis@example.org",
         &owned(1, vec![row(1)], None),
-        "/mine",
+        ("/mine", None),
     );
     let header = header(&html);
     assert!(
@@ -58,7 +58,7 @@ fn a_first_page_counts_every_flare_and_links_the_next_50_after_its_cursor() {
         &crate::appearance::plain(),
         "robin@example.org",
         &owned(120, rows, Some("c2.AbC-_9")),
-        "/mine",
+        ("/mine", None),
     );
     assert!(
         html.contains("<div class=\"page-head\"><h1>Shared by me</h1><span class=\"muted\">You have shared 120 flares.</span></div>"),
@@ -79,13 +79,30 @@ fn a_first_page_counts_every_flare_and_links_the_next_50_after_its_cursor() {
 }
 
 #[test]
+fn the_page_loads_the_menus_script_when_the_build_embedded_it() {
+    let html = document(
+        &crate::appearance::plain(),
+        "robin@example.org",
+        &owned(1, vec![row(1)], None),
+        ("/mine", Some("menus-AbCd1234.js")),
+    );
+    assert!(
+        html.contains(
+            "<script type=\"module\" src=\"/flare/assets/menus-AbCd1234.js\"></script>\n</head>"
+        ),
+        "{html}"
+    );
+    assert_eq!(html.matches("<script").count(), 1, "{html}");
+}
+
+#[test]
 fn a_last_page_has_no_link_to_a_next_page() {
     let rows = (100..120).map(row).collect();
     let html = document(
         &crate::appearance::plain(),
         "robin@example.org",
         &owned(120, rows, None),
-        "/mine",
+        ("/mine", None),
     );
     assert_eq!(html.matches("<li class=\"item\">").count(), 20);
     assert!(!html.contains("Show the next 50"), "{html}");
@@ -113,7 +130,7 @@ fn a_row_links_the_title_and_names_the_format_the_latest_version_and_the_first_s
         &crate::appearance::plain(),
         "robin@example.org",
         &owned(2, vec![flare, page], None),
-        "/mine",
+        ("/mine", None),
     );
     assert!(
         html.contains("<li class=\"item\"><div class=\"item-main\"><a class=\"item-title\" href=\"/s/0123456789abcdef0123456789abcdef\">On-call handbook</a><div class=\"item-meta\"><span class=\"chip\">Markdown</span><span>version 7</span></div></div><div class=\"item-side\">first shared <time datetime=\"2026-12-08T10:00:00Z\">8 Dec 2026</time></div></li>"),
@@ -132,7 +149,7 @@ fn one_flare_is_counted_in_the_singular() {
         &crate::appearance::plain(),
         "robin@example.org",
         &owned(1, vec![row(1)], None),
-        "/mine",
+        ("/mine", None),
     );
     assert!(html.contains("You have shared 1 flare."), "{html}");
 }
@@ -143,7 +160,7 @@ fn an_owner_of_no_flare_sees_the_empty_message_and_the_share_command_and_no_coun
         &crate::appearance::plain(),
         "robin@example.org",
         &owned(0, Vec::new(), None),
-        "/mine",
+        ("/mine", None),
     );
     assert!(
         html.contains("<div class=\"page-head\"><h1>Shared by me</h1></div><p>You have not shared a flare yet.</p><pre class=\"cmd\">flare share &lt;file&gt; --with &lt;address&gt;</pre>"),
@@ -161,7 +178,7 @@ fn titles_and_the_readers_name_are_escaped() {
         &crate::appearance::plain(),
         "a<b>@example.org",
         &owned(1, vec![flare], None),
-        "/mine",
+        ("/mine", None),
     );
     assert!(
         html.contains("&lt;b&gt;Bold&lt;/b&gt; &amp; plain"),

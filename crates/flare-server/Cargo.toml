@@ -52,7 +52,12 @@ testing = []
 flare-server = { path = ".", features = ["testing"] }
 flare-auth-oidc = { workspace = true, features = ["testing"] }
 flare-core = { workspace = true, features = ["testing"] }
+# The branding journey reaches the test server through a TLS front with a
+# certificate for localhost that each run makes, because WebKit keeps a
+# Secure cookie only from an https origin.
+rcgen.workspace = true
 tokio = { workspace = true, features = ["rt-multi-thread", "macros", "io-util"] }
+tokio-rustls.workspace = true
 tracing-subscriber.workspace = true
 
 [lints]

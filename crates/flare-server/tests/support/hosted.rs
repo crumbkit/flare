@@ -1,13 +1,16 @@
 //! A hosted test server: one plain-HTTP listener, as a TLS proxy would
 //! reach it, with an origin from `PublicOrigin::loopback_http`, the fake
 //! provider and memory stores. Requests name `localhost:<port>` as their
-//! Host, which is the origin's authority.
+//! Host, which is the origin's authority. Behind a TLS front the origin is
+//! `https://localhost:<front port>`, a browser reaches the server through
+//! the front, and the tests' own requests still go to the listener.
 
 use crate::fake_provider::{DOMAIN, Fake, HOME, connect, connect_domain, connect_with_deadline};
 use crate::harness::{
     BINDING, Call, FixedSchemas, Pages, RECORD, Records, Reply, Switches, TestTime, cookie_pair,
     schemas, seed_page_in, stores,
 };
+use crate::tls_front::TlsFront;
 use flare_auth_oidc::{OidcAuthenticator, TestClock};
 use flare_core::PageStore as _;
 use flare_server::{App, Limits, Listeners, PublicOrigin, ServeError, Site, Stopped};
@@ -35,14 +38,25 @@ pub enum Admits {
     Domain,
 }
 
+/// How a browser reaches a hosted test server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Front {
+    /// Plain HTTP on the listener, at `http://localhost:<port>`.
+    Plain,
+    /// HTTPS through a [`TlsFront`], at `https://localhost:<front port>`.
+    Tls,
+}
+
 /// A running hosted server.
 #[derive(Debug)]
 pub struct Hosted {
     /// The listener's port.
     pub port: u16,
-    /// The Host that requests name: `localhost:<port>`.
+    /// The Host that requests name: `localhost:<port>`, or the front's
+    /// port behind a TLS front.
     pub authority: String,
-    /// The public origin: `http://localhost:<port>`.
+    /// The public origin: `http://localhost:<port>`, or
+    /// `https://localhost:<front port>` behind a TLS front.
     pub origin: String,
     /// The switches of the stores.
     pub switches: Switches,
@@ -98,6 +112,17 @@ impl Hosted {
         limits: Option<Limits>,
         attach: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
+        Self::start_behind(Front::Plain, admits, limits, attach).await
+    }
+
+    /// As [`Hosted::start_attached_at`], reached by a browser through
+    /// `front`.
+    pub async fn start_behind(
+        front: Front,
+        admits: Admits,
+        limits: Option<Limits>,
+        attach: impl FnOnce(HostedApp, u16) -> HostedApp,
+    ) -> Self {
         let fake = Fake::start().await;
         let (oidc, clock) = match admits {
             Admits::AllowList => connect(&fake).await,
@@ -106,7 +131,7 @@ impl Hosted {
                 connect_domain(&fake).await
             }
         };
-        Self::serve(oidc, fake, clock, limits, attach).await
+        Self::serve_behind(front, oidc, fake, clock, limits, attach).await
     }
 
     async fn serve(
@@ -116,11 +141,37 @@ impl Hosted {
         limits: Option<Limits>,
         attach: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
+        Self::serve_behind(Front::Plain, oidc, fake, clock, limits, attach).await
+    }
+
+    async fn serve_behind(
+        front: Front,
+        oidc: OidcAuthenticator<TestClock>,
+        fake: Fake,
+        clock: TestClock,
+        limits: Option<Limits>,
+        attach: impl FnOnce(HostedApp, u16) -> HostedApp,
+    ) -> Self {
         let listeners = Listeners::bind_hosted(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
         let port = listeners.port();
-        let authority = format!("localhost:{port}");
-        let origin = format!("http://{authority}");
-        let public = PublicOrigin::loopback_http(&origin).unwrap();
+        let tls = (front == Front::Tls).then(TlsFront::bind);
+        let (authority, public) = match &tls {
+            None => {
+                let authority = format!("localhost:{port}");
+                let public = PublicOrigin::loopback_http(&format!("http://{authority}")).unwrap();
+                (authority, public)
+            }
+            Some(tls) => {
+                let authority = format!("localhost:{}", tls.port);
+                let public =
+                    PublicOrigin::try_from(format!("https://{authority}").as_str()).unwrap();
+                (authority, public)
+            }
+        };
+        let origin = public.as_str().to_owned();
+        if let Some(tls) = tls {
+            tls.forward_to(port);
+        }
         let (pages, records, switches) = stores();
         let app = App::new(
             pages.clone(),

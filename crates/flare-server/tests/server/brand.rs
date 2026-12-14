@@ -328,20 +328,25 @@ async fn a_board_pages_frame_takes_the_readers_theme_on_the_local_site() {
     }
 }
 
-const DARK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#a8e0cc"/></svg>"##;
+/// A logo three times as wide as it is high, as the mockup's wordmark is,
+/// so the header's phone layout is tested with a wide brand.
+const WIDE_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 24"><rect width="72" height="24" rx="5" fill="#2b7a63"/></svg>"##;
+const DARK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 24"><rect width="72" height="24" rx="5" fill="#a8e0cc"/></svg>"##;
 
 /// The branding journey of `ui/flare/tests/acceptance/brand.spec.ts`, run
-/// in Chromium against an Acme-branded server and its memory stores, in the
-/// journey's light, dark and phone projects. alice shares a flare with bob,
-/// and bob's session cookie stands for his sign-in in the browser.
+/// in Chromium and WebKit against an Acme-branded server and its memory
+/// stores, in the journey's light, dark and phone projects. The browser
+/// reaches the server through a TLS front, so it keeps the Secure cookies
+/// the server sets. alice shares a flare with bob, and bob's session cookie
+/// stands for his sign-in in the browser.
 /// `FLARE_BRAND_JOURNEY` names the `ui/flare` directory; with it unset the
 /// test only checks that the reading page carries the brand.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_sees_the_brand_and_picks_dark_light_and_system_appearance_in_a_browser() {
     let brand = acme()
-        .with_logo(Logo::try_from(SVG.to_vec()).unwrap())
+        .with_logo(Logo::try_from(WIDE_SVG.to_vec()).unwrap())
         .with_logo_dark(Logo::try_from(DARK_SVG.to_vec()).unwrap());
-    let api = Api::start_with(|app| app.with_brand(brand)).await;
+    let api = Api::start_behind_tls_with(|app| app.with_brand(brand)).await;
     let token = api.token_for("alice").await;
     let id = api
         .share(&token, "Release notes for 0.9", &["bob@example.com"], &[])

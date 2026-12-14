@@ -12,20 +12,23 @@ import { defineConfig, devices } from "@playwright/test";
 // out of the run.
 // The responses, Inbox and Shared by me journeys need the same server,
 // which their own flare-server tests start.
-// The branding journey needs the same server, started with a brand.
-// The HTML journey needs the same server, and runs in Chromium and WebKit,
-// because a frame's sandbox and policy are the browser's to enforce.
-const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
-  ? []
-  : [
-      "comments.spec.ts",
-      "responses.spec.ts",
-      "inbox.spec.ts",
-      "mine.spec.ts",
-      "brand.spec.ts",
-      "html.spec.ts",
-    ];
+// The branding journey needs the same server, started with a brand behind
+// a TLS front whose certificate each run makes, so the browser keeps the
+// Secure cookies the server sets; the journeys accept that certificate.
+// Every journey also runs in WebKit, in light, in dark and at 390 px wide,
+// because readers of a hosted flare use Safari and iPhones. The HTML
+// journey runs in Chromium and WebKit once each, because a frame's sandbox
+// and policy are the browser's to enforce.
+const journeys = [
+  "comments.spec.ts",
+  "responses.spec.ts",
+  "inbox.spec.ts",
+  "mine.spec.ts",
+  "brand.spec.ts",
+];
+const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN ? [] : [...journeys, "html.spec.ts"];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
+const phone = { width: 390, height: 844 };
 export default defineConfig({
   testDir: "tests/acceptance",
   testIgnore: journeyOnly,
@@ -33,7 +36,7 @@ export default defineConfig({
   // A failed test is never retried (BASE-12).
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { trace: "retain-on-failure" },
+  use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
   projects: [
     {
       name: "light",
@@ -51,8 +54,23 @@ export default defineConfig({
       use: {
         ...devices["Desktop Chrome"],
         colorScheme: "light",
-        viewport: { width: 390, height: 844 },
+        viewport: phone,
       },
+    },
+    {
+      name: "webkit-light",
+      testMatch: journeys,
+      use: { ...devices["Desktop Safari"], colorScheme: "light" },
+    },
+    {
+      name: "webkit-dark",
+      testMatch: journeys,
+      use: { ...devices["Desktop Safari"], colorScheme: "dark" },
+    },
+    {
+      name: "webkit-phone",
+      testMatch: journeys,
+      use: { ...devices["Desktop Safari"], colorScheme: "light", viewport: phone },
     },
     { name: "html-chromium", testMatch: "html.spec.ts", use: { ...devices["Desktop Chrome"] } },
     { name: "html-webkit", testMatch: "html.spec.ts", use: { ...devices["Desktop Safari"] } },

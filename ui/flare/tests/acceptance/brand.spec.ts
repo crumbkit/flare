@@ -1,14 +1,17 @@
 import AxeBuilder from "@axe-core/playwright";
-import { type BrowserContext, expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
 
 // A signed-in reader in a real browser against an Acme-branded flare-server
 // with memory stores, as crates/flare-server/tests/server/brand.rs starts
-// it. That test shares one flare with the reader and passes the server's
-// origin, the reader's session cookie and the flare's id. The reader sees
-// the brand's name, logo and site links (in a Links menu on a phone), opens
-// the appearance menu under their initials, and chooses Dark, Light and
-// System in turn. In each theme the page passes axe, colour contrast with
-// the brand's accent included.
+// it behind a TLS front, so the browser keeps the `__Host-` cookies the
+// server sets. That test shares one flare with the reader and passes the
+// server's https origin, the reader's session cookie and the flare's id.
+// The reader sees the brand's name, logo and site links (in a Links menu
+// on a phone), opens the appearance menu under their initials, and
+// chooses Dark, Light and System in turn. In each theme the page passes
+// axe, colour contrast with the brand's accent included. Each menu closes
+// with Escape and when focus leaves it, and on a phone every item of an
+// open menu lies inside the screen.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -19,6 +22,8 @@ const origin = setting("FLARE_JOURNEY_ORIGIN");
 const readerCookie = setting("FLARE_JOURNEY_COOKIE");
 const flare = setting("FLARE_JOURNEY_FLARE");
 const path = `/s/${flare}`;
+/** The name of the appearance cookie, which the server sets. */
+const APPEARANCE = "__Host-flare_appearance";
 
 async function axe(page: Page): Promise<string[]> {
   const report = await new AxeBuilder({ page }).analyze();
@@ -29,37 +34,36 @@ async function axe(page: Page): Promise<string[]> {
   );
 }
 
-/**
- * Sends the session cookie, and the appearance cookie when given, on every
- * request. Chromium refuses a `__Host-` cookie set through the DevTools
- * protocol for an http origin, so the cookies travel as a header. Chromium
- * does keep the appearance cookie the server sets, and then sends its jar
- * in place of this header, so `choose` checks the jar and empties it.
- */
-async function cookies(context: BrowserContext, appearance?: string) {
-  const header = appearance ? `${readerCookie}; ${appearance}` : readerCookie;
-  await context.setExtraHTTPHeaders({ Cookie: header });
+/** Puts the reader's session cookie in the browser's jar. */
+async function signIn(context: BrowserContext) {
+  const [name, ...rest] = readerCookie.split("=");
+  if (name === undefined) throw new Error("FLARE_JOURNEY_COOKIE is not a cookie pair");
+  await context.addCookies([{ name, value: rest.join("="), url: `${origin}/` }]);
 }
 
-/**
- * Whether a choice is being followed. The browser follows the 303 with the
- * appearance cookie from its jar and without the session header, so that
- * one page load answers 401; the journey ignores errors logged meanwhile.
- */
-let following = false;
+/** Whether the page is drawn at a phone's width, where the Links menu shows. */
+function onPhone(page: Page): boolean {
+  return (page.viewportSize()?.width ?? 0) <= 640;
+}
 
 /** The page's background colour, which the theme's tokens set. */
 async function background(page: Page): Promise<string> {
   return page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 }
 
+/** The appearance cookie the browser keeps, if any. */
+async function kept(context: BrowserContext) {
+  const jar = await context.cookies(origin);
+  return jar.find((cookie) => cookie.name === APPEARANCE);
+}
+
 /**
- * Chooses `name` from the appearance menu and returns the cookie the
- * server set, after the browser follows the 303 back to the page. The
- * browser keeps `kept` as the appearance cookie's value, or none for
- * System; the jar is then emptied for the next request.
+ * Chooses `name` from the appearance menu and waits for the browser to
+ * follow the 303 back to the page. The test checks the cookie in the
+ * browser's jar, because WebKit does not show a reply's Set-Cookie header
+ * to Playwright.
  */
-async function choose(page: Page, name: string, kept?: string): Promise<string> {
+async function choose(page: Page, name: string) {
   await page.locator("summary.who").click();
   const menu = page.locator("details.appearance .menu");
   await expect(menu).toBeVisible();
@@ -68,32 +72,46 @@ async function choose(page: Page, name: string, kept?: string): Promise<string> 
     (response) =>
       response.url() === `${origin}/flare/appearance` && response.request().method() === "POST",
   );
-  following = true;
   await menu.getByRole("button", { name }).click();
   const reply = await posted;
   expect(reply.status()).toBe(303);
   await page.waitForURL(`${origin}${path}`);
-  const jar = await page.context().cookies(origin);
-  const appearance = jar.find((cookie) => cookie.name === "__Host-flare_appearance");
-  expect(appearance?.value).toBe(kept);
-  if (appearance) {
-    expect(appearance.httpOnly).toBe(true);
-    expect(appearance.sameSite).toBe("Lax");
-  }
-  await page.context().clearCookies();
-  following = false;
-  return (await reply.headerValue("set-cookie")) ?? "";
 }
+
+/**
+ * The key that moves focus to the next item. WebKit, like Safari, skips
+ * links on Tab and reaches them with Option-Tab.
+ */
+function nextKey(browserName: string): string {
+  return browserName === "webkit" ? "Alt+Tab" : "Tab";
+}
+
+/** The two header menus: the summary that opens each and its items. */
+function menus(page: Page): { name: string; details: Locator; trigger: Locator }[] {
+  const appearance = page.locator("details.appearance");
+  const all = [{ name: "appearance", details: appearance, trigger: appearance.locator("summary") }];
+  if (!onPhone(page)) return all;
+  const links = page.locator("details.links-menu");
+  return [{ name: "links", details: links, trigger: links.locator("summary") }, ...all];
+}
+
+/** Whether `details` is open. */
+async function isOpen(details: Locator): Promise<boolean> {
+  return details.evaluate((element: HTMLDetailsElement) => element.open);
+}
+
+test.beforeEach(async ({ context }) => {
+  await signIn(context);
+});
 
 test("a reader sees the brand and chooses dark, light and system appearance", async ({
   page,
   context,
 }, info) => {
-  await cookies(context);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {
-    if (message.type() === "error" && !following) errors.push(message.text());
+    if (message.type() === "error") errors.push(message.text());
   });
 
   await page.goto(`${origin}${path}`);
@@ -105,14 +123,14 @@ test("a reader sees the brand and chooses dark, light and system appearance", as
   expect(await logo.evaluate((image: HTMLImageElement) => image.naturalWidth > 0)).toBe(true);
   expect((await logo.boundingBox())?.height).toBe(24);
 
-  const phone = info.project.name === "phone";
   const links = page.getByRole("navigation", { name: "Site links" });
-  if (phone) {
+  if (onPhone(page)) {
     await expect(links).toBeHidden();
     await page.getByText("Links", { exact: true }).click();
     const menu = page.locator("details.links-menu .menu");
     await expect(menu.getByRole("link", { name: "Handbook" })).toBeVisible();
     await expect(menu.getByRole("link", { name: /Status/ })).toHaveAttribute("target", "_blank");
+    await page.getByText("Links", { exact: true }).click();
   } else {
     await expect(links.getByRole("link")).toHaveCount(3);
     await expect(
@@ -122,7 +140,6 @@ test("a reader sees the brand and chooses dark, light and system appearance", as
   }
   expect(await axe(page)).toEqual([]);
   const system = await background(page);
-  await page.screenshot({ path: info.outputPath(`brand-system-${info.project.name}.png`) });
 
   await page.locator("summary.who").click();
   await expect(page.getByRole("button", { name: "System" })).toHaveAttribute(
@@ -130,40 +147,97 @@ test("a reader sees the brand and chooses dark, light and system appearance", as
     "true",
   );
   expect(await axe(page)).toEqual([]);
-  await page.screenshot({ path: info.outputPath(`brand-menu-${info.project.name}.png`) });
   await page.locator("summary.who").click();
 
-  const dark = await choose(page, "Dark", "dark");
-  expect(dark).toContain("__Host-flare_appearance=dark");
-  expect(dark).toContain("Max-Age=31536000");
-  await cookies(context, "__Host-flare_appearance=dark");
-  await page.reload();
+  await choose(page, "Dark");
+  const darkCookie = await kept(context);
+  expect(darkCookie?.value).toBe("dark");
+  expect(darkCookie?.httpOnly).toBe(true);
+  expect(darkCookie?.secure).toBe(true);
+  expect(darkCookie?.sameSite).toBe("Lax");
+  expect(darkCookie?.path).toBe("/");
+  const year = 365 * 24 * 60 * 60;
+  const left = (darkCookie?.expires ?? 0) - Date.now() / 1000;
+  expect(Math.abs(left - year)).toBeLessThan(600);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   const darkBackground = await background(page);
   await page.locator("summary.who").click();
   await expect(page.getByRole("button", { name: /Dark/ })).toHaveAttribute("aria-pressed", "true");
   expect(await axe(page)).toEqual([]);
-  await page.screenshot({ path: info.outputPath(`brand-dark-${info.project.name}.png`) });
   await page.locator("summary.who").click();
 
-  const light = await choose(page, "Light", "light");
-  expect(light).toContain("__Host-flare_appearance=light");
-  await cookies(context, "__Host-flare_appearance=light");
-  await page.reload();
+  await choose(page, "Light");
+  expect((await kept(context))?.value).toBe("light");
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   const lightBackground = await background(page);
   expect(lightBackground).not.toBe(darkBackground);
   expect(await axe(page)).toEqual([]);
-  await page.screenshot({ path: info.outputPath(`brand-light-${info.project.name}.png`) });
 
-  const cleared = await choose(page, "System");
-  expect(cleared).toContain("__Host-flare_appearance=;");
-  expect(cleared).toContain("Max-Age=0");
-  await cookies(context);
-  await page.reload();
+  await choose(page, "System");
+  expect(await kept(context)).toBeUndefined();
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
   expect(await background(page)).toBe(system);
-  const expected = info.project.name === "dark" ? darkBackground : lightBackground;
+  const expected = info.project.use.colorScheme === "dark" ? darkBackground : lightBackground;
   expect(system).toBe(expected);
   expect(errors).toEqual([]);
+});
+
+test("Escape closes each menu and returns focus to the button that opened it", async ({
+  page,
+  browserName,
+}) => {
+  await page.goto(`${origin}${path}`);
+  for (const { name, details, trigger } of menus(page)) {
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    expect(await isOpen(details), `${name} opens`).toBe(true);
+    await page.keyboard.press("Escape");
+    expect(await isOpen(details), `${name} closes from its button`).toBe(false);
+    await expect(trigger, name).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await page.keyboard.press(nextKey(browserName));
+    await expect(details.locator(".menu :is(a, button)").first(), name).toBeFocused();
+    await page.keyboard.press("Escape");
+    expect(await isOpen(details), `${name} closes from an item`).toBe(false);
+    await expect(trigger, name).toBeFocused();
+  }
+});
+
+test("tabbing past a menu's last item closes the menu", async ({ page, browserName }) => {
+  await page.goto(`${origin}${path}`);
+  for (const { name, details, trigger } of menus(page)) {
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    const items = details.locator(".menu :is(a, button)");
+    const count = await items.count();
+    for (let index = 0; index < count; index += 1) await page.keyboard.press(nextKey(browserName));
+    await expect(items.last(), name).toBeFocused();
+    await page.keyboard.press(nextKey(browserName));
+    expect(await isOpen(details), `${name} closes when focus leaves it`).toBe(false);
+    await expect(items.last(), name).toBeHidden();
+  }
+});
+
+test("every item of an open menu lies inside the screen", async ({ page }, info) => {
+  const width = page.viewportSize()?.width ?? 0;
+  for (const scheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme: scheme });
+    await page.goto(`${origin}${path}`);
+    for (const { name, details, trigger } of menus(page)) {
+      await trigger.click();
+      const menu = details.locator(".menu");
+      await expect(menu).toBeVisible();
+      const parts = [menu, ...(await menu.locator("a, button, .lab, .id").all())];
+      for (const part of parts) {
+        const box = await part.boundingBox();
+        if (box === null) throw new Error(`${name}: a part of the open menu has no box`);
+        const text = ((await part.textContent()) ?? "").trim().split("\n")[0];
+        expect(box.x, `${name} ${text}: left edge`).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width, `${name} ${text}: right edge`).toBeLessThanOrEqual(width);
+      }
+      await page.screenshot({ path: info.outputPath(`${name}-menu-open-${width}-${scheme}.png`) });
+      await trigger.click();
+    }
+  }
 });

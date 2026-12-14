@@ -8,8 +8,15 @@
 //! menu that names the reader and offers System, Light and Dark, each a
 //! submit button of one form that posts to `/flare/appearance` with the
 //! page to return to. Both menus are `<details>` elements, so they open
-//! without a script: Shared by me loads none, and the reading page's
-//! policy allows only flare's own entry scripts.
+//! and close without a script. The menus entry script, which each hosted
+//! page loads when the build embedded it, also closes the open menu on
+//! Escape, returning focus to its summary, and when focus leaves it.
+//!
+//! The initials stay at the top right of the header at every width, and
+//! below 640px the Links menu's summary sits at the right end of the
+//! brand's line. Each menu opens below its summary with its right edge on
+//! the summary's right edge, and is never wider than the screen less the
+//! header's padding, so an open menu always lies inside the screen.
 
 use crate::appearance::{Look, Theme};
 use crate::brand::Branding;
@@ -19,7 +26,9 @@ use crate::reading::initials;
 /// The rules for the header's brand, site links and menus.
 pub(crate) const CSS: &str = r#"
 /* The header's brand, site links and menus (branding mockup, artboards 23 to 27) */
-.brand { display: inline-flex; align-items: center; gap: 8px; }
+.bar { flex-wrap: nowrap; align-items: flex-start; }
+.bar > .row { flex: 1 1 auto; min-width: 0; }
+.brand { display: inline-flex; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; }
 .brand .logo { height: 24px; width: auto; flex: none; }
 body.flare .bar nav.links a { color: var(--muted); }
 .bar .ext { color: var(--muted); font-size: 12px; }
@@ -28,12 +37,12 @@ body.flare .bar nav.links a { color: var(--muted); }
 .links-menu summary::-webkit-details-marker, .appearance summary::-webkit-details-marker { display: none; }
 .links-menu summary::after { content: "\25BE"; font-size: 10px; color: var(--muted); }
 .links-menu[open] summary { border-color: var(--accent); }
-.links-menu .menu { left: 0; }
-.appearance { position: relative; flex: none; }
+.links-menu .menu { right: 0; }
+.appearance { position: relative; flex: none; margin: 2px 0 0 auto; }
 .appearance summary.who { list-style: none; cursor: pointer; }
 .appearance[open] summary.who { border-color: var(--accent); color: var(--accent-ink); background: var(--accent-tint); }
 .appearance .menu { right: 0; }
-.bar .menu { position: absolute; top: calc(100% + 6px); z-index: 3; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(20% .02 240 / .16); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: 220px; }
+.bar .menu { position: absolute; top: calc(100% + 6px); z-index: 3; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(20% .02 240 / .16); padding: 6px; display: flex; flex-direction: column; gap: 2px; min-width: min(220px, 100vw - 32px); max-width: calc(100vw - 32px); }
 .bar .menu .lab { font-size: 12px; letter-spacing: normal; text-transform: none; color: var(--muted); padding: 6px 8px 2px; }
 .bar .menu .id { font-size: 13px; padding: 0 8px 8px; border-bottom: 1px solid var(--line-soft); margin-bottom: 4px; overflow-wrap: anywhere; }
 .bar .menu form { display: contents; }
@@ -43,7 +52,8 @@ body.flare .bar .menu button[aria-pressed="true"] { background: var(--accent-tin
 .bar :is(summary, .menu button, .menu a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 640px) {
   .bar nav.links { display: none; }
-  .links-menu { display: block; }
+  .links-menu { display: block; margin-left: auto; }
+  .links-menu ~ nav { flex-basis: 100%; }
 }
 "#;
 

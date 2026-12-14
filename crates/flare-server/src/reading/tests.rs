@@ -35,6 +35,7 @@ const BUILT: Entries<'static> = Entries {
     reading: Some("reading-AbCd1234.js"),
     comments: Some("comments-EfGh5678.js"),
     seen: Some("seen-IjKl9012.js"),
+    menus: Some("menus-MnOp3456.js"),
 };
 
 fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
@@ -43,6 +44,7 @@ fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
         reading: script,
         comments: None,
         seen: None,
+        menus: None,
     };
     document(
         (&crate::appearance::plain(), reading),
@@ -154,13 +156,15 @@ fn the_title_owner_and_grantees_are_escaped() {
 }
 
 #[test]
-fn every_page_loads_the_comments_and_seen_entries_and_only_a_page_with_code_loads_the_reading_entry()
+fn every_page_loads_the_comments_seen_and_menus_entries_and_only_a_page_with_code_loads_the_reading_entry()
  {
     let reading_tag = "<script type=\"module\" src=\"/flare/assets/reading-AbCd1234.js\"></script>";
     let comments_tag =
         "<script type=\"module\" src=\"/flare/assets/comments-EfGh5678.js\"></script>";
     let seen_tag = "<script type=\"module\" src=\"/flare/assets/seen-IjKl9012.js\"></script>";
+    let menus_tag = "<script type=\"module\" src=\"/flare/assets/menus-MnOp3456.js\"></script>";
     let html = built(&reading(), "```rust\nfn x() {}\n```\n");
+    assert!(html.contains(menus_tag), "{html}");
     assert!(html.contains(reading_tag), "{html}");
     assert!(html.contains(comments_tag), "{html}");
     assert!(html.contains(seen_tag), "{html}");
@@ -174,7 +178,8 @@ fn every_page_loads_the_comments_and_seen_entries_and_only_a_page_with_code_load
         assert!(plain.contains(comments_tag), "{plain}");
         assert!(plain.contains(seen_tag), "{plain}");
         assert!(!plain.contains("reading-AbCd1234.js"), "{plain}");
-        assert_eq!(plain.matches("<script").count(), 2, "{plain}");
+        assert!(plain.contains(menus_tag), "{plain}");
+        assert_eq!(plain.matches("<script").count(), 3, "{plain}");
     }
     let unbuilt = page(&reading(), "```rust\nfn x() {}\n```\n", None);
     assert!(!unbuilt.contains("<script"), "{unbuilt}");
@@ -195,12 +200,14 @@ fn a_page_lets_scripts_run_only_when_it_loads_one() {
         reading: None,
         comments: None,
         seen: None,
+        menus: None,
     };
     assert!(!loads_script(&shown, &code, unbuilt));
     let reading_only = Entries {
         reading: Some("reading-AbCd1234.js"),
         comments: None,
         seen: None,
+        menus: None,
     };
     assert!(!loads_script(&shown, &plain, reading_only));
     assert!(loads_script(&shown, &code, reading_only));
@@ -356,7 +363,8 @@ fn the_get_flare_address_is_escaped_in_the_link() {
 }
 
 #[test]
-fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the_comments_entry() {
+fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the_comments_and_menus_entries()
+ {
     let mut html = reading();
     html.html = true;
     html.markdown = String::new();
@@ -365,6 +373,7 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
         reading: Some("reading.js"),
         comments: Some("comments.js"),
         seen: None,
+        menus: Some("menus.js"),
     };
     let page = framed_document(
         (&crate::appearance::plain(), &html),
@@ -374,6 +383,7 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
     );
     assert!(page.contains(frame), "{page}");
     assert!(page.contains("/flare/assets/comments.js"), "{page}");
+    assert!(page.contains("/flare/assets/menus.js"), "{page}");
     assert!(!page.contains("reading.js"), "{page}");
     assert!(
         page.contains("<h1>Weather holds for the island ferry</h1>"),

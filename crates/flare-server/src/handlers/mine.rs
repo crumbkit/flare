@@ -3,7 +3,9 @@
 //! the flares the owner shared, newest first by the time each was first
 //! shared, 50 to a page. `?after=<cursor>` shows the page after a share
 //! cursor of the owner's own list, the cursor `GET /api/shares?scope=mine`
-//! also issues. The server draws the whole page, and it loads no script.
+//! also issues. The server draws the whole page, and its one script is the
+//! menus entry, which closes the header's menus with Escape and when focus
+//! leaves them.
 //!
 //! A query other than one `after` value, or a cursor that is malformed or
 //! was issued for the shared-with-me list, gets the out-of-date page with a
@@ -14,11 +16,12 @@
 
 use super::Ctx;
 use crate::appearance::Look;
+use crate::assets;
 use crate::auth::Admitted;
 use crate::docs::escape;
 use crate::header::header;
 use crate::problem::{Code, Help, Problem};
-use crate::reading::date;
+use crate::reading::{date, script_tags};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{Owned, OwnedRefusal, OwnedRow};
@@ -105,12 +108,20 @@ fn body(owned: &Owned) -> String {
 }
 
 /// The Shared by me page for `reader`, drawn with `look`, whose appearance
-/// menu returns to `back`.
-fn document(look: &Look<'_>, reader: &str, owned: &Owned, back: &str) -> String {
+/// menu returns to `back`, loading the menus entry script `menus` when the
+/// build embedded one.
+fn document(
+    look: &Look<'_>,
+    reader: &str,
+    owned: &Owned,
+    (back, menus): (&str, Option<&str>),
+) -> String {
+    let files: Vec<&str> = menus.into_iter().collect();
     format!(
-        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}</head>\n<body class=\"flare mine\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare mine\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
         html = look.theme.html(),
         head = look.head("Shared by me"),
+        script = script_tags(&files),
         header = header(look, reader, NAV, back),
         body = body(owned),
     )
@@ -171,10 +182,16 @@ where
         |email| email.as_str().to_owned(),
     );
     let back = ctx.back();
-    Ok(Reply::html(
+    let menus = assets::menus_entry();
+    let reply = Reply::html(
         StatusCode::OK,
-        document(&ctx.look(), &reader, &owned, &back),
-    ))
+        document(&ctx.look(), &reader, &owned, (&back, menus)),
+    );
+    Ok(if menus.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    })
 }
 
 #[cfg(test)]
