@@ -14,6 +14,9 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
+- `/mine`, the Shared by me page, which lists the flares the signed-in
+  person shared, 50 at a time. [shared-by-me.md](shared-by-me.md)
+  describes the page.
 - `/flare/assets/<file>`, the reading page's script files, with a cache of
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site

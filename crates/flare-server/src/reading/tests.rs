@@ -1,6 +1,7 @@
 //! The reading page's markup, against artboards 01, 03 and 04 of the signed
 //! mockup with the agreed differences: an Inbox link with no count, no
-//! Shared by me or Search link, and the foot of the get flare badge mockup.
+//! Search link, and the foot of the get flare badge mockup. The Shared by
+//! me link follows artboard 07 of the signed Flare page mockups.
 
 use super::*;
 
@@ -52,7 +53,8 @@ fn built(reading: &Reading, markdown: &str) -> String {
 }
 
 #[test]
-fn the_header_holds_the_flare_name_an_inbox_link_with_no_count_and_the_readers_initials() {
+fn the_header_holds_the_flare_name_an_inbox_link_with_no_count_a_shared_by_me_link_and_the_readers_initials()
+ {
     let html = page(&reading(), "Text.\n", None);
     let header = html
         .split_once("<header class=\"bar\">")
@@ -65,13 +67,12 @@ fn the_header_holds_the_flare_name_an_inbox_link_with_no_count_and_the_readers_i
     );
     assert!(header.contains(">PN</span>"), "{header}");
     assert!(
-        header.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+        header.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"),
         "{header}"
     );
     assert!(!header.contains("count"), "{header}");
-    for link in ["Shared by me", "Search"] {
-        assert!(!html.contains(link), "{link}");
-    }
+    assert!(!header.contains("aria-current"), "{header}");
+    assert!(!html.contains("Search"), "{html}");
 }
 
 #[test]

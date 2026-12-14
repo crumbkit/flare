@@ -89,7 +89,7 @@ pub use share::{
     MAX_TITLE, MAX_VERSIONS, NewShare, NewVersion, Share, ShareContent, ShareId, ShareKind,
     ShareTitle, ShareVersion, SharedVersion,
 };
-pub use sharing::{ListedGrant, Opened, ShareError, SharedWithMe, Shares, Standing};
+pub use sharing::{ListedGrant, Opened, OwnedPage, ShareError, SharedWithMe, Shares, Standing};
 pub use store::{
     Added, CommentStore, CommentStoreError, CursorStore, FileCursor, FilePage, FileStore,
     FileStoreError, FillTypes, GrantStore, GrantStoreError, ListKey, ListPage, ListedFile,

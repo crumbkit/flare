@@ -4,8 +4,8 @@ use super::convert::{flare_error, share_error, standing, summary};
 use super::tokens::{code_digest, digest, new_secret, random_id, same, split, token_text};
 use super::upload::{Upload, Uploaded};
 use super::{
-    Answer, Api, Boxed, Call, ReadRefusal, Reading, Refusal, Sharing, TokenCheck, check_share,
-    check_version,
+    Answer, Api, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading, Refusal, Sharing,
+    TokenCheck, check_share, check_version,
 };
 use crate::clock::Clock;
 use flare_contract::{
@@ -353,6 +353,14 @@ where
         version: Option<&'a str>,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>> {
         Box::pin(self.reading(who, id, version))
+    }
+
+    fn owned<'a>(
+        &'a self,
+        who: &'a Principal,
+        after: Option<&'a str>,
+    ) -> Boxed<'a, Result<Owned, OwnedRefusal>> {
+        Box::pin(self.owned_page(who, after))
     }
 
     fn upload<'a>(

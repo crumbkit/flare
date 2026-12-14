@@ -63,6 +63,7 @@ pub(crate) enum Handler {
     Root,
     Index,
     Inbox,
+    Mine,
     Page,
     Binding,
     Edit,

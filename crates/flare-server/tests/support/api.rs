@@ -15,8 +15,8 @@ use flare_core::memory::{
     MemorySealingKeys, MemorySequence, MemoryTeamStore,
 };
 use flare_core::{
-    CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId, Shares,
-    Teams, Timestamp,
+    CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId,
+    ShareTitle, Shares, Teams, Timestamp,
 };
 use flare_server::{ContentHost, GetFlare, PublicOrigin, Sharing};
 use serde_json::{Value, json};
@@ -213,6 +213,37 @@ impl Api {
             )
             .await
             .unwrap();
+    }
+
+    /// Creates `count` Markdown shares owned by `<owner>@example.com`,
+    /// titled "Flare 0" upward, each one second newer than the one before,
+    /// and returns their ids in that order. They are written to the share
+    /// store directly, so no grant or response is made.
+    pub async fn own(&self, owner: &str, count: u32) -> Vec<String> {
+        let email = Email::try_from(format!("{owner}@example.com").as_str()).unwrap();
+        let who = Principal::with_email(email.principal_id(), email);
+        let shares = Shares::new(self.shares.clone(), MemoryGrantStore::new());
+        let mut ids = Vec::new();
+        for number in 0..count {
+            let mut bytes = [0x5a; 16];
+            bytes[0] = owner.as_bytes().first().copied().unwrap_or(0);
+            for (slot, byte) in bytes.iter_mut().skip(12).zip(number.to_be_bytes()) {
+                *slot = byte;
+            }
+            let id = ShareId::from_random(bytes);
+            shares
+                .create(
+                    &who,
+                    id.clone(),
+                    ShareTitle::try_from(format!("Flare {number}").as_str()).unwrap(),
+                    ShareContent::Document(DocumentText::try_from("# Flare\n").unwrap()),
+                    Timestamp::from_secs(1_795_000_000 + u64::from(number)),
+                )
+                .await
+                .unwrap();
+            ids.push(id.as_str().to_owned());
+        }
+        ids
     }
 
     /// Shares `markdown` titled `title` with `with`, which must succeed, and

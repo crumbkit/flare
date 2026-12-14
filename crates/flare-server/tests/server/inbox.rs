@@ -280,7 +280,7 @@ async fn the_inbox_page_names_it_in_the_header_and_the_hosted_root_leads_there()
             .contains("<a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox")
     );
     assert!(page.body.contains("id=\"inbox\""));
-    assert!(!page.body.contains("Shared by me"));
+    assert!(page.body.contains("<a href=\"/mine\">Shared by me</a>"));
     let signed_out = api.hosted.get("/inbox").send().await;
     assert_eq!(signed_out.status, 401);
     let root = api.hosted.get("/").cookie(&bob).send().await;
@@ -295,7 +295,7 @@ async fn the_inbox_page_names_it_in_the_header_and_the_hosted_root_leads_there()
     assert!(
         reading
             .body
-            .contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+            .contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"),
         "{}",
         reading.body
     );

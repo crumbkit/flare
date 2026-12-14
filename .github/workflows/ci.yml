@@ -283,6 +283,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_INBOX_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The Shared by me journey runs against a flare-server test that
+      # starts the hosted server and gives the owner 51 flares.
+      - name: shared by me journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server an_owner_of_51_flares_follows
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_MINE_JOURNEY: ${{ github.workspace }}/ui/flare
       # The HTML journey uploads a Compliance file that flightdeck built and
       # checks that Chromium and WebKit draw it in the sandboxed frame.
       - name: html journey

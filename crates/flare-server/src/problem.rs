@@ -24,6 +24,7 @@ pub(crate) enum Code {
     MethodNotAllowed,
     BadName,
     BadQuery,
+    ListLinkStale,
     Host,
     Peer,
     Origin,
@@ -85,7 +86,7 @@ impl Code {
             Self::NotFound => (S::NOT_FOUND, "request::not_found"),
             Self::MethodNotAllowed => (S::METHOD_NOT_ALLOWED, "request::method_not_allowed"),
             Self::BadName => (S::BAD_REQUEST, "request::bad_name"),
-            Self::BadQuery => (S::BAD_REQUEST, "request::bad_query"),
+            Self::BadQuery | Self::ListLinkStale => (S::BAD_REQUEST, "request::bad_query"),
             Self::Host => (S::FORBIDDEN, "request::host"),
             Self::Peer => (S::FORBIDDEN, "request::peer"),
             Self::Origin => (S::FORBIDDEN, "request::origin"),
@@ -147,6 +148,7 @@ impl Code {
                 "The path does not name a page or binding: a name is lower-case letters, digits and hyphens."
             }
             Self::BadQuery => "The request's query is missing a value or holds a malformed one.",
+            Self::ListLinkStale => "This list link is out of date",
             Self::Host => "The request's Host header is not this server's.",
             Self::Peer => "The request did not come from this machine.",
             Self::Origin => {
@@ -251,6 +253,8 @@ pub(crate) enum Help {
     Back(String),
     /// A link that asks for this local path again.
     Retry(String),
+    /// A link to the first page of Shared by me.
+    SharedByMe,
 }
 
 /// A refusal or failure, ready to answer.
@@ -327,6 +331,11 @@ impl Problem {
                     "<span><a href=\"{}\">Retry</a></span>",
                     docs::escape(path)
                 ));
+            }
+            Help::SharedByMe => {
+                main.push_str(
+                    "<span><a href=\"/mine\">Open the first page of Shared by me</a></span>",
+                );
             }
             Help::Back(path) => {
                 main.push_str(&format!(

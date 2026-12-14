@@ -4,8 +4,8 @@
 //! with whom, the version and the date, the comment count linked to the
 //! comments, the response count linked to the responses, the title, and
 //! the rendered Markdown. The header links to the Inbox with no count;
-//! the Inbox page alone shows what is new. It has no Shared by me or
-//! Search link; the changes that build those pages add them.
+//! the Inbox page alone shows what is new. Beside it is the Shared by me
+//! link. It has no Search link; the change that builds that page adds it.
 //!
 //! The body names the share, the version shown and the activity cursor
 //! of the head read before the page's other reads, and the seen entry
@@ -311,7 +311,10 @@ fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
         title = escape(&reading.title),
         script = script_tags(files),
         seen = seen_data(reading),
-        header = header(reader, "<a href=\"/inbox\">Inbox</a>"),
+        header = header(
+            reader,
+            "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>",
+        ),
         meta = meta_line(reading),
         responses = responses(reading),
         comments = comments(reading),

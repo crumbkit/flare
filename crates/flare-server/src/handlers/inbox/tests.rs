@@ -1,10 +1,11 @@
 //! The Inbox page's markup, against artboard 05 of the signed mockup with
-//! the agreed differences: no Shared by me or Search link.
+//! the agreed difference of no Search link. The Shared by me link follows
+//! artboard 07 of the signed Flare page mockups.
 
 use super::*;
 
 #[test]
-fn the_header_marks_the_inbox_as_the_current_page_and_holds_no_other_link() {
+fn the_header_marks_the_inbox_as_the_current_page_beside_a_shared_by_me_link() {
     let html = document("priya.nair@example.com", None);
     let header = html
         .split_once("<header class=\"bar\">")
@@ -12,14 +13,12 @@ fn the_header_marks_the_inbox_as_the_current_page_and_holds_no_other_link() {
         .map(|(header, _)| header)
         .unwrap();
     assert!(
-        header.contains("<nav aria-label=\"Flare\"><a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox <span class=\"count\" hidden></span></a></nav>"),
+        header.contains("<nav aria-label=\"Flare\"><a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox <span class=\"count\" hidden></span></a><a href=\"/mine\">Shared by me</a></nav>"),
         "{header}"
     );
     assert!(header.contains(">PN</span>"), "{header}");
-    assert_eq!(header.matches("<a ").count(), 1, "{header}");
-    for link in ["Shared by me", "Search"] {
-        assert!(!html.contains(link), "{link}");
-    }
+    assert_eq!(header.matches("<a ").count(), 2, "{header}");
+    assert!(!html.contains("Search"), "{html}");
 }
 
 #[test]

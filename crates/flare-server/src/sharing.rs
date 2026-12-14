@@ -5,7 +5,8 @@
 //! The handlers reach it through [`Api`], a trait with boxed futures, so
 //! the app keeps its four type parameters and no handler names a store
 //! type. `run.rs` holds the generic implementation, `read.rs` the reading
-//! page's read and its get flare address, `convert.rs` turns
+//! page's read and its get flare address, `owned.rs` the Shared by me
+//! page's read, `convert.rs` turns
 //! flare-core's values and refusals into the contract's, and `tokens.rs`
 //! mints and reads tokens and login codes. `upload.rs` runs a share or a
 //! version sent with its images, and `files.rs` holds the file store a
@@ -30,6 +31,7 @@ mod grants;
 mod inbox;
 mod list;
 mod open;
+mod owned;
 mod read;
 mod responses;
 mod run;
@@ -42,6 +44,7 @@ pub(crate) use call::Call;
 pub use files::NoFiles;
 pub use inbox::NoSeen;
 pub(crate) use list::list_after;
+pub(crate) use owned::{Owned, OwnedRefusal, OwnedRow};
 pub(crate) use read::{Count, ReadRefusal, Reading};
 pub use read::{GetFlare, NotGetFlare};
 pub(crate) use responses::{FIRST_PAGE, ResponseCount};
@@ -331,6 +334,14 @@ pub(crate) trait Api: Send + Sync {
         id: &'a str,
         version: Option<&'a str>,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>>;
+
+    /// One page of the flares `who` owns for the Shared by me page, after
+    /// the share cursor `after` when the page's link names one.
+    fn owned<'a>(
+        &'a self,
+        who: &'a Principal,
+        after: Option<&'a str>,
+    ) -> Boxed<'a, Result<Owned, OwnedRefusal>>;
 
     /// Runs one upload, a share or a version sent with its images, of an
     /// authenticated caller. The upload refuses to commit once 5 minutes

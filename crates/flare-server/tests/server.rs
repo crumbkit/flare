@@ -95,6 +95,8 @@ mod inbox;
 mod limits;
 #[path = "server/loopback.rs"]
 mod loopback;
+#[path = "server/mine.rs"]
+mod mine;
 #[path = "server/oidc.rs"]
 mod oidc;
 #[path = "server/ops.rs"]
