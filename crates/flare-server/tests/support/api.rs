@@ -97,7 +97,15 @@ impl Api {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
-        Self::launch_with(admit, None, (false, false), teams, Some(readers), |app, _| app).await
+        Self::launch_with(
+            admit,
+            None,
+            (false, false),
+            teams,
+            Some(readers),
+            |app, _| app,
+        )
+        .await
     }
 
     /// The server of [`Api::start`] with `hosted.everyone_signed_in` on, so
