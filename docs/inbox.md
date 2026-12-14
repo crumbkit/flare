@@ -4,8 +4,9 @@ A signed-in reader opens `/inbox` on a hosted site to see every flare shared
 with them, newest activity first, and what is new on each since they last
 opened it. The hosted site's `/` leads there when the site serves the share
 API. The page follows artboard 05 of the signed Flare mockup v2, with one
-agreed difference: its header shows only the Inbox link, because the Shared
-by me and Search pages do not exist yet. A reading page's header shows a
+agreed difference: its header has no Search link, because the Search page
+does not exist yet. Its header links to the Shared by me page
+([shared-by-me.md](shared-by-me.md)). A reading page's header shows a
 plain Inbox link with no count, so a page view never pays for the Inbox's
 reads.
 

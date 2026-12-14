@@ -218,3 +218,43 @@ async fn the_reading_page_and_the_inbox_link_to_shared_by_me_and_the_page_marks_
         own.body
     );
 }
+
+/// The Shared by me journey of `ui/flare/tests/acceptance/mine.spec.ts`,
+/// run in Chromium against this server and its memory stores, in the
+/// journey's light, dark and phone projects. alice owns 51 flares, and her
+/// session cookie stands for her sign-in in the browser.
+/// `FLARE_MINE_JOURNEY` names the `ui/flare` directory; with it unset the
+/// test only checks that the first page holds 50 rows.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_owner_of_51_flares_follows_show_the_next_50_to_the_oldest_in_a_browser() {
+    let api = Api::start().await;
+    api.own("alice", 51).await;
+    let alice = api.session("alice").await;
+    let page = mine(&api, &alice, "/mine").await;
+    assert_eq!(linked(&page.body).len(), 50, "{}", page.body);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CI names the ui/flare directory for the journey this test starts"
+    )]
+    let Some(ui) = std::env::var_os("FLARE_MINE_JOURNEY") else {
+        return;
+    };
+    let origin = api.hosted.origin.clone();
+    let status = tokio::task::block_in_place(|| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
+        )]
+        std::process::Command::new("pnpm")
+            .args(["exec", "playwright", "test", "tests/acceptance/mine.spec.ts"])
+            .current_dir(ui)
+            .env("FLARE_JOURNEY_ORIGIN", &origin)
+            .env("FLARE_JOURNEY_COOKIE", &alice)
+            .status()
+    })
+    .unwrap();
+    assert!(
+        status.success(),
+        "the Shared by me journey failed: {status}"
+    );
+}
