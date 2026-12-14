@@ -32,13 +32,14 @@ import {
   type RemoveState,
   type Revoke,
 } from "@flare/headless/sharing/grants";
-import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type Ref, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 
 export interface ButtonProps {
   readonly type: "button";
   readonly onClick: () => void;
   readonly children: string;
   readonly "aria-label"?: string;
+  readonly "aria-describedby"?: string;
   readonly ref?: Ref<HTMLButtonElement>;
 }
 
@@ -49,7 +50,11 @@ export interface GrantRowView {
   /** Who added it and when, or the row's question, or what its removal did. */
   readonly line: string;
   /** The props of the element that shows `line`, which focus can reach. */
-  readonly lineProps: { readonly ref: Ref<HTMLElement>; readonly tabIndex: -1 };
+  readonly lineProps: {
+    readonly id: string;
+    readonly ref: Ref<HTMLElement>;
+    readonly tabIndex: -1;
+  };
   readonly role: string;
   readonly removal: RemoveState;
   readonly removeProps?: ButtonProps;
@@ -126,6 +131,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
   );
   const state = useSyncExternalStore(list.subscribe, list.getSnapshot);
   useEffect(() => list.start(), [list]);
+  const ids = useId();
   const lines = useRef(new Map<string, HTMLElement>());
   const removes = useRef(new Map<string, HTMLButtonElement>());
   const confirms = useRef(new Map<string, HTMLButtonElement>());
@@ -207,6 +213,9 @@ export function useGrantList(options: GrantListOptions): GrantListView {
 
   function rowView(row: GrantRow, removal: RemoveState): GrantRowView {
     const name = grantName(row, viewer);
+    // The confirming Remove names this line, which asks the question, as
+    // its description.
+    const lineId = `${ids}line-${encodeURIComponent(row.key)}`;
     const lineText: Record<RemoveState, string> = {
       idle: addedLine(row.grantedBy, viewer, formatDate(row.created)),
       confirming: confirmQuestion(name),
@@ -244,6 +253,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
                 list.confirm(row.key);
               },
               children: removeText,
+              "aria-describedby": lineId,
               ref: keep(confirms.current, row.key),
             },
             keepProps: {
@@ -261,7 +271,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
       row,
       name,
       line: lineText[removal],
-      lineProps: { ref: keep(lines.current, row.key), tabIndex: -1 },
+      lineProps: { id: lineId, ref: keep(lines.current, row.key), tabIndex: -1 },
       role: roleLabel(row.role),
       removal,
       ...ask,

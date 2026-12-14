@@ -128,7 +128,11 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   await tabTo(page, remove);
   await expect(remove).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(grants.getByRole("button", { name: "Remove", exact: true })).toBeFocused();
+  const confirm = grants.getByRole("button", { name: "Remove", exact: true });
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAccessibleDescription(
+    "Remove access for team:design? They can no longer open this flare.",
+  );
   await page.keyboard.press("Enter");
   await expect(
     grants.getByText("Removed. team:design can no longer open this flare."),

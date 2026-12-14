@@ -283,6 +283,30 @@ describe("useSharingDialog", () => {
     expect(within(list).getByRole("button", { name: "Remove" })).toHaveFocus();
   });
 
+  it("describes the confirming Remove with the row's question", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({
+            kind: "listed",
+            list: { items: [entry({}), entry({ grantee: "ben@example.org" })], everyone: choice },
+          }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Remove ben@example.org" }));
+    const confirms = within(list).getAllByRole("button", { name: "Remove" });
+    expect(confirms[0]).toHaveAccessibleDescription(
+      "Remove access for ana@example.org? They can no longer open this flare.",
+    );
+    expect(confirms[1]).toHaveAccessibleDescription(
+      "Remove access for ben@example.org? They can no longer open this flare.",
+    );
+  });
+
   it("moves focus back to the row's Remove when Keep takes the question away", async () => {
     const user = userEvent.setup();
     render(
