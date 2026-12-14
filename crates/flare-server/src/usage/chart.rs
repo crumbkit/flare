@@ -16,6 +16,11 @@ const RIGHT: f64 = 490.0;
 const BOTTOM: f64 = 182.0;
 const TOP: f64 = 12.0;
 
+/// The view box's width. The labels after the plot's right edge need about
+/// 7 units a character in the widest common sans faces, so this leaves room
+/// for "Documents shared, 999,999".
+const WIDTH: f64 = 680.0;
+
 /// The space between two line-end labels before the second one moves.
 const LABEL_GAP: f64 = 14.0;
 
@@ -82,7 +87,7 @@ fn series(out: &mut String, values: &[u64], top: u64, (class, name): (&str, &str
         let end = x(values.len().saturating_sub(1), values.len());
         let _ = write!(
             out,
-            "<circle cx=\"{end:.1}\" cy=\"{:.1}\" r=\"3\" class=\"{class}d\"/><text x=\"{:.1}\" y=\"{label_y:.1}\" class=\"lab {class}t\">{name}, {}</text>",
+            "<circle cx=\"{end:.1}\" cy=\"{:.1}\" r=\"3\" class=\"{class}d\"/><text x=\"{:.1}\" y=\"{label_y:.1}\" class=\"line-end {class}t\">{name}, {}</text>",
             y(*last, top),
             end + 10.0,
             grouped(*last),
@@ -96,8 +101,8 @@ pub(crate) fn svg(weeks: &[WeekCount]) -> String {
     let sharers: Vec<u64> = weeks.iter().map(|week| week.sharers).collect();
     let most = documents.iter().chain(&sharers).copied().max().unwrap_or(0);
     let (top, step) = axis(most);
-    let mut out = String::from(
-        "<svg class=\"chart\" viewBox=\"0 0 640 210\" role=\"img\" aria-label=\"Documents shared and people who shared, each week, for the last 12 complete weeks\">",
+    let mut out = format!(
+        "<svg class=\"chart\" viewBox=\"0 0 {WIDTH} 210\" role=\"img\" aria-label=\"Documents shared and people who shared, each week, for the last 12 complete weeks\">",
     );
     let mut tick = 0;
     while tick <= top {

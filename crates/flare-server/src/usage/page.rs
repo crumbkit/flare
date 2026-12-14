@@ -188,7 +188,7 @@ body.usage { background: var(--app); color: var(--fg); font-family: var(--font-b
 .usage .chart .s2 { fill: none; stroke: var(--series-2); stroke-width: 2; stroke-dasharray: 5 3; }
 .usage .chart .s1d { fill: var(--series-1); }
 .usage .chart .s2d { fill: var(--series-2); }
-.usage .chart .lab { font: 500 12px var(--font-body); }
+.usage .chart .line-end { font: 500 12px var(--font-body); }
 .usage .chart .s1t { fill: var(--series-1); }
 .usage .chart .s2t { fill: var(--series-2); }
 .usage .tbl { overflow-x: auto; }

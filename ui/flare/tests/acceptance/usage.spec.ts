@@ -29,6 +29,30 @@ async function axe(page: Page, skip: string[] = []): Promise<string[]> {
   );
 }
 
+// The chart's two line-end labels must read as the mockup writes them, in
+// sentence case with normal letter spacing, and each must sit wholly inside
+// the chart, so no part of its value is cut off.
+async function checkLabels(page: Page, where: string): Promise<void> {
+  const chart = page.locator("svg.chart");
+  const labels = chart.locator("text").filter({ hasText: /shared, \d/i });
+  await expect(labels).toHaveText(["Documents shared, 0", "People who shared, 0"]);
+  const box = await chart.boundingBox();
+  if (box === null) throw new Error(`${where}: the chart has no box`);
+  for (const label of await labels.all()) {
+    const style = await label.evaluate((node) => {
+      const computed = getComputedStyle(node);
+      return { transform: computed.textTransform, spacing: computed.letterSpacing };
+    });
+    expect(style, where).toEqual({ transform: "none", spacing: "normal" });
+    const own = await label.boundingBox();
+    if (own === null) throw new Error(`${where}: a label has no box`);
+    expect(own.x, where).toBeGreaterThanOrEqual(box.x);
+    expect(own.y, where).toBeGreaterThanOrEqual(box.y);
+    expect(own.x + own.width, where).toBeLessThanOrEqual(box.x + box.width);
+    expect(own.y + own.height, where).toBeLessThanOrEqual(box.y + box.height);
+  }
+}
+
 function watch(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -65,6 +89,21 @@ test("an admin sees the counts, the weekly chart and its table of 12 weeks", asy
     "People who shared",
   ]);
   await expect(table.locator("tbody tr")).toHaveCount(12);
+  await checkLabels(page, info.project.name);
+  // The chart at the mockup's desktop and phone widths, in light and dark.
+  const size = page.viewportSize();
+  for (const width of [1180, 390]) {
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ colorScheme });
+      await checkLabels(page, `${info.project.name} ${width} ${colorScheme}`);
+      await page.locator("section.panel").screenshot({
+        path: info.outputPath(`usage-chart-${width}-${colorScheme}-${info.project.name}.png`),
+      });
+    }
+  }
+  if (size !== null) await page.setViewportSize(size);
+  await page.emulateMedia({ colorScheme: info.project.use.colorScheme ?? null });
   for (const secret of ["alice", "Flare 0", "Flare 2"]) {
     await expect(page.getByText(secret)).toHaveCount(0);
   }
