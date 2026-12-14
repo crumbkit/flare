@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 
 // A signed-in reader in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/compare.rs starts it. That
@@ -18,6 +18,24 @@ function setting(name: string): string {
 const origin = setting("FLARE_JOURNEY_ORIGIN");
 const readerCookie = setting("FLARE_JOURNEY_COOKIE");
 const flare = setting("FLARE_JOURNEY_FLARE");
+const long = setting("FLARE_JOURNEY_LONG");
+
+// The version list starts at its own left edge, and each entry, its tag
+// included, stays on one line.
+async function expectFlatRows(versions: Locator): Promise<void> {
+  await expect(versions).toHaveCSS("padding-left", "0px");
+  const rows = await versions.evaluate((list) => {
+    const edge = list.getBoundingClientRect().left;
+    return [...list.querySelectorAll("a")].map((link) => {
+      const box = link.getBoundingClientRect();
+      return { indent: box.left - edge, height: box.height };
+    });
+  });
+  for (const row of rows) {
+    expect(row.indent).toBeLessThanOrEqual(1);
+    expect(row.height).toBeLessThan(40);
+  }
+}
 
 async function axe(page: Page): Promise<string[]> {
   const report = await new AxeBuilder({ page }).analyze();
@@ -56,6 +74,7 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   const shown = versions.locator("a[aria-current='page']");
   await expect(shown).toHaveCount(1);
   await expect(shown).toContainText("Version 1");
+  await expectFlatRows(versions);
   expect(await axe(page)).toEqual([]);
   await page.screenshot({
     path: info.outputPath(`versions-picker-${info.project.name}.png`),
@@ -93,4 +112,63 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   );
   expect(await axe(page)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("a reader picks from fifteen versions and compares the first with the latest", async ({
+  page,
+  context,
+}, info) => {
+  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+
+  await page.goto(`${origin}/s/${long}`);
+  await page.locator(".picker summary").click();
+  const versions = page.getByRole("list", { name: "Versions" });
+  await expect(versions.getByRole("listitem")).toHaveCount(15);
+  await expect(versions.locator("a[aria-current='page']")).toContainText("latest · shown");
+  await expectFlatRows(versions);
+  const fit = await versions.evaluate((list) => {
+    const bottom = list.getBoundingClientRect().bottom;
+    const rows = [...list.querySelectorAll("li")];
+    return {
+      shown: rows.filter((row) => row.getBoundingClientRect().bottom <= bottom + 0.5).length,
+      scrolls: list.scrollHeight > list.clientHeight,
+    };
+  });
+  expect(fit.shown).toBeGreaterThanOrEqual(12);
+  expect(fit.scrolls).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await page.screenshot({
+    path: info.outputPath(`picker-15-versions-${info.project.name}.png`),
+    fullPage: true,
+  });
+
+  await page.goto(`${origin}/s/${long}/compare?from=1&to=15`);
+  const source = page.getByRole("region", {
+    name: "Markdown source of version 15, with changes marked",
+  });
+  const head = await source.evaluate((region) => ({
+    title: region.firstElementChild?.textContent ?? "",
+    foldAfter: region.firstElementChild?.nextElementSibling?.matches("details.fold") ?? false,
+  }));
+  expect(head).toEqual({ title: "# Ferry timetable", foldAfter: true });
+  await expect(source.locator("details.fold")).toHaveCount(1);
+  await expect(source.locator("details.fold summary")).toHaveText("4 unchanged paragraphs");
+  for (const open of [
+    "Dogs travel on a lead.",
+    "The cafe opens at ten.",
+    "Seats are not booked.",
+  ]) {
+    await expect(source.getByText(open, { exact: true })).toBeVisible();
+  }
+  const added = await source.locator("ins").allTextContents();
+  expect(added.length).toBeGreaterThan(0);
+  expect(added.filter((text) => /^\s/.test(text))).toEqual([]);
+  expect(await axe(page)).toEqual([]);
+  expect(errors).toEqual([]);
+  await page.screenshot({
+    path: info.outputPath(`compare-15-versions-${info.project.name}.png`),
+    fullPage: true,
+  });
 });

@@ -5,7 +5,8 @@ import { defineConfig, devices } from "@playwright/test";
 // (the page, its policy and the stylesheet) into FLARE_READING_SAMPLE; the
 // journey serves that page and the built files in dist/assets from one
 // origin, so the page runs under the policy flare-server sends. It runs in
-// light, in dark and at 390 px wide.
+// light, in dark and at 390 px wide in Chromium, and in WebKit, because
+// readers of hosted flares use Safari and iPhones.
 // The comments journey needs a running flare-server with memory stores.
 // flare-server's comments journey test starts the server and then this
 // journey with FLARE_JOURNEY_ORIGIN set, so without it the journey is left
@@ -52,6 +53,11 @@ export default defineConfig({
         colorScheme: "light",
         viewport: { width: 390, height: 844 },
       },
+    },
+    {
+      name: "webkit",
+      ...readingProject,
+      use: { ...devices["Desktop Safari"] },
     },
     { name: "html-chromium", testMatch: "html.spec.ts", use: { ...devices["Desktop Chrome"] } },
     { name: "html-webkit", testMatch: "html.spec.ts", use: { ...devices["Desktop Safari"] } },
