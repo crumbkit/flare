@@ -1,4 +1,4 @@
-use super::{Counted, FRESH, UsagePage, UsageReaders};
+use super::{Counted, RECOUNT, UsagePage, UsageReaders};
 use crate::clock::Clock;
 use flare_core::{
     Budget, Email, Person, Principal, PrincipalId, Usage, UsageCounts, UsageError, Weeks,
@@ -106,26 +106,26 @@ async fn an_empty_cache_counts_and_shows_the_counts_with_their_time() {
 }
 
 #[tokio::test]
-async fn a_fresh_result_is_shown_without_a_count_for_15_minutes() {
+async fn a_result_is_shown_without_a_count_for_the_recount_window() {
     let counter = Scripted::default();
     let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
-    clock.advance(FRESH - Duration::from_secs(1));
+    clock.advance(RECOUNT - Duration::from_secs(1));
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (1, 1));
 }
 
 #[tokio::test]
-async fn after_15_minutes_a_request_counts_again() {
+async fn after_the_recount_window_a_request_counts_again() {
     let counter = Scripted::default();
     let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
-    clock.advance(FRESH);
+    clock.advance(RECOUNT);
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (2, 2));
-    assert_eq!(counted.at.as_secs(), 1_797_195_900 + FRESH.as_secs());
+    assert_eq!(counted.at.as_secs(), 1_797_195_900 + RECOUNT.as_secs());
 }
 
 #[tokio::test]
@@ -143,11 +143,114 @@ async fn a_failed_count_after_an_earlier_result_shows_the_earlier_result_and_its
     let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
-    clock.advance(FRESH + Duration::from_secs(60));
+    clock.advance(RECOUNT + Duration::from_secs(60));
     counter.fail_with(Some(UsageError::Unavailable));
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (1, 2));
     assert_eq!(counted.at.as_secs(), 1_797_195_900);
+}
+
+#[tokio::test]
+async fn a_failed_count_with_no_earlier_result_is_remembered_for_the_recount_window() {
+    for error in [
+        UsageError::Unavailable,
+        UsageError::Deadline,
+        UsageError::TooManyItems,
+    ] {
+        let counter = Scripted::default();
+        counter.fail_with(Some(error));
+        let usage = page(&counter);
+        let clock = Hand::new();
+        // Views and Retry clicks spread over the window start one count.
+        for _ in 0..5 {
+            assert_eq!(usage.counts(&clock).await, Err(error));
+            clock.advance(RECOUNT / 5 - Duration::from_secs(1));
+        }
+        assert_eq!(counter.calls(), 1, "{error:?}");
+        // The twin: once the window has passed, the next view counts again.
+        clock.advance(RECOUNT);
+        counter.fail_with(None);
+        let counted = usage.counts(&clock).await.unwrap();
+        assert_eq!((versions(&counted), counter.calls()), (2, 2), "{error:?}");
+    }
+}
+
+#[tokio::test]
+async fn a_failed_recount_keeps_the_earlier_result_and_starts_no_count_for_the_recount_window() {
+    let counter = Scripted::default();
+    let usage = page(&counter);
+    let clock = Hand::new();
+    usage.counts(&clock).await.unwrap();
+    clock.advance(RECOUNT);
+    counter.fail_with(Some(UsageError::Deadline));
+    for _ in 0..5 {
+        let counted = usage.counts(&clock).await.unwrap();
+        assert_eq!(versions(&counted), 1);
+        assert_eq!(counted.at.as_secs(), 1_797_195_900);
+        clock.advance(RECOUNT / 5 - Duration::from_secs(1));
+    }
+    assert_eq!(counter.calls(), 2);
+    clock.advance(RECOUNT);
+    counter.fail_with(None);
+    let counted = usage.counts(&clock).await.unwrap();
+    assert_eq!((versions(&counted), counter.calls()), (3, 3));
+}
+
+/// A log writer that keeps what it is given.
+#[derive(Debug, Clone, Default)]
+struct Captured(Arc<Mutex<Vec<u8>>>);
+
+impl std::io::Write for Captured {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(bytes);
+        Ok(bytes.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl Captured {
+    fn warnings(&self) -> Vec<String> {
+        String::from_utf8(self.0.lock().unwrap().clone())
+            .unwrap()
+            .lines()
+            .filter(|line| line.contains("WARN"))
+            .map(str::to_owned)
+            .collect()
+    }
+}
+
+#[tokio::test(flavor = "current_thread")]
+async fn a_failed_count_logs_one_warning_that_names_the_limit_it_hit() {
+    for (error, limit) in [
+        (UsageError::Unavailable, "limit=\"store\""),
+        (UsageError::Deadline, "limit=\"deadline\""),
+        (UsageError::TooManyItems, "limit=\"items\""),
+    ] {
+        let log = Captured::default();
+        let writer = log.clone();
+        let subscriber = tracing_subscriber::fmt()
+            .with_ansi(false)
+            .with_writer(move || writer.clone())
+            .finish();
+        let _guard = tracing::subscriber::set_default(subscriber);
+        let counter = Scripted::default();
+        counter.fail_with(Some(error));
+        let usage = page(&counter);
+        let clock = Hand::new();
+        let _ = usage.counts(&clock).await;
+        let _ = usage.counts(&clock).await;
+        let warnings = log.warnings();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(warnings[0].contains(limit), "{warnings:?}");
+        // The twin: a count that works logs no warning.
+        clock.advance(RECOUNT);
+        counter.fail_with(None);
+        usage.counts(&clock).await.unwrap();
+        assert_eq!(log.warnings().len(), 1);
+    }
 }
 
 /// Waits until the counter has started `calls` counts, then yields a few
@@ -198,7 +301,7 @@ async fn a_request_during_a_count_of_a_stale_result_gets_the_stale_result() {
     let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
-    clock.advance(FRESH);
+    clock.advance(RECOUNT);
     let gate = counter.hold();
     let (first, during, ()) = tokio::join!(
         usage.counts(&clock),

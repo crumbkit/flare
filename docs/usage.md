@@ -60,11 +60,17 @@ when the page leaves the Teams count out.
 - A count reads the whole table with one paginated DynamoDB Scan, one
   request per 1 MB of the table. It reads at most 500,000 items and stops
   after 20 seconds. Past either limit the count fails.
-- Each server process keeps its last count for 15 minutes. A page view
-  within those 15 minutes reads nothing from the table.
-- When the kept count is older than 15 minutes, the next view starts a new
-  count. Views that arrive while it runs get the kept count, or wait for
-  the new one when the process has none yet.
+- Each server process keeps the outcome of its last count, the counts or
+  a failure, for 15 minutes. A page view or a Retry within those 15
+  minutes reads nothing from the table.
+- When the kept outcome is older than 15 minutes, the next view starts a
+  new count. Views that arrive while it runs get the kept counts, or wait
+  for the new count when the process has none yet.
+- A count that fails keeps the earlier counts, which the page shows with
+  their own time. It logs one warning, "a usage count failed", whose
+  `limit` field names what it hit: `store`, `deadline` or `items`. A
+  store that did not answer also logs its own warning with the DynamoDB
+  error code.
 - The Scan is eventually consistent, so a count can miss a write made in
   the second before it.
 - The page writes nothing.
@@ -79,7 +85,18 @@ The site's IAM policy needs `dynamodb:Scan` on the table.
 | The page is off | 404 `request::not_found`, as for any unknown path |
 | No session | 401 with the sign-in link, as on every hosted page |
 | Signed in, under `readers: admins`, and not in `hosted.admins` | 403 `usage::admins_only`, "Only this site's admins can see the usage page." Nothing is read. |
-| The count fails and the process has no kept count | 503 `usage::unavailable`, "The usage counts could not be read. Try again.", with a Retry link to `/flare/usage` |
+| The count fails and the process has no kept count | 503 `usage::unavailable` with a Retry link to `/flare/usage`, and a title that names the limit the count hit |
+
+The failure's title, on the page and in the JSON problem document, is one
+of these:
+
+- A store did not answer: "The usage counts could not be read, because a
+  store did not answer. Try again later."
+- The count passed 20 seconds: "The usage counts could not be read,
+  because counting took longer than 20 seconds. Try again later."
+- The count passed 500,000 items: "The usage counts could not be read,
+  because the stores hold more than 500,000 items, the most one count
+  reads. Try again later."
 
 ## What the page does not count
 

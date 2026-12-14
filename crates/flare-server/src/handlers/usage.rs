@@ -8,7 +8,8 @@
 //!
 //! A request whose `Accept` header names JSON gets the counts as a
 //! [`UsageReport`](flare_contract::UsageReport). A count that fails with no
-//! earlier result answers 503 `usage::unavailable` with a Retry link.
+//! earlier result answers 503 `usage::unavailable` with a Retry link, in
+//! words that name the limit the count hit.
 
 use super::Ctx;
 use crate::auth::Admitted;
@@ -18,7 +19,7 @@ use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
 use crate::usage::page;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
+use flare_core::{PageStore, RecordStore, UsageError};
 use http::StatusCode;
 
 /// The page's path, which its Retry link names.
@@ -43,7 +44,7 @@ where
     let counted = usage
         .counts(ctx.shared.clock.as_ref())
         .await
-        .map_err(|_| Problem::with_help(Code::UsageUnavailable, Help::Retry(PATH.to_owned())))?;
+        .map_err(|error| Problem::with_help(failure(error), Help::Retry(PATH.to_owned())))?;
     let teams = usage.counts_teams();
     if wants_json(ctx.headers) {
         return Ok(Reply::with_body(
@@ -60,4 +61,15 @@ where
         StatusCode::OK,
         page::html(&reader, &counted, teams),
     ))
+}
+
+/// The failure page for a count that failed with `error`, whose words name
+/// the limit it hit: the deadline, the items, or the store for a store that
+/// did not answer and any later error.
+fn failure(error: UsageError) -> Code {
+    match error {
+        UsageError::Deadline => Code::UsageDeadline,
+        UsageError::TooManyItems => Code::UsageTooManyItems,
+        _ => Code::UsageUnavailable,
+    }
 }

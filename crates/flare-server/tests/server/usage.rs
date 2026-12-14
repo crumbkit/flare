@@ -7,6 +7,8 @@ use crate::harness::Reply;
 use flare_contract::UsageReport;
 use flare_core::{Budget, Person, Usage, UsageCounts, UsageError, Weeks};
 use flare_server::{UsagePage, UsageReaders};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 async fn usage(api: &Api, cookie: &str) -> Reply {
     api.hosted.get("/flare/usage").cookie(cookie).send().await
@@ -144,7 +146,7 @@ async fn the_page_and_its_json_carry_the_same_numbers_and_name_no_one() {
 }
 
 #[tokio::test]
-async fn a_count_within_15_minutes_shows_the_kept_result() {
+async fn a_count_within_the_recount_window_shows_the_kept_result() {
     let api = Api::start_with_usage(UsageReaders::SignedIn).await;
     let carol = api.session("carol").await;
     assert_eq!(usage_json(&api, &carol).await.documents, 0);
@@ -152,30 +154,96 @@ async fn a_count_within_15_minutes_shows_the_kept_result() {
     assert_eq!(usage_json(&api, &carol).await.documents, 0);
 }
 
-/// A counter whose every count fails.
-#[derive(Debug, Clone, Copy)]
-struct Broken;
+/// A counter whose every count fails with its error, and which counts how
+/// often it was asked.
+#[derive(Debug, Clone)]
+struct Broken(UsageError, Arc<AtomicU32>);
+
+impl Broken {
+    fn new(error: UsageError) -> Self {
+        Self(error, Arc::default())
+    }
+
+    fn calls(&self) -> u32 {
+        self.1.load(Ordering::SeqCst)
+    }
+}
 
 impl UsageCounts for Broken {
     async fn count(&self, _weeks: &Weeks, _budget: &Budget) -> Result<Usage, UsageError> {
-        Err(UsageError::Unavailable)
+        self.1.fetch_add(1, Ordering::SeqCst);
+        Err(self.0)
+    }
+}
+
+/// The words the failure page gives for each limit a count can hit.
+const FAILURES: [(UsageError, &str); 3] = [
+    (
+        UsageError::Unavailable,
+        "The usage counts could not be read, because a store did not answer. Try again later.",
+    ),
+    (
+        UsageError::Deadline,
+        "The usage counts could not be read, because counting took longer than 20 seconds. Try again later.",
+    ),
+    (
+        UsageError::TooManyItems,
+        "The usage counts could not be read, because the stores hold more than 500,000 items, the most one count reads. Try again later.",
+    ),
+];
+
+#[tokio::test]
+async fn a_failed_count_with_no_earlier_result_answers_503_naming_the_limit_it_hit() {
+    for (error, words) in FAILURES {
+        let broken = Broken::new(error);
+        let api = Api::start_with(|app| {
+            app.with_usage(UsagePage::new(broken.clone(), UsageReaders::SignedIn))
+        })
+        .await;
+        let alice = api.session("alice").await;
+        let failed = usage(&api, &alice).await;
+        assert_eq!(failed.status, 503, "{}", failed.body);
+        assert!(failed.body.contains("usage::unavailable"));
+        assert!(
+            failed.body.contains(&format!("<b>{words}</b>")),
+            "{}",
+            failed.body
+        );
+        assert!(failed.body.contains("href=\"/flare/usage\""));
+        let as_json = api
+            .hosted
+            .get("/flare/usage")
+            .cookie(&alice)
+            .header("accept", "application/json")
+            .send()
+            .await;
+        assert_eq!(as_json.status, 503, "{}", as_json.body);
+        let problem: serde_json::Value = serde_json::from_str(&as_json.body).unwrap();
+        assert_eq!(problem["code"], "usage::unavailable");
+        assert_eq!(problem["title"], words);
+        // The page and the JSON answered from one count.
+        assert_eq!(broken.calls(), 1, "{error:?}");
     }
 }
 
 #[tokio::test]
-async fn a_failed_count_with_no_earlier_result_answers_503_with_a_retry_link() {
-    let api =
-        Api::start_with(|app| app.with_usage(UsagePage::new(Broken, UsageReaders::SignedIn))).await;
+async fn views_and_retries_of_a_failed_count_within_the_recount_window_read_the_store_once() {
+    let broken = Broken::new(UsageError::TooManyItems);
+    let api = Api::start_with(|app| {
+        app.with_usage(UsagePage::new(broken.clone(), UsageReaders::SignedIn))
+    })
+    .await;
     let alice = api.session("alice").await;
-    let failed = usage(&api, &alice).await;
-    assert_eq!(failed.status, 503, "{}", failed.body);
-    assert!(failed.body.contains("usage::unavailable"));
-    assert!(
-        failed
-            .body
-            .contains("The usage counts could not be read. Try again.")
-    );
-    assert!(failed.body.contains("href=\"/flare/usage\""));
+    for _ in 0..6 {
+        assert_eq!(usage(&api, &alice).await.status, 503);
+    }
+    assert_eq!(broken.calls(), 1);
+    // The twin: a page that counts well answers 200 from its one count.
+    let api = Api::start_with_usage(UsageReaders::SignedIn).await;
+    let alice = api.session("alice").await;
+    for _ in 0..6 {
+        assert_eq!(usage(&api, &alice).await.status, 200);
+    }
 }
 
 /// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run

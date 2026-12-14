@@ -5,13 +5,17 @@
 //! and opens it to everyone signed in or only to its admins. Without it
 //! `GET /flare/usage` answers the not-found page of any unknown path.
 //!
-//! Each instance keeps its last result for [`FRESH`]. A request for the
-//! page while no result is fresh starts a count, and one count runs at a
-//! time: a request that arrives during the count waits for it when there
-//! is no earlier result, and gets the earlier result when there is one. A
-//! count that fails, or passes [`DEADLINE`] or [`MAX_USAGE_ITEMS`] items,
-//! keeps the earlier result, which the page then shows with its own time;
-//! with no earlier result the page answers 503 `usage::unavailable`.
+//! Each instance keeps the outcome of its last count, a result or a
+//! failure, for [`RECOUNT`], and starts no other count in that time. A
+//! request for the page once that time has passed starts a count, and one
+//! count runs at a time: a request that arrives during the count waits for
+//! it when there is no earlier result, and gets the earlier result when
+//! there is one. A count that fails, or passes [`DEADLINE`] or
+//! [`MAX_USAGE_ITEMS`] items, logs one warning that names the limit it hit
+//! and keeps the earlier result, which the page then shows with its own
+//! time; with no earlier result the page answers 503 `usage::unavailable`
+//! in words that name the limit, and so does every request until
+//! [`RECOUNT`] has passed.
 
 use crate::clock::Clock;
 use flare_core::{
@@ -21,14 +25,14 @@ use flare_core::{
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Mutex;
-use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant, SystemTime};
 
 mod chart;
 pub(crate) mod page;
 
-/// How long a count's result is shown before a request starts a new count.
-pub const FRESH: Duration = Duration::from_secs(15 * 60);
+/// How long the outcome of a count, its result or its failure, stands
+/// before a request starts a new count.
+pub const RECOUNT: Duration = Duration::from_secs(15 * 60);
 
 /// How long one count may run. A count still running then fails.
 pub const DEADLINE: Duration = Duration::from_secs(20);
@@ -67,21 +71,23 @@ pub(crate) struct Counted {
     pub(crate) usage: Usage,
     /// When the count started, in seconds since 1970.
     pub(crate) at: Timestamp,
-    /// When the count started, on the monotonic clock.
-    started: Instant,
 }
 
-/// The usage page's settings and its last result.
+/// The last count that finished: when it started, and its error when it
+/// failed.
+#[derive(Debug, Clone, Copy)]
+struct Attempt {
+    started: Instant,
+    failed: Option<UsageError>,
+}
+
+/// The usage page's settings, its last result and its last count.
 pub struct UsagePage {
     counter: Box<dyn Counter>,
     readers: UsageReaders,
     teams: bool,
     last: Mutex<Option<Counted>>,
-    /// How many counts have finished, and the error of the last one that
-    /// failed, so a request that waited for a failed count answers its
-    /// error and starts no count of its own.
-    finished: AtomicU64,
-    failed: Mutex<Option<UsageError>>,
+    attempt: Mutex<Option<Attempt>>,
     running: tokio::sync::Mutex<()>,
 }
 
@@ -104,8 +110,7 @@ impl UsagePage {
             readers,
             teams: true,
             last: Mutex::new(None),
-            finished: AtomicU64::new(0),
-            failed: Mutex::new(None),
+            attempt: Mutex::new(None),
             running: tokio::sync::Mutex::new(()),
         }
     }
@@ -133,16 +138,17 @@ impl UsagePage {
         }
     }
 
-    /// The fresh result, or a new count's, or the last result when a count
-    /// is running or the new count failed.
+    /// The outcome of the last count while it is younger than [`RECOUNT`],
+    /// or a new count's, or the last result when a count is running or the
+    /// new count failed.
     ///
     /// # Errors
     ///
     /// Returns the count's error when it failed and there is no earlier
     /// result.
     pub(crate) async fn counts(&self, clock: &dyn Clock) -> Result<Counted, UsageError> {
-        if let Some(fresh) = self.fresh(clock.now()) {
-            return Ok(fresh);
+        if let Some(standing) = self.standing(clock.now()) {
+            return standing;
         }
         let _running = match self.running.try_lock() {
             Ok(guard) => guard,
@@ -150,35 +156,30 @@ impl UsagePage {
                 if let Some(last) = self.last() {
                     return Ok(last);
                 }
-                let before = self.finished.load(Ordering::Acquire);
-                let guard = self.running.lock().await;
-                if let Some(last) = self.last() {
-                    return Ok(last);
-                }
-                if self.finished.load(Ordering::Acquire) != before {
-                    let failed = self.failed.lock().ok().and_then(|failed| *failed);
-                    return Err(failed.unwrap_or(UsageError::Unavailable));
-                }
-                guard
+                self.running.lock().await
             }
         };
-        if let Some(fresh) = self.fresh(clock.now()) {
-            return Ok(fresh);
+        if let Some(standing) = self.standing(clock.now()) {
+            return standing;
         }
+        let started = clock.now();
         let counted = self.count(clock).await;
-        match &counted {
-            Ok(counted) => {
-                if let Ok(mut last) = self.last.lock() {
-                    *last = Some(counted.clone());
-                }
-            }
-            Err(error) => {
-                if let Ok(mut failed) = self.failed.lock() {
-                    *failed = Some(*error);
-                }
-            }
+        if let Ok(counted) = &counted
+            && let Ok(mut last) = self.last.lock()
+        {
+            *last = Some(counted.clone());
         }
-        self.finished.fetch_add(1, Ordering::AcqRel);
+        let failed = counted.as_ref().err().copied();
+        if let Some(error) = failed {
+            tracing::warn!(
+                limit = limit(error),
+                error = %error,
+                "a usage count failed"
+            );
+        }
+        if let Ok(mut attempt) = self.attempt.lock() {
+            *attempt = Some(Attempt { started, failed });
+        }
         counted.or_else(|error| self.last().ok_or(error))
     }
 
@@ -187,15 +188,22 @@ impl UsagePage {
         self.last.lock().ok().and_then(|last| last.clone())
     }
 
-    /// The last result while it is younger than [`FRESH`] at `now`.
-    fn fresh(&self, now: Instant) -> Option<Counted> {
-        self.last()
-            .filter(|last| now.saturating_duration_since(last.started) < FRESH)
+    /// The outcome of the last count while it is younger than [`RECOUNT`] at
+    /// `now`: its result, or after a failure the earlier result or the
+    /// failure's error.
+    fn standing(&self, now: Instant) -> Option<Result<Counted, UsageError>> {
+        let attempt = self.attempt.lock().ok().and_then(|attempt| *attempt)?;
+        if now.saturating_duration_since(attempt.started) >= RECOUNT {
+            return None;
+        }
+        Some(
+            self.last()
+                .ok_or(attempt.failed.unwrap_or(UsageError::Unavailable)),
+        )
     }
 
     /// One count, which fails once it passes [`DEADLINE`].
     async fn count(&self, clock: &dyn Clock) -> Result<Counted, UsageError> {
-        let started = clock.now();
         let seconds = clock
             .wall()
             .duration_since(SystemTime::UNIX_EPOCH)
@@ -206,7 +214,18 @@ impl UsagePage {
         let usage = tokio::time::timeout(DEADLINE, self.counter.run(&weeks, &budget))
             .await
             .map_err(|_| UsageError::Deadline)??;
-        Ok(Counted { usage, at, started })
+        Ok(Counted { usage, at })
+    }
+}
+
+/// The limit that `error` names in the log: the deadline, the items, or
+/// the store for a store that did not answer and any later error. A
+/// store's own error code is in the warning its adapter logged just before.
+fn limit(error: UsageError) -> &'static str {
+    match error {
+        UsageError::Deadline => "deadline",
+        UsageError::TooManyItems => "items",
+        _ => "store",
     }
 }
 

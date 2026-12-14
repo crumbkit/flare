@@ -290,5 +290,5 @@ pub use sharing::{
 pub use sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 pub use site::{OriginError, PublicOrigin, Site};
 pub use usage::{
-    DEADLINE as USAGE_DEADLINE, FRESH as USAGE_FRESH, MAX_ADMINS, UsagePage, UsageReaders,
+    DEADLINE as USAGE_DEADLINE, MAX_ADMINS, RECOUNT as USAGE_RECOUNT, UsagePage, UsageReaders,
 };

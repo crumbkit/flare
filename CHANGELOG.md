@@ -17,7 +17,9 @@ This file records the notable changes to flare. The format follows
   the people `hosted.admins` lists; left out, the path answers the
   not-found page. The page also answers JSON as a `UsageReport`. A count
   scans the table once, at most 500,000 items within 20 seconds, and each
-  process keeps it for 15 minutes. The new failure codes are
+  process keeps its outcome, counts or a failure, for 15 minutes before it
+  counts again. A failed count says which limit it hit, on the page, in
+  the JSON and in one log line. The new failure codes are
   `flare::usage::admins_only` and `flare::usage::unavailable`. The stores
   template grants `dynamodb:Scan`. flare-core gains `UsageCounts` with a
   contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md

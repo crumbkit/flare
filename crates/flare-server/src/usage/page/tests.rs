@@ -18,7 +18,6 @@ fn counted() -> Counted {
     Counted {
         usage: tally.finish(),
         at: Timestamp::from_secs(NOW),
-        started: Instant::now(),
     }
 }
 
