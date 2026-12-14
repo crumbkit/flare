@@ -280,3 +280,21 @@ fn the_shared_by_me_page_is_a_hosted_get_that_needs_a_credential_and_the_local_s
         Found::Nothing
     ));
 }
+
+#[test]
+fn the_usage_page_is_a_hosted_get_that_needs_a_credential_and_the_local_site_has_none() {
+    let Found::Route(route, _) = find(&Method::GET, "/flare/usage", SiteKind::Hosted) else {
+        panic!("the hosted site has no /flare/usage route");
+    };
+    assert_eq!(route.handler, Handler::Usage);
+    assert_eq!(route.credential, Need::Credential);
+    assert!(!route.handler.writes());
+    assert!(matches!(
+        find(&Method::POST, "/flare/usage", SiteKind::Hosted),
+        Found::MethodNotAllowed
+    ));
+    assert!(matches!(
+        find(&Method::GET, "/flare/usage", SiteKind::Local),
+        Found::Nothing
+    ));
+}

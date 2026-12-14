@@ -117,5 +117,7 @@ mod search;
 mod teams;
 #[path = "server/teams_directory.rs"]
 mod teams_directory;
+#[path = "server/usage.rs"]
+mod usage;
 #[path = "server/versions.rs"]
 mod versions;

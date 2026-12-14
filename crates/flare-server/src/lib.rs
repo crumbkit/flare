@@ -266,6 +266,7 @@ mod sharing;
 mod sign_in;
 mod site;
 mod tasks;
+mod usage;
 
 /// Every route the local site's launch host serves, as its method and
 /// pattern. A pattern names its one variable segment `<name>`.
@@ -288,3 +289,6 @@ pub use sharing::{
 };
 pub use sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 pub use site::{OriginError, PublicOrigin, Site};
+pub use usage::{
+    DEADLINE as USAGE_DEADLINE, FRESH as USAGE_FRESH, MAX_ADMINS, UsagePage, UsageReaders,
+};

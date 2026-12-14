@@ -31,6 +31,8 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::{Duration, Instant};
 use tokio::sync::{Semaphore, SemaphorePermit};
 
+mod usage;
+
 /// The reply body type every route answers with.
 pub(crate) mod bytes_alias {
     /// A whole reply body in memory.
@@ -81,6 +83,7 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) forms: Forms,
     pub(crate) handover: Handover,
     pub(crate) sharing: Option<Arc<dyn Api>>,
+    pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
     pub(crate) content: Option<ContentHost>,
     pub(crate) metrics: Metrics,
     pub(crate) in_work: Semaphore,
@@ -121,6 +124,7 @@ where
                     .min(Semaphore::MAX_PERMITS),
             ),
             sharing: None,
+            usage: None,
             content: None,
             metrics: Metrics::default(),
             pages,

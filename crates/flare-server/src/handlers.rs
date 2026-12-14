@@ -10,6 +10,7 @@ mod index;
 mod mine;
 mod oidc;
 mod read;
+mod usage;
 
 pub(crate) use api::ApiRoute;
 mod view;
@@ -262,6 +263,9 @@ where
         Found::MethodNotAllowed => return (Err(Code::MethodNotAllowed.into()), "-"),
         Found::Nothing => return (Err(Code::NotFound.into()), "-"),
     };
+    if route.handler == Handler::Usage && ctx.shared.usage.is_none() {
+        return (Err(Code::NotFound.into()), "-");
+    }
     let answer = match admit(ctx, route.credential, credential.as_ref()).await {
         Ok(admitted) => dispatch(ctx, route, name, admitted, credential, body).await,
         Err(problem) => Err(problem),
@@ -341,6 +345,7 @@ where
         (Handler::Root, Some(_)) => Ok(Reply::see_other(root(ctx).to_owned())),
         (Handler::Inbox, Some((admitted, _))) => inbox::page(ctx, &admitted),
         (Handler::Mine, Some((admitted, _))) => mine::page(ctx, &admitted).await,
+        (Handler::Usage, Some((admitted, _))) => usage::page(ctx, &admitted).await,
         (Handler::Index, Some((admitted, _))) => index::index(ctx, &admitted, access).await,
         (Handler::Page, Some((admitted, _))) => {
             let answer = view::page(ctx, &admitted, access, name).await;

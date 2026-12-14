@@ -13,6 +13,7 @@ mod problem;
 pub mod schema;
 mod search;
 mod time;
+mod usage;
 mod wire;
 
 pub use cursor::{Cursor, CursorError, ListScope, ResponseCursor, ShareCursor};
@@ -28,6 +29,7 @@ pub use search::{
     SearchValue,
 };
 pub use time::utc;
+pub use usage::{UsageReport, UsageWeek};
 pub use wire::{
     ActivityItem, ActivityPage, Anchor, Comment, CommentEdit, CommentOrReply, CommentThread,
     ExchangeRequest, FlareRef, Format, GrantRequest, NamedCursor, NewComment, OpenedShare, Reply,
