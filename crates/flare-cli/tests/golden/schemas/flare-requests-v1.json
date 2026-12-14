@@ -120,11 +120,11 @@
           "type": "string"
         },
         "day": {
-          "description": "The day they asked, such as `13 Dec 2026`, in UTC.",
+          "description": "The day they asked, in UTC, after the word `asked`, such as\n`asked 13 Dec 2026`.",
           "type": "string"
         },
         "grant": {
-          "description": "The command that grants them the flare.",
+          "description": "The `flare grant` command that grants them the flare, which flare\nbuilds from the share and the requester with each value quoted for a\nPOSIX shell.",
           "type": "string"
         },
         "requester": {

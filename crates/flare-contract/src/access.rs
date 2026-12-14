@@ -15,7 +15,9 @@ pub struct AccessRequestRow {
     pub title: String,
     /// When the person asked, in RFC 3339 UTC.
     pub asked: String,
-    /// The `flare grant` command that gives the person access.
+    /// The `flare grant` command that gives the person access, with the
+    /// flare's id and the person's identifier each quoted so that a POSIX
+    /// shell reads it as one word.
     pub grant: String,
 }
 

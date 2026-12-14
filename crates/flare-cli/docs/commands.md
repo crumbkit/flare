@@ -442,7 +442,7 @@ flare requests
 ### Columns
 
 - `requester`: Who asked for access.
-- `day`: The day they asked, such as `13 Dec 2026`, in UTC.
+- `day`: The day they asked, in UTC, after the word `asked`, such as `asked 13 Dec 2026`.
 - `title`: The flare's title.
 
 ### Columns that `--long` adds

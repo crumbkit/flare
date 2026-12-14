@@ -186,7 +186,9 @@ async fn a_grant_line_runs_flare_grant_with_a_hostile_address_as_one_argument_an
 #[tokio::test]
 async fn a_plain_address_prints_in_the_grant_line_without_quotes() {
     let (api, ana) = owned_by_ana().await;
-    api.ask(&person("carol@example.org"), ID, NOW).await.unwrap();
+    api.ask(&person("carol@example.org"), ID, NOW)
+        .await
+        .unwrap();
     let lines = grant_lines(&api, &ana).await;
     assert_eq!(
         lines,

@@ -2,10 +2,12 @@
 //! owns, read from `GET /api/access-requests`, each with the `flare grant`
 //! command that answers it.
 
+use crate::cli::Cli;
 use crate::codes::Failed;
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
-use crumbkit::{Document, Listing, Row};
+use clap::CommandFactory as _;
+use crumbkit::{Call, Document, Listing, RenderCall as _, Row};
 use flare_contract::{AccessRequestList, AccessRequestRow};
 use reqwest::Method;
 use schemars::JsonSchema;
@@ -21,7 +23,8 @@ pub(crate) struct RequestRow {
     /// Who asked for access.
     #[row(column)]
     pub(crate) requester: String,
-    /// The day they asked, such as `13 Dec 2026`, in UTC.
+    /// The day they asked, in UTC, after the word `asked`, such as
+    /// `asked 13 Dec 2026`.
     #[row(column)]
     pub(crate) day: String,
     /// The flare's title.
@@ -33,7 +36,9 @@ pub(crate) struct RequestRow {
     /// When they asked, in RFC 3339 UTC.
     #[row(long)]
     pub(crate) asked: String,
-    /// The command that grants them the flare.
+    /// The `flare grant` command that grants them the flare, which flare
+    /// builds from the share and the requester with each value quoted for a
+    /// POSIX shell.
     #[row(children(
         lines = grant_line,
         help = "Each request is followed by the flare grant command that answers it."
@@ -51,19 +56,21 @@ pub(crate) struct RequestsSummary {
 }
 
 /// The text output prints no line when nothing is listed, because the
-/// document's empty message says so.
+/// document's empty message says so. Otherwise a blank line follows the
+/// count line, to set it apart from the table: crumbkit reads the first
+/// line feed as the end of the count line and the second as an empty line.
 impl fmt::Display for RequestsSummary {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match (self.count, self.more) {
             (0, _) => Ok(()),
             (count, true) => write!(
                 formatter,
-                "The {count} newest live requests on flares you own. Older ones are not shown."
+                "The {count} newest live requests on flares you own. Older ones are not shown.\n\n"
             ),
-            (1, false) => formatter.write_str("1 live request on flares you own."),
+            (1, false) => formatter.write_str("1 live request on flares you own.\n\n"),
             (count, false) => write!(
                 formatter,
-                "{count} live requests on flares you own, newest first."
+                "{count} live requests on flares you own, newest first.\n\n"
             ),
         }
     }
@@ -91,7 +98,12 @@ pub(crate) async fn requests(
         .send(Method::GET, "/api/access-requests", None::<&()>)
         .await?;
     let list = body(&api, answer)?;
-    let rows: Vec<RequestRow> = list.items.into_iter().map(row).collect();
+    let mut flare = Cli::command();
+    let rows: Vec<RequestRow> = list
+        .items
+        .into_iter()
+        .map(|item| row(item, &mut flare))
+        .collect();
     let summary = RequestsSummary {
         count: rows.len(),
         more: list.more,
@@ -106,15 +118,36 @@ fn grant_line(row: &RequestRow) -> Vec<String> {
     vec![row.grant.clone()]
 }
 
-fn row(item: AccessRequestRow) -> RequestRow {
+/// The row of `item`. Its grant line is built here from the share and the
+/// requester, and the line the server sent is never printed, so a server
+/// cannot put a command of its own choosing in front of the owner.
+fn row(item: AccessRequestRow, flare: &mut clap::Command) -> RequestRow {
     RequestRow {
-        day: day(&item.asked),
+        day: format!("asked {}", day(&item.asked)),
+        grant: grant_call(&item.share, &item.requester, flare),
         requester: item.requester,
         title: item.title,
         share: item.share,
         asked: item.asked,
-        grant: item.grant,
     }
+}
+
+/// `flare grant <share> --with <requester>`, rendered by crumbkit against
+/// flare's own commands, which quotes each value as a POSIX shell reads it
+/// back as one word.
+fn grant_call(share: &str, requester: &str, flare: &mut clap::Command) -> String {
+    let call = Call::new(&["grant"])
+        .value("id", share)
+        .value("with", requester);
+    // The render fails only when flare renames `grant`, its id or `--with`,
+    // which the unit tests catch; the words are then quoted one by one.
+    call.render(flare).unwrap_or_else(|_| {
+        format!(
+            "flare grant {} --with {}",
+            crumbkit::help::quote(share),
+            crumbkit::help::quote(requester)
+        )
+    })
 }
 
 /// The day of an RFC 3339 time, such as `13 Dec 2026` for
