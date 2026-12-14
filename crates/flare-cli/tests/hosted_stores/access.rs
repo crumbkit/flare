@@ -1,0 +1,299 @@
+//! The production flow of an access request on the built `flare serve`
+//! with `hosted.no_access = "ask_owner"` and the DynamoDB and S3
+//! stand-ins: a signed-in person without access gets the no-access page,
+//! presses its button, the request lands in the table, and the owner lists
+//! it with `flare requests` and `GET /api/access-requests`.
+
+use crate::api::Fakes as _;
+use crate::hosted::{ASKER, Rig};
+use crate::run::write;
+use crate::stand_in::dynamodb_client;
+use crate::tls_provider::EMAIL;
+use reqwest::header::{COOKIE, LOCATION};
+use reqwest::{Client, redirect};
+use serde_json::Value;
+
+const TITLE: &str = "Hiring plan";
+
+#[test]
+fn a_person_without_access_asks_on_the_no_access_page_and_the_owner_lists_the_request() {
+    let rig = Rig::asking_owner();
+    let _server = rig.serve();
+    let login = rig.login();
+    login.assert_ok();
+    assert!(login.stdout.contains(EMAIL), "{}", login.all());
+    let item = rig.home.keychain_item().expect("the login saved a token");
+    let (_, token) = item.split_once(' ').unwrap();
+
+    let file = rig.home.path().join("plan.md");
+    write(&file, &format!("# {TITLE}\n\nOnly the owner reads this.\n"));
+    let shared = rig
+        .home
+        .sharing(&["share", file.to_str().unwrap(), "--json"]);
+    shared.assert_ok();
+    let shared: Value = serde_json::from_str(shared.stdout.trim()).unwrap();
+    let id = shared["data"]["id"]
+        .as_str()
+        .expect("a share id")
+        .to_owned();
+    let page = format!("/s/{id}");
+
+    let browser = Client::builder()
+        .redirect(redirect::Policy::none())
+        .build()
+        .unwrap();
+    rig.runtime.block_on(async {
+        let session = rig.sign_in(ASKER, &page).await;
+        let read = |session: String| {
+            let (rig, browser, page) = (&rig, &browser, &page);
+            async move {
+                let response = rig
+                    .get(browser, page, Some((COOKIE.as_str(), &session)))
+                    .await
+                    .unwrap();
+                (response.status().as_u16(), response.text().await.unwrap())
+            }
+        };
+
+        let (status, before) = read(session.clone()).await;
+        assert_eq!(status, 403, "{before}");
+        assert!(
+            before.contains("Ask the owner for access</button>"),
+            "{before}"
+        );
+        assert!(
+            before.contains(&format!("action=\"{page}/access\"")),
+            "{before}"
+        );
+        assert!(!before.contains(TITLE), "{before}");
+        assert!(!before.contains(EMAIL), "{before}");
+
+        let asked = rig
+            .post_form(&browser, &format!("{page}/access"), &session)
+            .await
+            .unwrap();
+        assert_eq!(asked.status(), 303, "{asked:?}");
+        let back = asked
+            .headers()
+            .get(LOCATION)
+            .and_then(|value| value.to_str().ok());
+        assert_eq!(back, Some(page.as_str()));
+
+        let (status, after) = read(session.clone()).await;
+        assert_eq!(status, 403, "{after}");
+        assert!(
+            after.contains("Your request for access was sent on"),
+            "{after}"
+        );
+        assert!(!after.contains("<form"), "{after}");
+
+        // The table holds the flare's item and the owner's item.
+        let table = dynamodb_client()
+            .scan()
+            .table_name(&rig.table)
+            .send()
+            .await
+            .unwrap();
+        let requests: Vec<String> = table
+            .items()
+            .iter()
+            .map(|item| format!("{item:?}"))
+            .filter(|item| item.contains("ASK#") || item.contains("ASKOF#"))
+            .collect();
+        assert_eq!(requests.len(), 2, "{requests:?}");
+        assert!(
+            requests.iter().all(|item| item.contains(ASKER)),
+            "{requests:?}"
+        );
+
+        let listed = rig
+            .get(
+                &browser,
+                "/api/access-requests",
+                Some(("authorization", &format!("Bearer {token}"))),
+            )
+            .await
+            .unwrap();
+        assert_eq!(listed.status(), 200, "{listed:?}");
+        let listed: Value = serde_json::from_str(&listed.text().await.unwrap()).unwrap();
+        assert_eq!(listed["items"][0]["requester"], ASKER, "{listed}");
+        assert_eq!(listed["items"][0]["share"], id.as_str(), "{listed}");
+        assert_eq!(listed["items"][0]["title"], TITLE, "{listed}");
+        assert_eq!(
+            listed["items"][0]["grant"],
+            format!("flare grant {id} --with {ASKER}").as_str(),
+            "{listed}"
+        );
+        assert_eq!(listed["more"], false, "{listed}");
+    });
+
+    let requests = rig.home.sharing(&["requests", "--json"]);
+    requests.assert_ok();
+    let document: Value = serde_json::from_str(&requests.stdout).unwrap();
+    assert_eq!(document["data"][0]["requester"], ASKER, "{document}");
+    assert_eq!(
+        document["data"][0]["grant"],
+        format!("flare grant {id} --with {ASKER}").as_str(),
+        "{document}"
+    );
+    let text = rig.home.sharing(&["requests"]);
+    text.assert_ok();
+    assert!(
+        text.stdout
+            .starts_with("1 live request on flares you own.\n\n"),
+        "{}",
+        text.all()
+    );
+}
+
+/// The names on the "Asked for access" line of a reading page.
+fn asked_line(page: &str) -> Vec<String> {
+    let start = "<div class=\"asked\"><b>Asked for access</b><span>";
+    let Some((_, rest)) = page.split_once(start) else {
+        return Vec::new();
+    };
+    let names = rest.split_once("</span>").map_or("", |(names, _)| names);
+    names.split(", ").map(str::to_owned).collect()
+}
+
+#[test]
+fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_names_the_newest_of_its_first_thousand()
+ {
+    use aws_sdk_dynamodb::types::{AttributeValue, PutRequest, WriteRequest};
+    use std::collections::HashMap;
+    const COUNT: u64 = 1_200;
+
+    let rig = Rig::asking_owner();
+    let _server = rig.serve();
+    rig.login().assert_ok();
+    let item = rig.home.keychain_item().expect("the login saved a token");
+    let (_, token) = item.split_once(' ').unwrap();
+    let file = rig.home.path().join("plan.md");
+    write(&file, &format!("# {TITLE}\n\nMany people ask for this.\n"));
+    let shared = rig
+        .home
+        .sharing(&["share", file.to_str().unwrap(), "--json"]);
+    shared.assert_ok();
+    let shared: Value = serde_json::from_str(shared.stdout.trim()).unwrap();
+    let id = shared["data"]["id"].as_str().unwrap().to_owned();
+    let page = format!("/s/{id}");
+    let browser = Client::builder()
+        .redirect(redirect::Policy::none())
+        .build()
+        .unwrap();
+
+    rig.runtime.block_on(async {
+        // One real request through the page gives the two items that the
+        // server writes; 1,200 copies of them, each for another person and
+        // each older than the real one, are written beside them.
+        let session = rig.sign_in(ASKER, &page).await;
+        let asked = rig
+            .post_form(&browser, &format!("{page}/access"), &session)
+            .await
+            .unwrap();
+        assert_eq!(asked.status(), 303, "{asked:?}");
+        let client = dynamodb_client();
+        let scanned = client.scan().table_name(&rig.table).send().await.unwrap();
+        let text = |item: &HashMap<String, AttributeValue>, name: &str| {
+            item[name].as_s().unwrap().to_owned()
+        };
+        let real: Vec<HashMap<String, AttributeValue>> = scanned
+            .items()
+            .iter()
+            .filter(|item| text(item, "pk").starts_with("ASK"))
+            .cloned()
+            .collect();
+        assert_eq!(real.len(), 2, "{real:?}");
+        let created: u64 = real[0]["created"].as_n().unwrap().parse().unwrap();
+        let mut puts = Vec::new();
+        for number in 0..COUNT {
+            let requester = format!("p{number:04}@example.com");
+            let at = created - 100_000 + number;
+            for template in &real {
+                let mut copy = template.clone();
+                let pk = text(template, "pk");
+                let sk = if pk.starts_with("ASKOF#") {
+                    format!("A#{:020}#{id}#{requester}", u64::MAX - at)
+                } else {
+                    format!("R#{requester}")
+                };
+                copy.insert("sk".to_owned(), AttributeValue::S(sk));
+                copy.insert("principal".to_owned(), AttributeValue::S(requester.clone()));
+                copy.insert("created".to_owned(), AttributeValue::N(at.to_string()));
+                copy.insert(
+                    "expires_at".to_owned(),
+                    AttributeValue::N((at + 30 * 24 * 60 * 60).to_string()),
+                );
+                puts.push(
+                    WriteRequest::builder()
+                        .put_request(PutRequest::builder().set_item(Some(copy)).build().unwrap())
+                        .build(),
+                );
+            }
+        }
+        for batch in puts.chunks(25) {
+            let mut left = Some(HashMap::from([(rig.table.clone(), batch.to_vec())]));
+            while let Some(requests) = left.filter(|requests| !requests.is_empty()) {
+                let written = client
+                    .batch_write_item()
+                    .set_request_items(Some(requests))
+                    .send()
+                    .await
+                    .unwrap();
+                left = written.unprocessed_items;
+            }
+        }
+
+        // GET /api/access-requests lists the real request and the 99
+        // newest copies, and says more exist.
+        let listed = rig
+            .get(
+                &browser,
+                "/api/access-requests",
+                Some(("authorization", &format!("Bearer {token}"))),
+            )
+            .await
+            .unwrap();
+        assert_eq!(listed.status(), 200, "{listed:?}");
+        let listed: Value = serde_json::from_str(&listed.text().await.unwrap()).unwrap();
+        let rows = listed["items"].as_array().unwrap();
+        assert_eq!(rows.len(), 100, "{listed}");
+        assert_eq!(rows[0]["requester"], ASKER);
+        assert_eq!(rows[1]["requester"], "p1199@example.com");
+        assert_eq!(rows[99]["requester"], "p1101@example.com");
+        assert_eq!(listed["more"], true);
+
+        // The owner's reading page reads the first 1,000 items under the
+        // flare, ordered by requester: bea and p0000 to p0998. It names the
+        // newest 100 of those, so the 201 newer requests of p0999 to p1199
+        // are left out of the line until older ones expire.
+        let owner = rig.sign_in(EMAIL, &page).await;
+        let read = rig
+            .get(&browser, &page, Some((COOKIE.as_str(), &owner)))
+            .await
+            .unwrap();
+        assert_eq!(read.status(), 200, "{read:?}");
+        let names = asked_line(&read.text().await.unwrap());
+        let mut wanted = vec![ASKER.to_owned()];
+        wanted.extend((900..999).rev().map(|n| format!("p{n:04}@example.com")));
+        assert_eq!(names, wanted);
+    });
+
+    // flare requests prints the same 100 and says older ones are not shown.
+    let requests = rig.home.sharing(&["requests", "--json"]);
+    requests.assert_ok();
+    let document: Value = serde_json::from_str(&requests.stdout).unwrap();
+    let rows = document["data"].as_array().unwrap();
+    assert_eq!(rows.len(), 100, "{document}");
+    assert_eq!(rows[1]["requester"], "p1199@example.com");
+    assert_eq!(document["summary"]["more"], true);
+    let text = rig.home.sharing(&["requests"]);
+    text.assert_ok();
+    assert!(
+        text.stdout.starts_with(
+            "The 100 newest live requests on flares you own. Older ones are not shown.\n\n"
+        ),
+        "{}",
+        text.all()
+    );
+}

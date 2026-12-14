@@ -122,3 +122,90 @@ async fn a_repeat_ask_answers_the_first_even_when_no_request_would_arrive() {
         Ok(Asked::AlreadySent(request(100)))
     );
 }
+
+/// The request of `p<number>@example.org` for the flare `[9; 16]`, made at
+/// second `1_000 + number`, so a higher number is newer and also sorts
+/// later under the flare.
+fn numbered(number: u64) -> AccessRequest {
+    AccessRequest::new(
+        ShareId::from_random([9; 16]),
+        PrincipalId::try_from("ana@example.org").unwrap(),
+        PrincipalId::try_from(format!("p{number:04}@example.org").as_str()).unwrap(),
+        Timestamp::from_secs(1_000 + number),
+    )
+}
+
+/// The requesters of `list`, as `p<number>`.
+fn requesters(list: &flare_core::RequestList) -> Vec<String> {
+    list.items
+        .iter()
+        .map(|request| {
+            request
+                .requester
+                .as_str()
+                .trim_end_matches("@example.org")
+                .to_owned()
+        })
+        .collect()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn past_a_thousand_requests_on_one_flare_the_owner_lists_the_newest_hundred_and_the_flare_reads_its_first_thousand()
+ {
+    const COUNT: u64 = 1_200;
+    let stores = std::sync::Arc::new(fresh().await);
+    let mut asks = tokio::task::JoinSet::new();
+    for first in (0..COUNT).step_by(50) {
+        let stores = std::sync::Arc::clone(&stores);
+        asks.spawn(async move {
+            for number in first..first + 50 {
+                assert_eq!(
+                    stores.access.ask(numbered(number)).await,
+                    Ok(Asked::Sent(numbered(number)))
+                );
+            }
+        });
+    }
+    while let Some(done) = asks.join_next().await {
+        done.unwrap();
+    }
+    let now = Timestamp::from_secs(1_000 + COUNT);
+
+    // The owner's list reads 101 items newest first: the 100 newest and
+    // one that says more exist.
+    let owned = stores
+        .access
+        .of_owner(&numbered(0).owner, now)
+        .await
+        .unwrap();
+    let newest: Vec<String> = (COUNT - 100..COUNT)
+        .rev()
+        .map(|n| format!("p{n:04}"))
+        .collect();
+    assert_eq!(requesters(&owned), newest);
+    assert!(owned.more);
+
+    // The flare's list, which the owner's reading page shows, reads the
+    // first 1,000 items by requester and lists the newest 100 of those. So
+    // with 1,200 people it shows p0900 to p0999, leaves out the 200 newer
+    // requests of p1000 to p1199, and says more exist.
+    let on_flare = stores
+        .access
+        .on_flare(&numbered(0).flare, now)
+        .await
+        .unwrap();
+    let read: Vec<String> = (900..1_000).rev().map(|n| format!("p{n:04}")).collect();
+    assert_eq!(requesters(&on_flare), read);
+    assert!(on_flare.more);
+
+    // Each request is still held one by one, the newest included.
+    let last = numbered(COUNT - 1);
+    assert_eq!(
+        stores
+            .access
+            .get(&last.flare, &last.requester, now)
+            .await
+            .unwrap(),
+        Some(last)
+    );
+}

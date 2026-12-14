@@ -36,6 +36,16 @@ The request carries no message. Flare sends no email or chat notice.
   newest first, at most 100, each with the `flare grant` command that
   answers it. `--json`, `--long` and `--fields` work as in the other
   commands. `GET /api/access-requests` answers the same list.
+- Each grant command quotes the flare's id and the requester's address so
+  that a POSIX shell reads each as one word, because an address may hold
+  characters such as `$`, `|` or a backtick. `flare requests` builds the
+  command itself from the id and the address, and never prints the line
+  the server sent.
+- On DynamoDB the reading page's line reads at most 1,000 requests of one
+  flare, in the order of the requesters' identifiers, and names the newest
+  100 of those. Past 1,000 people with a request on one flare, the line
+  can leave out newer requests; `flare requests` still lists the newest
+  100.
 - Granting access does not remove a request. The request drops out when it
   expires after 30 days.
 

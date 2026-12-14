@@ -99,6 +99,10 @@ async fn grant_lines(api: &impl Api, who: &Principal) -> Vec<String> {
 /// that prints each of its arguments on its own line. Returns the
 /// arguments the stub got and the names of the files in the directory
 /// afterwards, other than the stub.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test writes a stub program and runs the grant line through a shell, as an owner would paste it"
+)]
 fn run_in_shell(line: &str, name: &str) -> (Vec<String>, Vec<String>) {
     use std::os::unix::fs::PermissionsExt;
     let dir = std::env::temp_dir().join(format!(

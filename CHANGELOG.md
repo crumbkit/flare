@@ -15,7 +15,8 @@ This file records the notable changes to flare. The format follows
   A request lives 30 days, and a second press writes nothing. The owner
   sees who asked on the flare's reading page, and `flare requests` lists
   the live requests on their flares with the `flare grant` command that
-  answers each, from `GET /api/access-requests`. Without the setting a
+  answers each, from `GET /api/access-requests`, with each value quoted
+  for a POSIX shell. Without the setting a
   person without access still gets the not-found page. flare-core gains
   `AccessRequests` with a contract suite, flare-aws gains
   `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
