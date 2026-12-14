@@ -48,8 +48,9 @@ fn owner_partition(owner: &PrincipalId) -> String {
     format!("ASKOF#{}", owner.as_str())
 }
 
-/// The most of the owner's items one query of a flare's list reads, about
-/// 600 KB, so one query is one DynamoDB page.
+/// The most of the owner's items one query of a flare's list reads. An
+/// item is about 250 bytes, so 1,000 are about 250 KB, under DynamoDB's
+/// 1 MB page, and one query is one page.
 const OWNER_ITEMS_PER_QUERY: usize = 1_000;
 
 /// The sort key prefix of a request under its flare.
@@ -199,9 +200,10 @@ impl DynamoAccessRequests {
     /// read stops at the first expired item or once one more than the list
     /// holds is kept, which says that more exist. A flare's list keeps
     /// only the flare's items, so it reads the owner's newer requests on
-    /// other flares too: at worst every live request of the owner, about
-    /// 1,500 read units for 10,000. A sort key by time under the flare
-    /// would read only the flare's items, once an owner draws that many.
+    /// other flares too: at worst every live request of the owner, which
+    /// for 10,000 is 10 queries and about 610 read units. A sort key by
+    /// time under the flare would read only the flare's items, once owners
+    /// draw that many.
     async fn owned(
         &self,
         owner: &PrincipalId,
