@@ -60,6 +60,12 @@ impl Api {
         .await
     }
 
+    /// The server of [`Api::start`], which a browser reaches through a TLS
+    /// front, as [`Api::start_behind_tls_with`] says.
+    pub async fn start_behind_tls() -> Self {
+        Self::start_behind_tls_with(|app| app).await
+    }
+
     /// The server of [`Api::start_with`], which a browser reaches through
     /// a TLS front at `https://localhost:<front port>`, so it keeps the
     /// `Secure` cookies the server sets.

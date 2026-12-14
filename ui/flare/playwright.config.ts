@@ -12,9 +12,13 @@ import { defineConfig, devices } from "@playwright/test";
 // out of the run.
 // The responses, Inbox and Shared by me journeys need the same server,
 // which their own flare-server tests start.
-// The branding journey needs the same server, started with a brand behind
-// a TLS front whose certificate each run makes, so the browser keeps the
-// Secure cookies the server sets; the journeys accept that certificate.
+// The branding journey needs the same server, started with a brand. The
+// comments, responses, Inbox, Shared by me and branding journeys reach
+// their server through a TLS front whose certificate each run makes, and
+// put the session cookie in the browser's jar, because WebKit on Linux
+// drops a Cookie header given as an extra request header and the browser
+// keeps the server's Secure cookies only from an https origin. The
+// journeys accept that certificate.
 // Every journey also runs in WebKit, in light, in dark and at 390 px wide,
 // because readers of a hosted flare use Safari and iPhones. The HTML
 // journey runs in Chromium and WebKit once each, because a frame's sandbox

@@ -26,7 +26,11 @@ fn script_policy() -> String {
 /// A server where alice shared `markdown` with bob, bob's session and the
 /// share's id.
 async fn shared(markdown: &str) -> (Api, String, String) {
-    let api = Api::start().await;
+    shared_on(Api::start().await, markdown).await
+}
+
+/// As [`shared`], on `api`.
+async fn shared_on(api: Api, markdown: &str) -> (Api, String, String) {
     let token = api.token_for("alice").await;
     let id = api
         .share_markdown(&token, TITLE, markdown, &["bob@example.com"])
@@ -484,16 +488,16 @@ async fn a_site_with_no_get_flare_address_shows_every_reader_the_note_and_no_lin
 }
 
 /// The comments journey of `ui/flare/tests/acceptance/comments.spec.ts`,
-/// run in Chromium and WebKit against this server and its memory stores.
-/// alice shares artboard 01's sample with bob, and bob's session cookie,
-/// which he got by signing in through the fake provider, stands for his
-/// sign-in in the browser. The journey posts a comment and a reply, reloads
-/// and sees both. `FLARE_COMMENTS_JOURNEY` names the `ui/flare` directory;
-/// with it unset the test only checks that the page holds the section the
-/// journey drives.
+/// run in Chromium and WebKit against this server and its memory stores,
+/// which the browser reaches through a TLS front. alice shares artboard
+/// 01's sample with bob, and bob's session cookie, which he got by signing
+/// in through the fake provider, stands for his sign-in in the browser. The
+/// journey posts a comment and a reply, reloads and sees both.
+/// `FLARE_COMMENTS_JOURNEY` names the `ui/flare` directory; with it unset
+/// the test only checks that the page holds the section the journey drives.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_comments_and_replies_in_a_browser_and_sees_both_after_a_reload() {
-    let (api, bob, id) = shared(SAMPLE).await;
+    let (api, bob, id) = shared_on(Api::start_behind_tls().await, SAMPLE).await;
     let page = read(&api, &bob, &format!("/s/{id}")).await;
     assert!(
         page.body.contains("<section id=\"comments\""),

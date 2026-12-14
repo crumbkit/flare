@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type BrowserContext, expect, type Locator, type Page, test } from "@playwright/test";
+import { signIn } from "./session.ts";
 
 // A signed-in reader in a real browser against an Acme-branded flare-server
 // with memory stores, as crates/flare-server/tests/server/brand.rs starts
@@ -32,13 +33,6 @@ async function axe(page: Page): Promise<string[]> {
       (node) => `${violation.id}: ${node.target.join(" ")}: ${node.failureSummary ?? ""}`,
     ),
   );
-}
-
-/** Puts the reader's session cookie in the browser's jar. */
-async function signIn(context: BrowserContext) {
-  const [name, ...rest] = readerCookie.split("=");
-  if (name === undefined) throw new Error("FLARE_JOURNEY_COOKIE is not a cookie pair");
-  await context.addCookies([{ name, value: rest.join("="), url: `${origin}/` }]);
 }
 
 /** Whether the page is drawn at a phone's width, where the Links menu shows. */
@@ -101,7 +95,7 @@ async function isOpen(details: Locator): Promise<boolean> {
 }
 
 test.beforeEach(async ({ context }) => {
-  await signIn(context);
+  await signIn(context, origin, readerCookie);
 });
 
 test("a reader sees the brand and chooses dark, light and system appearance", async ({
