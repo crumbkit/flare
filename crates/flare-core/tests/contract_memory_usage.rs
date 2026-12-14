@@ -30,4 +30,5 @@ suite!(
     each_count_matches_the_seeded_stores,
     empty_stores_count_zero,
     a_count_past_its_budget_fails,
+    a_count_reads_every_share_of_a_large_store,
 );

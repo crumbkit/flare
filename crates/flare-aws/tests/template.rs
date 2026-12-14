@@ -167,11 +167,13 @@ fn the_managed_policy_allows_exactly_the_actions_the_stores_call() {
             .all(|statement| statement["Effect"] == "Allow")
     );
     let table = statement(&policy, "SharesTable");
+    // Scan is the usage page's count, the one read of the whole table.
     assert_eq!(
         table["Action"],
         json!([
             "dynamodb:GetItem",
             "dynamodb:Query",
+            "dynamodb:Scan",
             "dynamodb:PutItem",
             "dynamodb:UpdateItem",
             "dynamodb:DeleteItem",

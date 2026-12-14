@@ -1,8 +1,8 @@
-//! The DynamoDB share, grant, token, response and team stores, and the one table
-//! they share.
+//! The DynamoDB share, grant, token, response and team stores, the usage
+//! counter, and the one table they share.
 //!
 //! [`Table`] is the only holder of the DynamoDB client. Every read is a
-//! consistent `GetItem` or `Query`, and every write is one
+//! consistent `GetItem` or `Query`, except the usage count's `Scan`, and every write is one
 //! `TransactWriteItems` that the retry loop in [`retry`] sends.
 
 mod cancel;
@@ -24,6 +24,7 @@ mod teams;
 pub(crate) mod teams_kind;
 mod tokens;
 pub(crate) mod transact;
+mod usage;
 
 pub use comments::DynamoCommentStore;
 pub use cursors::DynamoCursorStore;
@@ -37,6 +38,7 @@ pub use shares::DynamoShareStore;
 pub use teams::DynamoTeamStore;
 pub use teams_kind::{TeamsKind, TeamsKindError};
 pub use tokens::DynamoTokenStore;
+pub use usage::DynamoUsageCounts;
 
 use crate::dynamodb::cancel::{Classified, Failure, Reason, classify};
 use crate::dynamodb::retry::{Policy, Token};

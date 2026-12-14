@@ -223,6 +223,7 @@ clauses! {
     EachUsageCountMatchesTheStores => "each usage count equals what the stores hold, with weeks from Monday 00:00 to Sunday 23:59:59 UTC and each owner counted once a week",
     EmptyStoresCountZero => "empty stores count zero everywhere and give twelve empty weeks",
     ACountPastItsBudgetFails => "a count past its deadline or its item cap fails and returns no number",
+    ACountReadsEveryPage => "a count reads every share of a store larger than one page of a paginated read",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

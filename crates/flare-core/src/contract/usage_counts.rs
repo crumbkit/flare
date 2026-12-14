@@ -338,3 +338,38 @@ where
         || format!("deadline {deadline:?}, cap {capped:?}"),
     )
 }
+
+/// A count reads every share of a store whose items fill more than one
+/// page of a paginated read: eight shares of about 250 KB each.
+///
+/// # Errors
+///
+/// Returns [`Clause::ACountReadsEveryPage`] otherwise.
+pub async fn a_count_reads_every_share_of_a_large_store<S, G, C, R, T, U>(
+    stores: &UsageStores<'_, S, G, C, R, T, U>,
+    people: &UsageFixture,
+) -> Result<(), Violation>
+where
+    S: ShareStore,
+    U: UsageCounts,
+{
+    let text = format!("# Large\n\n{}\n", "word ".repeat(50_000));
+    let content = ShareContent::Document(fixture(DocumentText::try_from(text.as_str()))?);
+    for tag in 1..=8_u8 {
+        let share = NewShare::new(
+            id(tag),
+            people.ana.clone(),
+            people.title.clone(),
+            content.clone(),
+            Timestamp::from_secs(MONDAY - 3_600),
+        );
+        unexpected(stores.shares.create(share).await)?;
+    }
+    let usage = unexpected(stores.usage.count(&weeks(), &ample()).await)?;
+    let last = usage.weeks.last().map(|week| week.documents);
+    ensure(
+        (usage.documents, usage.versions, usage.sharers) == (8, 8, 1) && last == Some(8),
+        Clause::ACountReadsEveryPage,
+        || format!("{usage:?}"),
+    )
+}
