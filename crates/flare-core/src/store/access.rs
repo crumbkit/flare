@@ -49,8 +49,10 @@ pub trait AccessRequests: Send + Sync {
         now: Timestamp,
     ) -> impl Future<Output = Result<Option<AccessRequest>, AccessRequestsError>> + Send;
 
-    /// The live requests on `flare` at `now`, newest first, at most
-    /// [`MAX_LISTED_REQUESTS`](crate::MAX_LISTED_REQUESTS).
+    /// The live requests at `now` on `flare`, whose owner is `owner`,
+    /// newest first, at most
+    /// [`MAX_LISTED_REQUESTS`](crate::MAX_LISTED_REQUESTS). A request that
+    /// names another owner is left out.
     ///
     /// # Errors
     ///
@@ -58,6 +60,7 @@ pub trait AccessRequests: Send + Sync {
     fn on_flare(
         &self,
         flare: &ShareId,
+        owner: &PrincipalId,
         now: Timestamp,
     ) -> impl Future<Output = Result<RequestList, AccessRequestsError>> + Send;
 

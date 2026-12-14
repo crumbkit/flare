@@ -41,11 +41,6 @@ The request carries no message. Flare sends no email or chat notice.
   characters such as `$`, `|` or a backtick. `flare requests` builds the
   command itself from the id and the address, and never prints the line
   the server sent.
-- On DynamoDB the reading page's line reads at most 1,000 requests of one
-  flare, in the order of the requesters' identifiers, and names the newest
-  100 of those. Past 1,000 people with a request on one flare, the line
-  can leave out newer requests; `flare requests` still lists the newest
-  100.
 - Granting access does not remove a request. The request drops out when it
   expires after 30 days.
 
@@ -73,7 +68,9 @@ keys.
   request.
 - A press makes one conditional write of the flare's item and one write of
   the owner's item.
-- The owner's reading page reads the flare's requests, at most 1,000.
+- The owner's reading page reads the owner's requests newest first and
+  keeps those on the flare. It stops at the first expired request or once
+  it holds 101, so it reads at worst every live request of the owner.
 - `flare requests` reads the owner's 101 newest requests to fill a page of
   100 and say whether more exist.
 - Each stored request counts once in the metric `AccessRequests`

@@ -40,6 +40,7 @@ impl AccessRequests for NoAccessRequests {
     async fn on_flare(
         &self,
         _flare: &ShareId,
+        _owner: &PrincipalId,
         _now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         Err(AccessRequestsError::Unavailable)
@@ -186,14 +187,19 @@ where
         }
     }
 
-    /// Who asked for access to share `id`, newest first, for its owner's
-    /// reading page; empty when the deployment shows no no-access page or
-    /// the store did not answer.
-    pub(super) async fn asked_for(&self, id: &ShareId, now: Timestamp) -> Vec<String> {
+    /// Who asked `owner` for access to share `id`, newest first, for the
+    /// owner's reading page; empty when the deployment shows no no-access
+    /// page or the store did not answer.
+    pub(super) async fn asked_for(
+        &self,
+        id: &ShareId,
+        owner: &PrincipalId,
+        now: Timestamp,
+    ) -> Vec<String> {
         if !self.ask_owner {
             return Vec::new();
         }
-        match self.access.on_flare(id, now).await {
+        match self.access.on_flare(id, owner, now).await {
             Ok(list) => list
                 .items
                 .iter()

@@ -3,12 +3,13 @@
 //! A request is two items that one transaction writes: the flare's item,
 //! `ASK#<flare>` / `R#<requester>`, and the owner's item,
 //! `ASKOF#<owner>` / `A#<20-digit inverted time>#<flare>#<requester>`,
-//! which lists the owner's requests newest first. Both carry the request's
-//! expiry in `expires_at`, so the table's time-to-live removes them some
-//! time after it. The flare's item is put only while it is absent or
-//! expired, so one person holds one live request per flare. A replaced
-//! expired request leaves its old owner item until the time-to-live
-//! removes it, and every read skips an expired item.
+//! which lists the owner's requests newest first. The owner's list and a
+//! flare's list both read the owner's items. Both items carry the
+//! request's expiry in `expires_at`, so the table's time-to-live removes
+//! them some time after it. The flare's item is put only while it is
+//! absent or expired, so one person holds one live request per flare. A
+//! replaced expired request leaves its old owner item until the
+//! time-to-live removes it, and every read skips an expired item.
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
@@ -47,8 +48,9 @@ fn owner_partition(owner: &PrincipalId) -> String {
     format!("ASKOF#{}", owner.as_str())
 }
 
-/// The most items one flare's list reads.
-const MAX_FLARE_READ: usize = 1_000;
+/// The most of the owner's items one query of a flare's list reads, about
+/// 600 KB, so one query is one DynamoDB page.
+const OWNER_ITEMS_PER_QUERY: usize = 1_000;
 
 /// The sort key prefix of a request under its flare.
 const FLARE_PREFIX: &str = "R#";
@@ -188,45 +190,67 @@ impl Attempt for AskOp<'_> {
 }
 
 impl DynamoAccessRequests {
-    /// The live requests at `now` among the first items of `partition`
-    /// whose sort keys start with `prefix`, newest first.
-    async fn list(
+    /// The live requests at `now` among the owner's items, newest first,
+    /// that `keep` admits: at most [`MAX_LISTED_REQUESTS`], and whether
+    /// more exist.
+    ///
+    /// The owner's items sort newest first, and every request lives for
+    /// the same time, so the live ones come before every expired one. The
+    /// read stops at the first expired item or once one more than the list
+    /// holds is kept, which says that more exist. A flare's list keeps
+    /// only the flare's items, so it reads the owner's newer requests on
+    /// other flares too: at worst every live request of the owner, about
+    /// 1,500 read units for 10,000. A sort key by time under the flare
+    /// would read only the flare's items, once an owner draws that many.
+    async fn owned(
         &self,
-        partition: &str,
-        prefix: &str,
+        owner: &PrincipalId,
         now: Timestamp,
+        keep: impl Fn(&AccessRequest) -> bool,
     ) -> Result<RequestList, AccessRequestsError> {
-        // An owner's items sort newest first, so the live ones come before
-        // every expired one, and one more than the list holds says whether
-        // more exist. A flare's items sort by requester, so its list reads
-        // up to MAX_FLARE_READ of them and sorts those by time. Past that
-        // many people with an item on one flare, live or awaiting the
-        // time-to-live, a newer request can be left out, and the list then
-        // says more exist; a sort key by time under the flare would replace
-        // this once one flare draws that many requests.
-        let limit = if prefix == OWNER_PREFIX {
-            MAX_LISTED_REQUESTS + 1
-        } else {
-            MAX_FLARE_READ
+        let kind = ItemKind::AccessRequest;
+        let unavailable = |error: Malformed| {
+            malformed(error);
+            AccessRequestsError::Unavailable
         };
-        let items = self
-            .table
-            .query(partition, prefix, limit, None, ItemKind::AccessRequest)
-            .await
-            .map_err(|_| AccessRequestsError::Unavailable)?;
-        let mut live = Vec::with_capacity(items.len());
-        for item in &items {
-            let request = request_of(item).map_err(|error| {
-                malformed(error);
-                AccessRequestsError::Unavailable
-            })?;
-            if request.lives_at(now) {
-                live.push(request);
+        let partition = owner_partition(owner);
+        let mut live = Vec::new();
+        let mut start: Option<Key> = None;
+        loop {
+            let items = self
+                .table
+                .query(
+                    &partition,
+                    OWNER_PREFIX,
+                    OWNER_ITEMS_PER_QUERY,
+                    start.as_ref(),
+                    kind,
+                )
+                .await
+                .map_err(|_| AccessRequestsError::Unavailable)?;
+            for item in &items {
+                let request = request_of(item).map_err(unavailable)?;
+                if !request.lives_at(now) {
+                    return Ok(RequestList::newest(live));
+                }
+                if keep(&request) {
+                    live.push(request);
+                    if live.len() > MAX_LISTED_REQUESTS {
+                        return Ok(RequestList::newest(live));
+                    }
+                }
+            }
+            match items.last() {
+                Some(last) if items.len() == OWNER_ITEMS_PER_QUERY => {
+                    let sk = read_text(last, attr::SK, kind).map_err(unavailable)?;
+                    start = Some(Key {
+                        pk: partition.clone(),
+                        sk: sk.to_owned(),
+                    });
+                }
+                _ => return Ok(RequestList::newest(live)),
             }
         }
-        let mut list = RequestList::newest(live);
-        list.more |= items.len() >= MAX_FLARE_READ;
-        Ok(list)
     }
 }
 
@@ -257,9 +281,11 @@ impl AccessRequests for DynamoAccessRequests {
     async fn on_flare(
         &self,
         flare: &ShareId,
+        owner: &PrincipalId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
-        self.list(&flare_partition(flare), FLARE_PREFIX, now).await
+        self.owned(owner, now, |request| &request.flare == flare)
+            .await
     }
 
     async fn of_owner(
@@ -267,6 +293,6 @@ impl AccessRequests for DynamoAccessRequests {
         owner: &PrincipalId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
-        self.list(&owner_partition(owner), OWNER_PREFIX, now).await
+        self.owned(owner, now, |_| true).await
     }
 }

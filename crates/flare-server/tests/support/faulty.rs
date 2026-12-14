@@ -362,10 +362,11 @@ impl flare_core::AccessRequests for FaultyAccess {
     async fn on_flare(
         &self,
         flare: &ShareId,
+        owner: &PrincipalId,
         now: flare_core::Timestamp,
     ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
         self.check()?;
-        self.inner.on_flare(flare, now).await
+        self.inner.on_flare(flare, owner, now).await
     }
 
     async fn of_owner(

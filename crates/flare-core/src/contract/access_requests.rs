@@ -73,7 +73,7 @@ pub async fn an_ask_reads_back<A: AccessRequests>(
     let asked = request(flare(1), &people.ana, &people.jo, 100);
     let answer = unexpected(store.ask(asked.clone()).await)?;
     let got = unexpected(store.get(&flare(1), &people.jo, at(101)).await)?;
-    let on_flare = unexpected(store.on_flare(&flare(1), at(101)).await)?;
+    let on_flare = unexpected(store.on_flare(&flare(1), &people.ana, at(101)).await)?;
     let of_owner = unexpected(store.of_owner(&people.ana, at(101)).await)?;
     ensure(
         before.is_none()
@@ -132,11 +132,11 @@ pub async fn an_expired_request_is_gone<A: AccessRequests>(
     let expiry = 100 + ACCESS_REQUEST_LIFE;
     let living = unexpected(store.get(&flare(1), &people.jo, at(expiry - 1)).await)?;
     let gone = unexpected(store.get(&flare(1), &people.jo, at(expiry)).await)?;
-    let flare_gone = unexpected(store.on_flare(&flare(1), at(expiry)).await)?;
+    let flare_gone = unexpected(store.on_flare(&flare(1), &people.ana, at(expiry)).await)?;
     let owner_gone = unexpected(store.of_owner(&people.ana, at(expiry)).await)?;
     let second = request(flare(1), &people.ana, &people.jo, expiry + 5);
     let answer = unexpected(store.ask(second.clone()).await)?;
-    let on_flare = unexpected(store.on_flare(&flare(1), at(expiry + 6)).await)?;
+    let on_flare = unexpected(store.on_flare(&flare(1), &people.ana, at(expiry + 6)).await)?;
     let of_owner = unexpected(store.of_owner(&people.ana, at(expiry + 6)).await)?;
     ensure(
         living.as_ref() == Some(&first)
@@ -169,8 +169,9 @@ pub async fn requests_are_kept_apart<A: AccessRequests>(
         unexpected(store.ask(one.clone()).await)?;
     }
     let now = at(500);
-    let one = unexpected(store.on_flare(&flare(1), now).await)?;
-    let two = unexpected(store.on_flare(&flare(2), now).await)?;
+    let one = unexpected(store.on_flare(&flare(1), &people.ana, now).await)?;
+    let two = unexpected(store.on_flare(&flare(2), &people.ana, now).await)?;
+    let three_of_ana = unexpected(store.on_flare(&flare(3), &people.ana, now).await)?;
     let ana = unexpected(store.of_owner(&people.ana, now).await)?;
     let bo = unexpected(store.of_owner(&people.bo, now).await)?;
     let jo = unexpected(store.of_owner(&people.jo, now).await)?;
@@ -178,12 +179,13 @@ pub async fn requests_are_kept_apart<A: AccessRequests>(
     ensure(
         one.items == [lee_one.clone(), jo_one.clone()]
             && two.items == [jo_two.clone()]
+            && three_of_ana.items.is_empty()
             && ana.items == [jo_two.clone(), lee_one.clone(), jo_one.clone()]
             && bo.items == [sam_three.clone()]
             && jo.items.is_empty()
             && missing.is_none(),
         Clause::RequestsAreKeptApart,
-        || format!("{one:?}, {two:?}, {ana:?}, {bo:?}, {jo:?}, {missing:?}"),
+        || format!("{one:?}, {two:?}, {three_of_ana:?}, {ana:?}, {bo:?}, {jo:?}, {missing:?}"),
     )
 }
 
@@ -259,7 +261,7 @@ pub async fn concurrent_asks_store_one_request<A: AccessRequests>(
             .iter()
             .filter(|answer| matches!(answer, Asked::Sent(_)))
             .count();
-        let held = unexpected(store.on_flare(&flare(round), at(200)).await)?;
+        let held = unexpected(store.on_flare(&flare(round), &people.ana, at(200)).await)?;
         ensure(
             sent == 1
                 && first.request() == second.request()

@@ -221,7 +221,7 @@ where
         };
         let own = opened.standing == Standing::Owner;
         let asked = if own {
-            self.asked_for(&id, now).await
+            self.asked_for(&id, opened.share.owner(), now).await
         } else {
             Vec::new()
         };

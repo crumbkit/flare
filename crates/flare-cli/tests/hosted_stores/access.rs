@@ -157,7 +157,7 @@ fn asked_line(page: &str) -> Vec<String> {
 }
 
 #[test]
-fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_names_the_newest_of_its_first_thousand()
+fn past_a_thousand_requests_the_page_the_api_and_flare_requests_name_the_newest_hundred_from_the_requester_who_sorts_last()
  {
     use aws_sdk_dynamodb::types::{AttributeValue, PutRequest, WriteRequest};
     use std::collections::HashMap;
@@ -185,7 +185,8 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
     rig.runtime.block_on(async {
         // One real request through the page gives the two items that the
         // server writes; 1,200 copies of them, each for another person and
-        // each older than the real one, are written beside them.
+        // each newer than the real one, are written beside them. p1199
+        // sorts last by requester and asked last.
         let session = rig.sign_in(ASKER, &page).await;
         let asked = rig
             .post_form(&browser, &format!("{page}/access"), &session)
@@ -208,7 +209,7 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
         let mut puts = Vec::new();
         for number in 0..COUNT {
             let requester = format!("p{number:04}@example.com");
-            let at = created - 100_000 + number;
+            let at = created + 1 + number;
             for template in &real {
                 let mut copy = template.clone();
                 let pk = text(template, "pk");
@@ -244,8 +245,8 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
             }
         }
 
-        // GET /api/access-requests lists the real request and the 99
-        // newest copies, and says more exist.
+        // GET /api/access-requests lists the 100 newest copies, p1199 to
+        // p1100, and says more exist.
         let listed = rig
             .get(
                 &browser,
@@ -258,15 +259,11 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
         let listed: Value = serde_json::from_str(&listed.text().await.unwrap()).unwrap();
         let rows = listed["items"].as_array().unwrap();
         assert_eq!(rows.len(), 100, "{listed}");
-        assert_eq!(rows[0]["requester"], ASKER);
-        assert_eq!(rows[1]["requester"], "p1199@example.com");
-        assert_eq!(rows[99]["requester"], "p1101@example.com");
+        assert_eq!(rows[0]["requester"], "p1199@example.com");
+        assert_eq!(rows[99]["requester"], "p1100@example.com");
         assert_eq!(listed["more"], true);
 
-        // The owner's reading page reads the first 1,000 items under the
-        // flare, ordered by requester: bea and p0000 to p0998. It names the
-        // newest 100 of those, so the 201 newer requests of p0999 to p1199
-        // are left out of the line until older ones expire.
+        // The owner's reading page names the same 100, newest first.
         let owner = rig.sign_in(EMAIL, &page).await;
         let read = rig
             .get(&browser, &page, Some((COOKIE.as_str(), &owner)))
@@ -274,8 +271,10 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
             .unwrap();
         assert_eq!(read.status(), 200, "{read:?}");
         let names = asked_line(&read.text().await.unwrap());
-        let mut wanted = vec![ASKER.to_owned()];
-        wanted.extend((900..999).rev().map(|n| format!("p{n:04}@example.com")));
+        let wanted: Vec<String> = (1_100..1_200)
+            .rev()
+            .map(|n| format!("p{n:04}@example.com"))
+            .collect();
         assert_eq!(names, wanted);
     });
 
@@ -285,7 +284,8 @@ fn past_a_thousand_requests_the_owner_lists_the_newest_hundred_and_the_page_name
     let document: Value = serde_json::from_str(&requests.stdout).unwrap();
     let rows = document["data"].as_array().unwrap();
     assert_eq!(rows.len(), 100, "{document}");
-    assert_eq!(rows[1]["requester"], "p1199@example.com");
+    assert_eq!(rows[0]["requester"], "p1199@example.com");
+    assert_eq!(rows[99]["requester"], "p1100@example.com");
     assert_eq!(document["summary"]["more"], true);
     let text = rig.home.sharing(&["requests"]);
     text.assert_ok();

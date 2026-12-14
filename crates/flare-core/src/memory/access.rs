@@ -85,9 +85,12 @@ impl AccessRequests for MemoryAccessRequests {
     async fn on_flare(
         &self,
         flare: &ShareId,
+        owner: &PrincipalId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
-        self.list(now, |request| &request.flare == flare)
+        self.list(now, |request| {
+            &request.flare == flare && &request.owner == owner
+        })
     }
 
     async fn of_owner(
