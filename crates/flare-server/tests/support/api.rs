@@ -94,6 +94,15 @@ impl Api {
     /// The server of [`Api::start_with_domain`] with the usage page on,
     /// open to `readers`.
     pub async fn start_with_usage(readers: UsageReaders) -> Self {
+        Self::start_with_usage_and(readers, |app| app).await
+    }
+
+    /// The server of [`Api::start_with_usage`], whose app `extra` finishes
+    /// after the share API is added, such as by turning metrics on.
+    pub async fn start_with_usage_and(
+        readers: UsageReaders,
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
@@ -103,7 +112,7 @@ impl Api {
             (false, false),
             teams,
             Some(readers),
-            |app, _| app,
+            |app, _| extra(app),
         )
         .await
     }

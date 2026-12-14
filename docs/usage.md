@@ -69,7 +69,8 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
   unknown, expired or revoked token, or one whose owner the site no longer
   admits, answers the same 401 `flare::tokens::sign_in_needed` problem
   document as the `/api/` routes, with `flare login <origin>` as its
-  recovery.
+  recovery, and counts one `TokensRefused`, as on those routes
+  ([metrics.md](metrics.md)).
 - Under `readers: admins`, a token whose owner is not in `hosted.admins`
   answers 403 `usage::admins_only`, and nothing is read.
 - A request with a token that does not ask for JSON answers 401

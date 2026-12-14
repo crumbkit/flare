@@ -3,6 +3,7 @@
 //! a page view, a token exchange, a share and refusals writes one EMF line
 //! for each event, `Totals` counts them as the run made them, and no line
 //! holds an address, a token, a code, a session, a share id or a title. A
+//! token the usage JSON refuses counts as one the `/api/` routes refuse. A
 //! log that refuses every write changes no answer.
 //!
 //! This test is the only one in its binary, for the reason tests/log.rs
@@ -65,11 +66,13 @@ pub mod api;
 
 use api::Api;
 use fake_provider::CLIENT_SECRET;
-use flare_server::{Metrics, Totals};
+use flare_core::Person;
+use flare_server::{Metrics, Totals, UsageReaders};
 use serde_json::Value;
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// A log writer that keeps every byte for the test to read, or refuses
 /// every write while `closed` is set, as a closed standard error would.
@@ -141,12 +144,122 @@ fn refusals(text: &str) -> Vec<(String, u64)> {
         .collect()
 }
 
+/// `GET /flare/usage` with the CLI bearer `token`, asking for JSON when
+/// `json` is set.
+async fn usage_with_token(api: &Api, token: &str, json: bool) -> harness::Reply {
+    let call = api.call("GET", "/flare/usage", Some(token));
+    let call = if json {
+        call.header("accept", "application/json")
+    } else {
+        call
+    };
+    call.send().await
+}
+
 /// The same requests on either server: alice signs in and reads the page
 /// `home`.
 async fn sign_in_and_read(api: &Api) -> String {
     let cookie = api.session("alice").await;
     assert_eq!(api.hosted.read_home(&cookie).await, 200);
     cookie
+}
+
+/// The exchange counts a refusal from its final answer: a 503 from the
+/// token store is not a refused token, and a body the server refuses
+/// before the exchange reads it is one.
+async fn the_exchange_counts_a_refusal_from_its_final_answer(
+    api: &Api,
+    log: &Captured,
+    token: &str,
+) {
+    let code = api.code_for("alice").await;
+    let from = log.len();
+    api.faults.tokens.store(true, Ordering::SeqCst);
+    let (status, _) = api.exchange(&code, "test").await;
+    assert_eq!(status, 503);
+    let (status, _) = api.read("GET", "/api/shares?scope=mine", Some(token)).await;
+    assert_eq!(status, 503);
+    api.faults.tokens.store(false, Ordering::SeqCst);
+    assert_eq!(
+        refusals(&log.since(from)),
+        [],
+        "a 503 from the token store counts no refused token"
+    );
+    let from = log.len();
+    let oversized = api
+        .call("POST", "/api/tokens/exchange", None)
+        .body("application/json", vec![b' '; 1024 * 1024 + 1])
+        .send()
+        .await;
+    assert_eq!(oversized.status, 413, "{}", oversized.body);
+    assert_eq!(
+        refusals(&log.since(from)),
+        [("TokensRefused".to_owned(), 1)],
+        "an oversized exchange body is a refused token"
+    );
+}
+
+/// A token the usage JSON refuses counts as one the `/api/` routes refuse:
+/// a bad, an expired and a revoked token each count one `TokensRefused`.
+/// An admin's token, a non-admin's 403 and a token asking for the HTML
+/// page count none.
+async fn usage_json_counts_a_refused_token_as_the_api_routes_do(log: &Captured) {
+    let usage = Api::start_with_usage_and(
+        UsageReaders::Admins(vec![Person::try_from("carol@example.com").unwrap()]),
+        |app| app.with_metrics(Metrics::new(true)),
+    )
+    .await;
+    let issued = usage.issued("carol", "studio").await;
+    let revoked = issued["token"].as_str().unwrap().to_owned();
+    let (status, _) = usage
+        .read(
+            "DELETE",
+            &format!("/api/tokens/{}", issued["id"].as_str().unwrap()),
+            Some(&revoked),
+        )
+        .await;
+    assert_eq!(status, 204);
+    let expiring = usage.token_for("carol").await;
+    usage
+        .hosted
+        .time
+        .advance(Duration::from_secs(91 * 24 * 60 * 60));
+    let carol = usage.token_for("carol").await;
+    let bob = usage.token_for("bob").await;
+    let forged = format!("{}{}", &carol[..carol.len() - 2], "AA");
+    for (bad, kind) in [
+        (forged.as_str(), "a bad token"),
+        (expiring.as_str(), "an expired token"),
+        (revoked.as_str(), "a revoked token"),
+    ] {
+        let from = log.len();
+        let refused = usage_with_token(&usage, bad, true).await;
+        assert_eq!(refused.status, 401, "{kind}: {}", refused.body);
+        assert_eq!(
+            refusals(&log.since(from)),
+            [("TokensRefused".to_owned(), 1)],
+            "{kind} on the usage JSON counts one refused token"
+        );
+    }
+    for (token, json, status, kind) in [
+        (carol.as_str(), true, 200, "an admin's token"),
+        (bob.as_str(), true, 403, "a non-admin's token"),
+        (
+            carol.as_str(),
+            false,
+            401,
+            "a token asking for the HTML page",
+        ),
+    ] {
+        let from = log.len();
+        let reply = usage_with_token(&usage, token, json).await;
+        assert_eq!(reply.status, status, "{kind}: {}", reply.body);
+        assert_eq!(
+            refusals(&log.since(from)),
+            [],
+            "{kind} on the usage page counts no refused token"
+        );
+    }
 }
 
 #[tokio::test(flavor = "current_thread")]
@@ -276,36 +389,8 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
         }
     }
 
-    // The exchange counts a refusal from its final answer: a 503 from the
-    // token store is not a refused token, and a body the server refuses
-    // before the exchange reads it is one.
-    let code = api.code_for("alice").await;
-    let from = log.len();
-    api.faults.tokens.store(true, Ordering::SeqCst);
-    let (status, _) = api.exchange(&code, "test").await;
-    assert_eq!(status, 503);
-    let (status, _) = api
-        .read("GET", "/api/shares?scope=mine", Some(&token))
-        .await;
-    assert_eq!(status, 503);
-    api.faults.tokens.store(false, Ordering::SeqCst);
-    assert_eq!(
-        refusals(&log.since(from)),
-        [],
-        "a 503 from the token store counts no refused token"
-    );
-    let from = log.len();
-    let oversized = api
-        .call("POST", "/api/tokens/exchange", None)
-        .body("application/json", vec![b' '; 1024 * 1024 + 1])
-        .send()
-        .await;
-    assert_eq!(oversized.status, 413, "{}", oversized.body);
-    assert_eq!(
-        refusals(&log.since(from)),
-        [("TokensRefused".to_owned(), 1)],
-        "an oversized exchange body is a refused token"
-    );
+    the_exchange_counts_a_refusal_from_its_final_answer(&api, &log, &token).await;
+    usage_json_counts_a_refused_token_as_the_api_routes_do(&log).await;
 
     // A log that refuses every write changes no answer.
     log.closed.store(true, Ordering::SeqCst);

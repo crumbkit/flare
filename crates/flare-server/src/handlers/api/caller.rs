@@ -5,6 +5,7 @@
 
 use super::super::Ctx;
 use super::{refused, timestamp};
+use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
@@ -13,6 +14,7 @@ use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
 use flare_core::{Credential, PageStore, Principal, RecordStore, Timestamp};
+use http::StatusCode;
 
 /// The caller that the request's bearer token or, on a route that takes
 /// one, session cookie proves. A cookie's person must still pass the admit
@@ -53,8 +55,10 @@ where
 
 /// The person of the bearer token `credential`, checked as every `/api/`
 /// route checks its caller, or the problem document those routes answer
-/// when they refuse it. A site with no share API has no CLI tokens, so it
-/// refuses the bearer as `hosted::check` refuses one on any other page.
+/// when they refuse it. A refusal that answers 401 counts the refused
+/// token, as one on those routes does. A site with no share API has no CLI
+/// tokens, so it refuses the bearer as `hosted::check` refuses one on any
+/// other page, and counts nothing, as its `/api/` routes count nothing.
 pub(in crate::handlers) async fn token_holder<P, R, S, K, H>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     credential: Option<&Credential>,
@@ -78,5 +82,11 @@ where
         .map_or("", |origin| origin.as_str());
     caller(ctx, api, credential, timestamp(ctx))
         .await
-        .map_err(|refusal| Box::new(refused(refusal, origin)))
+        .map_err(|refusal| {
+            let reply = refused(refusal, origin);
+            if reply.status() == StatusCode::UNAUTHORIZED {
+                ctx.shared.count(Event::TokenRefused);
+            }
+            Box::new(reply)
+        })
 }
