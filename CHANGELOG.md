@@ -20,7 +20,7 @@ This file records the notable changes to flare. The format follows
   process keeps its outcome, counts or a failure, for 15 minutes before it
   counts again. A process runs one count at a time, and a count finishes
   and keeps its outcome even when the view that started it is closed. A
-  failed count says which limit it hit, on the page, in the JSON and in
+  server that stops ends a running count before it exits. A failed count says which limit it hit, on the page, in the JSON and in
   one log line. The new failure codes are `flare::usage::admins_only` and
   `flare::usage::unavailable`. flare-core gains `UsageCounts` with a
   contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md

@@ -61,7 +61,7 @@ checks = [
   "clippy disallowed_methods (clippy.toml)",
   "the shutdown test in crates/flare-server/tests/server/process.rs (SVC-2)",
 ]
-note = "tasks.rs holds the JoinSet that owns each connection task and the sweep task; serve drains it within Limits::drain and aborts what remains. flare-auth-oidc's keychain.rs starts one reader thread per secret read, which ends when the child's output closes, and says so in its #[expect]. flare-cli's login.rs runs the browser opener on one blocking thread while it waits for the callback, joins it on every path before it returns, and says so in its #[expect]. Tests that start a task or a thread say in their #[expect] who joins it."
+note = "tasks.rs holds the JoinSets that own each task: Tasks owns each connection task and the sweep task, and Background owns each usage count, which the usage page holds. serve drains the connections within Limits::drain, aborts what remains, then aborts the sweep task and any running usage count, and waits for each to end. flare-auth-oidc's keychain.rs starts one reader thread per secret read, which ends when the child's output closes, and says so in its #[expect]. flare-cli's login.rs runs the browser opener on one blocking thread while it waits for the callback, joins it on every path before it returns, and says so in its #[expect]. Tests that start a task or a thread say in their #[expect] who joins it."
 
 [[binding]]
 rule = "PROC-1"

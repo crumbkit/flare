@@ -1,21 +1,23 @@
 //! The one module that spawns tasks and waits on timers (SVC-1, BASE-11).
 //!
-//! [`Tasks`] owns every task the server starts: one per connection and the
-//! sweeper. [`Listeners::serve`](crate::Listeners::serve) drains them, then
-//! aborts what remains and waits for each to end before it returns, so no
-//! task outlives `serve`. A request runs inside its connection's task;
-//! [`caught`] turns a panic in it into an error that the caller answers
-//! with 500, so the connection and the server keep serving. [`blocking`]
-//! runs CPU-bound work, an image's strip and decode, on a blocking thread;
-//! that work cannot be aborted, and ends by itself within its own limits.
-//! [`detached`] runs work that must finish even when the request that
-//! started it is dropped, such as a usage count; it too ends by itself
-//! within its own limits.
+//! [`Tasks`] owns the task of each connection and the sweeper's task.
+//! [`Background`] owns each task that must finish even when the request
+//! that started it is dropped: the usage page's count, whose [`Background`]
+//! the usage page holds. [`Listeners::serve`](crate::Listeners::serve)
+//! drains the connections, then aborts what remains of them, the sweeper
+//! and every background task, and waits for each to end before it returns,
+//! so no task outlives `serve`. A request runs inside its connection's
+//! task; [`caught`] turns a panic in it into an error that the caller
+//! answers with 500, so the connection and the server keep serving.
+//! [`blocking`] runs CPU-bound work, an image's strip and decode, on a
+//! blocking thread; that work cannot be aborted, and ends by itself within
+//! its own limits.
 
 use std::any::Any;
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
+use std::sync::{Mutex, PoisonError};
 use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::task::JoinSet;
@@ -85,16 +87,31 @@ pub(crate) async fn blocking<T: Send + 'static>(
     handle.await.ok()
 }
 
-/// Starts `work` on a task that no request owns, so it runs to its end even
-/// when the request that started it is dropped. `serve` does not wait for
-/// it: `work` must end by itself within its own limits, as blocking work
-/// does, and a runtime that stops drops it.
-pub(crate) fn detached(work: impl Future<Output = ()> + Send + 'static) {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "this is the task owner; detached work bounds itself, as blocking work does"
-    )]
-    drop(tokio::spawn(work));
+/// Tasks that no request owns, so each runs to its end even when the
+/// request that started it is dropped. [`Background::abort`] ends them;
+/// `serve` calls it, through the app, before it returns.
+#[derive(Debug, Default)]
+pub(crate) struct Background {
+    set: Mutex<JoinSet<()>>,
+}
+
+impl Background {
+    /// Starts `work` and keeps it until it ends or is aborted. The tasks
+    /// that have ended are dropped first, so the set holds only those that
+    /// still run.
+    pub(crate) fn spawn(&self, work: impl Future<Output = ()> + Send + 'static) {
+        let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
+        while set.try_join_next().is_some() {}
+        set.spawn(work);
+    }
+
+    /// Aborts every task and waits for each to end. A task started later
+    /// is kept as usual.
+    pub(crate) async fn abort(&self) {
+        let mut set = std::mem::take(&mut *self.set.lock().unwrap_or_else(PoisonError::into_inner));
+        set.abort_all();
+        while set.join_next().await.is_some() {}
+    }
 }
 
 /// Runs `future` for at most `limit`; `None` when the limit passed first.

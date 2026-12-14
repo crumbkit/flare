@@ -12,7 +12,9 @@
 //! it when there is no earlier result, and gets the earlier result when
 //! there is one. A count runs on its own task, so it finishes, and its
 //! outcome stands, even when every request that waited for it is
-//! cancelled, such as by a reader who reloads or closes the page. A count that fails, or passes [`DEADLINE`] or
+//! cancelled, such as by a reader who reloads or closes the page. The
+//! page owns that task, and [`UsagePage::stop`] aborts it when the server
+//! stops. A count that fails, or passes [`DEADLINE`] or
 //! [`MAX_USAGE_ITEMS`] items, logs one warning that names the limit it hit
 //! and keeps the earlier result, which the page then shows with its own
 //! time; with no earlier result the page answers 503 `usage::unavailable`
@@ -20,6 +22,7 @@
 //! [`RECOUNT`] has passed.
 
 use crate::clock::Clock;
+use crate::tasks::Background;
 use flare_core::{
     Budget, MAX_USAGE_ITEMS, Person, Principal, Timestamp, USAGE_WEEKS, Usage, UsageCounts,
     UsageError, Weeks,
@@ -121,6 +124,7 @@ pub struct UsagePage {
     readers: UsageReaders,
     teams: bool,
     state: Arc<Mutex<State>>,
+    counting: Background,
 }
 
 impl std::fmt::Debug for UsagePage {
@@ -142,6 +146,7 @@ impl UsagePage {
             readers,
             teams: true,
             state: Arc::default(),
+            counting: Background::default(),
         }
     }
 
@@ -210,8 +215,7 @@ impl UsagePage {
         let at = Timestamp::from_secs(seconds);
         let counter = Arc::clone(&self.counter);
         let shared = Arc::clone(&self.state);
-        // The count ends within DEADLINE, so the detached task ends too.
-        crate::tasks::detached(async move {
+        self.counting.spawn(async move {
             // A count that panics fails like a store that did not answer.
             let counted = crate::tasks::caught(count(counter, at))
                 .await
@@ -234,6 +238,14 @@ impl UsagePage {
             done.send_replace(true);
         });
         finished
+    }
+
+    /// Aborts the running count and waits for its task to end, so the
+    /// count outlives no server. A request that waited for it answers the
+    /// last outcome, and the next request starts a new count.
+    pub(crate) async fn stop(&self) {
+        self.counting.abort().await;
+        lock(&self.state).running = None;
     }
 }
 

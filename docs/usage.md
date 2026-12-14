@@ -70,7 +70,7 @@ when the page leaves the Teams count out.
 - A count runs to its end or to its 20-second limit even when the view
   that started it is closed or reloaded, and its outcome is kept for 15
   minutes as usual. So reloading the page during a slow count starts no
-  new Scan.
+  new Scan. A server that stops ends a running count before it exits.
 - A count that fails keeps the earlier counts, which the page shows with
   their own time. It logs one warning, "a usage count failed", whose
   `limit` field names what it hit: `store`, `deadline` or `items`. A

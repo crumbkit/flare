@@ -5,10 +5,14 @@
 use crate::api::Api;
 use crate::harness::Reply;
 use flare_contract::UsageReport;
-use flare_core::{Budget, Person, Usage, UsageCounts, UsageError, Weeks};
-use flare_server::{UsagePage, UsageReaders};
+use flare_core::{Budget, Person, Tally, Usage, UsageCounts, UsageError, Weeks};
+use flare_server::{USAGE_RECOUNT, UsagePage, UsageReaders};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::time::Duration;
+use tokio::io::AsyncWriteExt;
+use tokio::net::TcpStream;
+use tokio::sync::Notify;
 
 async fn usage(api: &Api, cookie: &str) -> Reply {
     api.hosted.get("/flare/usage").cookie(cookie).send().await
@@ -244,6 +248,71 @@ async fn views_and_retries_of_a_failed_count_within_the_recount_window_read_the_
     for _ in 0..6 {
         assert_eq!(usage(&api, &alice).await.status, 200);
     }
+}
+
+/// A counter whose first count answers at once and whose later counts never
+/// end. It says when a later count has started, and whether that count's
+/// future has been dropped.
+#[derive(Debug, Clone, Default)]
+struct Stalls {
+    calls: Arc<AtomicU32>,
+    started: Arc<Notify>,
+    dropped: Arc<AtomicBool>,
+}
+
+/// Marks its count as dropped when the count's future is dropped.
+struct DropMark(Arc<AtomicBool>);
+
+impl Drop for DropMark {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+impl UsageCounts for Stalls {
+    async fn count(&self, weeks: &Weeks, budget: &Budget) -> Result<Usage, UsageError> {
+        if self.calls.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Ok(Tally::new(weeks, budget).finish());
+        }
+        let _mark = DropMark(self.dropped.clone());
+        self.started.notify_one();
+        std::future::pending().await
+    }
+}
+
+#[tokio::test]
+async fn stopping_the_server_during_a_count_ends_the_count_before_serve_returns() {
+    let stalls = Stalls::default();
+    let mut api = Api::start_with(|app| {
+        app.with_usage(UsagePage::new(stalls.clone(), UsageReaders::SignedIn))
+    })
+    .await;
+    let alice = api.session("alice").await;
+    assert_eq!(usage(&api, &alice).await.status, 200);
+    api.hosted.time.advance(USAGE_RECOUNT);
+    // The request that starts the recount waits for it, on a connection the
+    // test holds open; it is still in work when the server stops.
+    let mut waiting = TcpStream::connect(("127.0.0.1", api.hosted.port))
+        .await
+        .unwrap();
+    let request = format!(
+        "GET /flare/usage HTTP/1.1\r\nHost: {}\r\nCookie: {alice}\r\n\r\n",
+        api.hosted.authority
+    );
+    waiting.write_all(request.as_bytes()).await.unwrap();
+    tokio::time::timeout(Duration::from_secs(10), stalls.started.notified())
+        .await
+        .expect("the recount starts");
+    // A request during the recount gets the earlier result at once.
+    assert_eq!(usage(&api, &alice).await.status, 200);
+    assert!(!stalls.dropped.load(Ordering::SeqCst));
+    api.hosted.stop().await;
+    assert!(
+        stalls.dropped.load(Ordering::SeqCst),
+        "serve returned while the recount still ran"
+    );
+    assert_eq!(stalls.calls.load(Ordering::SeqCst), 2);
+    drop(waiting);
 }
 
 /// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run

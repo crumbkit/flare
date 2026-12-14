@@ -417,6 +417,26 @@ async fn a_cancelled_failed_count_stands_for_the_recount_window() {
     assert_eq!(counter.calls(), 1);
 }
 
+#[tokio::test]
+async fn stopping_the_page_ends_its_count_and_a_later_request_counts_again() {
+    let counter = Scripted::default();
+    let gate = counter.hold();
+    let usage = Arc::new(page(&counter));
+    let clock = Hand::new();
+    let waiting = request(&usage, &clock);
+    settle().await;
+    assert_eq!(counter.calls(), 1);
+    usage.stop().await;
+    // The stopped count recorded nothing, so its request has no outcome.
+    assert_eq!(waiting.await.unwrap(), Err(UsageError::Unavailable));
+    // The twin: a request after the stop starts a new count.
+    let later = request(&usage, &clock);
+    settle().await;
+    gate.notify_one();
+    assert_eq!(versions(&later.await.unwrap().unwrap()), 2);
+    assert_eq!(counter.calls(), 2);
+}
+
 fn signed_in(address: &str) -> Principal {
     let email = Email::try_from(address).unwrap();
     Principal::with_person(

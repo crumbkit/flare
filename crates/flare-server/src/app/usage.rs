@@ -26,4 +26,12 @@ where
         }
         self
     }
+
+    /// Aborts the usage page's running count, when the page is on, and
+    /// waits for it to end. `serve` calls it before it returns.
+    pub(crate) async fn stop_usage(&self) {
+        if let Some(usage) = &self.shared.usage {
+            usage.stop().await;
+        }
+    }
 }

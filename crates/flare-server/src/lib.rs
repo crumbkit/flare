@@ -87,7 +87,7 @@
 //! | bound | [`Listeners::bind_hosted`] on the configured address | serving starting; or a failure, which closes the listener and exits |
 //! | serving | the accept loop starting; no server file is written | Ctrl-C or SIGTERM; a listener error. There is no idle exit |
 //! | draining | either of the above | every request in work finishing; or [`Limits::drain`] passing, which drops the requests still in work and waits until each board child they started has ended |
-//! | stopped | draining ending | final; every session and the sealing key are gone with the process |
+//! | stopped | draining ending, then the abort of a running usage count, which `serve` waits for | final; every session and the sealing key are gone with the process |
 //! | killed | SIGKILL, a crash, a host restart | final; nothing on disk to repair, and the next start serves with an empty session table and a new key |
 //!
 //! A hosted session (one browser):
