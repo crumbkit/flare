@@ -132,8 +132,8 @@ async fn a_reader_compares_two_versions_and_sees_removed_and_added_words_with_th
         body.contains("<p class=\"counts\"><span class=\"add\">6 words added</span><span class=\"rem\">2 words removed</span></p>"),
         "{body}"
     );
-    assert!(body.contains("<del>keeps</del><ins>drops</ins>"), "{body}");
-    assert!(body.contains("<del>512</del><ins>1024</ins>"), "{body}");
+    assert!(body.contains("<del>keeps</del> <ins>drops</ins>"), "{body}");
+    assert!(body.contains("<del>512</del> <ins>1024</ins>"), "{body}");
     assert!(
         body.contains("aria-label=\"Markdown source of version 4, with changes marked\""),
         "{body}"

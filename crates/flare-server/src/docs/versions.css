@@ -32,7 +32,6 @@ body.compare .btn { background: var(--accent); color: var(--on-accent); border: 
 .src { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; font: 13px/1.65 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 12px; }
 .src del { background: var(--red-tint); color: var(--red-ink); text-decoration: line-through; }
 .src ins { background: var(--green-tint); color: var(--green-ink); text-decoration: underline; text-decoration-thickness: 1px; }
-.src del:not(.ln) + ins:not(.ln) { margin-left: .25em; }
 .src .ln { display: block; }
 .fold summary { cursor: pointer; font: 12px var(--font-body); color: var(--muted); background: var(--surface-2); border-radius: var(--radius); padding: 4px 10px; display: inline-block; }
 .fold > div { margin-top: 10px; }

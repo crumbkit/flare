@@ -47,7 +47,7 @@ fn a_changed_table_cell_marks_only_the_cell_inside_its_paragraph() {
     assert_eq!((comparison.added, comparison.removed), (1, 1));
     assert!(
         comparison.html.contains(
-            "<div>| Service | Memory |\n| --- | --- |\n| indexer | <del>512</del><ins>1024</ins> MB |\n</div>"
+            "<div>| Service | Memory |\n| --- | --- |\n| indexer | <del>512</del> <ins>1024</ins> MB |\n</div>"
         ),
         "{}",
         comparison.html
@@ -209,5 +209,85 @@ fn two_versions_with_the_same_text_count_nothing_and_fold_only_a_run_of_four() {
     assert_eq!(
         compared(four, four).html,
         "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n\nFour.\n</div></details>"
+    );
+}
+
+/// The text a reader copies from `html`: its marks dropped and its
+/// entities read back.
+fn copied(html: &str) -> String {
+    let mut text = String::new();
+    let mut inside = false;
+    for character in html.chars() {
+        match character {
+            '<' => inside = true,
+            '>' => inside = false,
+            other if !inside => text.push(other),
+            _ => {}
+        }
+    }
+    text.replace("&amp;", "&")
+}
+
+#[test]
+fn a_replaced_word_has_one_space_between_its_marks_and_copies_as_both_words() {
+    let comparison = compared("It keeps the old format.\n", "It drops the old format.\n");
+    assert_eq!((comparison.added, comparison.removed), (1, 1));
+    assert!(
+        comparison
+            .html
+            .contains("It <del>keeps</del> <ins>drops</ins> the old"),
+        "{}",
+        comparison.html
+    );
+    assert_eq!(copied(&comparison.html), "It keeps drops the old format.\n");
+    let added = compared("It keeps the format.\n", "It keeps the old format.\n");
+    assert!(!added.html.contains("<del>"), "{}", added.html);
+    assert_eq!(copied(&added.html), "It keeps the old format.\n");
+}
+
+/// The changed text of [`titled`] and its version before the change.
+const UNTITLED_TAIL: (&str, &str) = (
+    "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe ferry sails.\n",
+    "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe night ferry sails.\n",
+);
+
+/// The comparison of two versions that start with `title`.
+fn titled(title: &str) -> Comparison {
+    let (old, new) = UNTITLED_TAIL;
+    compared(&format!("{title}\n\n{old}"), &format!("{title}\n\n{new}"))
+}
+
+#[test]
+fn a_setext_title_stays_outside_the_fold() {
+    for title in ["Notes\n=====", "Notes\n---"] {
+        let comparison = titled(title);
+        assert!(
+            comparison.html.starts_with(&format!(
+                "<div>{title}</div><details class=\"fold\"><summary>4 unchanged paragraphs</summary>"
+            )),
+            "{}",
+            comparison.html
+        );
+    }
+}
+
+#[test]
+fn an_atx_title_indented_up_to_three_spaces_or_followed_by_a_tab_stays_outside_the_fold() {
+    for title in ["   # Notes", " # Notes", "#\tNotes"] {
+        let comparison = titled(title);
+        assert!(
+            comparison.html.starts_with(&format!(
+                "<div>{title}</div><details class=\"fold\"><summary>4 unchanged paragraphs</summary>"
+            )),
+            "{}",
+            comparison.html
+        );
+    }
+    let code = titled("    # Notes");
+    assert!(
+        code.html
+            .starts_with("<details class=\"fold\"><summary>5 unchanged paragraphs</summary>"),
+        "{}",
+        code.html
     );
 }

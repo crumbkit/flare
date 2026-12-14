@@ -106,6 +106,26 @@ test("a reader opens an older version, sees the banner and the picker, and compa
     page.getByRole("heading", { level: 1, name: "Changes from version 3 to version 4" }),
   ).toBeVisible();
   await expect(source.locator("del")).toContainText(["keeps", "768"]);
+  // A replaced word has one plain space between its two marks, so the
+  // marks do not touch and copied text reads as two words.
+  const replaced = await source.evaluate((region) =>
+    [...region.querySelectorAll("del")]
+      .filter((mark) => mark.nextElementSibling?.tagName === "INS")
+      .map((mark) => ({
+        removed: mark.textContent,
+        between: mark.nextSibling?.textContent,
+        added: mark.nextElementSibling?.textContent,
+      })),
+  );
+  expect(replaced).toEqual([
+    { removed: "keeps", between: " ", added: "drops" },
+    { removed: "768", between: " ", added: "1024" },
+  ]);
+  expect(await source.textContent()).toContain("keeps drops the old export format");
+  await page.screenshot({
+    path: info.outputPath(`versions-replaced-${info.project.name}.png`),
+    fullPage: true,
+  });
   await expect(page.getByRole("link", { name: "Release notes for 0.9" })).toHaveAttribute(
     "href",
     `/s/${flare}`,
