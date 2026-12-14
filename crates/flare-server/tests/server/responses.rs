@@ -247,7 +247,7 @@ async fn a_response_store_that_does_not_answer_gives_503_and_never_a_partial_pag
 }
 
 /// The responses journey of `ui/flare/tests/acceptance/responses.spec.ts`,
-/// run in Chromium against this server and its memory stores. alice shares
+/// run in Chromium and WebKit against this server and its memory stores. alice shares
 /// a page with bob and carol, bob responds to it twice, sharing each
 /// response with carol, and carol's session cookie stands for her sign-in
 /// in the browser. `FLARE_RESPONSES_JOURNEY` names the `ui/flare`

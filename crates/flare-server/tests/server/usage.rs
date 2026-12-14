@@ -177,3 +177,42 @@ async fn a_failed_count_with_no_earlier_result_answers_503_with_a_retry_link() {
     );
     assert!(failed.body.contains("href=\"/flare/usage\""));
 }
+
+/// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run
+/// against this server and its memory stores in the journeys' Chromium and
+/// WebKit projects. carol is the one admin, alice has shared 3 flares, and
+/// bob is signed in but no admin; their session cookies stand for their
+/// sign-ins in the browser. `FLARE_USAGE_JOURNEY` names the `ui/flare`
+/// directory; with it unset the test only checks the two answers.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_admin_sees_the_usage_page_and_another_person_the_refusal_in_a_browser() {
+    let api = Api::start_with_usage(admins(&["carol"])).await;
+    api.own("alice", 3).await;
+    let carol = api.session("carol").await;
+    let bob = api.session("bob").await;
+    assert_eq!(usage(&api, &carol).await.status, 200);
+    assert_eq!(usage(&api, &bob).await.status, 403);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CI names the ui/flare directory for the journey this test starts"
+    )]
+    let Some(ui) = std::env::var_os("FLARE_USAGE_JOURNEY") else {
+        return;
+    };
+    let origin = api.hosted.origin.clone();
+    let status = tokio::task::block_in_place(|| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
+        )]
+        std::process::Command::new("pnpm")
+            .args(["exec", "playwright", "test", "tests/acceptance/usage.spec.ts"])
+            .current_dir(ui)
+            .env("FLARE_JOURNEY_ORIGIN", &origin)
+            .env("FLARE_JOURNEY_COOKIE", &carol)
+            .env("FLARE_JOURNEY_OTHER_COOKIE", &bob)
+            .status()
+    })
+    .unwrap();
+    assert!(status.success(), "the usage journey failed: {status}");
+}

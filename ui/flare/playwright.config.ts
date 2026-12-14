@@ -12,11 +12,22 @@ import { defineConfig, devices } from "@playwright/test";
 // out of the run.
 // The responses, Inbox and Shared by me journeys need the same server,
 // which their own flare-server tests start.
+// The usage journey needs the same server, which its own flare-server test
+// starts.
 // The HTML journey needs the same server, and runs in Chromium and WebKit,
 // because a frame's sandbox and policy are the browser's to enforce.
+// The webkit project runs the reading page and every other journey in
+// WebKit as well, with the same tests as the light project.
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []
-  : ["comments.spec.ts", "responses.spec.ts", "inbox.spec.ts", "mine.spec.ts", "html.spec.ts"];
+  : [
+      "comments.spec.ts",
+      "responses.spec.ts",
+      "inbox.spec.ts",
+      "mine.spec.ts",
+      "usage.spec.ts",
+      "html.spec.ts",
+    ];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 export default defineConfig({
   testDir: "tests/acceptance",
@@ -45,6 +56,11 @@ export default defineConfig({
         colorScheme: "light",
         viewport: { width: 390, height: 844 },
       },
+    },
+    {
+      name: "webkit",
+      ...readingProject,
+      use: { ...devices["Desktop Safari"], colorScheme: "light" },
     },
     { name: "html-chromium", testMatch: "html.spec.ts", use: { ...devices["Desktop Chrome"] } },
     { name: "html-webkit", testMatch: "html.spec.ts", use: { ...devices["Desktop Safari"] } },

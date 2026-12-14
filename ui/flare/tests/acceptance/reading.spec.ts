@@ -185,6 +185,7 @@ async function colour(page: Page, value: string): Promise<string> {
 
 test("a reader who has never shared sees the Get Flare link at the foot, below the article", async ({
   page,
+  browserName,
 }, info) => {
   await serve(page);
   await page.goto(PAGE);
@@ -211,8 +212,11 @@ test("a reader who has never shared sees the Get Flare link at the foot, below t
   await expect(link).toHaveCSS("background-color", await colour(page, "var(--accent-tint)"));
   await page.mouse.move(0, 0);
   await link.focus();
-  await page.keyboard.press("Shift+Tab");
-  await page.keyboard.press("Tab");
+  // WebKit, like Safari, moves Tab focus between form controls only; Option
+  // with Tab reaches links.
+  const tab = browserName === "webkit" ? "Alt+Tab" : "Tab";
+  await page.keyboard.press(`Shift+${tab}`);
+  await page.keyboard.press(tab);
   await expect(link).toBeFocused();
   await expect(link).toHaveCSS("outline-width", "2px");
   await expect(link).toHaveCSS("outline-color", accent);

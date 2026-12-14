@@ -323,8 +323,8 @@ async fn the_reading_page_of_an_older_version_names_that_version_for_the_marker(
 }
 
 /// The Inbox journey of `ui/flare/tests/acceptance/inbox.spec.ts`, run in
-/// Chromium against this server and its memory stores. alice shares a page
-/// with bob for each of the journey's three projects, so no project reads
+/// Chromium and WebKit against this server and its memory stores. alice shares a page
+/// with bob for each of the journey's four projects, so no project reads
 /// another's marker, and each one's session cookie stands for their sign-in
 /// in the browser. `FLARE_INBOX_JOURNEY` names the `ui/flare` directory; with it
 /// unset the test only checks that the Inbox page holds the place its
@@ -335,7 +335,7 @@ async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a
     let alice_token = api.token_for("alice").await;
     let title = "Weather holds for the island ferry";
     let mut shares = Vec::new();
-    for project in ["light", "dark", "phone"] {
+    for project in ["light", "dark", "phone", "webkit"] {
         let flare = api
             .share(
                 &alice_token,

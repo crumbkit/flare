@@ -481,7 +481,7 @@ async fn a_site_with_no_get_flare_address_shows_every_reader_the_note_and_no_lin
 }
 
 /// The comments journey of `ui/flare/tests/acceptance/comments.spec.ts`,
-/// run in Chromium against this server and its memory stores. alice shares
+/// run in Chromium and WebKit against this server and its memory stores. alice shares
 /// artboard 01's sample with bob, and bob's session cookie, which he got by
 /// signing in through the fake provider, stands for his sign-in in the
 /// browser. The journey posts a comment and a reply, reloads and sees both.
