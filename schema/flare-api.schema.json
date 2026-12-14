@@ -29,7 +29,7 @@
           "type": "string"
         },
         "grant": {
-          "description": "The `flare grant` command that gives the person access, with the\nflare's id and the person's identifier each quoted so that a POSIX\nshell reads it as one word.",
+          "description": "The `flare grant` command that gives the person access, with the\nflare's id and the person's identifier each quoted so that a POSIX\nshell reads it as one word. It is empty when the identifier holds a\ncomma, which `--with` would split.",
           "type": "string"
         },
         "requester": {

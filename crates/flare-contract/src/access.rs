@@ -17,7 +17,8 @@ pub struct AccessRequestRow {
     pub asked: String,
     /// The `flare grant` command that gives the person access, with the
     /// flare's id and the person's identifier each quoted so that a POSIX
-    /// shell reads it as one word.
+    /// shell reads it as one word. It is empty when the identifier holds a
+    /// comma, which `--with` would split.
     pub grant: String,
 }
 

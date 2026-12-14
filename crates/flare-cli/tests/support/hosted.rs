@@ -26,6 +26,10 @@ use tokio::runtime::Runtime;
 /// The address of the person who asks for access in [`Rig::asking_owner`].
 pub const ASKER: &str = "bea@example.com";
 
+/// The `oidc.admit` of every rig but [`Rig::admitting_anyone`]: ada as
+/// `ada` and [`ASKER`] as `bea`.
+const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada","reach":"everything"},{"email":"bea@example.com","principal":"bea","reach":"everything"}]}"#;
+
 /// How long a step waits for the server or for the CLI.
 const WAIT: Duration = Duration::from_secs(60);
 
@@ -122,18 +126,29 @@ impl Rig {
     /// file and the config. The table and bucket are created as `made`
     /// says.
     pub fn new(made: Made) -> Self {
-        Self::configured(made, "")
+        Self::configured(made, "", ALLOW_LIST)
+    }
+
+    /// The rig of [`Rig::new`] with both stores, whose config admits every
+    /// address the provider verifies and lets each of them share.
+    pub fn admitting_anyone() -> Self {
+        Self::configured(
+            Made::Both,
+            r#","creators":"anyone admitted""#,
+            r#"{"anyone":true,"reach":"everything"}"#,
+        )
     }
 
     /// The rig of [`Rig::new`] with both stores, whose config sets
     /// `hosted.no_access` to `"ask_owner"` and also admits
     /// [`ASKER`], who signs in with the provider's `login_hint`.
     pub fn asking_owner() -> Self {
-        Self::configured(Made::Both, r#","no_access":"ask_owner""#)
+        Self::configured(Made::Both, r#","no_access":"ask_owner""#, ALLOW_LIST)
     }
 
-    /// The rig of [`Rig::new`], whose `hosted` object ends with `extra`.
-    fn configured(made: Made, extra: &str) -> Self {
+    /// The rig of [`Rig::new`], whose `hosted` object ends with `extra` and
+    /// whose `oidc.admit` is `admit`.
+    fn configured(made: Made, extra: &str, admit: &str) -> Self {
         let runtime = Runtime::new().unwrap();
         let provider = runtime.block_on(Provider::start());
         let home = Home::new();
@@ -166,7 +181,7 @@ exit 1
             }
         });
         home.write_config(&format!(
-            r#"{{"hosted":{{"origin":"https://localhost:{port}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{{"emails":[{{"email":"ada@example.com","principal":"ada","reach":"everything"}},{{"email":"{ASKER}","principal":"bea","reach":"everything"}}]}}}}}}"#,
+            r#"{{"hosted":{{"origin":"https://localhost:{port}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
             issuer = provider.issuer,
             secret = secret.display(),
         ));
@@ -304,6 +319,14 @@ exit 1
     /// follow redirects, coming back to `back`, and returns the session
     /// cookie's `name=value` pair.
     pub async fn sign_in(&self, email: &str, back: &str) -> String {
+        let signed = self.sign_in_reply(email, back).await;
+        assert_eq!(signed.status(), 303, "callback: {signed:?}");
+        cookies(&signed, "__Host-flare_session")
+    }
+
+    /// Signs `email` in as [`Rig::sign_in`] does, and returns the reply of
+    /// the provider's callback.
+    pub async fn sign_in_reply(&self, email: &str, back: &str) -> Response {
         let plain = Client::builder()
             .redirect(redirect::Policy::none())
             .build()
@@ -323,12 +346,9 @@ exit 1
         assert_eq!(approved.status(), 302, "authorize: {approved:?}");
         let callback = Url::parse(&location(&approved)).unwrap();
         let target = format!("{}?{}", callback.path(), callback.query().unwrap());
-        let signed = self
-            .get(&plain, &target, Some((COOKIE.as_str(), &kept)))
+        self.get(&plain, &target, Some((COOKIE.as_str(), &kept)))
             .await
-            .unwrap();
-        assert_eq!(signed.status(), 303, "callback: {signed:?}");
-        cookies(&signed, "__Host-flare_session")
+            .unwrap()
     }
 
     /// A client that trusts the provider's CA and reaches it at localhost.

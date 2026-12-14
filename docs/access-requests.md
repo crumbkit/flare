@@ -41,6 +41,11 @@ The request carries no message. Flare sends no email or chat notice.
   characters such as `$`, `|` or a backtick. `flare requests` builds the
   command itself from the id and the address, and never prints the line
   the server sent.
+- Sign-in refuses an address that holds a comma, because
+  `flare grant --with` splits its value on commas, so a line naming
+  `everyone,a@corp.example` would grant `everyone`. A request stored
+  before this refusal from such an address is listed with no grant
+  command, and its `grant` field in `GET /api/access-requests` is empty.
 - Granting access does not remove a request. The request drops out when it
   expires after 30 days.
 

@@ -297,3 +297,50 @@ fn past_a_thousand_requests_the_page_the_api_and_flare_requests_name_the_newest_
         text.all()
     );
 }
+
+#[test]
+fn a_provider_address_with_a_comma_is_refused_at_sign_in_and_nothing_is_stored_for_it() {
+    use reqwest::header::SET_COOKIE;
+    const COMMA: &str = "everyone,a@corp.example";
+    const PLAIN: &str = "carol@corp.example";
+    let rig = Rig::admitting_anyone();
+    let _server = rig.serve();
+    rig.runtime.block_on(async {
+        // The address names `everyone` once `flare grant --with` splits it,
+        // so sign-in refuses it with the refusal page and sets no session.
+        let refused = rig.sign_in_reply(COMMA, "/flare/").await;
+        assert_eq!(refused.status(), 403, "{refused:?}");
+        let set: Vec<String> = refused
+            .headers()
+            .get_all(SET_COOKIE)
+            .iter()
+            .map(|value| value.to_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            !set.iter()
+                .any(|cookie| cookie.starts_with("__Host-flare_session=")),
+            "{set:?}"
+        );
+        let body = refused.text().await.unwrap();
+        assert!(body.contains("The sign-in was refused"), "{body}");
+
+        // A plain address signs in, and its session names it in the table.
+        let session = rig.sign_in(PLAIN, "/flare/").await;
+        assert!(session.starts_with("__Host-flare_session="), "{session}");
+        let scanned = dynamodb_client()
+            .scan()
+            .table_name(&rig.table)
+            .send()
+            .await
+            .unwrap();
+        let texts: Vec<String> = scanned
+            .items()
+            .iter()
+            .flat_map(|item| item.values())
+            .filter_map(|value| value.as_s().ok().cloned())
+            .collect();
+        assert!(scanned.last_evaluated_key().is_none());
+        assert!(texts.iter().any(|text| text.contains(PLAIN)), "{texts:?}");
+        assert!(!texts.iter().any(|text| text.contains(COMMA)), "{texts:?}");
+    });
+}

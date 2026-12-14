@@ -38,12 +38,14 @@ pub(crate) struct RequestRow {
     pub(crate) asked: String,
     /// The `flare grant` command that grants them the flare, which flare
     /// builds from the share and the requester with each value quoted for a
-    /// POSIX shell.
+    /// POSIX shell. It is null for a requester whose identifier holds a
+    /// comma, because `--with` splits its value on commas; sign-in refuses
+    /// such an address, so only a request stored before that holds one.
     #[row(children(
         lines = grant_line,
         help = "Each request is followed by the flare grant command that answers it."
     ))]
-    pub(crate) grant: String,
+    pub(crate) grant: Option<String>,
 }
 
 /// The line above the requests.
@@ -113,10 +115,14 @@ pub(crate) async fn requests(
         .summary(summary))
 }
 
-/// The line under a request: its grant command.
+/// The line under a request: its grant command, or why it has none.
 fn grant_line(row: &RequestRow) -> Vec<String> {
-    vec![row.grant.clone()]
+    vec![row.grant.clone().unwrap_or_else(|| NO_GRANT.to_owned())]
 }
+
+/// The line under a request whose requester holds a comma.
+const NO_GRANT: &str =
+    "No grant command: flare grant --with splits on commas, so it cannot name this address.";
 
 /// The row of `item`. Its grant line is built here from the share and the
 /// requester, and the line the server sent is never printed, so a server
@@ -124,7 +130,8 @@ fn grant_line(row: &RequestRow) -> Vec<String> {
 fn row(item: AccessRequestRow, flare: &mut clap::Command) -> RequestRow {
     RequestRow {
         day: format!("asked {}", day(&item.asked)),
-        grant: grant_call(&item.share, &item.requester, flare),
+        grant: (!item.requester.contains(','))
+            .then(|| grant_call(&item.share, &item.requester, flare)),
         requester: item.requester,
         title: item.title,
         share: item.share,

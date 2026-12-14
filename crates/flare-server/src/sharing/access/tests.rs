@@ -136,6 +136,12 @@ fn run_in_shell(line: &str, name: &str) -> (Vec<String>, Vec<String>) {
 
 /// The share API of a flare `ID` that ana owns.
 async fn owned_by_ana() -> (impl Api, Principal) {
+    owned_by_ana_with(MemoryAccessRequests::new()).await
+}
+
+/// The share API of a flare `ID` that ana owns, keeping access requests
+/// in `access`.
+async fn owned_by_ana_with(access: MemoryAccessRequests) -> (impl Api, Principal) {
     let ana = person("ana@example.org");
     let flares = Flares::new(
         MemoryShareStore::new(),
@@ -159,7 +165,7 @@ async fn owned_by_ana() -> (impl Api, Principal) {
         ByIdentity(IdentityKind::Email),
         Admit::Anyone(Reach::Everything),
     )
-    .with_access_requests(MemoryAccessRequests::new());
+    .with_access_requests(access);
     (api, ana)
 }
 
@@ -170,7 +176,6 @@ async fn a_grant_line_runs_flare_grant_with_a_hostile_address_as_one_argument_an
         // case; `>pwned` makes a file wherever a shell runs it.
         ("backtick", "a`>pwned`|x@x.example"),
         ("quote", "o'brien$(>pwned)@x.example"),
-        ("braces", "{a,b}|>pwned;x${ifs}@x.example"),
     ] {
         let (api, ana) = owned_by_ana().await;
         api.ask(&person(address), ID, NOW).await.unwrap();
@@ -200,4 +205,35 @@ async fn a_plain_address_prints_in_the_grant_line_without_quotes() {
     );
     let (arguments, _) = run_in_shell(&lines[0], "plain");
     assert_eq!(arguments, vec!["grant", ID, "--with", "carol@example.org"]);
+}
+
+#[tokio::test]
+async fn a_stored_request_whose_requester_holds_a_comma_is_listed_with_no_grant_line() {
+    use flare_core::{AccessRequest, AccessRequests as _, PrincipalId};
+    // `flare grant --with` splits its value on commas, so no line can grant
+    // such a requester alone. Sign-in no longer admits such an address, so
+    // only a request stored before that can name one.
+    for (name, requester) in [
+        ("everyone", "everyone,a@corp.example"),
+        ("team", "team:x,a@corp.example"),
+        ("braces", "{a,b}|>pwned;x${ifs}@x.example"),
+    ] {
+        let access = MemoryAccessRequests::new();
+        access
+            .ask(AccessRequest::new(
+                ShareId::try_from(ID).unwrap(),
+                PrincipalId::try_from("ana@example.org").unwrap(),
+                PrincipalId::try_from(requester).unwrap(),
+                NOW,
+            ))
+            .await
+            .unwrap();
+        let (api, ana) = owned_by_ana_with(access).await;
+        assert_eq!(
+            listed(&api, &ana).await,
+            vec![requester.to_owned()],
+            "{name}"
+        );
+        assert_eq!(grant_lines(&api, &ana).await, vec![String::new()], "{name}");
+    }
 }

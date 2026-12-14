@@ -267,10 +267,17 @@ where
 }
 
 /// The `flare grant` command that gives `requester` access to `flare`,
-/// with each value quoted so that a POSIX shell reads it as one word. The
+/// with each value quoted so that a POSIX shell reads it as one word, or
+/// the empty string for a requester whose identifier holds a comma. The
 /// requester chose their own address, which may hold any visible ASCII
 /// character, and the owner is asked to paste this line into a shell.
 fn grant_line(flare: &ShareId, requester: &PrincipalId) -> String {
+    // `--with` splits its value on commas, so no line grants a requester
+    // whose identifier holds one; sign-in refuses such an address, so only
+    // a request stored before that holds one.
+    if requester.as_str().contains(',') {
+        return String::new();
+    }
     format!(
         "flare grant {} --with {}",
         shell_word(flare.as_str()),
