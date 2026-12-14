@@ -101,8 +101,17 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   // dialog too, and Tab from there goes to the dialog's first control.
   await dialog.getByText("Only you can read it now.").click();
   expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  // A letter key then draws no focus ring around the whole dialog, while the
+  // control Tab reaches keeps its own ring.
+  await page.keyboard.press("a");
+  await expect(dialog).toBeFocused();
+  expect(await dialog.evaluate((element) => getComputedStyle(element).outlineStyle)).toBe("none");
   await page.keyboard.press("Tab");
-  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  const close = dialog.getByRole("button", { name: "Close" });
+  await expect(close).toBeFocused();
+  expect(await close.evaluate((element) => getComputedStyle(element).outlineStyle)).not.toBe(
+    "none",
+  );
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();

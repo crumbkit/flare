@@ -12,6 +12,9 @@
 .sharing :is(button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .sharing .stage { position: fixed; inset: 0; z-index: 10; background: oklch(30% .02 240 / .28); display: flex; justify-content: center; align-items: flex-start; padding: 56px 16px 24px; overflow-y: auto; }
 .sharing .dlg { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 12px 32px oklch(20% .02 240 / .18); width: 100%; max-width: 560px; display: flex; flex-direction: column; min-width: 0; }
+/* The dialog takes focus only so a click on its text keeps focus inside it;
+   it draws no ring, and each control inside keeps its own. */
+.sharing .dlg:focus-visible { outline: none; }
 .sharing .dlg-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 16px 20px 12px; border-bottom: 1px solid var(--line-soft); }
 .sharing .dlg-head h3 { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .sharing .dlg-head p { font-size: 13px; color: var(--muted); }
