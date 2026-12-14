@@ -325,6 +325,38 @@ describe("useSharingDialog", () => {
     expect(within(list).getByRole("button", { name: "Remove ana@example.org" })).toHaveFocus();
   });
 
+  it("moves focus to Done when a Share goes through and its button goes", async () => {
+    const user = userEvent.setup();
+    render(<Dialog given={options()} />);
+    await user.type(screen.getByRole("combobox"), "ana@example.org{Enter}");
+    screen.getByRole("button", { name: "Share with 1" }).focus();
+    await user.keyboard("{Enter}");
+    const done = await screen.findByRole("button", { name: "Done" });
+    expect(done).toHaveFocus();
+  });
+
+  it("leaves focus alone after a reload when focus is outside the dialog", async () => {
+    let items = [entry({}), entry({ grantee: "ben@example.org" })];
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({ kind: "listed", list: { items, everyone: choice } }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Remove" }));
+    const line = await within(list).findByText(/Removed. ana@example.org/);
+    expect(line).toHaveFocus();
+    act(() => line.blur());
+    items = [entry({ grantee: "ben@example.org" })];
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(within(list).queryByText(/ana@example.org/)).toBeNull());
+    expect(document.body).toHaveFocus();
+  });
+
   it("moves focus to the next row's Remove when the removed row's line goes", async () => {
     let items = [entry({}), entry({ grantee: "ben@example.org" })];
     const user = userEvent.setup();

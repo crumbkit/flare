@@ -151,6 +151,11 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   const everyoneId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  // A Share that goes through takes the Share button away, so focus moves
+  // to Done, the Cancel button relabelled, unless it is already elsewhere
+  // in the dialog.
+  const cancelRef = useRef<HTMLButtonElement | null>(null);
+  const toDone = useRef(false);
   const [announcement, setAnnouncement] = useState("");
   const [dialog] = useState(() => sharingDialog(options.grant));
   const state = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot);
@@ -186,7 +191,9 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   const { reload } = grants;
   const share = useCallback(async () => {
     const before = dialog.getSnapshot();
+    toDone.current = true;
     const sent = await dialog.share();
+    if (!sent) toDone.current = false;
     if (sent) setAnnouncement(sharedAnnouncement(before.picks.length, before.everyone));
     reload();
   }, [dialog, reload]);
@@ -248,6 +255,12 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   }
 
   const sentAndIdle = phase.phase === "sent" && state.picks.length === 0 && !state.everyone;
+  useEffect(() => {
+    if (!sentAndIdle || !toDone.current) return;
+    toDone.current = false;
+    const active = document.activeElement;
+    if (active === null || !dialogRef.current?.contains(active)) cancelRef.current?.focus();
+  }, [sentAndIdle]);
   const canShare = dialog.canShare();
   const refusal = refused
     ? {
@@ -311,6 +324,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
     cancelProps: {
       type: "button",
       onClick: onClose,
+      ref: cancelRef,
       children: sentAndIdle ? doneText : cancelText,
     },
     ...(sentAndIdle

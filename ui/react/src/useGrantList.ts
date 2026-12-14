@@ -94,11 +94,17 @@ export interface GrantListOptions {
   readonly focusHeading: () => void;
 }
 
-/** Where focus goes after a confirmed Remove: the row's line, then a later row. */
+/**
+ * Where focus goes after a confirmed Remove: the row's line, then a later
+ * row. `focused` says whether the line holds focus, so a reload that takes
+ * the line away moves focus only from inside the dialog. A blur leaves the
+ * line only while it stays in the page, because a removal blurs it too.
+ */
 interface Held {
   readonly key: string;
   readonly after: readonly string[];
   placed: boolean;
+  focused: boolean;
 }
 
 /** The button of row `key` that takes focus once the row has redrawn. */
@@ -148,13 +154,22 @@ export function useGrantList(options: GrantListOptions): GrantListView {
     if (hold === undefined) return;
     const line = lines.current.get(hold.key);
     if (line) {
-      if (!hold.placed) line.focus();
+      if (hold.placed) return;
       hold.placed = true;
+      line.addEventListener("focus", () => {
+        hold.focused = true;
+      });
+      line.addEventListener("blur", () =>
+        queueMicrotask(() => {
+          if (line.isConnected) hold.focused = false;
+        }),
+      );
+      line.focus();
       return;
     }
     held.current = undefined;
     const active = document.activeElement;
-    if (active !== null && active !== document.body) return;
+    if (!hold.focused || (active !== null && active !== document.body)) return;
     const next = hold.after.map((key) => removes.current.get(key)).find(Boolean);
     if (next) next.focus();
     else focusHeading();
@@ -249,6 +264,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
                   key: row.key,
                   after: keys.slice(keys.indexOf(row.key) + 1),
                   placed: false,
+                  focused: false,
                 };
                 list.confirm(row.key);
               },

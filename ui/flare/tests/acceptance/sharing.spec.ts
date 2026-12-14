@@ -119,11 +119,22 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   ).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  // The keyboard alone removes the team's grant: Tab to its Remove and
-  // press Enter, which moves focus to the confirming Remove; Enter again
+  // The keyboard alone shares and removes, starting from the removed
+  // person's status line: Tab to the field, pick a person, Tab to Share and
+  // press Enter, which moves focus to Done. Then Tab to the team's Remove
+  // and press Enter, which moves focus to the confirming Remove; Enter again
   // moves focus to the row's status line. Focus stays in the dialog, so
   // Escape closes it.
-  await field.focus();
+  await expect(
+    grants.getByText("Removed. bob@example.com can no longer open this flare."),
+  ).toBeFocused();
+  await tabTo(page, field);
+  await page.keyboard.type("carol@example.com");
+  await page.keyboard.press("Enter");
+  const shareButton = dialog.getByRole("button", { name: "Share with 1" });
+  await tabTo(page, shareButton);
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Done" })).toBeFocused();
   const remove = grants.getByRole("button", { name: "Remove team:design" });
   await tabTo(page, remove);
   await expect(remove).toBeFocused();
