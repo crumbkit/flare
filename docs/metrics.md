@@ -51,6 +51,11 @@ on AWS, the operator reads them in CloudWatch, and anyone the operator
 gives CloudWatch read access in the account can read them too. On a local
 `flare serve`, the person who runs it reads them with `flare metrics`.
 
+The usage page at `/flare/usage`, which a deployment can turn on, does not
+serve these counts either. It counts what the table holds, such as
+documents and comments, and leaves page views, sign-ins and refusals to
+these metric lines. [usage.md](usage.md) describes it.
+
 A `/metrics` route was left out for three reasons. On Lambda, a request
 reaches one instance, which holds only the counts of the requests it
 served and is gone later. The hosted site's route table lists every route

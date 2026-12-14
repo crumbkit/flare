@@ -8,6 +8,21 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A hosted site can turn on `/flare/usage`, a page of counts read from its
+  table: documents, versions published, people who have shared, documents
+  shared with everyone signed in, comments, responses and active teams,
+  with a chart and table of the documents shared and the people who shared
+  in each of the last 12 complete weeks. No count names a person or a
+  document. `hosted.usage` opens the page to everyone signed in or only to
+  the people `hosted.admins` lists; left out, the path answers the
+  not-found page. The page also answers JSON as a `UsageReport`. A count
+  scans the table once, at most 500,000 items within 20 seconds, and each
+  process keeps it for 15 minutes. The new failure codes are
+  `flare::usage::admins_only` and `flare::usage::unavailable`. The stores
+  template grants `dynamodb:Scan`. flare-core gains `UsageCounts` with a
+  contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
+  describes it.
+- Every browser journey runs in WebKit as well as Chromium.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new

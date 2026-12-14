@@ -1,0 +1,87 @@
+# The usage page
+
+A hosted site can serve `/flare/usage`, a page of counts read from the
+site's table: how many documents, versions, people who shared, comments,
+responses and teams the site holds, and how many documents were shared in
+each of the last 12 complete weeks. The page follows artboards 28 to 33 of
+the signed Flare page mockups. It is off unless the config turns it on.
+
+## Turning it on
+
+```json
+{
+  "hosted": {
+    "stores": { "region": "eu-west-1", "table": "flare-shares", "bucket": "flare-files" },
+    "usage": { "readers": "admins" },
+    "admins": ["ana@example.com", "ben@example.com"]
+  }
+}
+```
+
+- `hosted.usage` set to `{"readers": "signed in"}` opens the page to
+  everyone who can sign in to the site.
+- `hosted.usage` set to `{"readers": "admins"}` opens it only to the people
+  `hosted.admins` lists.
+- `hosted.admins` lists 1 to 100 people, as addresses under the email
+  identifier kind and as usernames under the username kind.
+- The page counts the table, so `hosted.usage` needs `hosted.stores`.
+- `flare serve` refuses a config that breaks one of these rules with
+  `flare::config::invalid` and names the key. The refusal never repeats a
+  value from the config.
+
+With `hosted.usage` left out, `GET /flare/usage` answers the same
+not-found page as any unknown path, whether the browser is signed in or
+not.
+
+## What the page shows
+
+- "Counted at 21:05 UTC on 13 December 2026.", the time of the count.
+- **Documents**: every flare in the table.
+- **Versions published**: every version of every flare.
+- **People who have shared a document**: the people who own a flare.
+- **Documents shared with everyone signed in**: the flares with the
+  `everyone` grant.
+- **Comments**: the comments that are not deleted.
+- **Responses**: the flares that respond to another flare.
+- **Teams**: the active teams. A site whose teams come from a teams
+  document has no teams in the table, so its page leaves this count out.
+- A chart and a table of the last 12 complete weeks, Monday to Sunday in
+  UTC: the documents first shared that week and the people who shared
+  them.
+
+No count names a person, a document or a team. The page loads no script.
+
+`Accept: application/json` answers the same counts as a `UsageReport`,
+which `schema/flare-api.schema.json` describes. Its `teams` value is null
+when the page leaves the Teams count out.
+
+## Reads and limits
+
+- A count reads the whole table with one paginated DynamoDB Scan, one
+  request per 1 MB of the table. It reads at most 500,000 items and stops
+  after 20 seconds. Past either limit the count fails.
+- Each server process keeps its last count for 15 minutes. A page view
+  within those 15 minutes reads nothing from the table.
+- When the kept count is older than 15 minutes, the next view starts a new
+  count. Views that arrive while it runs get the kept count, or wait for
+  the new one when the process has none yet.
+- The Scan is eventually consistent, so a count can miss a write made in
+  the second before it.
+- The page writes nothing.
+
+The site's IAM policy needs `dynamodb:Scan` on the table.
+`infra/flare-stores.template.json` grants it.
+
+## Refusals
+
+| Request | Answer |
+| --- | --- |
+| The page is off | 404 `request::not_found`, as for any unknown path |
+| No session | 401 with the sign-in link, as on every hosted page |
+| Signed in, under `readers: admins`, and not in `hosted.admins` | 403 `usage::admins_only`, "Only this site's admins can see the usage page." Nothing is read. |
+| The count fails and the process has no kept count | 503 `usage::unavailable`, "The usage counts could not be read. Try again.", with a Retry link to `/flare/usage` |
+
+## What the page does not count
+
+Page views, sign-ins and refusals are not counted here. They stay in the
+server's metric lines, which [metrics.md](metrics.md) describes.
