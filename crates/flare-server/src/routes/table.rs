@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 48] = [
+pub(crate) static ROUTES: [Route; 50] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -182,22 +182,36 @@ pub(crate) static ROUTES: [Route; 48] = [
     route(
         Method::POST,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::Grant),
         Sites::Hosted,
     ),
     route(
         Method::GET,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::ListGrants),
         Sites::Hosted,
     ),
     route(
         Method::DELETE,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::RevokeGrants),
+        Sites::Hosted,
+    ),
+    route(
+        Method::GET,
+        "/api/recipients",
+        BROWSER,
+        Handler::Api(ApiRoute::Recipients),
+        Sites::Hosted,
+    ),
+    route(
+        Method::DELETE,
+        "/api/recipients/<name>",
+        BROWSER,
+        Handler::Api(ApiRoute::ForgetRecipient),
         Sites::Hosted,
     ),
     route(
@@ -210,7 +224,7 @@ pub(crate) static ROUTES: [Route; 48] = [
     route(
         Method::GET,
         "/api/teams",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::ListTeams),
         Sites::Hosted,
     ),

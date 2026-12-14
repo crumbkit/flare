@@ -26,6 +26,7 @@ Verbs
 
 Commands
   teams           Manage teams
+  recipients      List or forget the people you shared with before
   files           Manage a hosted site's image files
   commands        Explore flare's commands
   schemas         Explore the JSON documents that flare prints

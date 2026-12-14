@@ -216,9 +216,14 @@ mark.sel { background: var(--accent-tint); }
 }
 "#;
 
-/// flare-render's stylesheet followed by the server's rules.
+/// The rules for the Share button and the sharing dialog, which the
+/// sharing entry script draws.
+const SHARING_CSS: &str = include_str!("../assets/sharing.css");
+
+/// flare-render's stylesheet followed by the server's rules and the
+/// sharing dialog's.
 pub(crate) fn stylesheet() -> String {
-    format!("{}{SERVER_CSS}", flare_render::stylesheet())
+    format!("{}{SERVER_CSS}{SHARING_CSS}", flare_render::stylesheet())
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.

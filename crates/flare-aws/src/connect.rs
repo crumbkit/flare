@@ -5,9 +5,9 @@
 use crate::config::HostedConfig;
 use crate::dynamodb::retry::Policy;
 use crate::dynamodb::{
-    DynamoClient, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore, DynamoResponseStore,
-    DynamoSealingKeys, DynamoSeenStore, DynamoSessionStore, DynamoShareStore, DynamoTeamStore,
-    DynamoTokenStore, Faults, Table,
+    DynamoClient, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore, DynamoRecipientStore,
+    DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore, DynamoSessionStore, DynamoShareStore,
+    DynamoTeamStore, DynamoTokenStore, Faults, Table,
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
@@ -40,6 +40,8 @@ pub struct Stores {
     pub cursors: DynamoCursorStore,
     /// Each reader's seen markers, in the table.
     pub seen: DynamoSeenStore,
+    /// Each granter's past recipients, in the table.
+    pub recipients: DynamoRecipientStore,
     /// Browser sessions, in the table.
     pub sessions: DynamoSessionStore,
     /// The keys that seal the sign-in state, in the table.
@@ -118,6 +120,7 @@ impl Stores {
             comments: DynamoCommentStore::from_table(table.clone()),
             cursors: DynamoCursorStore::from_table(table.clone()),
             seen: DynamoSeenStore::from_table(table.clone()),
+            recipients: DynamoRecipientStore::from_table(table.clone()),
             sessions: DynamoSessionStore::from_table(table.clone()),
             keys: DynamoSealingKeys::from_table(table.clone()),
             table,

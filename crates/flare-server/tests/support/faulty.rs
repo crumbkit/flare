@@ -2,15 +2,15 @@
 //! their switch on, and pass every call through otherwise.
 
 use flare_core::memory::{
-    MemoryResponseStore, MemorySeenStore, MemoryShareStore, MemoryTokenStore,
+    MemoryRecipientStore, MemoryResponseStore, MemorySeenStore, MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
     ByIdentity, CreatorList, Creators, CreatorsError, Digest, IdentityKind, IndexEntry, Listing,
-    LoginCode, NewEntry, NewLink, NewShare, NewToken, NewVersion, Person, Position, Principal,
-    PrincipalId, Reader, RecipientError, Recipients, ResponseLink, ResponseStore,
-    ResponseStoreError, SeenMark, SeenStore, SeenStoreError, Share, ShareId, ShareStore,
-    ShareStoreError, ShareVersion, SharedVersion, StoredToken, Timestamp, TokenId, TokenStore,
-    TokenStoreError, UsedCode,
+    LoginCode, NewEntry, NewLink, NewShare, NewToken, NewVersion, PastRecipient, Person, Position,
+    Principal, PrincipalId, Reader, RecipientError, RecipientStore, RecipientStoreError,
+    Recipients, ResponseLink, ResponseStore, ResponseStoreError, SeenMark, SeenStore,
+    SeenStoreError, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
+    StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -32,6 +32,8 @@ pub struct Faults {
     pub creators: Arc<AtomicBool>,
     /// Fails the seen store.
     pub seen: Arc<AtomicBool>,
+    /// Fails the store of past recipients.
+    pub past_recipients: Arc<AtomicBool>,
     /// Counts the calls the share and response stores answer or refuse.
     pub calls: Arc<AtomicUsize>,
 }
@@ -316,5 +318,50 @@ impl SeenStore for FaultySeen {
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         self.check()?;
         self.inner.get_many(reader, flares).await
+    }
+}
+
+/// A store of past recipients that fails while its switch is on.
+#[derive(Debug, Default, Clone)]
+pub struct FaultyPastRecipients {
+    /// The store that answers while the switch is off.
+    pub inner: Arc<MemoryRecipientStore>,
+    /// The switch.
+    pub fail: Arc<AtomicBool>,
+}
+
+impl FaultyPastRecipients {
+    fn check(&self) -> Result<(), RecipientStoreError> {
+        if on(&self.fail) {
+            Err(RecipientStoreError::Unavailable)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl RecipientStore for FaultyPastRecipients {
+    async fn record(
+        &self,
+        granter: &PrincipalId,
+        recipient: &Person,
+        at: Timestamp,
+    ) -> Result<(), RecipientStoreError> {
+        self.check()?;
+        self.inner.record(granter, recipient, at).await
+    }
+
+    async fn list(&self, granter: &PrincipalId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+        self.check()?;
+        self.inner.list(granter).await
+    }
+
+    async fn forget(
+        &self,
+        granter: &PrincipalId,
+        recipient: &Person,
+    ) -> Result<bool, RecipientStoreError> {
+        self.check()?;
+        self.inner.forget(granter, recipient).await
     }
 }

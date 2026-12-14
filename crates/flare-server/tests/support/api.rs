@@ -4,8 +4,8 @@
 //! does: a browser session, `/cli/login`, then the code exchange.
 
 use crate::faulty::{
-    Faults, FaultyCreators, FaultyRecipients, FaultyResponses, FaultySeen, FaultyShares,
-    FaultyTokens,
+    Faults, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses, FaultySeen,
+    FaultyShares, FaultyTokens,
 };
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Hosted, HostedApp, SESSION};
@@ -170,7 +170,11 @@ impl Api {
                 MemoryCursorStore::new(),
                 creators,
             )
-            .with_teams(teams);
+            .with_teams(teams)
+            .with_recipients(FaultyPastRecipients {
+                fail: switches.past_recipients.clone(),
+                ..FaultyPastRecipients::default()
+            });
             let tokens = FaultyTokens {
                 fail: switches.tokens.clone(),
                 ..FaultyTokens::default()

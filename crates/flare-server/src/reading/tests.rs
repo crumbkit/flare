@@ -27,6 +27,7 @@ fn reading() -> Reading {
             more: false,
         }),
         head: Some(String::from("fc1.AAAAAAAAACo")),
+        identity: "email",
     }
 }
 
@@ -35,6 +36,7 @@ const BUILT: Entries<'static> = Entries {
     reading: Some("reading-AbCd1234.js"),
     comments: Some("comments-EfGh5678.js"),
     seen: Some("seen-IjKl9012.js"),
+    sharing: Some("sharing-MnOp3456.js"),
 };
 
 fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
@@ -43,6 +45,7 @@ fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
         reading: script,
         comments: None,
         seen: None,
+        sharing: None,
     };
     document(reading, "priya.nair@example.com", &article, entries)
 }
@@ -185,12 +188,14 @@ fn a_page_lets_scripts_run_only_when_it_loads_one() {
         reading: None,
         comments: None,
         seen: None,
+        sharing: None,
     };
     assert!(!loads_script(&shown, &code, unbuilt));
     let reading_only = Entries {
         reading: Some("reading-AbCd1234.js"),
         comments: None,
         seen: None,
+        sharing: None,
     };
     assert!(!loads_script(&shown, &plain, reading_only));
     assert!(loads_script(&shown, &code, reading_only));
@@ -355,6 +360,7 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
         reading: Some("reading.js"),
         comments: Some("comments.js"),
         seen: None,
+        sharing: None,
     };
     let page = framed_document(&html, "bo@example.com", frame, entries);
     assert!(page.contains(frame), "{page}");
@@ -467,4 +473,74 @@ fn an_html_share_page_has_no_responses_section() {
     let page = framed_document(&html_share, "bo@example.com", "<iframe></iframe>", BUILT);
     assert_eq!(responses_section(&page), None, "{page}");
     assert_eq!(chip(&page, "responses"), None, "{page}");
+}
+
+/// The Share placeholder in the header, when the page holds one.
+fn share_slot(html: &str) -> Option<&str> {
+    let start = html.find("<span class=\"share-slot\"")?;
+    let length = html[start..].find("</span>")?;
+    Some(&html[start..start + length])
+}
+
+#[test]
+fn the_owner_and_an_admin_get_a_share_placeholder_and_the_sharing_script_and_a_reader_gets_neither()
+{
+    let owner = Reading {
+        own: true,
+        with: Some(Vec::new()),
+        ..reading()
+    };
+    let admin = Reading {
+        own: false,
+        with: Some(vec![String::from("bo@example.com")]),
+        ..reading()
+    };
+    for (who, shown) in [("owner", &owner), ("admin", &admin)] {
+        let html = built(shown, "Text.\n");
+        let slot = share_slot(&html).unwrap_or_else(|| panic!("{who}: {html}"));
+        assert!(
+            slot.contains("data-share-flare=\"0123456789abcdef0123456789abcdef\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains("data-share-title=\"Weather holds for the island ferry\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains("data-share-identity=\"email\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains(&format!("data-share-own=\"{}\"", shown.own)),
+            "{who}: {slot}"
+        );
+        assert!(
+            html.contains("/flare/assets/sharing-MnOp3456.js"),
+            "{who}: {html}"
+        );
+        let framed = framed_document(shown, "bo@example.com", "<iframe></iframe>", BUILT);
+        assert!(share_slot(&framed).is_some(), "{who}: {framed}");
+        assert!(
+            framed.contains("/flare/assets/sharing-MnOp3456.js"),
+            "{who}: {framed}"
+        );
+    }
+    let reader = built(&reading(), "Text.\n");
+    assert_eq!(share_slot(&reader), None, "{reader}");
+    assert!(!reader.contains("sharing-MnOp3456.js"), "{reader}");
+}
+
+#[test]
+fn a_username_deployment_names_its_identifier_kind_on_the_share_placeholder() {
+    let owner = Reading {
+        own: true,
+        with: Some(Vec::new()),
+        identity: "username",
+        ..reading()
+    };
+    let html = built(&owner, "Text.\n");
+    assert!(
+        share_slot(&html).is_some_and(|slot| slot.contains("data-share-identity=\"username\"")),
+        "{html}"
+    );
 }

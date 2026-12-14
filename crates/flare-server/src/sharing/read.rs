@@ -5,8 +5,8 @@ use super::convert::grant_entry;
 use super::{FIRST_PAGE, ResponseCount, Sharing};
 use flare_contract::Cursor;
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
-    ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
+    CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore, ResponseStore,
+    ShareContent, ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
 };
 use flare_render::ImageSources;
 use std::fmt;
@@ -109,6 +109,9 @@ pub(crate) struct Reading {
     /// which the page's seen marker stores, or `None` when the response
     /// store did not answer, so the page stores no marker.
     pub(crate) head: Option<String>,
+    /// How the deployment names people, `email` or `username`, which the
+    /// sharing dialog's words follow.
+    pub(crate) identity: &'static str,
 }
 
 /// Why the reading page cannot show a share.
@@ -122,7 +125,7 @@ pub(crate) enum ReadRefusal {
     Unavailable,
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P> {
     /// The share API of `self`, whose reading pages link a reader who has
     /// never shared a flare to `address`.
     #[must_use]
@@ -132,7 +135,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
 where
     S: ShareStore,
     G: GrantStore,
@@ -141,6 +144,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// The get flare address for `who`, reading a share whose standing is
     /// `standing`: the configured address when `who` owns no share, and
@@ -224,6 +228,7 @@ where
                 self.response_count(who, &id).await
             },
             head,
+            identity: shares.identity().as_str(),
         })
     }
 

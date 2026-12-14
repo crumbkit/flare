@@ -12,8 +12,8 @@ use flare_contract::{
 };
 use flare_core::{
     CommentStore, Creators, CursorStore, FlareError, Fresh, GrantStore, Group, InboxRow, Position,
-    Principal, PrincipalId, ResponseStore, SeenMark, SeenStore, SeenStoreError, ShareError,
-    ShareId, ShareStore, ShareVersion, Teams, Timestamp,
+    Principal, PrincipalId, RecipientStore, ResponseStore, SeenMark, SeenStore, SeenStoreError,
+    ShareError, ShareId, ShareStore, ShareVersion, Teams, Timestamp,
 };
 
 /// The seen store of a share API with none: every call answers
@@ -41,10 +41,10 @@ impl SeenStore for NoSeen {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P> {
     /// The same share API keeping each reader's seen markers in `seen`.
     #[must_use]
-    pub fn with_seen<V: SeenStore>(self, seen: V) -> Sharing<S, G, R, C, U, T, X, M, K, F, V> {
+    pub fn with_seen<V: SeenStore>(self, seen: V) -> Sharing<S, G, R, C, U, T, X, M, K, F, V, P> {
         Sharing {
             flares: self.flares,
             files: self.files,
@@ -110,7 +110,7 @@ fn inbox_error(error: FlareError) -> ApiCode {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
 where
     S: ShareStore,
     G: GrantStore,
@@ -119,6 +119,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     E: SeenStore,
 {
     pub(super) async fn inbox(&self, who: &Principal) -> Answer {

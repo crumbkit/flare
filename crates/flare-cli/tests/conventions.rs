@@ -46,24 +46,24 @@ const PATHS: PathBudgets<'_> = PathBudgets::new("tests/golden/examples").nodes(&
 )]);
 
 /// The budgets of flare's `-h` pages: crumbkit's default for every page
-/// but the root's, which lists 20 verbs and 6 groups.
+/// but the root's, which lists 20 verbs and 7 groups.
 const BUDGETS: Budgets = Budgets::new().root(
     2_000,
-    "The root lists 20 verbs, five of them the comment commands, and 6 groups, and each needs a line.",
+    "The root lists 20 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
 );
 
 /// Everything the checks read, which `conventions!` expands to one test for
 /// each check. `usage`, `install`, `check` and `print` are the verbs that
 /// `self usage` and `skills` add under a resource, and `create`, `add`,
 /// `remove`, `transfer` and `delete` are the ones `teams` adds. `sweep` is
-/// the verb that `files` adds.
+/// the verb that `files` adds, and `forget` the one `recipients` adds.
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
     .verbs(&[
         "serve", "open", "publish", "bind", "login", "logout", "share", "grant", "shares",
         "activity", "comments", "comment", "reply", "comment-edit", "comment-delete", "search",
         "metrics", "usage", "install", "check", "print", "revoke", "grants", "create", "add",
-        "remove", "transfer", "delete", "sweep",
+        "remove", "transfer", "delete", "sweep", "forget",
     ])
     .examples(EXAMPLES)
     .budgets(BUDGETS)

@@ -4,10 +4,12 @@
 use super::convert::{flare_error, grant_entry, recipient_error, share_error};
 use super::run::{json, share_id, shared};
 use super::{Answer, Refusal, Sharing, admission};
-use flare_contract::{ApiCode, GrantList, GrantRequest, RevokeRequest, Revoked, Role as WireRole};
+use flare_contract::{
+    ApiCode, EveryoneChoice, GrantList, GrantRequest, RevokeRequest, Revoked, Role as WireRole,
+};
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Group, Person, Principal, Recipients,
-    ResponseStore, ShareStore, Teams, Timestamp, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, Group, Person, Principal, RecipientStore,
+    Recipients, ResponseStore, ShareStore, Standing, Teams, Timestamp, TokenStore,
 };
 
 /// The refusal of a request that names nobody to revoke.
@@ -20,7 +22,7 @@ fn nobody() -> Refusal {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P> {
     /// The share API of `self`, where an everyone grant under an `anyone`
     /// admit rule opens the share to every signed-in person while `on` is
     /// true. While it is false such a grant is refused, and a stored one
@@ -39,7 +41,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
 where
     S: ShareStore,
     G: GrantStore,
@@ -50,6 +52,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// The people and the groups that the identifiers name, with
     /// everyone added when `everyone` is set. `team:<name>` names a team
@@ -100,6 +103,7 @@ where
             .grant_all(who, &id, &with, &groups, &re, now)
             .await
             .map_err(flare_error)?;
+        super::recipients::log_unrecorded(&flared);
         let owner = who.person().map(Person::principal_id);
         let role = if owner.as_ref() == Some(flared.share.owner()) {
             WireRole::Owner
@@ -109,19 +113,31 @@ where
         json(200, &shared(&flared, role))
     }
 
+    /// The share's grants, and, for its owner alone, whether everyone
+    /// signed in can be chosen and the audience it would record.
     pub(super) async fn list_grants(&self, who: &Principal, id: &str) -> Answer {
         let id = share_id(id)?;
-        let listed = self
-            .flares
-            .shares()
-            .listed_grants(who, &id)
+        let shares = self.flares.shares();
+        let (listed, standing) = shares
+            .grants_and_standing(who, &id)
             .await
             .map_err(share_error)?;
+        let everyone = (standing == Standing::Owner).then(|| {
+            let audience = shares.everyone_audience();
+            EveryoneChoice {
+                available: audience.is_some(),
+                refusal: audience
+                    .is_none()
+                    .then(|| ApiCode::EveryoneUnbounded.text().to_owned()),
+                audience: audience.map(|audience| audience.as_str().to_owned()),
+            }
+        });
         json(
             200,
             &GrantList {
                 share: id.as_str().to_owned(),
                 items: listed.iter().map(grant_entry).collect(),
+                everyone,
             },
         )
     }

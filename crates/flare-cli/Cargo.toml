@@ -41,6 +41,8 @@ flare-query.workspace = true
 flare-render.workspace = true
 # Writes the query of `flare search` into the request's URL.
 form_urlencoded.workspace = true
+# Writes the person in the path of `flare recipients forget`.
+percent-encoding.workspace = true
 flare-server.workspace = true
 reqwest.workspace = true
 schemars.workspace = true

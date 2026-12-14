@@ -420,6 +420,33 @@
       ],
       "type": "object"
     },
+    "EveryoneChoice": {
+      "description": "What the share's owner may choose about everyone signed in, which\n`GET /api/grants/{id}` adds for the owner alone.",
+      "properties": {
+        "audience": {
+          "description": "The audience an everyone grant would record: a mail domain,\n`admitted` for the deployment's email list, or `signed-in`. It is\nnull when the grant is not available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "available": {
+          "description": "Whether this deployment lets the owner grant the share to everyone\nsigned in.",
+          "type": "boolean"
+        },
+        "refusal": {
+          "description": "The code of the refusal an everyone grant would get, such as\n`flare::grants::everyone_unbounded`, or null when it is available.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "available"
+      ],
+      "type": "object"
+    },
     "ExchangeRequest": {
       "additionalProperties": false,
       "description": "`POST /api/tokens/exchange`: a login code for a token.",
@@ -535,6 +562,17 @@
     "GrantList": {
       "description": "`GET /api/grants/{id}`: a share's grants, for its owner and its admins.",
       "properties": {
+        "everyone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EveryoneChoice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the owner may choose about everyone signed in. Only the share's\nowner gets it; an admin's list leaves it out."
+        },
         "items": {
           "description": "The grants, oldest first.",
           "items": {
@@ -920,6 +958,65 @@
         "title",
         "status",
         "code"
+      ],
+      "type": "object"
+    },
+    "RecipientEntry": {
+      "description": "One person the caller shared with.",
+      "properties": {
+        "last_shared": {
+          "description": "When the caller last shared a flare with them, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "person": {
+          "description": "The person's identifier on this deployment: an email address or a\nusername.",
+          "type": "string"
+        },
+        "shares": {
+          "description": "How many times the caller has shared a flare with them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "person",
+        "last_shared",
+        "shares"
+      ],
+      "type": "object"
+    },
+    "RecipientForgotten": {
+      "description": "The answer to `DELETE /api/recipients/{person}`. Forgetting a person\nchanges no grant.",
+      "properties": {
+        "forgotten": {
+          "description": "Whether the caller's list held them. A repeat answers false.",
+          "type": "boolean"
+        },
+        "person": {
+          "description": "The person's identifier.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person",
+        "forgotten"
+      ],
+      "type": "object"
+    },
+    "RecipientList": {
+      "description": "`GET /api/recipients`: the people in the caller's own list whose\nidentifier contains `q`, most recently shared first, then most shared.\nThe list holds at most 200 people, and an answer at most `limit`.",
+      "properties": {
+        "items": {
+          "description": "The people, most recently shared first.",
+          "items": {
+            "$ref": "#/$defs/RecipientEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
       ],
       "type": "object"
     },

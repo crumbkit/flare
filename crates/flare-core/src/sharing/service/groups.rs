@@ -186,6 +186,22 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         who: &Principal,
         id: &ShareId,
     ) -> Result<Vec<ListedGrant>, ShareError> {
+        self.grants_and_standing(who, id)
+            .await
+            .map(|(listed, _)| listed)
+    }
+
+    /// The grants that [`Shares::listed_grants`] lists, with the caller's
+    /// standing on the share, which says whether they own it.
+    ///
+    /// # Errors
+    ///
+    /// Returns the refusals of [`Shares::listed_grants`].
+    pub async fn grants_and_standing(
+        &self,
+        who: &Principal,
+        id: &ShareId,
+    ) -> Result<(Vec<ListedGrant>, Standing), ShareError> {
         let actor = self.actor(who)?;
         let (_, standing) = self.admit(&actor, id, ShareAction::ListGrants).await?;
         let mine = if standing == Standing::Owner {
@@ -218,6 +234,6 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
                 hidden,
             });
         }
-        Ok(listed)
+        Ok((listed, standing))
     }
 }

@@ -27,6 +27,7 @@ mod executor;
 pub mod file_store;
 pub mod grant_store;
 pub mod page_store;
+pub mod recipient_store;
 pub mod record_store;
 pub mod response_store;
 pub mod sealing_keys;
@@ -219,6 +220,12 @@ clauses! {
     MarkersAreKeptApart => "markers of two readers or of two flares do not meet",
     AReadOfManyFlaresAnswersEachInOrder => "a read of more flares than one batch holds answers one marker or none for each flare, in the order asked",
     ConcurrentMarksKeepTheLargest => "two marks of one marker that run together leave the larger position and the larger version of both",
+    ARecordReadsBack => "a granter with no records has an empty list, and a record reads back shared with once at its time",
+    ARepeatAddsAShare => "a second record of one person adds a share and moves its last shared time to the later time, and an earlier time keeps it",
+    AListIsMostRecentFirst => "a granter's list answers most recently shared first, then most shared, then by identifier",
+    AFullListDropsTheLeastRecent => "a record of a new person into a full list of 200 removes the least recently shared and keeps 200, and a repeat removes no one",
+    AForgetRemovesOnePerson => "a forget removes one person and answers true, a second forget answers false, and the rest of the list stays",
+    RecipientListsAreKeptApart => "one granter's records never show in another granter's list",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

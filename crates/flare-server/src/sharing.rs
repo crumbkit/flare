@@ -33,6 +33,7 @@ mod list;
 mod open;
 mod owned;
 mod read;
+mod recipients;
 mod responses;
 mod run;
 mod search;
@@ -58,8 +59,8 @@ use crate::clock::Clock;
 use flare_auth_oidc::Admit;
 use flare_contract::{ApiCode, ExchangeRequest, Format, ShareRequest, VersionRequest};
 use flare_core::{
-    Admission, AllAdmitted, DocumentText, Flares, MAX_HTML, MailDomain, NoTeams, Principal,
-    ShareTitle, StoredFile, Timestamp,
+    Admission, AllAdmitted, DocumentText, Flares, MAX_HTML, MailDomain, NoRecipients, NoTeams,
+    Principal, ShareTitle, StoredFile, Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -73,9 +74,23 @@ pub(crate) type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// creators rule, the token store, the directory that resolves `--with`
 /// identifiers, the admit rule that every token's owner must still pass,
 /// the get flare address that [`Sharing::with_get_flare`] sets, and the
-/// seen store that [`Sharing::with_seen`] sets.
-pub struct Sharing<S, G, R, C, U, T, X, M = NoTeams, K = AllAdmitted, F = NoFiles, E = NoSeen> {
-    flares: Flares<S, G, R, C, U, M, K>,
+/// seen store that [`Sharing::with_seen`] sets. `P` keeps each granter's
+/// past recipients, which [`Flares::with_recipients`] sets.
+pub struct Sharing<
+    S,
+    G,
+    R,
+    C,
+    U,
+    T,
+    X,
+    M = NoTeams,
+    K = AllAdmitted,
+    F = NoFiles,
+    E = NoSeen,
+    P = NoRecipients,
+> {
+    flares: Flares<S, G, R, C, U, M, K, P>,
     files: F,
     seen: E,
     tokens: T,
@@ -97,7 +112,7 @@ fn admission(admit: &Admit) -> Admission {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
+impl<S, G, R, C, U, T, X, M, K, P> Sharing<S, G, R, C, U, T, X, M, K, NoFiles, NoSeen, P> {
     /// The share API over `flares`, keeping tokens in `tokens`, resolving
     /// recipients with `recipients` and accepting a token only while
     /// `admit`, the site's sign-in rule, admits its owner's address. The
@@ -105,7 +120,7 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     /// reading pages link to no get flare address.
     #[must_use]
     pub fn new(
-        flares: Flares<S, G, R, C, U, M, K>,
+        flares: Flares<S, G, R, C, U, M, K, P>,
         tokens: T,
         recipients: X,
         admit: Admit,
@@ -122,7 +137,9 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> fmt::Debug for Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P> fmt::Debug
+    for Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
+{
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_struct("Sharing").finish_non_exhaustive()
     }

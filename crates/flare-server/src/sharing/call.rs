@@ -84,4 +84,10 @@ pub(crate) enum Call {
     Inbox,
     /// `PUT /api/seen/{id}`.
     Seen(String, SeenMarker),
+    /// `GET /api/recipients`: the caller's past recipients whose
+    /// identifier contains `like`, at most `limit` of them.
+    Recipients { like: String, limit: usize },
+    /// `DELETE /api/recipients/{person}`, with the person as the path
+    /// names it, still percent-encoded.
+    Forget(String),
 }

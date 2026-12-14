@@ -2,6 +2,8 @@
 
 pub(crate) mod comments;
 mod files;
+mod pages;
+mod recipients;
 mod schemas;
 mod search;
 mod sharing;
@@ -12,6 +14,8 @@ pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
 pub(crate) use files::{FilesVerb, SweepArgs};
+pub(crate) use pages::{BindArgs, PublishArgs};
+pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
 pub(crate) use schemas::SchemasCommand;
 pub(crate) use search::SearchArgs;
 pub(crate) use skills::{FlareSkills, SKILL};
@@ -27,7 +31,7 @@ use clap::{Args, Parser, Subcommand};
 use crumbkit::commands::{COMMANDS_LIST, CommandsList};
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::tool::{Exit, Failures};
-use crumbkit::{DryRun, NoInput, Tool, ViewFlags};
+use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_usage::{SELF_USAGE, SelfUsage};
 use std::path::PathBuf;
 
@@ -87,6 +91,12 @@ pub(crate) enum Verb {
         /// What to do with teams.
         #[command(subcommand)]
         command: TeamsVerb,
+    },
+    /// List or forget the people you shared with before
+    Recipients {
+        /// What to do with your past recipients.
+        #[command(subcommand)]
+        command: RecipientsVerb,
     },
     /// List your shares or those granted to you
     ///
@@ -212,46 +222,6 @@ pub(crate) struct OpenArgs {
     pub(crate) board: Option<PathBuf>,
 }
 
-/// The arguments of `flare publish`.
-#[derive(Debug, Args)]
-pub(crate) struct PublishArgs {
-    /// The page's file: .html for HTML, .md for Markdown
-    #[arg(value_name = "FILE")]
-    pub(crate) file: PathBuf,
-    /// The page's name, one segment of lowercase letters, digits and dashes
-    #[arg(long, value_name = "NAME")]
-    pub(crate) name: String,
-    /// A JSON file that lists the page's slots
-    #[arg(long, value_name = "FILE")]
-    pub(crate) slots: Option<PathBuf>,
-    /// Where the board is and the program that reads it.
-    #[command(flatten)]
-    pub(crate) board: BoardArgs,
-    /// Check the page and print what would be published, and publish nothing.
-    #[command(flatten)]
-    pub(crate) dry_run: DryRun,
-}
-
-/// The arguments of `flare bind`.
-#[derive(Debug, Args)]
-pub(crate) struct BindArgs {
-    /// The page the binding fills
-    #[arg(value_name = "PAGE")]
-    pub(crate) page: String,
-    /// The binding's name, one segment of lowercase letters, digits and dashes
-    #[arg(long, value_name = "NAME")]
-    pub(crate) name: String,
-    /// Each slot and the record that fills it, as SLOT=PATH, separated by spaces
-    #[arg(value_name = "SLOT=PATH", required = true, num_args = 1..)]
-    pub(crate) fills: Vec<String>,
-    /// Where the board is and the program that reads it.
-    #[command(flatten)]
-    pub(crate) board: BoardArgs,
-    /// Check the fills and print what would be saved, and save nothing.
-    #[command(flatten)]
-    pub(crate) dry_run: DryRun,
-}
-
 /// The arguments of `flare metrics`.
 #[derive(Debug, Args)]
 pub(crate) struct MetricsArgs {
@@ -354,6 +324,8 @@ pub const TOOL: Tool = Tool::new()
     teams::SHOW_LEAF,
     teams::TRANSFER_LEAF,
     teams::DELETE_LEAF,
+    recipients::LIST_LEAF,
+    recipients::FORGET_LEAF,
     sharing::SHARES_LEAF,
     sharing::ACTIVITY_LEAF,
     comments::COMMENTS_LEAF,

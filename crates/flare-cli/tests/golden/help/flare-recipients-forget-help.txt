@@ -1,0 +1,36 @@
+Forget one person, so the sharing dialog stops suggesting them; their grants stay
+
+Usage: flare recipients forget [OPTIONS] <PERSON>
+
+Arguments:
+  <PERSON>
+          The person: an email address or a username, as the server names people
+
+Options:
+      --yes
+          Proceed without asking for confirmation
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare recipients forget mei@example.org --yes
+          Stop suggesting mei@example.org in the sharing dialog
+
+Columns:
+  person     The person's identifier.
+  forgotten  Whether your list held them; false when it did not, so a repeat changes nothing.
+
+Effects: destructive, idempotent, closed-world.

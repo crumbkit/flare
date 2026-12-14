@@ -13,8 +13,9 @@ use crate::documents::Served;
 use crate::log;
 use flare_auth_oidc::{Admit, OidcAuthenticator, ProxyAuthenticator, ProxyConfig};
 use flare_aws::{
-    DynamoCommentStore, DynamoCursorStore, DynamoGrantStore, DynamoResponseStore, DynamoSeenStore,
-    DynamoShareStore, DynamoTokenStore, IdentityError, S3FileStore, Stores, TeamsKindError,
+    DynamoCommentStore, DynamoCursorStore, DynamoGrantStore, DynamoRecipientStore,
+    DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore, IdentityError,
+    S3FileStore, Stores, TeamsKindError,
 };
 use flare_board::BoardStore;
 use flare_core::{Flares, IdentityKind, NamedRecipients};
@@ -211,12 +212,13 @@ type HostedSharing = Sharing<
     HostedCreators,
     S3FileStore,
     DynamoSeenStore,
+    DynamoRecipientStore,
 >;
 
 /// The share API on the checked table and bucket, naming people of
 /// `kind`, reading its teams from `teams`, keeping images in the bucket and
-/// each reader's seen markers in the table, and accepting a token only
-/// while `admit` admits its owner.
+/// each reader's seen markers and each granter's past recipients in the
+/// table, and accepting a token only while `admit` admits its owner.
 fn share_api(
     config: SharingConfig,
     stores: Stores,
@@ -233,7 +235,8 @@ fn share_api(
         config.creators,
     )
     .with_teams(teams)
-    .with_identity(kind);
+    .with_identity(kind)
+    .with_recipients(stores.recipients);
     let api = Sharing::new(flares, stores.tokens, config.recipients, admit)
         .with_everyone_signed_in(config.everyone_signed_in)
         .with_files(stores.files)

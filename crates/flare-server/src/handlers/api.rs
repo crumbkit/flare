@@ -2,12 +2,13 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes, `/api/activity`, a flare's responses, the Inbox and the
-//! seen marker also take the session cookie when
-//! the request has no Authorization header, after `hosted::check` has
-//! required the headers that a page of this site sends. No other `/api/`
-//! path reads a cookie, so a page on another site cannot make a browser act
-//! through them. A token that is not a flare token goes to the
+//! comment routes, `/api/activity`, a flare's responses, the Inbox, the
+//! seen marker and the sharing dialog's routes (the grant routes,
+//! `GET /api/teams` and the past recipient routes) also take the session
+//! cookie when the request has no Authorization header, after
+//! `hosted::check` has required the headers that a page of this site
+//! sends. No other `/api/` path reads a cookie, so a page on another site
+//! cannot make a browser act through them. A token that is not a flare token goes to the
 //! deployment's authenticator, which may accept bearer tokens of its own.
 //! Every refusal is an RFC 9457 problem document with a
 //! `flare::<area>::<kind>` code.
@@ -22,7 +23,10 @@ use crate::sharing::{Api, Call, FIRST_PAGE, Refusal, Scope, list_after, search_c
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
-use flare_core::{Credential, PageStore, RecordStore, Timestamp};
+use flare_core::{
+    Credential, DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_SUGGESTED, PageStore, RecordStore,
+    Timestamp,
+};
 use http::StatusCode;
 use hyper::body::Incoming;
 use serde::de::DeserializeOwned;
@@ -103,6 +107,10 @@ pub(crate) enum ApiRoute {
     Inbox,
     /// `PUT /api/seen/{id}`.
     Seen,
+    /// `GET /api/recipients`, with `q` and `limit`.
+    Recipients,
+    /// `DELETE /api/recipients/{person}`.
+    ForgetRecipient,
 }
 
 /// The most entries a share list holds, and its default.
@@ -373,6 +381,16 @@ where
         ApiRoute::Seen => body_of(ctx, body)
             .await?
             .map(|marker| Call::Seen(name.to_owned(), marker)),
+        ApiRoute::Recipients => match every(ctx.uri, "q").as_slice() {
+            [] => Ok(String::new()),
+            [text] if text.len() <= MAX_RECIPIENT_QUERY => Ok(text.clone()),
+            _ => Err(ApiCode::BadQuery.into()),
+        }
+        .and_then(|like| {
+            let limit = number(ctx, MAX_SUGGESTED, DEFAULT_SUGGESTED)?;
+            Ok(Call::Recipients { like, limit })
+        }),
+        ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
         ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile => {
             Err(ApiCode::BadQuery.into())
         }

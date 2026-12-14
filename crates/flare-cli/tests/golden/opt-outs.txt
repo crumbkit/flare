@@ -18,7 +18,7 @@ suite/skip: Check::Twins
 
 help-budget/root: flare
   Budget: 2000 bytes, where the default is 1500 bytes.
-  Reason: The root lists 20 verbs, five of them the comment commands, and 6 groups, and each needs a line.
+  Reason: The root lists 20 verbs, five of them the comment commands, and 7 groups, and each needs a line.
   Cost: Each read of the page can cost 500 bytes more than the default, about 125 tokens.
 
 path-budget/command: flare skills print
@@ -26,7 +26,7 @@ path-budget/command: flare skills print
   Reason: It prints the 6,406-byte skill.
   Cost: An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens.
 
-flare has 47 declarations.
+flare has 50 declarations.
 
 root-verbs: flare serve, flare open, flare publish, flare bind, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -117,6 +117,15 @@ example-precondition: flare teams transfer design --to jo@example.org --yes
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare teams delete design --yes
+  Declares: The example runs only in a test run that provides server.
+
+example-precondition: flare recipients list
+  Declares: The example runs only in a test run that provides server.
+
+example-precondition: flare recipients list --like example.org
+  Declares: The example runs only in a test run that provides server.
+
+example-precondition: flare recipients forget mei@example.org --yes
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare shares

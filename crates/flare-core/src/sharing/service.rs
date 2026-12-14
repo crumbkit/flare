@@ -210,6 +210,15 @@ impl<S, G, T> Shares<S, G, T> {
         self.kind
     }
 
+    /// The audience that a new everyone grant would record under the
+    /// deployment's admit rule, or `None` when an everyone grant is
+    /// refused, as it is under a rule that admits anyone while
+    /// `everyone_signed_in` is off.
+    #[must_use]
+    pub fn everyone_audience(&self) -> Option<crate::Audience> {
+        self.admission.audience(self.everyone_signed_in)
+    }
+
     /// The caller's person of the service's kind.
     ///
     /// # Errors

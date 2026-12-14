@@ -1,26 +1,26 @@
-ID                       KIND    FORM      DESCRIPTION
-flare/failure/v1         output  document  The document that a command prints on standard output when it fails with --json.
-flare/serve/v1           output  document  The board a server served and why it stopped.
-flare/open/v1            output  document  The page, binding or index that the browser opened.
-flare/publish/v1         output  document  The page that was published, with its new version.
-flare/bind/v1            output  document  The binding that was saved and the page version it is pinned to.
-flare/login/v1           output  document  The server, the person and the label of the token that the Keychain now holds.
-flare/logout/v1          output  document  The server and the label of the token that was revoked and deleted, and whether one was.
-flare/share/v1           output  document  The share, its latest version, the people it is granted to and the flares it responds to, or what a dry run checked.
-flare/show/v1            output  document  One version of a share the caller can open: its title, owner, the caller's role, its number, its format and its Markdown.
-flare/grant/v1           output  document  The share, the people this grant added and the flares it now responds to.
-flare/revoke/v1          output  document  The share and the grants this command ended.
-flare/grants/v1          output  document  The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.
-flare/teams-create/v1    output  document  The team that was created, with you as its owner and first member.
-flare/teams-add/v1       output  document  The team, its member count and the people this command added.
-flare/teams-remove/v1    output  document  The team, its member count and the people this command removed.
-flare/teams-list/v1      output  document  The teams you belong to, by name.
-flare/teams-show/v1      output  document  The members of a team you belong to, in address order.
-flare/teams-transfer/v1  output  document  The team after the transfer, with its new owner; your role is now member.
-flare/teams-delete/v2    output  document  The deleted team and how many flares' grants to it were removed. Once finished, its name is free for a new team, which gets none of the old team's access.
-flare/shares/v1          output  document  The caller's shares, or the shares granted to the caller, newest first, and the cursor of the shares that follow.
-flare/activity/v1        output  document  The responses and comment events on the named flares, oldest first, and the cursor of the next call.
-flare/comments/v1        output  document  The flare's comments, oldest first, each followed by its replies, oldest first.
-flare/comment/v1         output  document  The comment written. A repeated --key answers the first comment and writes nothing.
-flare/reply/v1           output  document  The reply written. A repeated --key answers the first reply and writes nothing.
-flare/comment-edit/v1    output  document  The comment or reply with its new text.
+ID                          KIND    FORM      DESCRIPTION
+flare/failure/v1            output  document  The document that a command prints on standard output when it fails with --json.
+flare/serve/v1              output  document  The board a server served and why it stopped.
+flare/open/v1               output  document  The page, binding or index that the browser opened.
+flare/publish/v1            output  document  The page that was published, with its new version.
+flare/bind/v1               output  document  The binding that was saved and the page version it is pinned to.
+flare/login/v1              output  document  The server, the person and the label of the token that the Keychain now holds.
+flare/logout/v1             output  document  The server and the label of the token that was revoked and deleted, and whether one was.
+flare/share/v1              output  document  The share, its latest version, the people it is granted to and the flares it responds to, or what a dry run checked.
+flare/show/v1               output  document  One version of a share the caller can open: its title, owner, the caller's role, its number, its format and its Markdown.
+flare/grant/v1              output  document  The share, the people this grant added and the flares it now responds to.
+flare/revoke/v1             output  document  The share and the grants this command ended.
+flare/grants/v1             output  document  The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.
+flare/teams-create/v1       output  document  The team that was created, with you as its owner and first member.
+flare/teams-add/v1          output  document  The team, its member count and the people this command added.
+flare/teams-remove/v1       output  document  The team, its member count and the people this command removed.
+flare/teams-list/v1         output  document  The teams you belong to, by name.
+flare/teams-show/v1         output  document  The members of a team you belong to, in address order.
+flare/teams-transfer/v1     output  document  The team after the transfer, with its new owner; your role is now member.
+flare/teams-delete/v2       output  document  The deleted team and how many flares' grants to it were removed. Once finished, its name is free for a new team, which gets none of the old team's access.
+flare/recipients-list/v1    output  document  The people you shared with before, most recently shared first. The sharing dialog suggests them.
+flare/recipients-forget/v1  output  document  The person removed from your past recipients. Their grants stay as they were.
+flare/shares/v1             output  document  The caller's shares, or the shares granted to the caller, newest first, and the cursor of the shares that follow.
+flare/activity/v1           output  document  The responses and comment events on the named flares, oldest first, and the cursor of the next call.
+flare/comments/v1           output  document  The flare's comments, oldest first, each followed by its replies, oldest first.
+flare/comment/v1            output  document  The comment written. A repeated --key answers the first comment and writes nothing.

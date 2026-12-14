@@ -2,10 +2,11 @@ import { defineConfig } from "vite";
 
 // The pages' scripts: the reading entry, which colours code, the comments
 // entry, which draws the comments section, the Inbox entry, which draws the
-// Inbox page, and the seen entry, which stores a reading page's seen marker.
+// Inbox page, the seen entry, which stores a reading page's seen marker, and
+// the sharing entry, which draws the Share button and its dialog.
 // flare-server's build script embeds every file in dist/assets and serves it
 // at /flare/assets/<file> with an immutable cache, so each name carries a
-// content hash. The manifest names the four entry files, which the pages
+// content hash. The manifest names the five entry files, which the pages
 // load as module scripts.
 export default defineConfig({
   base: "/flare/",
@@ -25,6 +26,7 @@ export default defineConfig({
         comments: "src/comments.tsx",
         inbox: "src/inbox.tsx",
         seen: "src/seen.ts",
+        sharing: "src/sharing.tsx",
       },
       // TanStack Query marks its modules "use client" for server
       // components. The page has no server components, so the directive

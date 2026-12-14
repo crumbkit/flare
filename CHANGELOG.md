@@ -8,6 +8,21 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- The owner and the admins of a flare share it from the reading page. The
+  Share button in the header opens a dialog that adds people, teams the
+  caller belongs to and, for the owner, everyone signed in, and lists the
+  flare's grants with a Remove that asks in its row. The dialog suggests
+  the people the caller shared with before: `flare share`, `flare grant`
+  and the dialog record each person granted in the granter's own list of
+  at most 200 past recipients. `GET /api/recipients` reads that list and
+  `DELETE /api/recipients/<person>` forgets one person without changing a
+  grant; `flare recipients list` and `flare recipients forget` do the same.
+  `GET /api/grants/<id>` gains `everyone` for the owner, which names the
+  audience an everyone grant would record or the refusal it would get. The
+  grant routes, `GET /api/teams` and the recipient routes take a same-site
+  page's session cookie. flare-core gains `RecipientStore` with a contract
+  suite, and flare-aws gains `DynamoRecipientStore`. docs/sharing.md
+  describes it.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new
