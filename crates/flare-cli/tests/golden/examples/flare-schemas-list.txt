@@ -11,6 +11,7 @@ flare/show/v1            output  document  One version of a share the caller can
 flare/grant/v1           output  document  The share, the people this grant added and the flares it now responds to.
 flare/revoke/v1          output  document  The share and the grants this command ended.
 flare/grants/v1          output  document  The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.
+flare/requests/v1        output  document  The live requests for access to the flares the caller owns, newest first, at most 100, each with the flare grant command that answers it.
 flare/teams-create/v1    output  document  The team that was created, with you as its owner and first member.
 flare/teams-add/v1       output  document  The team, its member count and the people this command added.
 flare/teams-remove/v1    output  document  The team, its member count and the people this command removed.
@@ -23,4 +24,3 @@ flare/activity/v1        output  document  The responses and comment events on t
 flare/comments/v1        output  document  The flare's comments, oldest first, each followed by its replies, oldest first.
 flare/comment/v1         output  document  The comment written. A repeated --key answers the first comment and writes nothing.
 flare/reply/v1           output  document  The reply written. A repeated --key answers the first reply and writes nothing.
-flare/comment-edit/v1    output  document  The comment or reply with its new text.

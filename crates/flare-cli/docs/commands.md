@@ -19,6 +19,7 @@ Serve a board's pages and bindings on this machine, open them in a browser, publ
 - [`flare grant`](#flare-grant): Grant a share to readers
 - [`flare revoke`](#flare-revoke): End grants on a share
 - [`flare grants`](#flare-grants): List grants
+- [`flare requests`](#flare-requests): List the requests for access to the flares you own
 - [`flare teams`](#flare-teams): Manage teams
 - [`flare shares`](#flare-shares): List your shares or those granted to you
 - [`flare activity`](#flare-activity): List responses and comments since a cursor
@@ -423,6 +424,35 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `audience`: For an everyone grant, the mail domain it opens to, or `admitted` for the server's email list.
 
 Effects: read-only, closed-world.
+
+## `flare requests`
+
+List the requests for access to the flares you own
+
+A request lives 30 days. The list holds the 100 newest, and each request is followed by the flare grant command that answers it.
+
+### Examples
+
+List who asked for access to your flares, with the command that grants each.
+
+```sh
+flare requests
+```
+
+### Columns
+
+- `requester`: Who asked for access.
+- `day`: The day they asked, such as `13 Dec 2026`, in UTC.
+- `title`: The flare's title.
+
+### Columns that `--long` adds
+
+- `share`: The flare's id.
+- `asked`: When they asked, in RFC 3339 UTC.
+
+Effects: read-only, closed-world.
+
+Children: Each request is followed by the flare grant command that answers it.
 
 ## `flare teams`
 

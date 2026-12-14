@@ -1,0 +1,171 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare/requests/v1",
+  "description": "The live requests for access to the flares the caller owns, newest first, at most 100, each with the flare grant command that answers it.",
+  "type": "object",
+  "properties": {
+    "cut": {
+      "description": "Present when the output budget cut the result short, so data holds only its first rows.",
+      "type": "object",
+      "properties": {
+        "budget": {
+          "description": "The most bytes that the run printed on standard output.",
+          "type": "integer",
+          "minimum": 0
+        },
+        "code": {
+          "description": "The over-budget code.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "budget"
+      ]
+    },
+    "data": {
+      "description": "The rows of the page, up to the limit.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/RequestRow"
+      }
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "next": {
+      "description": "The next steps, in the order the text prints them. It is absent when there are none.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "commands": {
+            "description": "The commands that carry out the step, in order.",
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {
+                    "call": {
+                      "description": "A command line of this tool.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "call"
+                  ]
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "description": "A command line of another program.",
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "run"
+                  ]
+                }
+              ]
+            }
+          },
+          "text": {
+            "description": "The sentence or phrase that the text prints for the step.",
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "text",
+          "commands"
+        ]
+      }
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flare/requests/v1"
+    },
+    "summary": {
+      "$ref": "#/$defs/RequestsSummary"
+    },
+    "total": {
+      "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
+      "type": "integer",
+      "minimum": 0
+    },
+    "truncated": {
+      "description": "True when the document leaves out rows that matched, because of the limit or the output budget, and false when data holds every row.",
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "schema",
+    "data",
+    "truncated",
+    "summary"
+  ],
+  "$defs": {
+    "RequestRow": {
+      "description": "One live request in `flare requests`.",
+      "type": "object",
+      "properties": {
+        "asked": {
+          "description": "When they asked, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "day": {
+          "description": "The day they asked, such as `13 Dec 2026`, in UTC.",
+          "type": "string"
+        },
+        "grant": {
+          "description": "The command that grants them the flare.",
+          "type": "string"
+        },
+        "requester": {
+          "description": "Who asked for access.",
+          "type": "string"
+        },
+        "share": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The flare's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requester",
+        "day",
+        "title",
+        "grant"
+      ]
+    },
+    "RequestsSummary": {
+      "description": "The line above the requests.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "description": "How many requests are listed.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "more": {
+          "description": "Whether older live requests exist past the 100 listed.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "count",
+        "more"
+      ]
+    }
+  }
+}

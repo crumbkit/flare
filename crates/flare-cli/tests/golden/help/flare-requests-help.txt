@@ -1,0 +1,40 @@
+List the requests for access to the flares you own
+
+A request lives 30 days. The list holds the 100 newest, and each request is followed by the flare grant command that answers it.
+
+Usage: flare requests [OPTIONS]
+
+Options:
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --long
+          Add the long columns after the compact ones. The default prints only the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare requests
+          List who asked for access to your flares, with the command that grants each
+
+Columns:
+  requester  Who asked for access.
+  day        The day they asked, such as `13 Dec 2026`, in UTC.
+  title      The flare's title.
+
+Columns that --long adds:
+  share  The flare's id.
+  asked  When they asked, in RFC 3339 UTC.
+
+Effects: read-only, closed-world.
+Children: Each request is followed by the flare grant command that answers it.

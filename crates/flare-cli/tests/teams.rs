@@ -1,6 +1,6 @@
-//! `flare teams`, `flare grant --everyone`, `flare revoke`, `flare grants`
-//! and `flare shares --everyone` against a fake share API: what each sends
-//! and what it prints.
+//! `flare teams`, `flare grant --everyone`, `flare revoke`, `flare grants`,
+//! `flare shares --everyone` and `flare requests` against a fake share API:
+//! what each sends and what it prints.
 #![cfg(test)]
 
 #[path = "support/api.rs"]
@@ -472,4 +472,121 @@ fn a_change_to_teams_managed_elsewhere_names_the_directory_and_no_command() {
     let text = ran.all();
     assert!(text.contains("directory"), "{text}");
     assert!(!text.contains(r#""kind":"run""#), "{text}");
+}
+
+/// An access request row as `GET /api/access-requests` sends it.
+fn request_row(requester: &str, asked: &str) -> Value {
+    json!({
+        "requester": requester,
+        "share": FLARE,
+        "title": "Release notes for 0.9",
+        "asked": asked,
+        "grant": format!("flare grant {FLARE} --with {requester}"),
+    })
+}
+
+#[test]
+fn requests_lists_who_asked_newest_first_with_the_grant_command_under_each() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &json!({"items": [
+            request_row("sam@example.org", "2026-12-13T10:00:00Z"),
+            request_row("lee@example.org", "2026-12-09T08:30:00Z"),
+        ], "more": false}),
+    );
+    let ran = home.sharing(&["requests"]);
+    ran.assert_ok();
+    let text = ran.all();
+    assert!(
+        text.contains("2 live requests on flares you own, newest first."),
+        "{text}"
+    );
+    let sam = ran.stdout.find("sam@example.org").expect("sam's row");
+    let lee = ran.stdout.find("lee@example.org").expect("lee's row");
+    assert!(sam < lee, "{text}");
+    assert!(ran.stdout.contains("13 Dec 2026"), "{text}");
+    assert!(ran.stdout.contains("9 Dec 2026"), "{text}");
+    assert!(ran.stdout.contains("Release notes for 0.9"), "{text}");
+    assert!(
+        ran.stdout
+            .contains(&format!("\n  flare grant {FLARE} --with sam@example.org")),
+        "{text}"
+    );
+}
+
+#[test]
+fn requests_as_json_gives_the_grant_command_and_with_long_the_share_and_the_time() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &json!({"items": [request_row("sam@example.org", "2026-12-13T10:00:00Z")], "more": false}),
+    );
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &json!({"items": [request_row("sam@example.org", "2026-12-13T10:00:00Z")], "more": false}),
+    );
+    let grant = format!("flare grant {FLARE} --with sam@example.org");
+    let ran = home.sharing(&["requests", "--json"]);
+    ran.assert_ok();
+    let document: Value = serde_json::from_str(&ran.stdout).unwrap();
+    let row = &document["data"][0];
+    assert_eq!(row["requester"], "sam@example.org", "{document}");
+    assert_eq!(row["grant"], grant.as_str());
+    assert_eq!(document["summary"], json!({"count": 1, "more": false}));
+    let ran = home.sharing(&["requests", "--json", "--long"]);
+    ran.assert_ok();
+    let document: Value = serde_json::from_str(&ran.stdout).unwrap();
+    let row = &document["data"][0];
+    assert_eq!(row["share"], FLARE, "{document}");
+    assert_eq!(row["asked"], "2026-12-13T10:00:00Z");
+}
+
+#[test]
+fn requests_past_the_hundred_shown_says_that_older_ones_are_left_out() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let items: Vec<Value> = (0..100)
+        .map(|n| request_row(&format!("p{n}@example.org"), "2026-12-13T10:00:00Z"))
+        .collect();
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &json!({"items": items, "more": true}),
+    );
+    let ran = home.sharing(&["requests"]);
+    ran.assert_ok();
+    let text = ran.all();
+    assert!(
+        text.contains("The 100 newest live requests on flares you own. Older ones are not shown."),
+        "{text}"
+    );
+}
+
+#[test]
+fn requests_with_none_live_says_so() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &json!({"items": [], "more": false}),
+    );
+    let ran = home.sharing(&["requests"]);
+    ran.assert_ok();
+    assert!(
+        ran.all().contains("No live requests on flares you own."),
+        "{}",
+        ran.all()
+    );
 }
