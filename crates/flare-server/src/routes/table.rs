@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 48] = [
+pub(crate) static ROUTES: [Route; 49] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -49,6 +49,14 @@ pub(crate) static ROUTES: [Route; 48] = [
         OPEN,
         Handler::Asset,
         Sites::Both,
+    ),
+    // The reader's appearance writes only a cookie in their browser.
+    route(
+        Method::POST,
+        "/flare/appearance",
+        OPEN,
+        Handler::Appearance,
+        Sites::Hosted,
     ),
     route(
         Method::GET,

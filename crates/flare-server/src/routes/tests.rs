@@ -38,7 +38,9 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
                 route.pattern
             );
         }
-        if route.method != Method::GET && route.sites.serves(SiteKind::Hosted) {
+        // The appearance form writes only a cookie in the reader's browser.
+        let appearance = route.pattern == "/flare/appearance" && route.credential == Need::Nothing;
+        if route.method != Method::GET && route.sites.serves(SiteKind::Hosted) && !appearance {
             assert!(
                 route.pattern.starts_with("/api/"),
                 "{} {}",
@@ -277,6 +279,25 @@ fn the_shared_by_me_page_is_a_hosted_get_that_needs_a_credential_and_the_local_s
     ));
     assert!(matches!(
         find(&Method::GET, "/mine", SiteKind::Local),
+        Found::Nothing
+    ));
+}
+
+#[test]
+fn the_appearance_form_posts_to_an_open_hosted_route_that_writes_nothing_on_the_board() {
+    let Found::Route(route, _) = find(&Method::POST, "/flare/appearance", SiteKind::Hosted) else {
+        panic!("the hosted site has no appearance route");
+    };
+    assert_eq!(route.handler, Handler::Appearance);
+    assert_eq!(route.credential, Need::Nothing);
+    assert_eq!(route.access, None);
+    assert!(!route.handler.writes());
+    assert!(matches!(
+        find(&Method::GET, "/flare/appearance", SiteKind::Hosted),
+        Found::MethodNotAllowed
+    ));
+    assert!(matches!(
+        find(&Method::POST, "/flare/appearance", SiteKind::Local),
         Found::Nothing
     ));
 }

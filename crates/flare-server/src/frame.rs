@@ -6,6 +6,7 @@
 //! the frame policy, before any page markup, and the page can send no
 //! request at all. Pages show only `data:` images.
 
+use crate::appearance::Theme;
 use crate::docs::escape;
 use flare_render::PageDocument;
 
@@ -15,12 +16,17 @@ pub(crate) const FRAME_POLICY: &str = "<meta http-equiv=\"Content-Security-Polic
 /// The head that `flare_render::render_page` opens every document with.
 const HEAD: &str = "<head>\n";
 
-/// The frame markup for `document`, with what the caption says about it.
-/// `None` when the document has no head, which `render_page` never gives.
-pub(crate) fn frame(document: &PageDocument, caption: &str) -> Option<String> {
+/// The root that `flare_render::render_page` opens every document with.
+const ROOT: &str = "<html lang=\"en\">";
+
+/// The frame markup for `document`, its root marked with the reader's
+/// `theme`, with what the caption says about it. `None` when the document
+/// has no head, which `render_page` never gives.
+pub(crate) fn frame(document: &PageDocument, caption: &str, theme: Theme) -> Option<String> {
     let text = document.as_str();
     let at = text.find(HEAD)? + HEAD.len();
     let (head, rest) = (text.get(..at)?, text.get(at..)?);
+    let head = head.replacen(ROOT, theme.html(), 1);
     let framed = format!("{head}{FRAME_POLICY}\n{rest}");
     Some(format!(
         "<div class=\"mat\"><div class=\"cap\"><span>Page content, written by an agent</span><span>{}</span></div><iframe sandbox srcdoc=\"{}\" class=\"frame\" title=\"Page content\"></iframe></div>",

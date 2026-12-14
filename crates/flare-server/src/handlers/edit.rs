@@ -3,6 +3,7 @@
 
 use super::Ctx;
 use super::view::{self, Bound};
+use crate::appearance::Look;
 use crate::auth::Admitted;
 use crate::docs::{Doc, escape};
 use crate::forms::{Tied, Unusable};
@@ -122,6 +123,7 @@ where
                     flare_render::LocalPath::try_from(back.as_str()).map_err(|_| Code::BadName)?;
                 let html = conflict_view(&conflict, &target, &discard);
                 return Ok(document(
+                    &ctx.look(),
                     &bound,
                     Code::Conflict,
                     &format!("<div class=\"own\">{}</div>", html.as_str()),
@@ -194,8 +196,9 @@ pub(crate) async fn read_limited<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     }
 }
 
-/// A binding document with `code` and `form` under the band.
-fn document(bound: &Bound, code: Code, form: &str) -> Reply {
+/// A binding document with `code` and `form` under the band, drawn with
+/// `look`.
+fn document(look: &Look<'_>, bound: &Bound, code: Code, form: &str) -> Reply {
     let band = view::binding_band(bound);
     let title = bound.binding.name().as_str();
     Reply::html(
@@ -203,7 +206,7 @@ fn document(bound: &Bound, code: Code, form: &str) -> Reply {
         Doc::new(title, band)
             .code(code.text())
             .main(form.to_owned())
-            .finish(),
+            .finish(look),
     )
 }
 
@@ -246,6 +249,7 @@ fn refused<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
         |html| html.into_string(),
     );
     Ok(document(
+        &ctx.look(),
         bound,
         Code::Refused,
         &format!("<div class=\"own\">{form}</div>"),

@@ -53,7 +53,9 @@ where
             match ctx.shared.site.sign_in(credential).await {
                 Ok(admitted) => Some(admitted),
                 Err(HostedRefusal::SignInNeeded) => None,
-                Err(refusal) => return Ok(ctx.refused(refusal).reply(ctx.headers)),
+                Err(refusal) => {
+                    return Ok(ctx.refused(refusal).reply(ctx.headers, &ctx.shared.brand));
+                }
             }
         }
         _ => None,

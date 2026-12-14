@@ -26,7 +26,9 @@
 //! address, the foot also holds the Get Flare link of the signed badge
 //! mockup (option a), which opens that address in a new tab.
 
+use crate::appearance::Look;
 use crate::docs::escape;
+use crate::header::header;
 use crate::sharing::{Count, Reading, ResponseCount};
 use flare_render::Article;
 
@@ -242,13 +244,13 @@ pub(crate) fn loads_script(reading: &Reading, article: &Article, entries: Entrie
 /// The whole reading page for `reader`, loading the scripts of `entries`
 /// that it needs.
 pub(crate) fn document(
-    reading: &Reading,
+    (look, reading): (&Look<'_>, &Reading),
     reader: &str,
     article: &Article,
     entries: Entries<'_>,
 ) -> String {
     page(
-        reading,
+        (look, reading),
         reader,
         article.html().as_str(),
         &scripts(reading, article, entries),
@@ -258,14 +260,14 @@ pub(crate) fn document(
 /// The whole reading page of an uploaded HTML share: `frame` takes the
 /// article's place, and the reading entry does not load.
 pub(crate) fn framed_document(
-    reading: &Reading,
+    (look, reading): (&Look<'_>, &Reading),
     reader: &str,
     frame: &str,
     entries: Entries<'_>,
 ) -> String {
     let seen = entries.seen.filter(|_| reading.head.is_some());
     let scripts: Vec<&str> = entries.comments.into_iter().chain(seen).collect();
-    page(reading, reader, frame, &scripts)
+    page((look, reading), reader, frame, &scripts)
 }
 
 /// The module script tags of the entry scripts in `files`.
@@ -281,16 +283,6 @@ pub(crate) fn script_tags(files: &[&str]) -> String {
         .collect()
 }
 
-/// The header of a hosted Flare page for `reader`, with the links of
-/// `nav` after the flare name.
-pub(crate) fn header(reader: &str, nav: &str) -> String {
-    format!(
-        "<header class=\"bar\"><div class=\"row\"><span class=\"brand\">flare</span><nav aria-label=\"Flare\">{nav}</nav></div><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n",
-        reader = escape(reader),
-        reader_initials = escape(&initials(reader)),
-    )
-}
-
 /// The body's data attributes that the seen entry script stores as the
 /// reader's marker, or nothing when the page names no head.
 fn seen_data(reading: &Reading) -> String {
@@ -304,16 +296,26 @@ fn seen_data(reading: &Reading) -> String {
     })
 }
 
-/// The page around `body`, loading the entry scripts in `files`.
-fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
+/// The page around `body`, drawn with `look`, loading the entry scripts in
+/// `files`. Its appearance menu returns to the share's page.
+fn page(
+    (look, reading): (&Look<'_>, &Reading),
+    reader: &str,
+    body: &str,
+    files: &[&str],
+) -> String {
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        html = look.theme.html(),
+        head = look.head(&reading.title),
         title = escape(&reading.title),
         script = script_tags(files),
         seen = seen_data(reading),
         header = header(
+            look,
             reader,
             "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>",
+            &format!("/s/{}", reading.id),
         ),
         meta = meta_line(reading),
         responses = responses(reading),

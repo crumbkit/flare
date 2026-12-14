@@ -44,12 +44,22 @@ fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
         comments: None,
         seen: None,
     };
-    document(reading, "priya.nair@example.com", &article, entries)
+    document(
+        (&crate::appearance::plain(), reading),
+        "priya.nair@example.com",
+        &article,
+        entries,
+    )
 }
 
 fn built(reading: &Reading, markdown: &str) -> String {
     let article = flare_render::article(markdown, &flare_render::ImageSources::none()).unwrap();
-    document(reading, "priya.nair@example.com", &article, BUILT)
+    document(
+        (&crate::appearance::plain(), reading),
+        "priya.nair@example.com",
+        &article,
+        BUILT,
+    )
 }
 
 #[test]
@@ -65,7 +75,7 @@ fn the_header_holds_the_flare_name_an_inbox_link_with_no_count_a_shared_by_me_li
         header.contains("<span class=\"brand\">flare</span>"),
         "{header}"
     );
-    assert!(header.contains(">PN</span>"), "{header}");
+    assert!(header.contains(">PN</summary>"), "{header}");
     assert!(
         header.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"),
         "{header}"
@@ -356,7 +366,12 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
         comments: Some("comments.js"),
         seen: None,
     };
-    let page = framed_document(&html, "bo@example.com", frame, entries);
+    let page = framed_document(
+        (&crate::appearance::plain(), &html),
+        "bo@example.com",
+        frame,
+        entries,
+    );
     assert!(page.contains(frame), "{page}");
     assert!(page.contains("/flare/assets/comments.js"), "{page}");
     assert!(!page.contains("reading.js"), "{page}");
@@ -464,7 +479,12 @@ fn a_page_whose_responses_did_not_load_keeps_the_section_for_its_script_to_try_a
 fn an_html_share_page_has_no_responses_section() {
     let mut html_share = with_responses(2, false);
     html_share.html = true;
-    let page = framed_document(&html_share, "bo@example.com", "<iframe></iframe>", BUILT);
+    let page = framed_document(
+        (&crate::appearance::plain(), &html_share),
+        "bo@example.com",
+        "<iframe></iframe>",
+        BUILT,
+    );
     assert_eq!(responses_section(&page), None, "{page}");
     assert_eq!(chip(&page, "responses"), None, "{page}");
 }

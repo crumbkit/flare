@@ -7,8 +7,11 @@
 //! A build with no bundle embeds no file, and the reading page then loads
 //! no script. The same route serves the two fonts that the stylesheet
 //! names, IBM Plex Sans and JetBrains Mono, vendored under `fonts/` with
-//! their licences, so no page asks a third-party host for a font.
+//! their licences, so no page asks a third-party host for a font. It also
+//! serves the deployment's logos, whose names hold a hash of their bytes;
+//! an SVG logo carries a policy that runs nothing and sandboxes it.
 
+use crate::brand::Branding;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use http::StatusCode;
@@ -68,13 +71,24 @@ fn media_type(name: &str) -> &'static str {
         Some("css") => "text/css; charset=utf-8",
         Some("json") => "application/json",
         Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("webp") => "image/webp",
         Some("woff2") => "font/woff2",
         _ => "application/octet-stream",
     }
 }
 
-/// `GET /flare/assets/<name>`: the embedded file, or not found.
-pub(crate) fn serve(name: &str) -> Result<Reply, Problem> {
+/// `GET /flare/assets/<name>`: the deployment's logo or the embedded file,
+/// or not found.
+pub(crate) fn serve(name: &str, brand: &Branding) -> Result<Reply, Problem> {
+    if let Some(logo) = brand.logo(name) {
+        let reply = Reply::with_body(StatusCode::OK, media_type(name), logo.bytes().clone());
+        return Ok(if logo.is_svg() {
+            reply.logo_svg().immutable()
+        } else {
+            reply.immutable()
+        });
+    }
     let (name, bytes) = files()
         .iter()
         .chain(FONTS)

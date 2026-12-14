@@ -175,7 +175,7 @@ where
     };
     let reply = answer(ctx, api, route, name, credential, body)
         .await
-        .unwrap_or_else(|problem| problem.reply(ctx.headers));
+        .unwrap_or_else(|problem| problem.reply(ctx.headers, &ctx.shared.brand));
     if let Some(event) = token_event(route, reply.status()) {
         ctx.shared.count(event);
     }

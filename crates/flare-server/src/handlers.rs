@@ -12,12 +12,14 @@ mod oidc;
 mod read;
 
 pub(crate) use api::ApiRoute;
+pub(crate) use edit::read_limited;
+pub(crate) use mine::CSS as MINE_CSS;
 mod view;
 
 use crate::app::{Kind, Shared};
+use crate::appearance::{self, Look};
 use crate::auth::Admitted;
 use crate::checks;
-use crate::docs;
 use crate::hosted;
 use crate::launch;
 use crate::metrics::Event;
@@ -44,6 +46,21 @@ pub(crate) struct Ctx<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) headers: &'a HeaderMap,
     pub(crate) uri: &'a Uri,
     pub(crate) now: Instant,
+}
+
+impl<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> Ctx<'a, P, R, S, K, H> {
+    /// What the page answering this request is drawn with.
+    pub(crate) fn look(&self) -> Look<'a> {
+        Look::new(&self.shared.brand, self.headers)
+    }
+
+    /// The request's path and query, which a page's appearance menu and
+    /// retry link return to.
+    pub(crate) fn back(&self) -> String {
+        self.uri
+            .path_and_query()
+            .map_or_else(|| self.uri.path().to_owned(), ToString::to_string)
+    }
 }
 
 impl<P, R, S, K, H> Ctx<'_, P, R, S, K, H>
@@ -154,7 +171,7 @@ where
     };
     if checks::header_bytes(&parts.headers) > shared.limits.header_bytes {
         return (
-            Problem::from(Code::HeadersTooLarge).reply(&parts.headers),
+            Problem::from(Code::HeadersTooLarge).reply(&parts.headers, &shared.brand),
             "-",
         );
     }
@@ -174,7 +191,7 @@ where
         }
         _ => (Err(Code::NotFound.into()), "-"),
     };
-    let reply = answer.unwrap_or_else(|problem| problem.reply(&parts.headers));
+    let reply = answer.unwrap_or_else(|problem| problem.reply(&parts.headers, &shared.brand));
     (reply, pattern)
 }
 
@@ -331,9 +348,10 @@ where
         (Handler::Style, _) => Ok(Reply::with_body(
             StatusCode::OK,
             "text/css; charset=utf-8",
-            docs::stylesheet(),
+            ctx.shared.brand.stylesheet().to_owned(),
         )),
-        (Handler::Asset, _) => crate::assets::serve(name),
+        (Handler::Asset, _) => crate::assets::serve(name, &ctx.shared.brand),
+        (Handler::Appearance, _) => appearance::post(ctx, body).await,
         (Handler::Read, Some((admitted, _))) => read::page(ctx, &admitted, name).await,
         (Handler::Probe, _) => probe(ctx),
         (Handler::Launch, _) => launch::launch(ctx),

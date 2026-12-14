@@ -1,6 +1,7 @@
 //! [`App`]: the stores, the site, the limits and the in-memory tables that
 //! every request shares.
 
+use crate::brand::{Brand, Branding};
 use crate::clock::{Clock, SystemClock};
 use crate::content::ContentHost;
 use crate::forms::Forms;
@@ -83,6 +84,7 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) sharing: Option<Arc<dyn Api>>,
     pub(crate) content: Option<ContentHost>,
     pub(crate) metrics: Metrics,
+    pub(crate) brand: Branding,
     pub(crate) in_work: Semaphore,
     token_calls: Semaphore,
     /// Callbacks that hold or wait for a slot of `token_calls`: at most
@@ -123,6 +125,7 @@ where
             sharing: None,
             content: None,
             metrics: Metrics::default(),
+            brand: Branding::default(),
             pages,
             records,
             schemas,
@@ -194,6 +197,17 @@ where
     pub fn with_metrics(mut self, metrics: Metrics) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.metrics = metrics;
+        }
+        self
+    }
+
+    /// The same app drawing every page with `brand`: its name, logos,
+    /// header links and accent. Call it before cloning the app; on a cloned
+    /// app it changes nothing.
+    #[must_use]
+    pub fn with_brand(mut self, brand: Brand) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.brand = Branding::new(brand);
         }
         self
     }
@@ -310,16 +324,25 @@ where
         };
         let held = budget.and_then(|budget| Some((budget, shared.in_work.try_acquire().ok()?)));
         let (reply, route) = match held {
-            None => (Problem::from(Code::ServerBusy).reply(&headers), "-"),
+            None => (
+                Problem::from(Code::ServerBusy).reply(&headers, &shared.brand),
+                "-",
+            ),
             Some(_held) => {
                 let work = tasks::caught(handlers::handle(shared, kind, peer, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {
                         tracing::error!(request = id, "a handler panicked; answered 500");
-                        (Problem::from(Code::Fault).reply(&headers), "-")
+                        (
+                            Problem::from(Code::Fault).reply(&headers, &shared.brand),
+                            "-",
+                        )
                     }
-                    None => (Problem::from(Code::Deadline).reply(&headers), "-"),
+                    None => (
+                        Problem::from(Code::Deadline).reply(&headers, &shared.brand),
+                        "-",
+                    ),
                 }
             }
         };

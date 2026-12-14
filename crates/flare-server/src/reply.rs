@@ -36,6 +36,11 @@ pub(crate) const SCRIPT_POLICY: &str = "default-src 'none'; style-src 'self' 'un
 /// and a browser that opens it as a page sandboxes it.
 pub(crate) const FILE_POLICY: &str = "default-src 'none'; sandbox";
 
+/// The policy of a deployment's SVG logo: it loads nothing, runs nothing,
+/// and a browser that opens it as a page sandboxes it. Its own styles
+/// apply.
+pub(crate) const LOGO_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
+
 /// The cache rule of a share's image file: only the reader's browser keeps
 /// it, and only while the page shows it.
 const PRIVATE: &str = "private, no-store";
@@ -74,6 +79,7 @@ pub(crate) struct Reply {
     scripts: bool,
     immutable: bool,
     file: bool,
+    logo: bool,
     /// The whole policy of a reply from the content host.
     view: Option<String>,
     /// The origin that a reading page may frame, which adds `frame-src`.
@@ -92,6 +98,7 @@ impl Reply {
             scripts: false,
             immutable: false,
             file: false,
+            logo: false,
             view: None,
             frame_src: None,
         }
@@ -162,6 +169,13 @@ impl Reply {
         self
     }
 
+    /// Marks the reply as a deployment's SVG logo: its policy becomes
+    /// [`LOGO_POLICY`].
+    pub(crate) fn logo_svg(mut self) -> Self {
+        self.logo = true;
+        self
+    }
+
     /// Marks the reply as an embedded asset that never changes under its
     /// name, so browsers cache it for a year.
     pub(crate) fn immutable(mut self) -> Self {
@@ -210,6 +224,8 @@ impl Reply {
         let headers = response.headers_mut();
         let policy = if self.file {
             FILE_POLICY
+        } else if self.logo {
+            LOGO_POLICY
         } else if self.scripts {
             SCRIPT_POLICY
         } else if site == SiteKind::Hosted {
