@@ -65,6 +65,8 @@ pub mod proxied;
 )]
 pub mod api;
 
+#[path = "server/access.rs"]
+mod access;
 #[path = "server/anchors.rs"]
 mod anchors;
 #[path = "server/api.rs"]

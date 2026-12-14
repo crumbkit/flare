@@ -16,6 +16,7 @@ fn reading() -> Reading {
         owner: String::from("ana.okafor@example.com"),
         own: false,
         with: None,
+        asked: Vec::new(),
         version: 3,
         published: 1_795_219_200,
         markdown: String::from("A sailing is held.\n"),

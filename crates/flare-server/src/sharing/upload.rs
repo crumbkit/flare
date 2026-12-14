@@ -119,7 +119,7 @@ pub(super) fn late(clock: &dyn Clock, started: Instant) -> bool {
     clock.now().saturating_duration_since(started) >= COMMIT_WINDOW
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,

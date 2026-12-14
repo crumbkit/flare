@@ -32,6 +32,8 @@ pub struct Faults {
     pub creators: Arc<AtomicBool>,
     /// Fails the seen store.
     pub seen: Arc<AtomicBool>,
+    /// Fails the access request store.
+    pub access: Arc<AtomicBool>,
     /// Counts the calls the share and response stores answer or refuse.
     pub calls: Arc<AtomicUsize>,
 }
@@ -316,5 +318,62 @@ impl SeenStore for FaultySeen {
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         self.check()?;
         self.inner.get_many(reader, flares).await
+    }
+}
+
+/// An access request store that fails while its switch is on.
+#[derive(Debug, Default, Clone)]
+pub struct FaultyAccess {
+    /// The store that answers while the switch is off.
+    pub inner: Arc<flare_core::memory::MemoryAccessRequests>,
+    /// The switch.
+    pub fail: Arc<AtomicBool>,
+}
+
+impl FaultyAccess {
+    fn check(&self) -> Result<(), flare_core::AccessRequestsError> {
+        if on(&self.fail) {
+            Err(flare_core::AccessRequestsError::Unavailable)
+        } else {
+            Ok(())
+        }
+    }
+}
+
+impl flare_core::AccessRequests for FaultyAccess {
+    async fn ask(
+        &self,
+        request: flare_core::AccessRequest,
+    ) -> Result<flare_core::Asked, flare_core::AccessRequestsError> {
+        self.check()?;
+        self.inner.ask(request).await
+    }
+
+    async fn get(
+        &self,
+        flare: &ShareId,
+        requester: &PrincipalId,
+        now: flare_core::Timestamp,
+    ) -> Result<Option<flare_core::AccessRequest>, flare_core::AccessRequestsError> {
+        self.check()?;
+        self.inner.get(flare, requester, now).await
+    }
+
+    async fn on_flare(
+        &self,
+        flare: &ShareId,
+        now: flare_core::Timestamp,
+    ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
+        self.check()?;
+        self.inner.on_flare(flare, now).await
+    }
+
+    async fn of_owner(
+        &self,
+        owner: &PrincipalId,
+        now: flare_core::Timestamp,
+    ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
+        self.check()?;
+        self.inner.of_owner(owner, now).await
     }
 }

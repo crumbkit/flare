@@ -37,10 +37,10 @@ impl FileStore for NoFiles {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A> {
     /// The same share API keeping the images of shares in `files`.
     #[must_use]
-    pub fn with_files<V: FileStore>(self, files: V) -> Sharing<S, G, R, C, U, T, X, M, K, V, E> {
+    pub fn with_files<V: FileStore>(self, files: V) -> Sharing<S, G, R, C, U, T, X, M, K, V, E, A> {
         Sharing {
             flares: self.flares,
             files,
@@ -49,11 +49,13 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
             recipients: self.recipients,
             admit: self.admit,
             get_flare: self.get_flare,
+            access: self.access,
+            ask_owner: self.ask_owner,
         }
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,

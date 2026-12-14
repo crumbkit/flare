@@ -218,7 +218,11 @@ mark.sel { background: var(--accent-tint); }
 
 /// flare-render's stylesheet followed by the server's rules.
 pub(crate) fn stylesheet() -> String {
-    format!("{}{SERVER_CSS}", flare_render::stylesheet())
+    format!(
+        "{}{SERVER_CSS}{}",
+        flare_render::stylesheet(),
+        crate::handlers::ACCESS_CSS
+    )
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.

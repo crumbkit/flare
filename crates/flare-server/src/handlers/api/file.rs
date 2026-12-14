@@ -34,7 +34,9 @@ pub(super) async fn serve(api: &dyn Api, who: &Principal, name: &str) -> Result<
     let (id, version, file) = named(name).ok_or(ApiCode::ShareNotFound)?;
     let stored = match api.file(who, id, version, file).await {
         Ok(stored) => stored,
-        Err(ReadRefusal::NotFound) => return Err(ApiCode::ShareNotFound.into()),
+        Err(ReadRefusal::NotFound | ReadRefusal::NoAccess(_)) => {
+            return Err(ApiCode::ShareNotFound.into());
+        }
         Err(ReadRefusal::Unavailable) => return Err(ApiCode::SharesUnavailable.into()),
     };
     let media = Format::from_media_type(stored.media_type().as_str())

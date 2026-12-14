@@ -38,7 +38,15 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
                 route.pattern
             );
         }
-        if route.method != Method::GET && route.sites.serves(SiteKind::Hosted) {
+        // The no-access page's button posts a plain form to
+        // `/s/<name>/access` with the session cookie. It is the one
+        // hosted write outside `/api/`, and `hosted::check` admits it only
+        // from the site's own origin.
+        let ask = route.method == Method::POST
+            && route.pattern == "/s/<name>/access"
+            && route.handler == Handler::Ask
+            && route.credential == Need::Credential;
+        if route.method != Method::GET && route.sites.serves(SiteKind::Hosted) && !ask {
             assert!(
                 route.pattern.starts_with("/api/"),
                 "{} {}",
