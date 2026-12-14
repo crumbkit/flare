@@ -166,7 +166,7 @@ struct Start<'a> {
     metrics: Metrics,
     sharing: Option<HostedSharing>,
     content: Option<ContentHost>,
-    brand: Brand,
+    brand: Box<Brand>,
 }
 
 impl Start<'_> {
@@ -189,7 +189,7 @@ impl Start<'_> {
         let app: App<_, _, _, _, H> =
             App::new(store.clone(), store.clone(), store, site, Limits::default())
                 .with_metrics(self.metrics)
-                .with_brand(self.brand);
+                .with_brand(*self.brand);
         let app = match self.sharing {
             Some(sharing) => app.with_sharing(sharing),
             None => app,

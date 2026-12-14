@@ -2,7 +2,6 @@
 //! form's fields and the return path.
 
 use super::{Choice, Theme, back, choice, set_cookie};
-use crate::site::SiteKind;
 use http::HeaderMap;
 use http::header::COOKIE;
 
@@ -17,11 +16,11 @@ fn with_cookie(values: &[&str]) -> HeaderMap {
 #[test]
 fn the_cookie_light_or_dark_chooses_that_theme() {
     assert_eq!(
-        Theme::of(&with_cookie(&["flare_appearance=light"])),
+        Theme::of(&with_cookie(&["__Host-flare_appearance=light"])),
         Theme::Light
     );
     assert_eq!(
-        Theme::of(&with_cookie(&["a=b; flare_appearance=dark"])),
+        Theme::of(&with_cookie(&["a=b; __Host-flare_appearance=dark"])),
         Theme::Dark
     );
 }
@@ -30,10 +29,10 @@ fn the_cookie_light_or_dark_chooses_that_theme() {
 fn no_cookie_another_value_or_two_cookies_follow_the_system() {
     for values in [
         &[][..],
-        &["flare_appearance=blue"][..],
-        &["flare_appearance=Dark"][..],
-        &["flare_appearance="][..],
-        &["flare_appearance=dark; flare_appearance=light"][..],
+        &["__Host-flare_appearance=blue"][..],
+        &["__Host-flare_appearance=Dark"][..],
+        &["__Host-flare_appearance="][..],
+        &["__Host-flare_appearance=dark; __Host-flare_appearance=light"][..],
         &["other=dark"][..],
     ] {
         assert_eq!(Theme::of(&with_cookie(values)), Theme::System, "{values:?}");
@@ -51,22 +50,22 @@ fn a_chosen_theme_marks_the_pages_root_and_the_system_leaves_it_unmarked() {
 }
 
 #[test]
-fn light_and_dark_set_a_year_long_cookie_that_is_secure_on_the_hosted_site() {
+fn light_and_dark_set_a_year_long_host_bound_secure_cookie() {
     assert_eq!(
-        set_cookie(Choice::Dark, SiteKind::Hosted),
-        "flare_appearance=dark; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure"
+        set_cookie(Choice::Dark),
+        "__Host-flare_appearance=dark; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure"
     );
     assert_eq!(
-        set_cookie(Choice::Light, SiteKind::Local),
-        "flare_appearance=light; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly"
+        set_cookie(Choice::Light),
+        "__Host-flare_appearance=light; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure"
     );
 }
 
 #[test]
 fn system_clears_the_cookie() {
     assert_eq!(
-        set_cookie(Choice::System, SiteKind::Hosted),
-        "flare_appearance=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure"
+        set_cookie(Choice::System),
+        "__Host-flare_appearance=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure"
     );
 }
 

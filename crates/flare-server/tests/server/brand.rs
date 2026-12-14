@@ -188,15 +188,15 @@ async fn each_choice_sets_or_clears_the_cookie_and_returns_to_the_page() {
     for (value, cookie) in [
         (
             "light",
-            "flare_appearance=light; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
+            "__Host-flare_appearance=light; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
         ),
         (
             "dark",
-            "flare_appearance=dark; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
+            "__Host-flare_appearance=dark; Path=/; Max-Age=31536000; SameSite=Lax; HttpOnly; Secure",
         ),
         (
             "system",
-            "flare_appearance=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure",
+            "__Host-flare_appearance=; Path=/; Max-Age=0; SameSite=Lax; HttpOnly; Secure",
         ),
     ] {
         let reply = choose(&api, &[("appearance", value), ("back", "/s/abc?v=2")]).await;
@@ -261,16 +261,20 @@ async fn the_cookie_marks_every_page_with_the_chosen_theme_and_another_value_lea
     let bob = api.session("bob").await;
     for (cookie, root, pressed) in [
         (
-            "flare_appearance=dark",
+            "__Host-flare_appearance=dark",
             "<html lang=\"en\" data-theme=\"dark\">",
             "dark",
         ),
         (
-            "flare_appearance=light",
+            "__Host-flare_appearance=light",
             "<html lang=\"en\" data-theme=\"light\">",
             "light",
         ),
-        ("flare_appearance=blue", "<html lang=\"en\">", "system"),
+        (
+            "__Host-flare_appearance=blue",
+            "<html lang=\"en\">",
+            "system",
+        ),
     ] {
         let both = format!("{bob}; {cookie}");
         for path in [
@@ -299,11 +303,11 @@ async fn a_board_pages_frame_takes_the_readers_theme_on_the_local_site() {
     let cookie = server.sign_in().await;
     for (theme, root) in [
         (
-            "flare_appearance=dark",
+            "__Host-flare_appearance=dark",
             "<html lang=\"en\" data-theme=\"dark\">",
         ),
         (
-            "flare_appearance=light",
+            "__Host-flare_appearance=light",
             "<html lang=\"en\" data-theme=\"light\">",
         ),
         ("other=1", "<html lang=\"en\">"),

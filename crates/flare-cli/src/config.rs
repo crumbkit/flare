@@ -116,7 +116,7 @@ pub(crate) struct Hosted {
     /// The share API's settings, when the section names its stores.
     pub(crate) sharing: Option<Box<Sharing>>,
     /// The deployment's brand: flare's own without `hosted.brand`.
-    pub(crate) brand: flare_server::Brand,
+    pub(crate) brand: Box<flare_server::Brand>,
 }
 
 /// Why a config's text was refused.
@@ -318,7 +318,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
-    let brand = brand::brand(section.brand.as_ref())?;
+    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let anyone = match &sign_in {
         HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
         HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),

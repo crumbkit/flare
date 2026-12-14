@@ -19,7 +19,7 @@ fn branded(brand: &str) -> String {
 fn brand(text: &str) -> Result<Brand, String> {
     match parse(text) {
         Ok(config) => match config.site {
-            Site::Hosted(hosted) => Ok(hosted.brand),
+            Site::Hosted(hosted) => Ok(*hosted.brand),
             Site::Local { .. } => panic!("{text} is not a hosted config"),
         },
         Err(Problem::Invalid(message)) => Err(message),
@@ -136,7 +136,7 @@ fn a_bad_link_is_refused_naming_its_index_and_field() {
 #[test]
 fn a_seventh_link_is_refused_naming_hosted_brand_links() {
     let link = r##"{"label":"Help","href":"https://help.example.com/"}"##;
-    let six = vec![link; 6].join(",");
+    let six = [link; 6].join(",");
     assert!(brand(&branded(&format!("{{\"links\":[{six}]}}"))).is_ok());
     refused_naming(
         &branded(&format!("{{\"links\":[{six},{link}]}}")),

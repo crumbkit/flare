@@ -1,14 +1,17 @@
 //! The reader's appearance: System, Light or Dark, kept in the cookie
-//! `flare_appearance`, and [`Look`], which every flare page is drawn with.
+//! `__Host-flare_appearance`, and [`Look`], which every flare page is drawn with.
 //!
-//! `POST /flare/appearance` takes a form with `appearance`, one of
-//! `system`, `light` and `dark`, and `back`, the page to return to. It sets
-//! the cookie to `light` or `dark` for a year, or clears it for System, and
-//! answers 303 to `back`, or to `/flare/` when `back` is not a local path
-//! of at most 2,048 bytes. The cookie is not signed: it holds only a
-//! display choice, and any value but `light` or `dark` is ignored, so the
-//! page follows the system. It is `HttpOnly`, `SameSite=Lax` and, on the
-//! hosted site, `Secure`. The server keeps nothing per reader.
+//! `POST /flare/appearance`, on the hosted site, takes a form with
+//! `appearance`, one of `system`, `light` and `dark`, and `back`, the page
+//! to return to. It sets the cookie to `light` or `dark` for a year, or
+//! clears it for System, and answers 303 to `back`, or to `/flare/` when
+//! `back` is not a local path of at most 2,048 bytes. The cookie is not
+//! signed: it holds only a display choice, and any value but `light` or
+//! `dark` is ignored, so the page follows the system. Like every cookie the
+//! hosted site sets, it is a `__Host-` cookie, bound to the site's exact
+//! host, `Secure` and `Path=/`; it is also `HttpOnly` and `SameSite=Lax`.
+//! The server keeps nothing per reader. The local site has no header with
+//! the reader's initials, so it offers no menu and serves no route.
 //!
 //! Every page marks its root `data-theme="light"` or `"dark"` from the
 //! cookie, and leaves it unmarked for System; flare-render's stylesheet
@@ -22,14 +25,13 @@ use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
-use crate::site::SiteKind;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::HeaderMap;
 use hyper::body::Incoming;
 
 /// The cookie's name.
-pub(crate) const COOKIE: &str = "flare_appearance";
+pub(crate) const COOKIE: &str = "__Host-flare_appearance";
 
 /// The longest return path, in bytes.
 const MAX_BACK: usize = 2048;
@@ -55,7 +57,7 @@ pub(crate) enum Theme {
 }
 
 impl Theme {
-    /// The theme the request's one `flare_appearance` cookie chooses.
+    /// The theme the request's one `__Host-flare_appearance` cookie chooses.
     pub(crate) fn of(headers: &HeaderMap) -> Self {
         match cookie(headers, COOKIE) {
             Cookie::One("light") => Self::Light,
@@ -126,19 +128,14 @@ pub(crate) enum Choice {
     Dark,
 }
 
-/// The `Set-Cookie` value for `choice` on `site`.
-pub(crate) fn set_cookie(choice: Choice, site: SiteKind) -> String {
+/// The `Set-Cookie` value for `choice`.
+pub(crate) fn set_cookie(choice: Choice) -> String {
     let (value, age) = match choice {
         Choice::System => ("", 0),
         Choice::Light => ("light", YEAR),
         Choice::Dark => ("dark", YEAR),
     };
-    let secure = if site == SiteKind::Hosted {
-        "; Secure"
-    } else {
-        ""
-    };
-    format!("{COOKIE}={value}; Path=/; Max-Age={age}; SameSite=Lax; HttpOnly{secure}")
+    format!("{COOKIE}={value}; Path=/; Max-Age={age}; SameSite=Lax; HttpOnly; Secure")
 }
 
 /// `path` when it is a local path of at most 2,048 bytes, and `/flare/`
@@ -193,7 +190,7 @@ where
 {
     let bytes = crate::handlers::read_limited(ctx, body, (MAX_BODY, Code::BodyTooLarge)).await?;
     let (choice, path) = choice(&bytes)?;
-    Ok(Reply::see_other(path).cookie(set_cookie(choice, ctx.shared.site.kind())))
+    Ok(Reply::see_other(path).cookie(set_cookie(choice)))
 }
 
 #[cfg(test)]
