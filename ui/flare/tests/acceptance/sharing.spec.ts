@@ -97,6 +97,17 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
     await opener.click();
     await expect(field).toBeFocused();
   }
+  // A click on the text under the dialog's heading keeps focus in the
+  // dialog too, and Tab from there goes to the dialog's first control.
+  await dialog.getByText("Only you can read it now.").click();
+  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(opener).toBeFocused();
+  await opener.click();
+  await expect(field).toBeFocused();
 
   await field.fill("de");
   const list = dialog.getByRole("listbox", { name: "Suggestions" });

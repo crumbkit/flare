@@ -371,6 +371,18 @@ describe("useSharingDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("keeps focus in the dialog when the text under its heading is clicked, so Escape still closes it", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(<Dialog given={options({ onClose })} />);
+    const dialog = screen.getByRole("dialog");
+    await waitFor(() => expect(screen.getByRole("combobox")).toHaveFocus());
+    await user.click(screen.getByText("Only you can read it now."));
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it("moves focus to the next row's Remove when the removed row's line goes", async () => {
     let items = [entry({}), entry({ grantee: "ben@example.org" })];
     const user = userEvent.setup();

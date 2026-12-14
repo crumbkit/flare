@@ -100,6 +100,8 @@ export interface SharingDialogProps {
     readonly role: "dialog";
     readonly "aria-modal": true;
     readonly "aria-labelledby": string;
+    /** Lets a click on the dialog's text keep focus in it, without a tab stop. */
+    readonly tabIndex: -1;
     readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   };
   readonly titleProps: {
@@ -288,6 +290,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
       role: "dialog",
       "aria-modal": true,
       "aria-labelledby": titleId,
+      tabIndex: -1,
       onKeyDown,
     },
     titleProps: { id: titleId, children: dialogTitle(title), ref: titleRef, tabIndex: -1 },
