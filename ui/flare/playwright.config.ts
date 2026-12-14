@@ -5,18 +5,26 @@ import { defineConfig, devices } from "@playwright/test";
 // (the page, its policy and the stylesheet) into FLARE_READING_SAMPLE; the
 // journey serves that page and the built files in dist/assets from one
 // origin, so the page runs under the policy flare-server sends. It runs in
-// light, in dark and at 390 px wide.
+// light, in dark and at 390 px wide in Chromium, and in WebKit, because
+// readers of hosted flares use Safari and iPhones.
 // The comments journey needs a running flare-server with memory stores.
 // flare-server's comments journey test starts the server and then this
 // journey with FLARE_JOURNEY_ORIGIN set, so without it the journey is left
 // out of the run.
-// The responses, Inbox and Shared by me journeys need the same server,
-// which their own flare-server tests start.
+// The responses, Inbox, Shared by me and versions journeys need the same
+// server, which their own flare-server tests start.
 // The HTML journey needs the same server, and runs in Chromium and WebKit,
 // because a frame's sandbox and policy are the browser's to enforce.
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []
-  : ["comments.spec.ts", "responses.spec.ts", "inbox.spec.ts", "mine.spec.ts", "html.spec.ts"];
+  : [
+      "comments.spec.ts",
+      "responses.spec.ts",
+      "inbox.spec.ts",
+      "mine.spec.ts",
+      "versions.spec.ts",
+      "html.spec.ts",
+    ];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 export default defineConfig({
   testDir: "tests/acceptance",
@@ -45,6 +53,15 @@ export default defineConfig({
         colorScheme: "light",
         viewport: { width: 390, height: 844 },
       },
+    },
+    // The server journeys send the session cookie as a header. On CI's
+    // Linux WebKit their pages draw as signed out, though they pass in
+    // WebKit on macOS, so WebKit runs the reading journey alone until that
+    // is found and fixed.
+    {
+      name: "webkit",
+      testMatch: "reading.spec.ts",
+      use: { ...devices["Desktop Safari"] },
     },
     { name: "html-chromium", testMatch: "html.spec.ts", use: { ...devices["Desktop Chrome"] } },
     { name: "html-webkit", testMatch: "html.spec.ts", use: { ...devices["Desktop Safari"] } },

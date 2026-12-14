@@ -8,6 +8,14 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- On a hosted site, the reading page of a share with more than one version
+  shows a version picker that lists every version newest first, and an
+  older version carries a banner that links to the latest and to a
+  comparison with it. `/s/<id>/compare?from=<a>&to=<b>` compares the
+  Markdown source of two versions word by word, with removed words struck
+  through, added words underlined and both counted. It falls back to whole
+  lines after 500 ms or past 5,000 changed runs. None of it needs a
+  script. flare-render gains `compare`, which uses the similar crate.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new

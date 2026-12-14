@@ -4,13 +4,13 @@
 use super::{BodyRefused, Refusal};
 use flare_contract::{
     ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantState, GranteeKind,
-    ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, TeamManagedBy, TeamRole,
-    TeamSummary, utc,
+    ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared, TeamManagedBy,
+    TeamRole, TeamSummary, utc,
 };
 use flare_core::{
-    ActivityItem, FlareError, Group, IdentityKind, ListKey, ListedGrant, ManagedBy, ParseError,
-    Person, RecipientError, ResponseActivity, Role, Share, ShareError, ShareId, ShareKind,
-    Standing, TeamView, TeamsError, Timestamp,
+    ActivityItem, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant, ManagedBy,
+    ParseError, Person, RecipientError, ResponseActivity, Role, Share, ShareError, ShareId,
+    ShareKind, Standing, TeamView, TeamsError, Timestamp,
 };
 
 /// The contract's format of the content that `share` holds.
@@ -283,4 +283,23 @@ pub(super) fn share_cursor(scope: ListScope, key: &ListKey) -> Result<String, Re
     ShareCursor::from_hex(scope, key.created().as_secs(), key.share().as_str())
         .map(|cursor| cursor.to_string())
         .map_err(|_| ApiCode::SharesUnavailable.into())
+}
+
+/// The `Shared` body of what `share` or `grant` did, for the caller with
+/// `role`.
+pub(super) fn shared(flared: &Flared, role: WireRole) -> Shared {
+    Shared {
+        share: summary(&flared.share, role),
+        granted: flared
+            .granted
+            .iter()
+            .map(|email| email.as_str().to_owned())
+            .chain(flared.groups.iter().map(ToString::to_string))
+            .collect(),
+        responds_to: flared
+            .responds_to
+            .iter()
+            .map(|id| id.as_str().to_owned())
+            .collect(),
+    }
 }
