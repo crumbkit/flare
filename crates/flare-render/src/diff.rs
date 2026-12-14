@@ -6,9 +6,11 @@
 //! whitespace between them, diffs the two token lists with similar's
 //! Myers algorithm, and writes the newer version's source with removed
 //! words in `<del>` and added words in `<ins>`, one `<div>` for each
-//! paragraph. A paragraph ends at whitespace that holds a blank line. Two
-//! or more unchanged paragraphs in a row fold into one `<details>` element
-//! that says how many it holds. Every text is escaped.
+//! paragraph. A paragraph ends at whitespace that holds a blank line. More
+//! than three unchanged paragraphs in a row fold into one `<details>`
+//! element that says how many it holds, and a document's unchanged title
+//! heading stays outside any fold. Whitespace that starts an added run
+//! stays outside its mark. Every text is escaped.
 //!
 //! The word pass has a deadline. similar stops at the deadline and returns
 //! a coarser but valid diff without saying so, so the pass compares the
@@ -193,58 +195,84 @@ fn written(unit: Unit, old: &[&str], new: &[&str], ops: &[DiffOp]) -> Comparison
     }
 }
 
-/// Writes the unchanged paragraphs of `run` to `out`: one as it is, and two
-/// or more folded.
-fn flush(out: &mut String, run: &mut String, count: &mut usize) {
-    match *count {
-        0 => {}
-        1 => {
-            out.push_str("<div>");
-            escape_into(out, run);
-            out.push_str("</div>");
-        }
-        many => {
-            out.push_str(&format!(
-                "<details class=\"fold\"><summary>{many} unchanged paragraphs</summary><div>"
-            ));
-            escape_into(out, run);
-            out.push_str("</div></details>");
-        }
-    }
-    run.clear();
-    *count = 0;
+/// The most unchanged paragraphs in a row that the page shows open. A
+/// longer run folds.
+const OPEN_RUN: usize = 3;
+
+/// A run of unchanged paragraphs, with the whitespace between each two.
+#[derive(Debug, Default)]
+struct Run {
+    paragraphs: Vec<String>,
+    between: Vec<String>,
 }
 
-/// The markup of `items`.
+impl Run {
+    /// Writes the run to `out` and empties it: each paragraph in its own
+    /// `<div>` for a run of up to [`OPEN_RUN`], and one fold for a longer
+    /// run.
+    fn flush(&mut self, out: &mut String) {
+        let count = self.paragraphs.len();
+        if count > OPEN_RUN {
+            out.push_str(&format!(
+                "<details class=\"fold\"><summary>{count} unchanged paragraphs</summary><div>"
+            ));
+            for (at, paragraph) in self.paragraphs.iter().enumerate() {
+                if let Some(between) = at.checked_sub(1).and_then(|at| self.between.get(at)) {
+                    escape_into(out, between);
+                }
+                escape_into(out, paragraph);
+            }
+            out.push_str("</div></details>");
+        } else {
+            for paragraph in &self.paragraphs {
+                out.push_str("<div>");
+                escape_into(out, paragraph);
+                out.push_str("</div>");
+            }
+        }
+        *self = Self::default();
+    }
+}
+
+/// The markup of `items`. A document's first paragraph stays outside any
+/// fold when it is unchanged and a level-one heading, as the title.
 fn html(unit: Unit, items: &[Item<'_>]) -> String {
     let mut out = String::new();
-    let mut run = String::new();
-    let mut count = 0;
-    let mut between = String::new();
+    let mut run = Run::default();
+    let mut gap = String::new();
+    let mut first = true;
     for item in items {
         match item {
             Item::Break(text) => {
-                if count > 0 {
-                    between.push_str(text);
+                if !run.paragraphs.is_empty() {
+                    gap.push_str(text);
                 }
             }
             Item::Paragraph(pieces)
                 if pieces.iter().all(|piece| matches!(piece, Piece::Same(_))) =>
             {
-                if count > 0 {
-                    run.push_str(&between);
-                }
-                between.clear();
-                for piece in pieces {
-                    if let Piece::Same(text) = piece {
-                        run.push_str(text);
+                let text: String = pieces
+                    .iter()
+                    .filter_map(|piece| match piece {
+                        Piece::Same(text) => Some(*text),
+                        _ => None,
+                    })
+                    .collect();
+                if first && text.starts_with("# ") {
+                    out.push_str("<div>");
+                    escape_into(&mut out, &text);
+                    out.push_str("</div>");
+                } else {
+                    if !run.paragraphs.is_empty() {
+                        run.between.push(std::mem::take(&mut gap));
                     }
+                    run.paragraphs.push(text);
                 }
-                count += 1;
+                gap.clear();
             }
             Item::Paragraph(pieces) => {
-                flush(&mut out, &mut run, &mut count);
-                between.clear();
+                run.flush(&mut out);
+                gap.clear();
                 out.push_str("<div>");
                 match unit {
                     Unit::Word => words(&mut out, pieces),
@@ -253,8 +281,11 @@ fn html(unit: Unit, items: &[Item<'_>]) -> String {
                 out.push_str("</div>");
             }
         }
+        if matches!(item, Item::Paragraph(_)) {
+            first = false;
+        }
     }
-    flush(&mut out, &mut run, &mut count);
+    run.flush(&mut out);
     out
 }
 
@@ -273,6 +304,15 @@ fn words(out: &mut String, pieces: &[Piece<'_>]) {
     let mut open: Option<&str> = None;
     for piece in pieces {
         let (element, text) = tag(*piece);
+        // Whitespace that starts an added run stays outside its mark, so
+        // the mark begins at the first added word.
+        if element == Some("ins") && open != element && text.trim().is_empty() {
+            if let Some(closing) = open.take() {
+                out.push_str(&format!("</{closing}>"));
+            }
+            escape_into(out, text);
+            continue;
+        }
         if open != element {
             if let Some(closing) = open {
                 out.push_str(&format!("</{closing}>"));

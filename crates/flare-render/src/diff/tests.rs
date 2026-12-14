@@ -133,32 +133,81 @@ fn more_changed_runs_than_the_limit_compare_by_line_and_as_many_compare_by_word(
 }
 
 #[test]
-fn two_or_more_unchanged_paragraphs_fold_and_a_single_one_shows() {
-    let old = "# Notes\n\nOne.\n\nTwo.\n\nThree.\n\nThe ferry sails.\n\nAfter.\n";
-    let new = "# Notes\n\nOne.\n\nTwo.\n\nThree.\n\nThe night ferry sails.\n\nAfter.\n";
+fn a_run_of_four_unchanged_paragraphs_folds_and_a_run_of_three_stays_open() {
+    let old = "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe ferry sails.\n\nFive.\n\nSix.\n\nSeven.\n\nThe ferry ends.\n";
+    let new = "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe night ferry sails.\n\nFive.\n\nSix.\n\nSeven.\n\nThe ferry ends today.\n";
     let comparison = compared(old, new);
     assert!(
-        comparison.html.contains(
-            "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div># Notes\n\nOne.\n\nTwo.\n\nThree.</div></details>"
+        comparison.html.starts_with(
+            "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n\nFour.</div></details><div>The <ins>night </ins>ferry sails.</div>"
         ),
         "{}",
         comparison.html
     );
     assert!(
-        comparison.html.ends_with("<div>After.\n</div>"),
+        comparison
+            .html
+            .contains("</div><div>Five.</div><div>Six.</div><div>Seven.</div><div>The ferry <del>"),
         "{}",
         comparison.html
+    );
+    assert_eq!(comparison.html.matches("<details").count(), 1);
+}
+
+#[test]
+fn the_title_heading_stays_outside_the_fold_and_another_first_paragraph_folds() {
+    let tail = "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe ferry sails.\n";
+    let changed = "One.\n\nTwo.\n\nThree.\n\nFour.\n\nThe night ferry sails.\n";
+    let titled = compared(
+        &format!("# Notes\n\n{tail}"),
+        &format!("# Notes\n\n{changed}"),
+    );
+    assert!(
+        titled.html.starts_with(
+            "<div># Notes</div><details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One."
+        ),
+        "{}",
+        titled.html
+    );
+    let untitled = compared(&format!("Notes\n\n{tail}"), &format!("Notes\n\n{changed}"));
+    assert!(
+        untitled.html.starts_with(
+            "<details class=\"fold\"><summary>5 unchanged paragraphs</summary><div>Notes"
+        ),
+        "{}",
+        untitled.html
     );
 }
 
 #[test]
-fn two_versions_with_the_same_text_fold_into_one_run_and_count_nothing() {
-    let text = "One.\n\nTwo.\n\nThree.\n";
-    let comparison = compared(text, text);
-    assert_eq!((comparison.added, comparison.removed), (0, 0));
-    assert!(!comparison.by_line);
+fn an_added_run_that_starts_with_a_space_keeps_the_space_outside_its_mark() {
+    let comparison = compared(
+        "The old export format.\n",
+        "The old export format. Run flare migrate once.\n",
+    );
+    assert_eq!((comparison.added, comparison.removed), (4, 0));
+    assert!(
+        comparison
+            .html
+            .contains("format. <ins>Run flare migrate once.</ins>"),
+        "{}",
+        comparison.html
+    );
+    assert!(!comparison.html.contains("<ins> "), "{}", comparison.html);
+}
+
+#[test]
+fn two_versions_with_the_same_text_count_nothing_and_fold_only_a_run_of_four() {
+    let three = compared("One.\n\nTwo.\n\nThree.\n", "One.\n\nTwo.\n\nThree.\n");
+    assert_eq!((three.added, three.removed), (0, 0));
+    assert!(!three.by_line);
     assert_eq!(
-        comparison.html,
-        "<details class=\"fold\"><summary>3 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n</div></details>"
+        three.html,
+        "<div>One.</div><div>Two.</div><div>Three.\n</div>"
+    );
+    let four = "One.\n\nTwo.\n\nThree.\n\nFour.\n";
+    assert_eq!(
+        compared(four, four).html,
+        "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n\nFour.\n</div></details>"
     );
 }
