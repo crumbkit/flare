@@ -216,13 +216,14 @@ mark.sel { background: var(--accent-tint); }
 }
 "#;
 
+/// The rules of the version picker, the older-version banner and the
+/// compare page.
+const VERSIONS_CSS: &str = include_str!("docs/versions.css");
+
 /// flare-render's stylesheet followed by the server's rules.
 pub(crate) fn stylesheet() -> String {
-    format!(
-        "{}{SERVER_CSS}{}",
-        flare_render::stylesheet(),
-        crate::usage::page::CSS
-    )
+    let (render, usage) = (flare_render::stylesheet(), crate::usage::page::CSS);
+    format!("{render}{SERVER_CSS}{VERSIONS_CSS}{usage}")
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.

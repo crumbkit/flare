@@ -102,6 +102,7 @@
               "Effect": "Allow",
               "Action": [
                 "dynamodb:GetItem",
+                "dynamodb:BatchGetItem",
                 "dynamodb:Query",
                 "dynamodb:Scan",
                 "dynamodb:PutItem",

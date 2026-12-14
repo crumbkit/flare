@@ -25,6 +25,14 @@ This file records the notable changes to flare. The format follows
   contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
   describes it.
 - Every browser journey runs in WebKit as well as Chromium.
+- On a hosted site, the reading page of a share with more than one version
+  shows a version picker that lists every version newest first, and an
+  older version carries a banner that links to the latest and to a
+  comparison with it. `/s/<id>/compare?from=<a>&to=<b>` compares the
+  Markdown source of two versions word by word, with removed words struck
+  through, added words underlined and both counted. It falls back to whole
+  lines after 500 ms or past 5,000 changed runs. None of it needs a
+  script. flare-render gains `compare`, which uses the similar crate.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new
@@ -640,6 +648,15 @@ This file records the notable changes to flare. The format follows
   sets it under both admit rules.
 
 ### Fixed
+
+- The managed policy in `infra/flare-stores.template.json` grants
+  `dynamodb:BatchGetItem` and `dynamodb:Scan` on the table. Without them a
+  grant to a person who holds responses did not finish its index writes,
+  and a new deployment could not record its identity marker on its first
+  start. A test now fails when flare-aws calls a DynamoDB operation that
+  the template does not grant, or when the template grants an action that
+  no code calls. docs/hosting.md says how an existing stack takes the new
+  policy.
 
 - When the system clock moves back past the time flare last fetched the
   key set, the key cache counts from the clock's new time. The set is
