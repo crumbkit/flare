@@ -9,8 +9,9 @@
 //! paragraph. A paragraph ends at whitespace that holds a blank line. More
 //! than three unchanged paragraphs in a row fold into one `<details>`
 //! element that says how many it holds, and a document's unchanged title
-//! heading stays outside any fold. Whitespace that starts an added run
-//! stays outside its mark. Every text is escaped.
+//! heading stays outside any fold. Whitespace at either end of an added
+//! or removed run stays outside its mark and is never doubled, and a run
+//! of only removed whitespace keeps its mark. Every text is escaped.
 //!
 //! The word pass has a deadline. similar stops at the deadline and returns
 //! a coarser but valid diff without saying so, so the pass compares the
@@ -23,6 +24,7 @@ use crate::html::escape_into;
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
 use std::time::{Duration, Instant};
 use title::is_title;
+use words::words;
 
 /// The most runs of changed words the page marks word by word. Past it the
 /// comparison falls back to whole lines.
@@ -300,64 +302,6 @@ fn tag(piece: Piece<'_>) -> (Option<&'static str>, &str) {
     }
 }
 
-/// A changed paragraph compared by word: each run of removed or added
-/// tokens in one element.
-///
-/// Whitespace at either end of a run stays outside its mark, so a mark
-/// starts and ends at a word and no tinted space shows at a line wrap. A
-/// run of only whitespace is not a word: an added one is written plain,
-/// and a removed one keeps its mark so the reader still sees it was
-/// removed. Between a removed run and the added run that replaces it
-/// goes the whitespace at that boundary, the added run's first, or else
-/// one space, so the marks never touch and no space is ever doubled.
-fn words(out: &mut String, pieces: &[Piece<'_>]) {
-    let mut runs: Vec<(Option<&str>, String)> = Vec::new();
-    for piece in pieces {
-        let (element, text) = tag(*piece);
-        match runs.last_mut() {
-            Some((open, run)) if *open == element => run.push_str(text),
-            _ => runs.push((element, text.to_owned())),
-        }
-    }
-    let mut after = String::new();
-    let mut removed = false;
-    for (element, run) in &runs {
-        let word = run.trim();
-        let element = match *element {
-            Some(element) if element == "del" || !word.is_empty() => element,
-            _ => {
-                escape_into(out, &after);
-                escape_into(out, run);
-                (after, removed) = (String::new(), false);
-                continue;
-            }
-        };
-        let at = if word.is_empty() {
-            0
-        } else {
-            run.len() - run.trim_start().len()
-        };
-        let word = if word.is_empty() { run.as_str() } else { word };
-        let (before, end) = (&run[..at], &run[at + word.len()..]);
-        if removed && element == "ins" {
-            let between = if before.is_empty() {
-                after.as_str()
-            } else {
-                before
-            };
-            out.push_str(if between.is_empty() { " " } else { between });
-        } else {
-            escape_into(out, &after);
-            escape_into(out, before);
-        }
-        out.push_str(&format!("<{element}>"));
-        escape_into(out, word);
-        out.push_str(&format!("</{element}>"));
-        (after, removed) = (end.to_owned(), element == "del" && !word.trim().is_empty());
-    }
-    escape_into(out, &after);
-}
-
 /// A changed paragraph compared by line: each line in its own element,
 /// without its line end, which the element's display stands for.
 fn lines(out: &mut String, pieces: &[Piece<'_>]) {
@@ -376,6 +320,7 @@ fn lines(out: &mut String, pieces: &[Piece<'_>]) {
 }
 
 mod title;
+mod words;
 
 #[cfg(test)]
 mod tests;
