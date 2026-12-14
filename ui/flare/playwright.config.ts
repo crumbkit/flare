@@ -12,11 +12,19 @@ import { defineConfig, devices } from "@playwright/test";
 // out of the run.
 // The responses, Inbox and Shared by me journeys need the same server,
 // which their own flare-server tests start.
+// The branding journey needs the same server, started with a brand.
 // The HTML journey needs the same server, and runs in Chromium and WebKit,
 // because a frame's sandbox and policy are the browser's to enforce.
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []
-  : ["comments.spec.ts", "responses.spec.ts", "inbox.spec.ts", "mine.spec.ts", "html.spec.ts"];
+  : [
+      "comments.spec.ts",
+      "responses.spec.ts",
+      "inbox.spec.ts",
+      "mine.spec.ts",
+      "brand.spec.ts",
+      "html.spec.ts",
+    ];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 export default defineConfig({
   testDir: "tests/acceptance",

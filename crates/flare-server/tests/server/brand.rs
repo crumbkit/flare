@@ -327,3 +327,54 @@ async fn a_board_pages_frame_takes_the_readers_theme_on_the_local_site() {
         assert!(srcdoc.contains(root), "{theme}: {srcdoc}");
     }
 }
+
+const DARK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#a8e0cc"/></svg>"##;
+
+/// The branding journey of `ui/flare/tests/acceptance/brand.spec.ts`, run
+/// in Chromium against an Acme-branded server and its memory stores, in the
+/// journey's light, dark and phone projects. alice shares a flare with bob,
+/// and bob's session cookie stands for his sign-in in the browser.
+/// `FLARE_BRAND_JOURNEY` names the `ui/flare` directory; with it unset the
+/// test only checks that the reading page carries the brand.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_reader_sees_the_brand_and_picks_dark_light_and_system_appearance_in_a_browser() {
+    let brand = acme()
+        .with_logo(Logo::try_from(SVG.to_vec()).unwrap())
+        .with_logo_dark(Logo::try_from(DARK_SVG.to_vec()).unwrap());
+    let api = Api::start_with(|app| app.with_brand(brand)).await;
+    let token = api.token_for("alice").await;
+    let id = api
+        .share(&token, "Release notes for 0.9", &["bob@example.com"], &[])
+        .await;
+    let bob = api.session("bob").await;
+    let page = api
+        .hosted
+        .get(&format!("/s/{id}"))
+        .cookie(&bob)
+        .send()
+        .await;
+    assert!(page.body.contains("Acme Research</span>"), "{}", page.body);
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "CI names the ui/flare directory for the journey this test starts"
+    )]
+    let Some(ui) = std::env::var_os("FLARE_BRAND_JOURNEY") else {
+        return;
+    };
+    let origin = api.hosted.origin.clone();
+    let status = tokio::task::block_in_place(|| {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
+        )]
+        std::process::Command::new("pnpm")
+            .args(["exec", "playwright", "test", "tests/acceptance/brand.spec.ts"])
+            .current_dir(ui)
+            .env("FLARE_JOURNEY_ORIGIN", &origin)
+            .env("FLARE_JOURNEY_COOKIE", &bob)
+            .env("FLARE_JOURNEY_FLARE", &id)
+            .status()
+    })
+    .unwrap();
+    assert!(status.success(), "the branding journey failed: {status}");
+}
