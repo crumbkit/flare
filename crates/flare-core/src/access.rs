@@ -103,11 +103,21 @@ impl RequestList {
     pub fn new(items: Vec<AccessRequest>, more: bool) -> Self {
         Self { items, more }
     }
+
+    /// The newest [`MAX_LISTED_REQUESTS`] of `requests`, newest first, and
+    /// whether more exist.
+    #[must_use]
+    pub fn newest(mut requests: Vec<AccessRequest>) -> Self {
+        requests.sort_by(newest_first);
+        let more = requests.len() > MAX_LISTED_REQUESTS;
+        requests.truncate(MAX_LISTED_REQUESTS);
+        Self::new(requests, more)
+    }
 }
 
 /// The order of a list: newest first, and then by flare and requester, so
 /// two requests made in one second keep one order.
-pub(crate) fn newest_first(a: &AccessRequest, b: &AccessRequest) -> std::cmp::Ordering {
+fn newest_first(a: &AccessRequest, b: &AccessRequest) -> std::cmp::Ordering {
     b.asked
         .as_secs()
         .cmp(&a.asked.as_secs())

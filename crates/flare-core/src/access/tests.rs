@@ -20,10 +20,10 @@ fn a_request_lives_for_thirty_days_and_not_a_second_longer() {
 
 #[test]
 fn a_list_orders_the_newest_request_first() {
-    let mut list = vec![request(5), request(9), request(7)];
-    list.sort_by(newest_first);
-    let times: Vec<u64> = list.iter().map(|one| one.asked.as_secs()).collect();
+    let list = RequestList::newest(vec![request(5), request(9), request(7)]);
+    let times: Vec<u64> = list.items.iter().map(|one| one.asked.as_secs()).collect();
     assert_eq!(times, [9, 7, 5]);
+    assert!(!list.more);
 }
 
 #[test]
@@ -31,4 +31,12 @@ fn an_ask_answers_the_request_the_store_holds_whether_sent_or_not() {
     let first = request(5);
     assert_eq!(Asked::Sent(first.clone()).request(), &first);
     assert_eq!(Asked::AlreadySent(first.clone()).request(), &first);
+}
+
+#[test]
+fn a_list_of_one_more_than_a_hundred_keeps_the_newest_hundred_and_says_more_exist() {
+    let list = RequestList::newest((0..101).map(request).collect());
+    assert_eq!(list.items.len(), 100);
+    assert!(list.more);
+    assert_eq!(list.items.last().map(|one| one.asked.as_secs()), Some(1));
 }

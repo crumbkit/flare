@@ -56,11 +56,13 @@ no index.
 | `SEQ#responses` | `SEQ` | The head: the highest position given to a response link. |
 | `RESP#<response>` | `F#<flare>` | A response's link to one flare: version, time and position. |
 | `RE#<flare>` | `P#<20-digit position>` | The same link under the flare, in position order. |
+| `ASK#<flare>` | `R#<requester>` | One person's request for access to the flare: owner, requester, request time and `expires_at`, 30 days later. |
+| `ASKOF#<owner>` | `A#<20-digit inverted time>#<flare>#<requester>` | The same request under the flare's owner, newest first, with the same `expires_at`. |
 
 The table's TTL reads `expires_at`, which login codes, sessions, session
-links and superseded sealing keys carry, so DynamoDB deletes each some time
-after it expires. A read treats an expired code, session or key as gone
-before that. Tokens stay after they expire or are
+links, superseded sealing keys and access requests carry, so DynamoDB
+deletes each some time after it expires. A read treats an expired code,
+session, key or request as gone before that. Tokens stay after they expire or are
 revoked, so a check of one answers that it no longer signs in. The table
 never holds a raw code or token.
 
@@ -137,6 +139,30 @@ first link a repeat answers anyway.
 | a key that is not the newest | `get` | readable until an hour after the next key's creation time | the sign-in |
 
 A lost answer is settled by reading the session or the key the write made.
+
+### An access request
+
+`DynamoAccessRequests` implements flare-core's `AccessRequests`. A request
+is two items that one transaction writes: the flare's item and the owner's
+item. Both carry the same `expires_at`, 30 days after the request.
+
+| State | Event | Next state | Owner of the event |
+| --- | --- | --- | --- |
+| absent | `ask` | live: both items exist together | the requester, through `POST /s/<id>/access` on a deployment that turns it on |
+| live | `ask` by the same person on the same flare | live, unchanged; the read before the write, or the condition on the flare's item, finds the live request and the store answers it | the requester |
+| live | the owner grants the person access | live, unchanged; a request grants nothing | the owner |
+| live | `expires_at` passes | expired: every read treats both items as gone | the clock |
+| expired | DynamoDB's time-to-live removes the items, some time later | absent | DynamoDB |
+| expired | `ask` by the same person | live with a new time: the condition admits an expired flare item and the put replaces it | the requester |
+
+The transaction writes both items or neither, so an owner item never lives
+without its flare item. A lost answer is settled by a consistent read of
+the flare's item: a match is success, and otherwise the store answers
+`Unavailable`; a retry then writes nothing more if the first ask landed. A
+replaced expired request leaves its old owner item until the time-to-live
+removes it, and every read skips it. At most one live request exists per
+person per flare, and nothing is written for a deployment that does not
+turn requests on.
 
 ### A file
 

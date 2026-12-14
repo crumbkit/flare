@@ -1,7 +1,7 @@
 //! The in-memory [`AccessRequests`].
 
 use super::locked;
-use crate::access::{AccessRequest, Asked, MAX_LISTED_REQUESTS, RequestList, newest_first};
+use crate::access::{AccessRequest, Asked, RequestList};
 use crate::name::PrincipalId;
 use crate::share::ShareId;
 use crate::store::{AccessRequests, AccessRequestsError};
@@ -35,23 +35,20 @@ impl MemoryAccessRequests {
     }
 
     /// The live requests that `keep` admits at `now`, newest first, at
-    /// most [`MAX_LISTED_REQUESTS`].
+    /// most [`MAX_LISTED_REQUESTS`](crate::MAX_LISTED_REQUESTS).
     fn list(
         &self,
         now: Timestamp,
         keep: impl Fn(&AccessRequest) -> bool,
     ) -> Result<RequestList, AccessRequestsError> {
         let requests = locked(&self.requests).ok_or(AccessRequestsError::Unavailable)?;
-        let mut items: Vec<AccessRequest> = requests
+        let items: Vec<AccessRequest> = requests
             .values()
             .filter(|request| request.lives_at(now) && keep(request))
             .cloned()
             .collect();
         drop(requests);
-        items.sort_by(newest_first);
-        let more = items.len() > MAX_LISTED_REQUESTS;
-        items.truncate(MAX_LISTED_REQUESTS);
-        Ok(RequestList::new(items, more))
+        Ok(RequestList::newest(items))
     }
 }
 
