@@ -216,10 +216,14 @@ mark.sel { background: var(--accent-tint); }
 }
 "#;
 
+/// The rules of the version picker, the older-version banner and the
+/// compare page.
+const VERSIONS_CSS: &str = include_str!("docs/versions.css");
+
 /// flare-render's stylesheet followed by the server's rules.
 pub(crate) fn stylesheet() -> String {
     format!(
-        "{}{SERVER_CSS}{}",
+        "{}{SERVER_CSS}{VERSIONS_CSS}{}",
         flare_render::stylesheet(),
         crate::handlers::ACCESS_CSS
     )

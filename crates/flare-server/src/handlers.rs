@@ -5,6 +5,7 @@
 
 mod access;
 mod api;
+mod compare;
 mod edit;
 mod inbox;
 mod index;
@@ -338,6 +339,7 @@ where
         (Handler::Asset, _) => crate::assets::serve(name),
         (Handler::Read, Some((admitted, _))) => read::page(ctx, &admitted, name).await,
         (Handler::Ask, Some((admitted, _))) => access::post(ctx, &admitted, name).await,
+        (Handler::Compare, Some((admitted, _))) => compare::page(ctx, &admitted, name).await,
         (Handler::Probe, _) => probe(ctx),
         (Handler::Launch, _) => launch::launch(ctx),
         (Handler::Finish, _) => launch::finish(ctx).await,

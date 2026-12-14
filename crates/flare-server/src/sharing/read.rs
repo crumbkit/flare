@@ -91,6 +91,9 @@ pub(crate) struct Reading {
     pub(crate) with: Option<Vec<String>>,
     /// The version shown.
     pub(crate) version: u32,
+    /// The share's latest version, read from the share the read already
+    /// loads, so the picker and the banner cost no store read.
+    pub(crate) latest: u32,
     /// When the version was published, in seconds since 1970.
     pub(crate) published: u64,
     /// The version's Markdown, empty for an HTML share.
@@ -234,6 +237,7 @@ where
             asked,
             with,
             version: opened.version.number().get(),
+            latest: opened.share.latest().get(),
             published: opened.version.created().as_secs(),
             markdown,
             html,

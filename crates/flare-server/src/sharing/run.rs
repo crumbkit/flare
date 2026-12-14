@@ -1,18 +1,17 @@
 //! The generic implementation of [`Api`] over flare-core's stores.
 
+pub(super) use super::convert::shared;
 use super::convert::{flare_error, share_error, standing, summary};
 use super::tokens::random_id;
 use super::upload::{Upload, Uploaded};
 use super::{
     Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Refusal, Sharing, TokenCheck, check_share, check_version,
+    Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
-use flare_contract::{
-    ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, Shared, VersionRequest,
-};
+use flare_contract::{ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, VersionRequest};
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, Flared, GrantStore,
+    AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore,
     NewFlare, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError, ShareId,
     ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
 };
@@ -40,25 +39,6 @@ pub(super) fn token_error(error: TokenStoreError) -> ApiCode {
         TokenStoreError::CodeRefused => ApiCode::CodeRefused,
         TokenStoreError::NotFound => ApiCode::TokenNotFound,
         _ => ApiCode::TokensUnavailable,
-    }
-}
-
-/// The `Shared` body of what `share` or `grant` did, for the caller with
-/// `role`.
-pub(super) fn shared(flared: &Flared, role: WireRole) -> Shared {
-    Shared {
-        share: summary(&flared.share, role),
-        granted: flared
-            .granted
-            .iter()
-            .map(|email| email.as_str().to_owned())
-            .chain(flared.groups.iter().map(ToString::to_string))
-            .collect(),
-        responds_to: flared
-            .responds_to
-            .iter()
-            .map(|id| id.as_str().to_owned())
-            .collect(),
     }
 }
 
@@ -278,6 +258,16 @@ where
         now: Timestamp,
     ) -> Boxed<'a, Result<Asking, AskRefusal>> {
         Box::pin(self.ask_owner(who, id, now))
+    }
+
+    fn versions<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        older: u32,
+        newer: u32,
+    ) -> Boxed<'a, Result<Versions, ReadRefusal>> {
+        Box::pin(self.versions(who, id, older, newer))
     }
 
     fn owned<'a>(

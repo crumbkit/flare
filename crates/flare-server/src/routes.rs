@@ -61,6 +61,7 @@ pub(crate) enum Handler {
     Asset,
     Read,
     Ask,
+    Compare,
     Root,
     Index,
     Inbox,

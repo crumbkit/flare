@@ -83,6 +83,8 @@ mod api_routes;
 mod authenticators;
 #[path = "server/comments.rs"]
 mod comments;
+#[path = "server/compare.rs"]
+mod compare;
 #[path = "server/crashes.rs"]
 mod crashes;
 #[path = "server/edits.rs"]

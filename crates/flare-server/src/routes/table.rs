@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 50] = [
+pub(crate) static ROUTES: [Route; 51] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -67,6 +67,15 @@ pub(crate) static ROUTES: [Route; 50] = [
         "/s/<name>/access",
         (Need::Credential, None),
         Handler::Ask,
+        Sites::Hosted,
+    ),
+    // The compare page precedes the reading page, whose pattern takes the
+    // rest of the path after `/s/`.
+    route(
+        Method::GET,
+        "/s/<name>/compare",
+        (Need::Credential, None),
+        Handler::Compare,
         Sites::Hosted,
     ),
     route(
