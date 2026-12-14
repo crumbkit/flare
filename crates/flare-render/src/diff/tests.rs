@@ -18,7 +18,7 @@ fn an_inserted_word_is_underlined_and_counted_as_added() {
     assert!(
         comparison
             .html
-            .contains("The <ins>night </ins>ferry sails."),
+            .contains("The <ins>night</ins> ferry sails."),
         "{}",
         comparison.html
     );
@@ -32,7 +32,7 @@ fn a_removed_word_is_struck_through_and_counted_as_removed() {
     assert!(
         comparison
             .html
-            .contains("The <del>night </del>ferry sails."),
+            .contains("The <del>night</del> ferry sails."),
         "{}",
         comparison.html
     );
@@ -139,7 +139,7 @@ fn a_run_of_four_unchanged_paragraphs_folds_and_a_run_of_three_stays_open() {
     let comparison = compared(old, new);
     assert!(
         comparison.html.starts_with(
-            "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n\nFour.</div></details><div>The <ins>night </ins>ferry sails.</div>"
+            "<details class=\"fold\"><summary>4 unchanged paragraphs</summary><div>One.\n\nTwo.\n\nThree.\n\nFour.</div></details><div>The <ins>night</ins> ferry sails.</div>"
         ),
         "{}",
         comparison.html
@@ -243,6 +243,52 @@ fn a_replaced_word_has_one_space_between_its_marks_and_copies_as_both_words() {
     let added = compared("It keeps the format.\n", "It keeps the old format.\n");
     assert!(!added.html.contains("<del>"), "{}", added.html);
     assert_eq!(copied(&added.html), "It keeps the old format.\n");
+}
+
+#[test]
+fn whitespace_that_ends_an_added_or_removed_run_stays_after_its_mark() {
+    let added = compared("The ferry sails.\n", "The night ferry sails.\n");
+    assert!(
+        added.html.contains("The <ins>night</ins> ferry"),
+        "{}",
+        added.html
+    );
+    let removed = compared("The night ferry sails.\n", "The ferry sails.\n");
+    assert!(
+        removed.html.contains("The <del>night</del> ferry"),
+        "{}",
+        removed.html
+    );
+    let wrapped = compared(
+        "Run it.\n",
+        "Run it. Run flare migrate once and\nthen restart.\n",
+    );
+    for html in [&added.html, &removed.html, &wrapped.html] {
+        for space in [" </ins>", " </del>", "\n</ins>", "\n</del>"] {
+            assert!(!html.contains(space), "{html}");
+        }
+    }
+    assert_eq!(
+        copied(&wrapped.html),
+        "Run it. Run flare migrate once and\nthen restart.\n"
+    );
+}
+
+#[test]
+fn a_removed_run_that_ends_in_whitespace_gets_no_second_space_before_its_replacement() {
+    let comparison = compared("x a y\n", "x b\ny\n");
+    assert_eq!((comparison.added, comparison.removed), (1, 1));
+    assert!(
+        comparison.html.contains("x <del>a</del> <ins>b</ins>\ny"),
+        "{}",
+        comparison.html
+    );
+    assert_eq!(copied(&comparison.html), "x a b\ny\n");
+    assert!(
+        !copied(&comparison.html).contains("  "),
+        "{}",
+        comparison.html
+    );
 }
 
 /// The changed text of [`titled`] and its version before the change.

@@ -22,6 +22,7 @@
 use crate::html::escape_into;
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
 use std::time::{Duration, Instant};
+use title::is_title;
 
 /// The most runs of changed words the page marks word by word. Past it the
 /// comparison falls back to whole lines.
@@ -235,7 +236,8 @@ impl Run {
 }
 
 /// The markup of `items`. A document's first paragraph stays outside any
-/// fold when it is unchanged and a level-one heading, as the title.
+/// fold, as the title, when it is unchanged and a heading [`is_title`]
+/// accepts: an ATX heading of level one to six, or a setext heading.
 fn html(unit: Unit, items: &[Item<'_>]) -> String {
     let mut out = String::new();
     let mut run = Run::default();
@@ -289,38 +291,6 @@ fn html(unit: Unit, items: &[Item<'_>]) -> String {
     out
 }
 
-/// Whether `paragraph` is a heading of the kind a document's title uses:
-/// an ATX heading, a `#` run indented by at most three spaces and followed
-/// by a space, a tab or the line's end, or a setext heading, a line
-/// underlined by `=` or `-`. This reads only the shape of the first two
-/// lines, as CommonMark's heading rules give it; it ignores a heading
-/// inside a container such as a block quote, and it accepts a `-` line that
-/// CommonMark would read as a thematic break after a blank line, which a
-/// paragraph cannot hold. Parse the paragraph with pulldown-cmark here if
-/// the comparison ever needs more than this.
-fn is_title(paragraph: &str) -> bool {
-    let mut lines = paragraph.lines();
-    let first = lines.next().unwrap_or_default();
-    let indent = first.len() - first.trim_start_matches(' ').len();
-    let atx = indent <= 3 && {
-        let rest = first.trim_start_matches(' ');
-        let marks = rest.len() - rest.trim_start_matches('#').len();
-        (1..=6).contains(&marks)
-            && rest
-                .get(marks..)
-                .is_some_and(|after| after.is_empty() || after.starts_with([' ', '\t']))
-    };
-    let setext = !first.trim().is_empty()
-        && lines.next().is_some_and(|line| {
-            let underline = line.trim();
-            let indent = line.len() - line.trim_start_matches(' ').len();
-            indent <= 3
-                && !underline.is_empty()
-                && (underline.chars().all(|c| c == '=') || underline.chars().all(|c| c == '-'))
-        });
-    atx || setext
-}
-
 /// The element that marks a piece, or `None` for unchanged text.
 fn tag(piece: Piece<'_>) -> (Option<&'static str>, &str) {
     match piece {
@@ -332,39 +302,60 @@ fn tag(piece: Piece<'_>) -> (Option<&'static str>, &str) {
 
 /// A changed paragraph compared by word: each run of removed or added
 /// tokens in one element.
+///
+/// Whitespace at either end of a run stays outside its mark, so a mark
+/// starts and ends at a word and no tinted space shows at a line wrap. A
+/// run of only whitespace is not a word: an added one is written plain,
+/// and a removed one keeps its mark so the reader still sees it was
+/// removed. Between a removed run and the added run that replaces it
+/// goes the whitespace at that boundary, the added run's first, or else
+/// one space, so the marks never touch and no space is ever doubled.
 fn words(out: &mut String, pieces: &[Piece<'_>]) {
-    let mut open: Option<&str> = None;
+    let mut runs: Vec<(Option<&str>, String)> = Vec::new();
     for piece in pieces {
         let (element, text) = tag(*piece);
-        // Whitespace that starts an added run stays outside its mark, so
-        // the mark begins at the first added word.
-        if element == Some("ins") && open != element && text.trim().is_empty() {
-            if let Some(closing) = open.take() {
-                out.push_str(&format!("</{closing}>"));
-            }
-            escape_into(out, text);
-            continue;
+        match runs.last_mut() {
+            Some((open, run)) if *open == element => run.push_str(text),
+            _ => runs.push((element, text.to_owned())),
         }
-        if open != element {
-            if let Some(closing) = open {
-                out.push_str(&format!("</{closing}>"));
+    }
+    let mut after = String::new();
+    let mut removed = false;
+    for (element, run) in &runs {
+        let word = run.trim();
+        let element = match *element {
+            Some(element) if element == "del" || !word.is_empty() => element,
+            _ => {
+                escape_into(out, &after);
+                escape_into(out, run);
+                (after, removed) = (String::new(), false);
+                continue;
             }
-            // A removed word that an added word replaces gets one space
-            // between the two marks, outside both, so they do not touch
-            // and copied text reads as two words.
-            if open == Some("del") && element == Some("ins") {
-                out.push(' ');
-            }
-            if let Some(opening) = element {
-                out.push_str(&format!("<{opening}>"));
-            }
-            open = element;
+        };
+        let at = if word.is_empty() {
+            0
+        } else {
+            run.len() - run.trim_start().len()
+        };
+        let word = if word.is_empty() { run.as_str() } else { word };
+        let (before, end) = (&run[..at], &run[at + word.len()..]);
+        if removed && element == "ins" {
+            let between = if before.is_empty() {
+                after.as_str()
+            } else {
+                before
+            };
+            out.push_str(if between.is_empty() { " " } else { between });
+        } else {
+            escape_into(out, &after);
+            escape_into(out, before);
         }
-        escape_into(out, text);
+        out.push_str(&format!("<{element}>"));
+        escape_into(out, word);
+        out.push_str(&format!("</{element}>"));
+        (after, removed) = (end.to_owned(), element == "del" && !word.trim().is_empty());
     }
-    if let Some(closing) = open {
-        out.push_str(&format!("</{closing}>"));
-    }
+    escape_into(out, &after);
 }
 
 /// A changed paragraph compared by line: each line in its own element,
@@ -383,6 +374,8 @@ fn lines(out: &mut String, pieces: &[Piece<'_>]) {
         out.push_str(&format!("</{element}>"));
     }
 }
+
+mod title;
 
 #[cfg(test)]
 mod tests;

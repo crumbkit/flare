@@ -91,6 +91,10 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   });
   await expect(source.locator("del").first()).toBeVisible();
   await expect(source.locator("ins").first()).toBeVisible();
+  // Whitespace at either end of a run stays outside its mark, so no
+  // tinted space shows where a mark ends at a line wrap.
+  const marked = await source.locator("del, ins").allTextContents();
+  expect(marked.filter((text) => /^\s|\s$/.test(text))).toEqual([]);
   await expect(page.locator(".counts")).toContainText("words added");
   expect(await axe(page)).toEqual([]);
   expect(await page.locator("script").count()).toBe(0);
@@ -184,7 +188,7 @@ test("a reader picks from fifteen versions and compares the first with the lates
   }
   const added = await source.locator("ins").allTextContents();
   expect(added.length).toBeGreaterThan(0);
-  expect(added.filter((text) => /^\s/.test(text))).toEqual([]);
+  expect(added.filter((text) => /^\s|\s$/.test(text))).toEqual([]);
   expect(await axe(page)).toEqual([]);
   expect(errors).toEqual([]);
   await page.screenshot({
