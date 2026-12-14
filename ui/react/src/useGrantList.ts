@@ -4,8 +4,9 @@
 // grant list from the headless core, loads it when the dialog mounts, and
 // turns each grant into a row's name, its line and its Remove, Keep and
 // confirming Remove buttons. It tells `onAnnounce` what a removal did, for
-// the dialog's one live region. A confirmed Remove takes its button away, so
-// focus moves to the row's status line while it shows, then to the next
+// the dialog's one live region. Remove moves focus to the confirming
+// Remove, and Keep moves it back to the row's Remove. A confirmed Remove
+// takes its button away, so focus moves to the row's status line while it shows, then to the next
 // row's Remove button, then to the dialog heading.
 import {
   addedLine,
@@ -95,6 +96,12 @@ interface Held {
   placed: boolean;
 }
 
+/** The button of row `key` that takes focus once the row has redrawn. */
+interface Move {
+  readonly key: string;
+  readonly to: "confirm" | "remove";
+}
+
 /** The name a row shows for `row`. */
 export function grantName(row: GrantRow, viewer: string): string {
   if (row.kind === "everyone") return everyoneLabel(row.audience);
@@ -121,6 +128,14 @@ export function useGrantList(options: GrantListOptions): GrantListView {
   useEffect(() => list.start(), [list]);
   const lines = useRef(new Map<string, HTMLElement>());
   const removes = useRef(new Map<string, HTMLButtonElement>());
+  const confirms = useRef(new Map<string, HTMLButtonElement>());
+  const move = useRef<Move | undefined>(undefined);
+  useEffect(() => {
+    const target = move.current;
+    if (target === undefined) return;
+    move.current = undefined;
+    (target.to === "confirm" ? confirms : removes).current.get(target.key)?.focus();
+  });
   const held = useRef<Held | undefined>(undefined);
   useEffect(() => {
     const hold = held.current;
@@ -204,7 +219,10 @@ export function useGrantList(options: GrantListOptions): GrantListView {
         ? {
             removeProps: {
               type: "button" as const,
-              onClick: () => list.ask(row.key),
+              onClick: () => {
+                move.current = { key: row.key, to: "confirm" };
+                list.ask(row.key);
+              },
               children: removeText,
               "aria-label": `${removeText} ${name}`,
               ref: keep(removes.current, row.key),
@@ -226,10 +244,14 @@ export function useGrantList(options: GrantListOptions): GrantListView {
                 list.confirm(row.key);
               },
               children: removeText,
+              ref: keep(confirms.current, row.key),
             },
             keepProps: {
               type: "button" as const,
-              onClick: () => list.keep(row.key),
+              onClick: () => {
+                move.current = { key: row.key, to: "remove" };
+                list.keep(row.key);
+              },
               children: keepText,
             },
           }

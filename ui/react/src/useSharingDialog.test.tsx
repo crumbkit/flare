@@ -266,6 +266,41 @@ describe("useSharingDialog", () => {
     expect(onClose).toHaveBeenCalledOnce();
   });
 
+  it("moves focus to the confirming Remove when a row's Remove asks", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({
+            kind: "listed",
+            list: { items: [entry({})], everyone: choice },
+          }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    expect(within(list).getByRole("button", { name: "Remove" })).toHaveFocus();
+  });
+
+  it("moves focus back to the row's Remove when Keep takes the question away", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({
+            kind: "listed",
+            list: { items: [entry({})], everyone: choice },
+          }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Keep" }));
+    expect(within(list).getByRole("button", { name: "Remove ana@example.org" })).toHaveFocus();
+  });
+
   it("moves focus to the next row's Remove when the removed row's line goes", async () => {
     let items = [entry({}), entry({ grantee: "ben@example.org" })];
     const user = userEvent.setup();
