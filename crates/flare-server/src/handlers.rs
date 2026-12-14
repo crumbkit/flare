@@ -290,7 +290,7 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    if matches!(need, Need::Nothing | Need::Token | Need::TokenOrCookie) {
+    if need.left_to_handler(credential) {
         return Ok(None);
     }
     let credential = credential.ok_or_else(|| ctx.sign_in_needed())?;
@@ -329,6 +329,7 @@ where
         Handler::Api(api_route) => {
             return api::handle(ctx, api_route, name, credential, body).await;
         }
+        Handler::Usage => return usage::page(ctx, admitted, credential.as_ref()).await,
         _ => {}
     }
     let signed_in = admitted.map(|admitted| (admitted, credential));
@@ -350,7 +351,6 @@ where
         (Handler::Root, Some(_)) => Ok(Reply::see_other(root(ctx).to_owned())),
         (Handler::Inbox, Some((admitted, _))) => inbox::page(ctx, &admitted),
         (Handler::Mine, Some((admitted, _))) => mine::page(ctx, &admitted).await,
-        (Handler::Usage, Some((admitted, _))) => usage::page(ctx, &admitted).await,
         (Handler::Index, Some((admitted, _))) => index::index(ctx, &admitted, access).await,
         (Handler::Page, Some((admitted, _))) => {
             let answer = view::page(ctx, &admitted, access, name).await;

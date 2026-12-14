@@ -12,7 +12,10 @@
 //!    proxy sign-in) whose value is a token, or 401
 //!    `auth::bad_credential`. Every other cookie pair is skipped, even one
 //!    that is not ASCII, so a cookie set by a sibling domain cannot lock a
-//!    browser out.
+//!    browser out. A GET of `/flare/usage` whose `Accept` header names
+//!    JSON instead takes one `Authorization: Bearer <token>` header as its
+//!    credential, as an API route does, so an agent reads the counts with
+//!    its CLI token; a browser cannot be made to send that header.
 //!
 //! For a path under `/api/`, checks 2 and 3 are replaced. A request with an
 //! Authorization header, or for a route that takes no cookie, has at most
@@ -28,7 +31,7 @@
 //! address: behind a proxy every peer is the proxy.
 
 use crate::cookies::{Cookie, cookie};
-use crate::problem::Code;
+use crate::problem::{Code, wants_json};
 use crate::routes::{self, Found, Need};
 use crate::site::{PublicOrigin, SiteKind};
 use flare_core::Credential;
@@ -72,6 +75,9 @@ pub(crate) fn check(
         }
     }
     if headers.contains_key(AUTHORIZATION) {
+        if wants_json(headers) && needs(method, path) == Some(Need::CookieOrJsonToken) {
+            return bearer(headers);
+        }
         return Err(Code::BadCredential);
     }
     match cookie(headers, session) {
@@ -83,10 +89,15 @@ pub(crate) fn check(
 
 /// Whether the route table lets this API request carry the session cookie.
 fn takes_cookie(method: &Method, path: &str) -> bool {
-    matches!(
-        routes::find(method, path, SiteKind::Hosted),
-        Found::Route(route, _) if route.credential == Need::TokenOrCookie
-    )
+    needs(method, path) == Some(Need::TokenOrCookie)
+}
+
+/// The credential the route table's hosted route for this request needs.
+fn needs(method: &Method, path: &str) -> Option<Need> {
+    match routes::find(method, path, SiteKind::Hosted) {
+        Found::Route(route, _) => Some(route.credential),
+        Found::MethodNotAllowed | Found::Nothing => None,
+    }
 }
 
 /// The session cookie of a script on one of this site's pages, which is

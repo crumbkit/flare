@@ -406,9 +406,10 @@ forwards plain HTTP to `hosted.listen`.
 - The proxy must pass the Host header through unchanged. flare refuses a
   request whose Host is not the origin's host with 403
   `request::host`.
-- The proxy must pass the Authorization header of `/api/` requests through
-  unchanged and must not add one to any request. flare refuses an
-  Authorization header outside `/api/` with 401 `auth::bad_credential`.
+- The proxy must pass the Authorization header of `/api/` requests, and of
+  `/flare/usage` requests that ask for JSON, through unchanged and must not
+  add one to any request. flare refuses an Authorization header anywhere
+  else with 401 `auth::bad_credential`.
 - flare reads no `X-Forwarded-*` or `Forwarded` header, and it does not
   use the peer address.
 - Only the proxy may reach `hosted.listen`. Bind it to a loopback or

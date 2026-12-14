@@ -55,6 +55,29 @@ No count names a person, a document or a team. The page loads no script.
 which `schema/flare-api.schema.json` describes. Its `teams` value is null
 when the page leaves the Teams count out.
 
+## Reading the counts from an agent
+
+An agent reads the JSON with the token that `flare login` gave it, sent as
+`Authorization: Bearer <token>`, in place of a browser's session cookie:
+
+```sh
+curl -H "Authorization: Bearer $FLARE_TOKEN" \
+     -H "Accept: application/json" https://flare.example.com/flare/usage
+```
+
+- The token is checked as every `/api/` route checks it. A missing,
+  unknown, expired or revoked token, or one whose owner the site no longer
+  admits, answers the same 401 `flare::tokens::sign_in_needed` problem
+  document as the `/api/` routes, with `flare login <origin>` as its
+  recovery.
+- Under `readers: admins`, a token whose owner is not in `hosted.admins`
+  answers 403 `usage::admins_only`, and nothing is read.
+- A request with a token that does not ask for JSON answers 401
+  `auth::bad_credential`, as any other page does for an Authorization
+  header. The HTML page is for browsers with a session cookie.
+- When the page is off, a request with a token gets the not-found answer
+  too.
+
 ## Reads and limits
 
 - A count reads the whole table with one paginated DynamoDB Scan, one
@@ -91,6 +114,8 @@ The site's IAM policy needs `dynamodb:Scan` on the table.
 | --- | --- |
 | The page is off | 404 `request::not_found`, as for any unknown path |
 | No session | 401 with the sign-in link, as on every hosted page |
+| A CLI token asking for JSON that is missing, unknown, expired or revoked | 401 `flare::tokens::sign_in_needed`, as on the `/api/` routes |
+| A CLI token on a request that does not ask for JSON | 401 `auth::bad_credential`, as on every page |
 | Signed in, under `readers: admins`, and not in `hosted.admins` | 403 `usage::admins_only`, "Only this site's admins can see the usage page." Nothing is read. |
 | The count fails and the process has no kept count | 503 `usage::unavailable` with a Retry link to `/flare/usage`, and a title that names the limit the count hit |
 

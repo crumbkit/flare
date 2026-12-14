@@ -36,6 +36,7 @@ mod query;
 mod upload;
 
 use caller::caller;
+pub(super) use caller::token_holder;
 use login::cli_login;
 use query::{every, flag, number, version};
 

@@ -7,11 +7,17 @@
 //! not one of the site's admins gets 403 `usage::admins_only`.
 //!
 //! A request whose `Accept` header names JSON gets the counts as a
-//! [`UsageReport`](flare_contract::UsageReport). A count that fails with no
+//! [`UsageReport`](flare_contract::UsageReport). Such a request may carry
+//! a CLI bearer token in place of the session cookie, so an agent reads the
+//! counts with its `flare login` token: the token is checked as the share
+//! API checks its caller, and a token it refuses gets the 401 problem
+//! document the `/api/` routes answer. The admins rule then holds as for a
+//! session, before any count starts. A count that fails with no
 //! earlier result answers 503 `usage::unavailable` with a Retry link, in
 //! words that name the limit the count hit.
 
 use super::Ctx;
+use super::api::token_holder;
 use crate::auth::Admitted;
 use crate::problem::{Code, Help, Problem, wants_json};
 use crate::reply::Reply;
@@ -19,16 +25,19 @@ use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
 use crate::usage::page;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore, UsageError};
+use flare_core::{Credential, PageStore, RecordStore, UsageError};
 use http::StatusCode;
 
 /// The page's path, which its Retry link names.
 const PATH: &str = "/flare/usage";
 
-/// The usage page for the signed-in `admitted`.
+/// The usage page for the signed-in `admitted`, or, when the site's
+/// sign-in left the request to this handler, for the holder of the bearer
+/// token `credential`.
 pub(super) async fn page<P, R, S, K, H>(
     ctx: &Ctx<'_, P, R, S, K, H>,
-    admitted: &Admitted,
+    admitted: Option<Admitted>,
+    credential: Option<&Credential>,
 ) -> Result<Reply, Problem>
 where
     P: PageStore,
@@ -38,7 +47,14 @@ where
     H: HostedSignIn<K>,
 {
     let usage = ctx.shared.usage.as_deref().ok_or(Code::NotFound)?;
-    if !usage.admits(&admitted.principal) {
+    let principal = match admitted {
+        Some(admitted) => admitted.principal,
+        None => match token_holder(ctx, credential).await {
+            Ok(principal) => principal,
+            Err(refused) => return Ok(*refused),
+        },
+    };
+    if !usage.admits(&principal) {
         return Err(Code::UsageAdminsOnly.into());
     }
     let counted = usage
@@ -53,8 +69,8 @@ where
             page::json(&counted, teams),
         ));
     }
-    let reader = admitted.principal.email().map_or_else(
-        || admitted.principal.id().as_str().to_owned(),
+    let reader = principal.email().map_or_else(
+        || principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),
     );
     Ok(Reply::html(

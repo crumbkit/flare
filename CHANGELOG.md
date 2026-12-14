@@ -15,7 +15,9 @@ This file records the notable changes to flare. The format follows
   in each of the last 12 complete weeks. No count names a person or a
   document. `hosted.usage` opens the page to everyone signed in or only to
   the people `hosted.admins` lists; left out, the path answers the
-  not-found page. The page also answers JSON as a `UsageReport`. A count
+  not-found page. The page also answers JSON as a `UsageReport`, which an
+  agent reads with its `flare login` token as a bearer token; the token is
+  checked and refused as on the `/api/` routes. A count
   scans the table once, at most 500,000 items within 20 seconds, and each
   process keeps its outcome, counts or a failure, for 15 minutes before it
   counts again. A process runs one count at a time. While a recount runs,

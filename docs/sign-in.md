@@ -21,6 +21,8 @@ both.
   them.
 - The proxy must not add an `Authorization` header to page requests. flare
   answers a page request that carries one with 401 `auth::bad_credential`.
+  The one exception is a request for the usage page's JSON, which may carry
+  a CLI token, as [usage.md](usage.md) says.
 
 ## The config
 

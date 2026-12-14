@@ -142,3 +142,38 @@ fn the_session_cookie_is_read_from_any_cookie_header_beside_unparseable_pairs() 
         Ok(Some("tok-en_1".to_owned()))
     );
 }
+
+#[test]
+fn a_bearer_token_on_the_usage_page_is_its_credential_only_when_the_request_asks_for_json() {
+    let bearer = |accept: &'static [u8]| {
+        headers(&[
+            ("host", AUTHORITY.as_bytes()),
+            ("authorization", b"Bearer flare_abc"),
+            ("accept", accept),
+        ])
+    };
+    let json = check(
+        &public(),
+        SESSION,
+        &Method::GET,
+        "/flare/usage",
+        &bearer(b"application/json"),
+    );
+    assert!(
+        matches!(json, Ok(Some(Credential::Bearer(ref token))) if token.expose_secret() == "flare_abc")
+    );
+    for (path, accept) in [
+        ("/flare/usage", b"text/html".as_slice()),
+        ("/mine", b"application/json".as_slice()),
+    ] {
+        let refused = check(&public(), SESSION, &Method::GET, path, &{
+            let mut map = bearer(b"");
+            map.insert("accept", HeaderValue::from_bytes(accept).unwrap());
+            map
+        });
+        assert!(
+            matches!(refused, Err(Code::BadCredential)),
+            "{path} {accept:?}"
+        );
+    }
+}

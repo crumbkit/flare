@@ -12,6 +12,8 @@ use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
 use tokio::sync::Notify;
 
+const DAY: Duration = Duration::from_secs(24 * 60 * 60);
+
 async fn usage(api: &Api, cookie: &str) -> Reply {
     api.hosted.get("/flare/usage").cookie(cookie).send().await
 }
@@ -50,9 +52,15 @@ async fn an_off_page_answers_the_unknown_path_page_signed_in_or_not() {
     let signed_in = usage(&api, &alice).await;
     assert_eq!(signed_in.status, 404, "{}", signed_in.body);
     assert!(signed_in.body.contains("request::not_found"));
+    let token = api.token_for("alice").await;
+    let as_json = usage_with_token(&api, &token, true).await;
+    assert_eq!(as_json.status, 404, "{}", as_json.body);
+    assert_eq!(as_json.code().as_deref(), Some("request::not_found"));
     let on = Api::start_with_usage(UsageReaders::SignedIn).await;
     let alice = on.session("alice").await;
     assert_eq!(usage(&on, &alice).await.status, 200);
+    let token = on.token_for("alice").await;
+    assert_eq!(usage_with_token(&on, &token, true).await.status, 200);
 }
 
 #[tokio::test]
@@ -95,6 +103,104 @@ async fn under_admins_a_signed_in_person_who_is_not_an_admin_gets_403_and_an_adm
     assert!(as_json.body.contains("usage::admins_only"));
     let carol = api.session("carol").await;
     assert_eq!(usage(&api, &carol).await.status, 200);
+}
+
+/// `GET /flare/usage` with the CLI bearer `token`, asking for JSON when
+/// `json` is set.
+async fn usage_with_token(api: &Api, token: &str, json: bool) -> Reply {
+    let call = api.call("GET", "/flare/usage", Some(token));
+    let call = if json {
+        call.header("accept", "application/json")
+    } else {
+        call
+    };
+    call.send().await
+}
+
+#[tokio::test]
+async fn an_admins_cli_token_reads_the_counts_as_json_with_the_same_numbers_as_the_page() {
+    let api = Api::start_with_usage(admins(&["carol"])).await;
+    api.own("alice", 3).await;
+    let token = api.token_for("carol").await;
+    let reply = usage_with_token(&api, &token, true).await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    assert_eq!(reply.header("content-type"), Some("application/json"));
+    let report: UsageReport = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(report.documents, 3);
+    let carol = api.session("carol").await;
+    assert_eq!(report, usage_json(&api, &carol).await);
+    let page = usage(&api, &carol).await.body;
+    assert!(page.contains("<b>3</b><span>Documents</span>"), "{page}");
+}
+
+#[tokio::test]
+async fn a_cli_token_of_someone_who_is_not_an_admin_gets_403_and_starts_no_count() {
+    let broken = Broken::new(UsageError::Unavailable);
+    let api =
+        Api::start_with(|app| app.with_usage(UsagePage::new(broken.clone(), admins(&["carol"]))))
+            .await;
+    let bob = api.token_for("bob").await;
+    let refused = usage_with_token(&api, &bob, true).await;
+    assert_eq!(refused.status, 403, "{}", refused.body);
+    assert_eq!(refused.code().as_deref(), Some("usage::admins_only"));
+    assert_eq!(broken.calls(), 0);
+    // The twin: an admin's token starts the count.
+    let carol = api.token_for("carol").await;
+    let counted = usage_with_token(&api, &carol, true).await;
+    assert_eq!(counted.status, 503, "{}", counted.body);
+    assert_eq!(counted.code().as_deref(), Some("usage::unavailable"));
+    assert_eq!(broken.calls(), 1);
+}
+
+#[tokio::test]
+async fn a_bad_expired_or_revoked_cli_token_gets_the_401_the_api_routes_give() {
+    let api = Api::start_with_usage(UsageReaders::SignedIn).await;
+    let issued = api.issued("alice", "studio").await;
+    let revoked = issued["token"].as_str().unwrap().to_owned();
+    assert_eq!(usage_with_token(&api, &revoked, true).await.status, 200);
+    let forged = format!("{}{}", &revoked[..revoked.len() - 2], "AA");
+    let id = issued["id"].as_str().unwrap();
+    let (status, _) = api
+        .read("DELETE", &format!("/api/tokens/{id}"), Some(&revoked))
+        .await;
+    assert_eq!(status, 204);
+    let expiring = api.token_for("bob").await;
+    api.hosted.time.advance(91 * DAY);
+    for bad in [
+        forged.as_str(),
+        "flare_nonsense",
+        "something-else",
+        revoked.as_str(),
+        expiring.as_str(),
+    ] {
+        let refused = usage_with_token(&api, bad, true).await;
+        assert_eq!(refused.status, 401, "{bad}: {}", refused.body);
+        assert_eq!(
+            refused.code().as_deref(),
+            Some("flare::tokens::sign_in_needed"),
+            "{bad}"
+        );
+        assert_eq!(
+            refused.header("content-type"),
+            Some("application/problem+json")
+        );
+        assert!(!refused.body.contains("documents"), "{bad}");
+    }
+    // The twin: a live token reads the counts.
+    let live = api.token_for("carol").await;
+    assert_eq!(usage_with_token(&api, &live, true).await.status, 200);
+}
+
+#[tokio::test]
+async fn a_cli_token_asking_for_the_html_page_gets_the_401_it_got_before() {
+    let api = Api::start_with_usage(UsageReaders::SignedIn).await;
+    let token = api.token_for("alice").await;
+    let page = usage_with_token(&api, &token, false).await;
+    assert_eq!(page.status, 401, "{}", page.body);
+    assert_eq!(page.code().as_deref(), Some("auth::bad_credential"));
+    assert!(!page.body.contains("<h1>Usage</h1>"));
+    // The twin: the same token asking for JSON reads the counts.
+    assert_eq!(usage_with_token(&api, &token, true).await.status, 200);
 }
 
 #[tokio::test]

@@ -102,7 +102,7 @@ pub(crate) static ROUTES: [Route; 52] = [
     route(
         Method::GET,
         "/flare/usage",
-        (Need::Credential, None),
+        (Need::CookieOrJsonToken, None),
         Handler::Usage,
         Sites::Hosted,
     ),
