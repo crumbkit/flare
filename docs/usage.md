@@ -64,9 +64,11 @@ when the page leaves the Teams count out.
   a failure, for 15 minutes. A page view or a Retry within those 15
   minutes reads nothing from the table.
 - When the kept outcome is older than 15 minutes, the next view starts a
-  new count. A process runs one count at a time. Views and Retry clicks
-  that arrive while it runs get the kept counts, or wait for the new count
-  when the process has none yet; they start no second count.
+  new count. A process runs one count at a time. While it runs, the view
+  that started it and every view or Retry click that arrives after it get
+  the kept counts at once, and start no second count. The first view after
+  the count finishes gets the new counts. Only when the process has no
+  counts yet does a view wait for the count, up to its 20-second limit.
 - A count runs to its end or to its 20-second limit even when the view
   that started it is closed or reloaded, and its outcome is kept for 15
   minutes as usual. So reloading the page during a slow count starts no

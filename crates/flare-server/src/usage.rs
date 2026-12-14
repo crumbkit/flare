@@ -8,11 +8,13 @@
 //! Each instance keeps the outcome of its last count, a result or a
 //! failure, for [`RECOUNT`], and starts no other count in that time. A
 //! request for the page once that time has passed starts a count, and one
-//! count runs at a time: a request that arrives during the count waits for
-//! it when there is no earlier result, and gets the earlier result when
-//! there is one. A count runs on its own task, so it finishes, and its
-//! outcome stands, even when every request that waited for it is
-//! cancelled, such as by a reader who reloads or closes the page. The
+//! count runs at a time. While it runs, every request, the one that started
+//! it included, gets the earlier result at once, and the first request
+//! after it finishes gets the new one. Only when there is no earlier result
+//! does a request wait for the count. A count runs on its own task, so it
+//! finishes, and its outcome stands, even when every request that waited
+//! for it is cancelled, such as by a reader who reloads or closes the
+//! page. The
 //! page owns that task, and [`UsagePage::stop`] aborts it when the server
 //! stops. A count that fails, or passes [`DEADLINE`] or
 //! [`MAX_USAGE_ITEMS`] items, logs one warning that names the limit it hit
@@ -173,9 +175,10 @@ impl UsagePage {
         }
     }
 
-    /// The outcome of the last count while it is younger than [`RECOUNT`],
-    /// or a new count's, or the last result when a count is running or the
-    /// new count failed.
+    /// The outcome of the last count while it is younger than [`RECOUNT`].
+    /// Once that has passed, the last result at once while a count runs,
+    /// including to the request that starts it; with no earlier result, the
+    /// new count's outcome.
     ///
     /// # Errors
     ///
@@ -187,13 +190,16 @@ impl UsagePage {
             if let Some(standing) = state.standing(clock.now()) {
                 return standing;
             }
-            match &state.running {
-                Some(running) => match &state.last {
-                    Some(last) => return Ok(last.clone()),
-                    None => running.clone(),
-                },
+            let running = match &state.running {
+                Some(running) => running.clone(),
                 None => self.start(&mut state, clock),
+            };
+            // With an earlier result, no request waits for the count: the
+            // next request after it finishes gets the new result.
+            if let Some(last) = &state.last {
+                return Ok(last.clone());
             }
+            running
         };
         // The sender goes only with its recorded outcome, or with the
         // runtime, so either way the state below is the count's last word.

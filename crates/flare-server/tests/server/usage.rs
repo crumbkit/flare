@@ -10,8 +10,6 @@ use flare_server::{USAGE_RECOUNT, UsagePage, UsageReaders};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
-use tokio::io::AsyncWriteExt;
-use tokio::net::TcpStream;
 use tokio::sync::Notify;
 
 async fn usage(api: &Api, cookie: &str) -> Reply {
@@ -290,20 +288,13 @@ async fn stopping_the_server_during_a_count_ends_the_count_before_serve_returns(
     let alice = api.session("alice").await;
     assert_eq!(usage(&api, &alice).await.status, 200);
     api.hosted.time.advance(USAGE_RECOUNT);
-    // The request that starts the recount waits for it, on a connection the
-    // test holds open; it is still in work when the server stops.
-    let mut waiting = TcpStream::connect(("127.0.0.1", api.hosted.port))
-        .await
-        .unwrap();
-    let request = format!(
-        "GET /flare/usage HTTP/1.1\r\nHost: {}\r\nCookie: {alice}\r\n\r\n",
-        api.hosted.authority
-    );
-    waiting.write_all(request.as_bytes()).await.unwrap();
+    // The request that starts the recount gets the earlier result at once,
+    // and the recount runs on, still in work when the server stops.
+    assert_eq!(usage(&api, &alice).await.status, 200);
     tokio::time::timeout(Duration::from_secs(10), stalls.started.notified())
         .await
         .expect("the recount starts");
-    // A request during the recount gets the earlier result at once.
+    // A request during the recount gets the earlier result at once too.
     assert_eq!(usage(&api, &alice).await.status, 200);
     assert!(!stalls.dropped.load(Ordering::SeqCst));
     api.hosted.stop().await;
@@ -312,7 +303,6 @@ async fn stopping_the_server_during_a_count_ends_the_count_before_serve_returns(
         "serve returned while the recount still ran"
     );
     assert_eq!(stalls.calls.load(Ordering::SeqCst), 2);
-    drop(waiting);
 }
 
 /// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run

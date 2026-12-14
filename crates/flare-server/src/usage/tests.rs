@@ -95,6 +95,16 @@ fn page(counter: &Scripted) -> UsagePage {
     UsagePage::new(counter.clone(), UsageReaders::SignedIn)
 }
 
+/// How long a request that has an earlier result may take to answer.
+const QUICK: Duration = Duration::from_secs(1);
+
+/// Waits until the running count, if any, has recorded its outcome.
+async fn finish(usage: &UsagePage) {
+    while super::lock(&usage.state).running.is_some() {
+        tokio::task::yield_now().await;
+    }
+}
+
 #[tokio::test]
 async fn an_empty_cache_counts_and_shows_the_counts_with_their_time() {
     let counter = Scripted::default();
@@ -124,6 +134,8 @@ async fn after_the_recount_window_a_request_counts_again() {
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
     clock.advance(RECOUNT);
+    usage.counts(&clock).await.unwrap();
+    finish(&usage).await;
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (2, 2));
     assert_eq!(counted.at.as_secs(), 1_797_195_900 + RECOUNT.as_secs());
@@ -146,6 +158,8 @@ async fn a_failed_count_after_an_earlier_result_shows_the_earlier_result_and_its
     usage.counts(&clock).await.unwrap();
     clock.advance(RECOUNT + Duration::from_secs(60));
     counter.fail_with(Some(UsageError::Unavailable));
+    usage.counts(&clock).await.unwrap();
+    finish(&usage).await;
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (1, 2));
     assert_eq!(counted.at.as_secs(), 1_797_195_900);
@@ -186,6 +200,7 @@ async fn a_failed_recount_keeps_the_earlier_result_and_starts_no_count_for_the_r
     counter.fail_with(Some(UsageError::Deadline));
     for _ in 0..5 {
         let counted = usage.counts(&clock).await.unwrap();
+        finish(&usage).await;
         assert_eq!(versions(&counted), 1);
         assert_eq!(counted.at.as_secs(), 1_797_195_900);
         clock.advance(RECOUNT / 5 - Duration::from_secs(1));
@@ -193,6 +208,8 @@ async fn a_failed_recount_keeps_the_earlier_result_and_starts_no_count_for_the_r
     assert_eq!(counter.calls(), 2);
     clock.advance(RECOUNT);
     counter.fail_with(None);
+    usage.counts(&clock).await.unwrap();
+    finish(&usage).await;
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (3, 3));
 }
@@ -297,21 +314,24 @@ async fn a_request_during_a_count_with_no_result_waits_and_starts_no_second_coun
 }
 
 #[tokio::test]
-async fn a_request_during_a_count_of_a_stale_result_gets_the_stale_result() {
+async fn a_request_that_starts_a_recount_and_one_during_it_get_the_earlier_result_at_once() {
     let counter = Scripted::default();
     let usage = page(&counter);
     let clock = Hand::new();
     usage.counts(&clock).await.unwrap();
     clock.advance(RECOUNT);
     let gate = counter.hold();
-    let (first, during, ()) = tokio::join!(
-        usage.counts(&clock),
-        counts_after(&usage, &counter, 2, &clock),
-        release_after(&counter, 2, &gate),
-    );
-    assert_eq!(versions(&during.unwrap()), 1);
-    assert_eq!(versions(&first.unwrap()), 2);
-    assert_eq!(counter.calls(), 2);
+    // The count stays held, so a request that waited for it would time out.
+    let starting = tokio::time::timeout(QUICK, usage.counts(&clock)).await;
+    let during = tokio::time::timeout(QUICK, counts_after(&usage, &counter, 2, &clock)).await;
+    assert_eq!(versions(&starting.unwrap().unwrap()), 1);
+    assert_eq!(versions(&during.unwrap().unwrap()), 1);
+    // The twin: once the recount finishes, the next request gets its result.
+    gate.notify_one();
+    finish(&usage).await;
+    let counted = usage.counts(&clock).await.unwrap();
+    assert_eq!((versions(&counted), counter.calls()), (2, 2));
+    assert_eq!(counted.at.as_secs(), 1_797_195_900 + RECOUNT.as_secs());
 }
 
 #[tokio::test]
@@ -393,9 +413,12 @@ async fn a_count_whose_every_request_is_cancelled_records_its_result_for_the_rec
     settle().await;
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (1, 1));
-    // The twin: once the window has passed, a request counts again.
+    // The twin: once the window has passed, a request starts a count and
+    // the next request after it gets its result.
     clock.advance(RECOUNT);
     gate.notify_one();
+    usage.counts(&clock).await.unwrap();
+    finish(&usage).await;
     let counted = usage.counts(&clock).await.unwrap();
     assert_eq!((versions(&counted), counter.calls()), (2, 2));
 }
