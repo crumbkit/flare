@@ -101,7 +101,7 @@ enum Item<'a> {
 }
 
 /// Compares `old` with `new`, word by word when the word pass finishes
-/// within `budget` and changes at most [`MAX_RUNS`] runs, and by whole
+/// within `budget` and changes at most 5,000 runs, and by whole
 /// lines otherwise.
 #[must_use]
 pub fn compare(old: &str, new: &str, budget: Duration) -> Comparison {
@@ -228,7 +228,9 @@ fn html(unit: Unit, items: &[Item<'_>]) -> String {
                     between.push_str(text);
                 }
             }
-            Item::Paragraph(pieces) if pieces.iter().all(|piece| matches!(piece, Piece::Same(_))) => {
+            Item::Paragraph(pieces)
+                if pieces.iter().all(|piece| matches!(piece, Piece::Same(_))) =>
+            {
                 if count > 0 {
                     run.push_str(&between);
                 }
@@ -294,7 +296,12 @@ fn lines(out: &mut String, pieces: &[Piece<'_>]) {
         let (element, text) = tag(*piece);
         let element = element.unwrap_or("span");
         out.push_str(&format!("<{element} class=\"ln\">"));
-        escape_into(out, text.strip_suffix('\n').unwrap_or(text).trim_end_matches('\r'));
+        escape_into(
+            out,
+            text.strip_suffix('\n')
+                .unwrap_or(text)
+                .trim_end_matches('\r'),
+        );
         out.push_str(&format!("</{element}>"));
     }
 }

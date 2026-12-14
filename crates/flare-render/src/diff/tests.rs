@@ -16,7 +16,9 @@ fn an_inserted_word_is_underlined_and_counted_as_added() {
     assert!(!comparison.by_line);
     assert_eq!((comparison.added, comparison.removed), (1, 0));
     assert!(
-        comparison.html.contains("The <ins>night </ins>ferry sails."),
+        comparison
+            .html
+            .contains("The <ins>night </ins>ferry sails."),
         "{}",
         comparison.html
     );
@@ -28,7 +30,9 @@ fn a_removed_word_is_struck_through_and_counted_as_removed() {
     let comparison = compared("The night ferry sails.\n", "The ferry sails.\n");
     assert_eq!((comparison.added, comparison.removed), (0, 1));
     assert!(
-        comparison.html.contains("The <del>night </del>ferry sails."),
+        comparison
+            .html
+            .contains("The <del>night </del>ferry sails."),
         "{}",
         comparison.html
     );
