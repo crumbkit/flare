@@ -296,19 +296,27 @@ async fn a_press_with_no_session_asks_for_sign_in_and_writes_nothing() {
 }
 
 /// The access request journey of
-/// `ui/flare/tests/acceptance/access.spec.ts`, run in Chromium against
-/// this server and its memory stores, in the journey's light, dark and
-/// phone projects. alice owns one flare for each project, so each project
+/// `ui/flare/tests/acceptance/access.spec.ts`, run in Chromium and WebKit
+/// against this server and its memory stores, which the browser reaches
+/// through a TLS front, in the journey's light, dark and phone projects of
+/// each browser. alice owns one flare for each project, so each project
 /// asks for access once; carol's and alice's session cookies stand for
 /// their sign-ins in the browser. `FLARE_ACCESS_JOURNEY` names the
 /// `ui/flare` directory; with it unset the test only checks that carol
 /// sees the button.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked() {
-    let api = Api::start_asking_owner().await;
+    let api = Api::start_asking_owner_behind_tls().await;
     let alice = api.token_for("alice").await;
     let mut flares = serde_json::Map::new();
-    for project in ["light", "dark", "phone"] {
+    for project in [
+        "light",
+        "dark",
+        "phone",
+        "webkit-light",
+        "webkit-dark",
+        "webkit-phone",
+    ] {
         let id = api
             .share_markdown(&alice, TITLE, "# Plan\n\nText.\n", &["bob@example.com"])
             .await;

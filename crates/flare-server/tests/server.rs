@@ -46,6 +46,14 @@ pub mod harness;
 )]
 pub mod hosted;
 
+#[path = "support/tls_front.rs"]
+#[expect(
+    clippy::missing_panics_doc,
+    clippy::must_use_candidate,
+    reason = "the TLS front is test support: it panics on a broken fixture"
+)]
+pub mod tls_front;
+
 #[path = "support/faulty.rs"]
 pub mod faulty;
 

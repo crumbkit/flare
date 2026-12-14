@@ -1,9 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { signIn } from "./session.ts";
 
 // A signed-in person without access, and then the flare's owner, in a real
 // browser against flare-server with memory stores and hosted.no_access set
-// to ask_owner, as crates/flare-server/tests/server/access.rs starts it.
+// to ask_owner, as crates/flare-server/tests/server/access.rs starts it
+// behind a TLS front. It runs in Chromium and in WebKit.
 // That test shares one flare for each project, titled "Quarterly plan",
 // and passes the server's origin, the flares by project name, and the
 // session cookies of carol, who has no access, and of alice, who owns
@@ -40,19 +42,15 @@ test("a person without access asks the owner, sees when they asked, and the owne
   if (id === undefined) throw new Error(`no flare for the project ${info.project.name}`);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  // Chromium logs a console error for every document that answers 4xx. The
-  // no-access page answers 403 by design, and the redirect after the press
-  // answers 401 because Chromium drops the hand-set cookie on it, so the
-  // journey leaves out those two statuses and keeps every other error.
-  const expected = /^Failed to load resource: the server responded with a status of 40[13] /;
+  // A browser logs a console error for a document that answers 4xx. The
+  // no-access page answers 403 by design, so the journey leaves out that
+  // status and keeps every other error.
+  const expected = /^Failed to load resource: the server responded with a status of 403/;
   page.on("console", (message) => {
     if (message.type() === "error" && !expected.test(message.text())) errors.push(message.text());
   });
 
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request carries the session cookie as a
-  // header instead.
-  await context.setExtraHTTPHeaders({ Cookie: requesterCookie });
+  await signIn(context, origin, requesterCookie);
   const response = await page.goto(`${origin}/s/${id}`);
   expect(response?.status()).toBe(403);
   await expect(
@@ -70,9 +68,8 @@ test("a person without access asks the owner, sees when they asked, and the owne
     fullPage: true,
   });
 
-  // The press answers 303 back to the flare. Chromium drops a Cookie
-  // header set by hand when it follows a redirect, so the journey checks the
-  // 303 and then opens the flare again, as the redirect would.
+  // The press answers 303 back to the flare, which the browser follows
+  // with the session cookie from its jar.
   const [pressed] = await Promise.all([
     page.waitForResponse(
       (reply) => reply.request().method() === "POST" && reply.url() === `${origin}/s/${id}/access`,
@@ -81,7 +78,7 @@ test("a person without access asks the owner, sees when they asked, and the owne
   ]);
   expect(pressed.status()).toBe(303);
   expect(await pressed.headerValue("location")).toBe(`/s/${id}`);
-  await page.goto(`${origin}/s/${id}`);
+  await page.waitForURL(`${origin}/s/${id}`);
   await expect(
     page.getByText(/^Your request for access was sent on \d{1,2} \w+ \d{4}\.$/),
   ).toBeVisible();
@@ -92,7 +89,7 @@ test("a person without access asks the owner, sees when they asked, and the owne
     fullPage: true,
   });
 
-  await context.setExtraHTTPHeaders({ Cookie: ownerCookie });
+  await signIn(context, origin, ownerCookie);
   await page.goto(`${origin}/s/${id}`);
   await expect(page.getByRole("heading", { level: 1, name: "Quarterly plan" })).toBeVisible();
   const asked = page.locator(".share-meta .asked");

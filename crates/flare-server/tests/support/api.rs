@@ -8,7 +8,7 @@ use crate::faulty::{
     FaultyShares, FaultyTokens,
 };
 use crate::harness::{Call, Reply, cookie_pair};
-use crate::hosted::{Admits, Hosted, HostedApp, SESSION};
+use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
 use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
@@ -137,6 +137,22 @@ impl Api {
         .await
     }
 
+    /// The server of [`Api::start_asking_owner`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_asking_owner_behind_tls() -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        Self::launch_behind(
+            Front::Tls,
+            Admit::Anyone(Reach::Everything),
+            None,
+            (false, true),
+            teams,
+            |app, _| app,
+        )
+        .await
+    }
+
     /// `switches` is whether everyone grants open to everyone signed in,
     /// and whether access requests are on.
     async fn launch(
@@ -152,6 +168,17 @@ impl Api {
     async fn launch_with(
         admit: Admit,
         get_flare: Option<GetFlare>,
+        switches: (bool, bool),
+        teams: impl Teams + 'static,
+        extra: impl FnOnce(HostedApp, u16) -> HostedApp,
+    ) -> Self {
+        Self::launch_behind(Front::Plain, admit, get_flare, switches, teams, extra).await
+    }
+
+    async fn launch_behind(
+        front: Front,
+        admit: Admit,
+        get_flare: Option<GetFlare>,
         (everyone_signed_in, ask_owner): (bool, bool),
         teams: impl Teams + 'static,
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
@@ -164,7 +191,7 @@ impl Api {
             ..FaultyShares::default()
         };
         let store = shares.clone();
-        let hosted = Hosted::start_attached_at(Admits::Domain, None, move |app, port| {
+        let hosted = Hosted::start_behind(front, Admits::Domain, None, move |app, port| {
             let admit = admit.clone();
             let creators = FaultyCreators {
                 fail: switches.creators.clone(),
