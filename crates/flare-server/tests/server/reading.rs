@@ -282,7 +282,7 @@ async fn a_page_that_loads_a_script_may_call_its_own_origin_and_no_policy_allows
 }
 
 #[tokio::test]
-async fn a_page_without_code_loads_only_the_comments_and_seen_entries() {
+async fn a_page_without_code_loads_only_the_comments_seen_and_menus_entries() {
     let (api, bob, id) = shared("Prose and a table.\n\n| a |\n|---|\n| 1 |\n").await;
     let page = read(&api, &bob, &format!("/s/{id}")).await;
     let scripts: Vec<&str> = page
@@ -293,14 +293,15 @@ async fn a_page_without_code_loads_only_the_comments_and_seen_entries() {
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 2, "{scripts:?}");
+        assert_eq!(scripts.len(), 3, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
         assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
+        assert!(scripts[2].starts_with("menus-"), "{scripts:?}");
     }
 }
 
 #[tokio::test]
-async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_and_seen_entries()
+async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_the_comments_seen_and_menus_entries()
  {
     let (api, bob, id) = shared(
         "```mermaid\nflowchart LR\n  a[Forecast] --> b{Held?}\n```\n\nFigure 1. A forecast.\n",
@@ -324,9 +325,10 @@ async fn a_page_whose_only_blocks_are_diagrams_shows_them_drawn_and_loads_only_t
         .collect();
     // A build with no bundle loads no script.
     if !scripts.is_empty() {
-        assert_eq!(scripts.len(), 2, "{scripts:?}");
+        assert_eq!(scripts.len(), 3, "{scripts:?}");
         assert!(scripts[0].starts_with("comments-"), "{scripts:?}");
         assert!(scripts[1].starts_with("seen-"), "{scripts:?}");
+        assert!(scripts[2].starts_with("menus-"), "{scripts:?}");
     }
 }
 
@@ -482,12 +484,13 @@ async fn a_site_with_no_get_flare_address_shows_every_reader_the_note_and_no_lin
 }
 
 /// The comments journey of `ui/flare/tests/acceptance/comments.spec.ts`,
-/// run in Chromium against this server and its memory stores. alice shares
-/// artboard 01's sample with bob, and bob's session cookie, which he got by
-/// signing in through the fake provider, stands for his sign-in in the
-/// browser. The journey posts a comment and a reply, reloads and sees both.
-/// `FLARE_COMMENTS_JOURNEY` names the `ui/flare` directory; with it unset
-/// the test only checks that the page holds the section the journey drives.
+/// run in Chromium and WebKit against this server and its memory stores.
+/// alice shares artboard 01's sample with bob, and bob's session cookie,
+/// which he got by signing in through the fake provider, stands for his
+/// sign-in in the browser. The journey posts a comment and a reply, reloads
+/// and sees both. `FLARE_COMMENTS_JOURNEY` names the `ui/flare` directory;
+/// with it unset the test only checks that the page holds the section the
+/// journey drives.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_comments_and_replies_in_a_browser_and_sees_both_after_a_reload() {
     let (api, bob, id) = shared(SAMPLE).await;

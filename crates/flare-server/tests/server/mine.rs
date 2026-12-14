@@ -1,5 +1,6 @@
 //! The Shared by me page on the hosted site: `GET /mine` and its
-//! `?after=<cursor>` pages, drawn on the server with no script. Each
+//! `?after=<cursor>` pages, drawn on the server, whose only script is the
+//! header menus' script when the build embedded it. Each
 //! refusal test also shows the admitted case.
 
 use crate::api::Api;
@@ -38,7 +39,11 @@ async fn an_owner_of_120_flares_pages_through_50_50_and_20_newest_first_with_lin
         let page = mine(&api, &alice, &at).await;
         assert_eq!(page.status, 200, "{}", page.body);
         assert!(page.body.contains("You have shared 120 flares."), "{at}");
-        assert!(!page.body.contains("<script"), "{at}");
+        assert!(
+            page.body.matches("<script").count()
+                <= usize::from(page.body.contains("/flare/assets/menus-")),
+            "{at}"
+        );
         let rows = linked(&page.body);
         sizes.push(rows.len());
         walked.extend(rows);
@@ -220,8 +225,8 @@ async fn the_reading_page_and_the_inbox_link_to_shared_by_me_and_the_page_marks_
 }
 
 /// The Shared by me journey of `ui/flare/tests/acceptance/mine.spec.ts`,
-/// run in Chromium against this server and its memory stores, in the
-/// journey's light, dark and phone projects. alice owns 51 flares, and her
+/// run in Chromium and WebKit against this server and its memory stores,
+/// in the journey's light, dark and phone projects. alice owns 51 flares, and her
 /// session cookie stands for her sign-in in the browser.
 /// `FLARE_MINE_JOURNEY` names the `ui/flare` directory; with it unset the
 /// test only checks that the first page holds 50 rows.

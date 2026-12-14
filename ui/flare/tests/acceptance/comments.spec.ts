@@ -199,7 +199,7 @@ test("a reader comments on selected text, sees the card beside it or under its p
   const { violations, errors } = await watch(page);
   const quote = "more than 5 knots above the limit cancels the sailing at once";
   const comment = `Does the 5 knot margin apply to the Curlew too? (${info.project.name})`;
-  const phone = info.project.name === "phone";
+  const phone = info.project.name.endsWith("phone");
 
   // A card on an earlier sentence, as artboard 08 draws Mei's, made the way
   // a reader makes one.

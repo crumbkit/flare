@@ -7,7 +7,8 @@ import { expect, type Page, test } from "@playwright/test";
 // the newest, and passes the server's origin and the owner's session
 // cookie. The owner opens Shared by me, sees 50 rows and the count, follows
 // "Show the next 50", and sees the one oldest flare and no further link.
-// The page loads no script, so the journey also checks that none runs.
+// The page's only script is the header menus' script, so the journey also
+// checks that no other script runs.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -71,7 +72,9 @@ test("an owner of 51 flares sees the first 50, follows Show the next 50 and sees
   await expect(oldest).toContainText("version 1");
   await expect(page.getByRole("link", { name: "Show the next 50" })).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  const scripts = page.locator("script");
+  await expect(scripts).toHaveCount(1);
+  await expect(scripts).toHaveAttribute("src", /^\/flare\/assets\/menus-[\w-]+\.js$/);
   expect(errors).toEqual([]);
   await page.screenshot({
     path: info.outputPath(`mine-last-${info.project.name}.png`),
