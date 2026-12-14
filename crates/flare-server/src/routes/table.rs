@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 50] = [
+pub(crate) static ROUTES: [Route; 52] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -56,6 +56,18 @@ pub(crate) static ROUTES: [Route; 50] = [
         (Need::Credential, None),
         Handler::Root,
         Sites::Both,
+    ),
+    // The ask route comes before the reading page's, whose pattern ends in
+    // <name>. It is the hosted site's one form post outside /api/, which
+    // hosted::check admits only with the site's Origin and
+    // Sec-Fetch-Site: same-origin. It writes an access request and never
+    // a board record.
+    route(
+        Method::POST,
+        "/s/<name>/access",
+        (Need::Credential, None),
+        Handler::Ask,
+        Sites::Hosted,
     ),
     // The compare page precedes the reading page, whose pattern takes the
     // rest of the path after `/s/`.
@@ -329,6 +341,13 @@ pub(crate) static ROUTES: [Route; 50] = [
         "/api/inbox",
         BROWSER,
         Handler::Api(ApiRoute::Inbox),
+        Sites::Hosted,
+    ),
+    route(
+        Method::GET,
+        "/api/access-requests",
+        TOKEN,
+        Handler::Api(ApiRoute::AccessRequests),
         Sites::Hosted,
     ),
     route(

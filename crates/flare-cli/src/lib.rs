@@ -38,6 +38,7 @@ mod open;
 mod opener;
 mod pages;
 mod publish;
+mod requests;
 mod search;
 mod serve;
 mod sharing;
@@ -122,6 +123,10 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         Verb::Grants(args) => {
             let result = block_on(false, sharing::grants(&args, &env));
             crumbkit::finish(run, documents::GRANTS, result)
+        }
+        Verb::Requests(_) => {
+            let result = block_on(false, requests::requests(&env));
+            crumbkit::finish(run, requests::REQUESTS, result)
         }
         Verb::Teams { command } => run_teams(run, command, &env),
         Verb::Shares(args) => {

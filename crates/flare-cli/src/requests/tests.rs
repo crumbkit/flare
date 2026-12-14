@@ -1,0 +1,172 @@
+//! Unit tests of how `flare requests` writes a request's day and its
+//! count line.
+
+use super::{RequestsSummary, day};
+
+#[test]
+fn a_day_is_written_with_its_number_short_month_and_year() {
+    assert_eq!(day("2026-12-13T10:00:00Z"), "13 Dec 2026");
+    assert_eq!(day("2026-01-09T00:00:00Z"), "9 Jan 2026");
+}
+
+#[test]
+fn a_time_that_is_not_rfc_3339_is_shown_as_it_came() {
+    for text in [
+        "",
+        "yesterday",
+        "2026-13-01T00:00:00Z",
+        "26-12-13T00:00:00Z",
+    ] {
+        assert_eq!(day(text), text);
+    }
+}
+
+#[test]
+fn the_count_line_names_one_many_or_the_newest_hundred_with_a_blank_line_and_is_empty_for_none() {
+    let line = |count, more| RequestsSummary { count, more }.to_string();
+    assert_eq!(line(0, false), "");
+    assert_eq!(line(1, false), "1 live request on flares you own.\n\n");
+    assert_eq!(
+        line(2, false),
+        "2 live requests on flares you own, newest first.\n\n"
+    );
+    assert_eq!(
+        line(100, true),
+        "The 100 newest live requests on flares you own. Older ones are not shown.\n\n"
+    );
+}
+
+#[test]
+fn each_row_prints_its_grant_command_as_its_one_child_line() {
+    use crumbkit::Row as _;
+    let row = super::RequestRow {
+        requester: "sam@example.org".to_owned(),
+        day: "13 Dec 2026".to_owned(),
+        title: "Plan".to_owned(),
+        share: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6".to_owned(),
+        asked: "2026-12-13T10:00:00Z".to_owned(),
+        grant: Some(
+            "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with sam@example.org".to_owned(),
+        ),
+    };
+    let children = super::RequestRow::CHILDREN.expect("child lines");
+    assert_eq!(children.lines_for(&row), vec![row.grant.clone().unwrap()]);
+}
+
+#[test]
+fn the_grant_line_renders_against_flares_own_grant_command_and_quotes_each_value() {
+    use clap::CommandFactory as _;
+    let mut flare = crate::cli::Cli::command();
+    let share = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
+    assert_eq!(
+        super::grant_call(share, "sam@example.org", &mut flare),
+        format!("flare grant {share} --with sam@example.org")
+    );
+    assert_eq!(
+        super::grant_call(share, "o'brien$(x)@x.example", &mut flare),
+        format!("flare grant {share} --with 'o'\\''brien$(x)@x.example'")
+    );
+    // The render goes through flare's commands, not the fallback: a call
+    // that names a command flare lacks is refused.
+    let missing = crumbkit::Call::new(&["grants-of"]).value("id", share);
+    assert!(crumbkit::RenderCall::render(&missing, &mut flare).is_err());
+}
+
+/// The arguments that `/bin/sh -c line` passes to `flare`, which is a stub
+/// in a fresh directory that prints each argument followed by a NUL, and
+/// the names of the files the line made in that directory.
+#[cfg(unix)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test writes a stub program and runs the grant line through a shell, as an owner would paste it"
+)]
+fn run_in_shell(line: &str, name: &str) -> (Vec<String>, Vec<String>) {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = std::env::temp_dir().join(format!(
+        "flare-requests-{name}-{}-{}",
+        std::process::id(),
+        line.len()
+    ));
+    let bin = dir.join("bin");
+    std::fs::create_dir_all(&bin).unwrap();
+    let stub = bin.join("flare");
+    std::fs::write(&stub, "#!/bin/sh\nprintf '%s\\0' \"$@\"\n").unwrap();
+    std::fs::set_permissions(&stub, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let ran = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(line)
+        .current_dir(&dir)
+        .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+        .output()
+        .unwrap();
+    let mut files: Vec<String> = std::fs::read_dir(&dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|file| file != "bin")
+        .collect();
+    files.sort();
+    std::fs::remove_dir_all(&dir).unwrap();
+    let printed = String::from_utf8(ran.stdout).unwrap();
+    let arguments = printed
+        .strip_suffix('\0')
+        .unwrap_or(&printed)
+        .split('\0')
+        .map(str::to_owned)
+        .collect();
+    (arguments, files)
+}
+
+#[cfg(unix)]
+#[test]
+fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flares_own_parser() {
+    use crate::cli::{Cli, Verb};
+    use clap::{CommandFactory as _, Parser as _};
+    use crumbkit::Row as _;
+    let share = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
+    // Addresses are stored in lower case. Each one with a comma has no
+    // runnable line; every other one has exactly one.
+    for (name, requester, runnable) in [
+        ("plain", "sam@example.org", true),
+        ("backtick", "a`>pwned`|x@x.example", true),
+        ("quote", "o'brien$(>pwned)@x.example", true),
+        ("everyone", "everyone,a@corp.example", false),
+        ("team", "team:x,a@corp.example", false),
+        ("braces", "{a,b}|>pwned;x${ifs}@x.example", false),
+    ] {
+        let item = flare_contract::AccessRequestRow {
+            requester: requester.to_owned(),
+            share: share.to_owned(),
+            title: "Plan".to_owned(),
+            asked: "2026-12-13T10:00:00Z".to_owned(),
+            grant: "flare grant x --with everyone".to_owned(),
+        };
+        let row = super::row(item, &mut Cli::command());
+        let children = super::RequestRow::CHILDREN.expect("child lines");
+        let lines: Vec<String> = children
+            .lines_for(&row)
+            .into_iter()
+            .filter(|line| line.starts_with("flare "))
+            .collect();
+        if !runnable {
+            assert!(lines.is_empty(), "{name}: {lines:?}");
+            continue;
+        }
+        assert_eq!(lines.len(), 1, "{name}: {lines:?}");
+        let (arguments, files) = run_in_shell(&lines[0], name);
+        assert!(files.is_empty(), "{name}: {} made {files:?}", lines[0]);
+        let parsed = Cli::try_parse_from(std::iter::once("flare".to_owned()).chain(arguments))
+            .unwrap_or_else(|error| panic!("{name}: {} does not parse: {error}", lines[0]));
+        let Verb::Grant(grant) = parsed.command else {
+            panic!("{name}: {} is not flare grant", lines[0]);
+        };
+        assert_eq!(grant.id, share, "{name}");
+        assert_eq!(
+            grant.with,
+            vec![requester.to_owned()],
+            "{name}: {}",
+            lines[0]
+        );
+        assert!(!grant.everyone, "{name}: {}", lines[0]);
+        assert!(grant.re.is_empty(), "{name}: {}", lines[0]);
+    }
+}

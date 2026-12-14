@@ -82,6 +82,7 @@ pub(crate) enum Call {
     SearchFields,
     /// `GET /api/inbox`.
     Inbox,
+    AccessRequests,
     /// `PUT /api/seen/{id}`.
     Seen(String, SeenMarker),
 }

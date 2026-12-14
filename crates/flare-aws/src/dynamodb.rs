@@ -5,6 +5,7 @@
 //! consistent `GetItem` or `Query`, except the usage count's `Scan`, and every write is one
 //! `TransactWriteItems` that the retry loop in [`retry`] sends.
 
+mod access;
 mod cancel;
 mod comments;
 mod cursors;
@@ -26,6 +27,7 @@ mod tokens;
 pub(crate) mod transact;
 mod usage;
 
+pub use access::DynamoAccessRequests;
 pub use comments::DynamoCommentStore;
 pub use cursors::DynamoCursorStore;
 pub use grants::DynamoGrantStore;

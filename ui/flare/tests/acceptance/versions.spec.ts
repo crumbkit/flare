@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { signIn } from "./session";
+import { signInOverHttp } from "./session";
 
 // A signed-in reader in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/compare.rs starts it. That
@@ -51,7 +51,7 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   page,
   context,
 }, info) => {
-  await signIn(context, origin, readerCookie);
+  await signInOverHttp(context, origin, readerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
@@ -140,7 +140,7 @@ test("a reader picks from fifteen versions and compares the first with the lates
   page,
   context,
 }, info) => {
-  await signIn(context, origin, readerCookie);
+  await signInOverHttp(context, origin, readerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 

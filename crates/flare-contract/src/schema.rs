@@ -2,11 +2,11 @@
 //! `schema/flare-api.schema.json` commits.
 
 use crate::{
-    ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread, ExchangeRequest, GrantList,
-    GrantRequest, InboxList, MembersChanged, MembersRequest, NamedCursor, NewComment, OpenedShare,
-    ProblemDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields,
-    SeenMarker, ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown,
-    TokenIssued, TransferRequest, UsageReport, VersionRequest,
+    AccessRequestList, ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread,
+    ExchangeRequest, GrantList, GrantRequest, InboxList, MembersChanged, MembersRequest,
+    NamedCursor, NewComment, OpenedShare, ProblemDocument, Reply, ResponseList, RevokeRequest,
+    Revoked, SearchAnswer, SearchFields, SeenMarker, ShareList, ShareRequest, Shared, TeamDeleted,
+    TeamList, TeamRequest, TeamShown, TokenIssued, TransferRequest, UsageReport, VersionRequest,
 };
 use schemars::generate::SchemaSettings;
 use std::fmt;
@@ -29,6 +29,7 @@ pub fn generate() -> String {
     generator.subschema_for::<ActivityPage>();
     generator.subschema_for::<ResponseList>();
     generator.subschema_for::<InboxList>();
+    generator.subschema_for::<AccessRequestList>();
     generator.subschema_for::<SeenMarker>();
     generator.subschema_for::<UsageReport>();
     generator.subschema_for::<ExchangeRequest>();

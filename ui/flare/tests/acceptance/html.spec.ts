@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./session";
+import { signInOverHttp } from "./session";
 
 // A signed-in reader opens an uploaded HTML share. The reading page frames
 // the file from the content host in a sandbox without allow-same-origin.
@@ -46,7 +46,7 @@ test("an uploaded Compliance page draws in the sandboxed frame with no policy vi
   context,
   browserName,
 }) => {
-  await signIn(context, origin, cookie);
+  await signInOverHttp(context, origin, cookie);
   const { violations, errors } = await watch(page);
 
   await page.goto(`${origin}/s/${share}`);

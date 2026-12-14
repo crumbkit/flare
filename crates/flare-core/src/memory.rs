@@ -1,5 +1,5 @@
 //! In-memory stores for tests. The share, grant, file, token, response,
-//! seen and team stores, and `MemoryUsage`, exist only under the `testing` feature and in this crate's own tests.
+//! seen, access request and team stores, and `MemoryUsage`, exist only under the `testing` feature and in this crate's own tests.
 //!
 //! Each store is a [`std::sync::Mutex`] over maps. Every operation is one
 //! step under the lock, so no state sits between two steps. A binding's
@@ -18,6 +18,8 @@
 //! poisoned lock comes from a caller's own panic in a test, and it stays
 //! poisoned.
 
+#[cfg(any(test, feature = "testing"))]
+mod access;
 #[cfg(any(test, feature = "testing"))]
 mod comments;
 #[cfg(any(test, feature = "testing"))]
@@ -43,6 +45,8 @@ mod tokens;
 #[cfg(any(test, feature = "testing"))]
 mod usage;
 
+#[cfg(any(test, feature = "testing"))]
+pub use access::MemoryAccessRequests;
 #[cfg(any(test, feature = "testing"))]
 pub use comments::{MemoryCommentStore, MemoryCursorStore};
 #[cfg(any(test, feature = "testing"))]

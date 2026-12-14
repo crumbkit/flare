@@ -299,6 +299,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_USAGE_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The access request journey runs against a flare-server test that
+      # starts the hosted server with hosted.no_access set to ask_owner.
+      - name: access request journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server a_person_without_access_asks_in_a_browser
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_ACCESS_JOURNEY: ${{ github.workspace }}/ui/flare
       # The versions journey runs against a flare-server test that starts
       # the hosted server and publishes four versions of one flare.
       - name: versions journey

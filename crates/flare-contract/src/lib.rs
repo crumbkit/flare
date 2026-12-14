@@ -6,6 +6,7 @@
 //! schema that [`schema::generate`] writes, and a test fails when the two
 //! differ, so a client cannot drift from the server unseen.
 
+mod access;
 mod cursor;
 mod groups;
 mod inbox;
@@ -16,6 +17,7 @@ mod time;
 mod usage;
 mod wire;
 
+pub use access::{AccessRequestList, AccessRequestRow};
 pub use cursor::{Cursor, CursorError, ListScope, ResponseCursor, ShareCursor};
 pub use groups::{
     GrantEntry, GrantList, GrantState, GranteeKind, MembersChanged, MembersRequest, RevokeRequest,

@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { signIn } from "./session";
+import { signInOverHttp } from "./session";
 
 // A signed-in owner in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/mine.rs starts it. That test
@@ -31,7 +31,7 @@ test("an owner of 51 flares sees the first 50, follows Show the next 50 and sees
   page,
   context,
 }, info) => {
-  await signIn(context, origin, ownerCookie);
+  await signInOverHttp(context, origin, ownerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

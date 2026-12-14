@@ -19,6 +19,7 @@
 //! keeps them in a [`TeamStore`], and [`DocumentTeams`] reads them, read
 //! only, from a teams document that the deployment writes.
 
+mod access;
 mod auth;
 mod binding;
 mod comment;
@@ -46,6 +47,7 @@ mod time;
 mod token;
 mod usage;
 
+pub use access::{ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, RequestList};
 pub use auth::{Access, AuthError, Authenticator, Credential, Decision, Principal, Resource};
 pub use binding::Binding;
 pub use comment::{
@@ -90,13 +92,15 @@ pub use share::{
     MAX_TITLE, MAX_VERSIONS, NewShare, NewVersion, Share, ShareContent, ShareId, ShareKind,
     ShareTitle, ShareVersion, SharedVersion,
 };
-pub use sharing::{ListedGrant, Opened, OwnedPage, ShareError, SharedWithMe, Shares, Standing};
+pub use sharing::{
+    ListedGrant, Opened, OwnedPage, Reach, ShareError, SharedWithMe, Shares, Standing,
+};
 pub use store::{
-    Added, CommentStore, CommentStoreError, CursorStore, FileCursor, FilePage, FileStore,
-    FileStoreError, FillTypes, GrantStore, GrantStoreError, ListKey, ListPage, ListedFile,
-    MAX_FILE_PAGE, MoveError, PageStore, PageStoreError, ReadError, RecordStore, Rejection,
-    ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
-    TokenStore, TokenStoreError, WriteError,
+    AccessRequests, AccessRequestsError, Added, CommentStore, CommentStoreError, CursorStore,
+    FileCursor, FilePage, FileStore, FileStoreError, FillTypes, GrantStore, GrantStoreError,
+    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MoveError, PageStore, PageStoreError, ReadError,
+    RecordStore, Rejection, ResponseStore, ResponseStoreError, SeenStore, SeenStoreError,
+    ShareStore, ShareStoreError, TokenStore, TokenStoreError, WriteError,
 };
 pub use teams::{
     Admission, Audience, DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable,

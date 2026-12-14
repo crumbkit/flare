@@ -223,7 +223,8 @@ const VERSIONS_CSS: &str = include_str!("docs/versions.css");
 /// flare-render's stylesheet followed by the server's rules.
 pub(crate) fn stylesheet() -> String {
     let (render, usage) = (flare_render::stylesheet(), crate::usage::page::CSS);
-    format!("{render}{SERVER_CSS}{VERSIONS_CSS}{usage}")
+    let access = crate::handlers::ACCESS_CSS;
+    format!("{render}{SERVER_CSS}{VERSIONS_CSS}{access}{usage}")
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.

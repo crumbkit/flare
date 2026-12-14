@@ -142,7 +142,9 @@ where
         .await
     {
         Ok(file) => file,
-        Err(ReadRefusal::NotFound) => return not_found(),
+        // Only the reading page shows the no-access page; a file read
+        // answers a stranger as not found.
+        Err(ReadRefusal::NotFound | ReadRefusal::NoAccess(_)) => return not_found(),
         Err(ReadRefusal::Unavailable) => return Err(Code::ServerBusy.into()),
     };
     Ok(Reply::view(
