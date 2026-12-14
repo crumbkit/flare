@@ -78,7 +78,7 @@ fn text_that_is_not_json_is_invalid() {
     assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
 }
 
-const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
 
 fn invalid(text: &str) -> String {
     match parse(text) {
@@ -190,7 +190,7 @@ const STORES: &str =
     r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#;
 
 /// The hosted config with `extra` added to its hosted section.
-fn hosted_with(extra: &str) -> String {
+pub(super) fn hosted_with(extra: &str) -> String {
     HOSTED.replacen("\"origin\"", &format!("{extra},\"origin\""), 1)
 }
 

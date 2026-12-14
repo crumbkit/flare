@@ -77,7 +77,8 @@ async fn a_granted_reader_sees_the_latest_version_of_a_markdown_share() {
         body.contains("<span class=\"brand\">flare</span>"),
         "{body}"
     );
-    assert!(body.contains("BO</span></header>"), "{body}");
+    assert!(body.contains("BO</summary>"), "{body}");
+    assert!(body.contains("</details></header>"), "{body}");
     assert!(body.contains("<figcaption>Figure 1. What happens to one sailing when a forecast arrives.</figcaption>"), "{body}");
     // The drawing's box is named by the diagram's accDescr, the mockup's
     // description of its branches, so a screen reader does not hear the

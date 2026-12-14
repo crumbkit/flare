@@ -15,6 +15,8 @@
 //! `identity` says whether people are named by email or by username, and
 //! `everyone_signed_in` lets an everyone grant under an `anyone` rule open
 //! to every signed-in person, and `teams` says where the teams come from. A
+//! `brand` key in the hosted section sets the deployment's name, logos,
+//! header links and accent colour, as config/brand.rs says. A
 //! `log` section with `"metrics": true` turns on the metric lines of
 //! docs/metrics.md; they are off without it. Every object refuses
 //! unknown keys, and a
@@ -34,6 +36,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 mod admit;
+mod brand;
 mod client;
 mod identity;
 mod proxy;
@@ -112,6 +115,8 @@ pub(crate) struct Hosted {
     pub(crate) sign_in: SignIn,
     /// The share API's settings, when the section names its stores.
     pub(crate) sharing: Option<Box<Sharing>>,
+    /// The deployment's brand: flare's own without `hosted.brand`.
+    pub(crate) brand: flare_server::Brand,
 }
 
 /// Why a config's text was refused.
@@ -151,6 +156,7 @@ struct HostedSection {
     identity: Option<Value>,
     everyone_signed_in: Option<bool>,
     teams: Option<Value>,
+    brand: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -312,6 +318,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
+    let brand = brand::brand(section.brand.as_ref())?;
     let anyone = match &sign_in {
         HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
         HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),
@@ -340,6 +347,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
         listen,
         sign_in,
         sharing,
+        brand,
     })
 }
 

@@ -71,6 +71,8 @@ mod anchors;
 mod api_routes;
 #[path = "server/authenticators.rs"]
 mod authenticators;
+#[path = "server/brand.rs"]
+mod brand;
 #[path = "server/comments.rs"]
 mod comments;
 #[path = "server/crashes.rs"]
