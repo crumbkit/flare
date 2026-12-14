@@ -104,6 +104,20 @@ The share API lets people share Markdown files with named people from the
   `infra/flare-stores.template.json` creates both, with the table's
   time-to-live on `expires_at` and a managed policy that grants what flare
   needs.
+- A stack created from an earlier template picks up a changed policy when
+  it is updated with the current template:
+
+  ```sh
+  aws cloudformation deploy --template-file infra/flare-stores.template.json \
+    --stack-name <stack> --parameter-overrides TableName=<table> BucketName=<bucket>
+  ```
+
+  The update changes the managed policy in place and leaves the table and
+  the bucket as they are. `flare serve` needs no restart. A stack whose
+  policy lacks `dynamodb:BatchGetItem` cannot finish a grant to a person
+  who holds responses. A stack whose policy lacks `dynamodb:Scan` makes
+  `flare serve` exit with `flare::stores::unavailable` when it first starts
+  on a new table.
 - flare reads AWS credentials from the AWS SDK's default chain, such as
   the environment, a profile or an instance role. They are never in the
   config.

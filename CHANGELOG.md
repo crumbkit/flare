@@ -624,6 +624,15 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- The managed policy in `infra/flare-stores.template.json` grants
+  `dynamodb:BatchGetItem` and `dynamodb:Scan` on the table. Without them a
+  grant to a person who holds responses did not finish its index writes,
+  and a new deployment could not record its identity marker on its first
+  start. A test now fails when flare-aws calls a DynamoDB operation that
+  the template does not grant, or when the template grants an action that
+  no code calls. docs/hosting.md says how an existing stack takes the new
+  policy.
+
 - When the system clock moves back past the time flare last fetched the
   key set, the key cache counts from the clock's new time. The set is
   fetched again one hour later, held keys stop answering a day later, and
