@@ -140,7 +140,7 @@ test("a reader picks from fifteen versions and compares the first with the lates
   page,
   context,
 }, info) => {
-  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
+  await signIn(context, origin, readerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
