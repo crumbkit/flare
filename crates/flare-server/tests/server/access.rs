@@ -318,7 +318,11 @@ async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked(
     let owner = api.session("alice").await;
     let first = flares["light"].as_str().unwrap_or_default();
     let page = read(&api, &carol, &format!("/s/{first}")).await;
-    assert!(page.body.contains("Ask the owner for access</button>"), "{}", page.body);
+    assert!(
+        page.body.contains("Ask the owner for access</button>"),
+        "{}",
+        page.body
+    );
     #[expect(
         clippy::disallowed_methods,
         reason = "CI names the ui/flare directory for the journey this test starts"
@@ -343,5 +347,8 @@ async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked(
             .status()
     })
     .unwrap();
-    assert!(status.success(), "the access request journey failed: {status}");
+    assert!(
+        status.success(),
+        "the access request journey failed: {status}"
+    );
 }
