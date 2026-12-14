@@ -4,7 +4,9 @@
 // grant list from the headless core, loads it when the dialog mounts, and
 // turns each grant into a row's name, its line and its Remove, Keep and
 // confirming Remove buttons. It tells `onAnnounce` what a removal did, for
-// the dialog's one live region.
+// the dialog's one live region. A confirmed Remove takes its button away, so
+// focus moves to the row's status line while it shows, then to the next
+// row's Remove button, then to the dialog heading.
 import {
   addedLine,
   confirmQuestion,
@@ -29,13 +31,14 @@ import {
   type RemoveState,
   type Revoke,
 } from "@flare/headless/sharing/grants";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { type Ref, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export interface ButtonProps {
   readonly type: "button";
   readonly onClick: () => void;
   readonly children: string;
   readonly "aria-label"?: string;
+  readonly ref?: Ref<HTMLButtonElement>;
 }
 
 export interface GrantRowView {
@@ -44,6 +47,8 @@ export interface GrantRowView {
   readonly name: string;
   /** Who added it and when, or the row's question, or what its removal did. */
   readonly line: string;
+  /** The props of the element that shows `line`, which focus can reach. */
+  readonly lineProps: { readonly ref: Ref<HTMLElement>; readonly tabIndex: -1 };
   readonly role: string;
   readonly removal: RemoveState;
   readonly removeProps?: ButtonProps;
@@ -79,6 +84,15 @@ export interface GrantListOptions {
   /** Writes a grant's RFC 3339 creation time as the row shows it, such as "24 Nov". */
   readonly formatDate: (iso: string) => string;
   readonly onAnnounce: (text: string) => void;
+  /** Moves focus to the dialog heading, once no grant row is left to hold it. */
+  readonly focusHeading: () => void;
+}
+
+/** Where focus goes after a confirmed Remove: the row's line, then a later row. */
+interface Held {
+  readonly key: string;
+  readonly after: readonly string[];
+  placed: boolean;
 }
 
 /** The name a row shows for `row`. */
@@ -90,7 +104,7 @@ export function grantName(row: GrantRow, viewer: string): string {
 }
 
 export function useGrantList(options: GrantListOptions): GrantListView {
-  const { loadGrants, revoke, own, viewer, formatDate, onAnnounce } = options;
+  const { loadGrants, revoke, own, viewer, formatDate, onAnnounce, focusHeading } = options;
   const [list] = useState(() =>
     grantList(
       loadGrants,
@@ -105,6 +119,31 @@ export function useGrantList(options: GrantListOptions): GrantListView {
   );
   const state = useSyncExternalStore(list.subscribe, list.getSnapshot);
   useEffect(() => list.start(), [list]);
+  const lines = useRef(new Map<string, HTMLElement>());
+  const removes = useRef(new Map<string, HTMLButtonElement>());
+  const held = useRef<Held | undefined>(undefined);
+  useEffect(() => {
+    const hold = held.current;
+    if (hold === undefined) return;
+    const line = lines.current.get(hold.key);
+    if (line) {
+      if (!hold.placed) line.focus();
+      hold.placed = true;
+      return;
+    }
+    held.current = undefined;
+    const active = document.activeElement;
+    if (active !== null && active !== document.body) return;
+    const next = hold.after.map((key) => removes.current.get(key)).find(Boolean);
+    if (next) next.focus();
+    else focusHeading();
+  });
+  const keep =
+    <E extends HTMLElement>(map: Map<string, E>, key: string) =>
+    (element: E | null) => {
+      if (element) map.set(key, element);
+      else map.delete(key);
+    };
 
   const label = grantsLabel;
   const empty = { people: 0, teams: 0, everyone: undefined };
@@ -153,7 +192,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
 
   function rowView(row: GrantRow, removal: RemoveState): GrantRowView {
     const name = grantName(row, viewer);
-    const lines: Record<RemoveState, string> = {
+    const lineText: Record<RemoveState, string> = {
       idle: addedLine(row.grantedBy, viewer, formatDate(row.created)),
       confirming: confirmQuestion(name),
       removing: confirmQuestion(name),
@@ -168,6 +207,7 @@ export function useGrantList(options: GrantListOptions): GrantListView {
               onClick: () => list.ask(row.key),
               children: removeText,
               "aria-label": `${removeText} ${name}`,
+              ref: keep(removes.current, row.key),
             },
           }
         : {};
@@ -176,7 +216,15 @@ export function useGrantList(options: GrantListOptions): GrantListView {
         ? {
             confirmProps: {
               type: "button" as const,
-              onClick: () => list.confirm(row.key),
+              onClick: () => {
+                const keys = state.state === "listed" ? state.rows.map((each) => each.key) : [];
+                held.current = {
+                  key: row.key,
+                  after: keys.slice(keys.indexOf(row.key) + 1),
+                  placed: false,
+                };
+                list.confirm(row.key);
+              },
               children: removeText,
             },
             keepProps: {
@@ -190,7 +238,8 @@ export function useGrantList(options: GrantListOptions): GrantListView {
       key: row.key,
       row,
       name,
-      line: lines[removal],
+      line: lineText[removal],
+      lineProps: { ref: keep(lines.current, row.key), tabIndex: -1 },
       role: roleLabel(row.role),
       removal,
       ...ask,

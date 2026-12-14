@@ -8,9 +8,10 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 // creates the owner's team `design` with one other member, and gives the
 // server's origin, the owner's session cookie and the flares' ids by
 // project. The owner opens the dialog, adds a person and shares, sees Done,
-// shares with the team and everyone, and removes the person's grant. axe
-// checks the open dialog, and a serious or critical violation fails the
-// journey. With FLARE_JOURNEY_SHOTS set, the light project saves a
+// shares with the team and everyone, removes the person's grant, removes
+// the team's grant with the keyboard alone and closes the dialog with
+// Escape. axe checks the open dialog, and a serious or critical violation
+// fails the journey. With FLARE_JOURNEY_SHOTS set, the light project saves a
 // screenshot of each state there.
 function setting(name: string): string {
   const value = process.env[name];
@@ -26,6 +27,20 @@ const shares = new Map<string, string>();
 for (const pair of setting("FLARE_JOURNEY_SHARES").split(",")) {
   const [project, id] = pair.split(":");
   if (project !== undefined && id !== undefined) shares.set(project, id);
+}
+
+/** Whether `target` has the page's focus. */
+function focused(target: Locator): Promise<boolean> {
+  return target.evaluate((element) => element === document.activeElement);
+}
+
+/** Presses Tab until `target` has focus, failing after 30 presses. */
+async function tabTo(page: Page, target: Locator): Promise<void> {
+  for (let presses = 0; presses < 30; presses += 1) {
+    if (await focused(target)) return;
+    await page.keyboard.press("Tab");
+  }
+  throw new Error("Tab never reached the control");
 }
 
 /** The serious and critical axe violations in the open dialog. */
@@ -104,7 +119,22 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   ).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  await dialog.getByRole("button", { name: "Done" }).click();
+  // The keyboard alone removes the team's grant: Tab to its Remove, Enter,
+  // then Tab or Enter to the confirming Remove. Focus stays in the dialog,
+  // so Escape closes it.
+  await field.focus();
+  await tabTo(page, grants.getByRole("button", { name: "Remove team:design" }));
+  await page.keyboard.press("Enter");
+  const confirm = grants.getByRole("button", { name: "Remove", exact: true });
+  await expect(confirm).toBeVisible();
+  await tabTo(page, confirm);
+  await page.keyboard.press("Enter");
+  await expect(
+    grants.getByText("Removed. team:design can no longer open this flare."),
+  ).toBeVisible();
+  expect(await dialog.evaluate((element) => element.contains(document.activeElement))).toBe(true);
+  expect(await axe(page)).toEqual([]);
+  await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
   expect(errors).toEqual([]);

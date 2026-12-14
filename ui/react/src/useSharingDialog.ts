@@ -97,7 +97,12 @@ export interface SharingDialogProps {
     readonly "aria-labelledby": string;
     readonly onKeyDown: (event: KeyboardEvent<HTMLDivElement>) => void;
   };
-  readonly titleProps: { readonly id: string; readonly children: string };
+  readonly titleProps: {
+    readonly id: string;
+    readonly children: string;
+    readonly ref: RefObject<HTMLHeadingElement | null>;
+    readonly tabIndex: -1;
+  };
   /** Who can read the flare now. */
   readonly readers: string;
   readonly closeProps: ButtonProps & { readonly "aria-label": string };
@@ -145,6 +150,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
   const alertId = useId();
   const everyoneId = useId();
   const dialogRef = useRef<HTMLDivElement | null>(null);
+  const titleRef = useRef<HTMLHeadingElement | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [dialog] = useState(() => sharingDialog(options.grant));
   const state = useSyncExternalStore(dialog.subscribe, dialog.getSnapshot);
@@ -156,6 +162,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
     viewer,
     formatDate: options.formatDate ?? shortDate,
     onAnnounce: setAnnouncement,
+    focusHeading: () => titleRef.current?.focus(),
   });
   const picked = state.picks.map(wireName);
   const suggestions = useSuggestions({
@@ -258,7 +265,7 @@ export function useSharingDialog(options: SharingDialogOptions): SharingDialogPr
       "aria-labelledby": titleId,
       onKeyDown,
     },
-    titleProps: { id: titleId, children: dialogTitle(title) },
+    titleProps: { id: titleId, children: dialogTitle(title), ref: titleRef, tabIndex: -1 },
     readers: readersLine(grants.counts),
     closeProps: { type: "button", onClick: onClose, children: "×", "aria-label": closeLabel },
     field: {

@@ -1,7 +1,7 @@
 import type { GrantOutcome, GrantRequest } from "@flare/headless/sharing/dialog";
 import type { GrantEntry, GrantListResult, RevokeBody } from "@flare/headless/sharing/grants";
 import type { SuggestionSource } from "@flare/headless/sharing/suggestions";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { type SharingDialogOptions, useSharingDialog } from "./useSharingDialog.ts";
@@ -93,7 +93,7 @@ function Dialog({ given }: { readonly given: SharingDialogOptions }) {
       <ul {...grants.listProps}>
         {grants.rows.map((row) => (
           <li key={row.key}>
-            {row.name} {row.line}
+            {row.name} <span {...row.lineProps}>{row.line}</span>
             {row.removeProps && <button {...row.removeProps} />}
             {row.confirmProps && <button {...row.confirmProps} />}
             {row.keepProps && <button {...row.keepProps} />}
@@ -102,6 +102,9 @@ function Dialog({ given }: { readonly given: SharingDialogOptions }) {
       </ul>
       <button {...dialog.cancelProps} />
       {dialog.shareProps && <button {...dialog.shareProps} />}
+      <button type="button" tabIndex={-1} onClick={grants.reload}>
+        Reload
+      </button>
       <span {...dialog.announcementProps} />
     </div>
   );
@@ -237,6 +240,70 @@ describe("useSharingDialog", () => {
       await within(list).findByText(/Removed. ana@example.org can no longer open this flare./),
     ).toBeInTheDocument();
     expect(removed).toEqual([{ with: ["ana@example.org"], everyone: false }]);
+  });
+
+  it("keeps focus in the dialog after a confirmed Remove, on the row's status line", async () => {
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          onClose,
+          loadGrants: async () => ({
+            kind: "listed",
+            list: { items: [entry({}), entry({ grantee: "ben@example.org" })], everyone: choice },
+          }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Remove" }));
+    const line = await within(list).findByText(/Removed. ana@example.org can no longer open/);
+    expect(line).toHaveFocus();
+    expect(line).toHaveAttribute("tabindex", "-1");
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it("moves focus to the next row's Remove when the removed row's line goes", async () => {
+    let items = [entry({}), entry({ grantee: "ben@example.org" })];
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({ kind: "listed", list: { items, everyone: choice } }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Remove" }));
+    expect(await within(list).findByText(/Removed. ana@example.org/)).toHaveFocus();
+    items = [entry({ grantee: "ben@example.org" })];
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(within(list).queryByText(/ana@example.org/)).toBeNull());
+    expect(within(list).getByRole("button", { name: "Remove ben@example.org" })).toHaveFocus();
+  });
+
+  it("moves focus to the dialog heading when no grant row is left", async () => {
+    let items = [entry({})];
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          loadGrants: async () => ({ kind: "listed", list: { items, everyone: choice } }),
+        })}
+      />,
+    );
+    const list = await screen.findByRole("list", { name: "Who can read it" });
+    await user.click(within(list).getByRole("button", { name: "Remove ana@example.org" }));
+    await user.click(within(list).getByRole("button", { name: "Remove" }));
+    expect(await within(list).findByText(/Removed. ana@example.org/)).toHaveFocus();
+    items = [];
+    fireEvent.click(screen.getByRole("button", { name: "Reload" }));
+    await waitFor(() => expect(within(list).queryByText(/ana@example.org/)).toBeNull());
+    expect(screen.getByRole("heading", { name: 'Share "Release notes for 0.9"' })).toHaveFocus();
   });
 
   it("draws artboard 05: a refused name turns bad and stays, and the box is off under an anyone rule", async () => {

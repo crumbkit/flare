@@ -224,7 +224,10 @@ export function SharingDialog(
                 </span>
                 <div className="main">
                   <span className="name">{row.name}</span>
-                  <span className={row.removal === "removed" ? "meta live" : "meta"}>
+                  <span
+                    className={row.removal === "removed" ? "meta live" : "meta"}
+                    {...row.lineProps}
+                  >
                     {row.line}
                   </span>
                 </div>
