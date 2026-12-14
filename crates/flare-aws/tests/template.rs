@@ -429,3 +429,45 @@ fn every_dynamodb_operation_flare_aws_calls_is_granted_and_nothing_more() {
          and grants {unused:?}, which no source of flare-aws calls"
     );
 }
+
+const HOSTING: &str = include_str!("../../../docs/hosting.md");
+
+/// CloudFormation refuses to create or update a stack that holds an IAM
+/// resource unless the command acknowledges `CAPABILITY_IAM`, and a named
+/// IAM resource needs `CAPABILITY_NAMED_IAM` instead. The template's IAM
+/// resources carry no name, so each `aws cloudformation deploy` command in
+/// docs/hosting.md passes `--capabilities CAPABILITY_IAM`.
+#[test]
+fn the_documented_stack_deploy_acknowledges_the_template_s_unnamed_iam_policy() {
+    let resources = template()["Resources"].as_object().unwrap().clone();
+    let iam: Vec<&Value> = resources
+        .values()
+        .filter(|resource| {
+            resource["Type"]
+                .as_str()
+                .is_some_and(|kind| kind.starts_with("AWS::IAM::"))
+        })
+        .collect();
+    assert!(!iam.is_empty());
+    for resource in iam {
+        let properties = resource["Properties"].as_object().unwrap();
+        for name in ["ManagedPolicyName", "RoleName", "UserName", "GroupName"] {
+            assert!(
+                !properties.contains_key(name),
+                "a named IAM resource needs CAPABILITY_NAMED_IAM in the documented command"
+            );
+        }
+    }
+    let commands: Vec<String> = HOSTING
+        .split("aws cloudformation deploy")
+        .skip(1)
+        .map(|rest| rest.split("```").next().unwrap().replace("\\\n", " "))
+        .collect();
+    assert!(!commands.is_empty());
+    for command in commands {
+        assert!(
+            command.contains("--capabilities CAPABILITY_IAM"),
+            "this deploy command does not pass --capabilities CAPABILITY_IAM:{command}"
+        );
+    }
+}

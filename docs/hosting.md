@@ -109,8 +109,13 @@ The share API lets people share Markdown files with named people from the
 
   ```sh
   aws cloudformation deploy --template-file infra/flare-stores.template.json \
-    --stack-name <stack> --parameter-overrides TableName=<table> BucketName=<bucket>
+    --stack-name <stack> --capabilities CAPABILITY_IAM \
+    --parameter-overrides TableName=<table> BucketName=<bucket>
   ```
+
+  The stack creates an IAM managed policy without a name, so the deploy
+  needs `--capabilities CAPABILITY_IAM`. Without it CloudFormation refuses
+  the update with `InsufficientCapabilities`.
 
   The update changes the managed policy in place and leaves the table and
   the bucket as they are. `flare serve` needs no restart. A stack whose
