@@ -2,7 +2,7 @@
 //! granted to the caller, whole or one page after a key.
 
 use super::groups::{CallerTeams, rank};
-use super::{Actor, SharedWithMe, Shares, allowed};
+use super::{Actor, OwnedPage, SharedWithMe, Shares, allowed};
 use crate::auth::Principal;
 use crate::grant::Grant;
 use crate::share::{Listing, MAX_LISTED, Share, ShareId};
@@ -67,9 +67,10 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     }
 
     /// At most `limit` of the shares that the caller owns that sort after
-    /// `after`, newest first and then by id, and the key of the last one
-    /// when more follow. A `limit` above [`MAX_LISTED`] reads
-    /// [`MAX_LISTED`], and a `limit` of 0 reads one.
+    /// `after`, newest first and then by id, the key of the last one when
+    /// more follow, and the count of every share the caller owns. A `limit`
+    /// above [`MAX_LISTED`] reads [`MAX_LISTED`], and a `limit` of 0 reads
+    /// one. The count comes from the same read as the page.
     ///
     /// # Errors
     ///
@@ -80,7 +81,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         who: &Principal,
         after: Option<&ListKey>,
         limit: usize,
-    ) -> Result<ListPage<Share>, ShareError> {
+    ) -> Result<OwnedPage, ShareError> {
         let actor = self.actor(who)?.id;
         // This reads the owner's whole list and applies the key and the
         // limit here, where a store-side key would read only the page. An
@@ -95,6 +96,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .await
             .map_err(|_| ShareError::Unavailable)?;
         let truncated = owned.truncated();
+        let total = owned.items().len();
         let following: Vec<Share> = owned
             .into_items()
             .into_iter()
@@ -104,7 +106,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let more = page.truncated() || truncated;
         let items = page.into_items();
         let next = more.then(|| items.last().map(ListKey::of_share)).flatten();
-        Ok(ListPage::new(items, next))
+        Ok(OwnedPage { items, next, total })
     }
 
     /// The shares granted to the caller, directly or through an active

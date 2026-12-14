@@ -7,6 +7,7 @@ mod api;
 mod edit;
 mod inbox;
 mod index;
+mod mine;
 mod oidc;
 mod read;
 
@@ -339,6 +340,7 @@ where
         (Handler::Finish, _) => launch::finish(ctx).await,
         (Handler::Root, Some(_)) => Ok(Reply::see_other(root(ctx).to_owned())),
         (Handler::Inbox, Some((admitted, _))) => inbox::page(ctx, &admitted),
+        (Handler::Mine, Some((admitted, _))) => mine::page(ctx, &admitted).await,
         (Handler::Index, Some((admitted, _))) => index::index(ctx, &admitted, access).await,
         (Handler::Page, Some((admitted, _))) => {
             let answer = view::page(ctx, &admitted, access, name).await;

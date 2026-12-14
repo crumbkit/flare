@@ -68,6 +68,20 @@ pub struct SharedWithMe {
     pub granted: Timestamp,
 }
 
+/// One page of the shares that the caller owns, and how many they own in
+/// all, which a page of the list counts beside its entries.
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct OwnedPage {
+    /// The shares on the page, newest first and then by id.
+    pub items: Vec<Share>,
+    /// The key to read the next page after, present only when more shares
+    /// follow.
+    pub next: Option<crate::store::ListKey>,
+    /// Every share the caller owns, on this page and the others.
+    pub total: usize,
+}
+
 /// Decides and applies every request about a share, from the principal, the
 /// share and the grants.
 ///

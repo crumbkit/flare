@@ -59,7 +59,7 @@ mod service;
 
 pub use error::ShareError;
 pub(crate) use service::CallerTeams;
-pub use service::{ListedGrant, Opened, SharedWithMe, Shares};
+pub use service::{ListedGrant, Opened, OwnedPage, SharedWithMe, Shares};
 
 use crate::grant::Role;
 

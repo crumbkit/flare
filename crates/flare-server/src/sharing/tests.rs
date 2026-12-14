@@ -3,7 +3,7 @@
 //! get flare address a reading page links to.
 
 use super::tokens::{digest, new_secret, token_text};
-use super::{Api, Call, GetFlare, Sharing, TokenCheck};
+use super::{Api, Call, GetFlare, OwnedRefusal, Sharing, TokenCheck};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
 use flare_contract::{ApiCode, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
@@ -592,4 +592,54 @@ fn an_html_form_names_the_format_html_with_no_content_then_the_title_then_the_fi
     };
     assert_eq!(version(Format::Html, page), Ok(()));
     assert_eq!(version(Format::Markdown, page), Err(ApiCode::BadBody));
+}
+
+#[tokio::test]
+async fn the_owners_page_lists_their_flares_with_the_total_and_a_principal_with_no_person_is_not_found()
+ {
+    let (api, id, _) = badged(None).await;
+    let ana = person("ana@example.org");
+    let owned = api.owned(&ana, None).await.unwrap();
+    assert_eq!(owned.total, 1);
+    assert_eq!(owned.next, None);
+    let row = &owned.rows[0];
+    assert_eq!(row.id, id.as_str());
+    assert_eq!(row.version, 1);
+    assert!(!row.html);
+    assert_eq!(row.shared, NOW.as_secs());
+    let nameless = Principal::new(PrincipalId::try_from("service-7").unwrap());
+    assert_eq!(
+        api.owned(&nameless, None).await.unwrap_err(),
+        OwnedRefusal::NotFound
+    );
+}
+
+#[tokio::test]
+async fn a_cursor_of_the_shared_with_me_list_or_a_malformed_one_is_refused_and_a_mine_cursor_is_read()
+ {
+    let (api, _, _) = badged(None).await;
+    let ana = person("ana@example.org");
+    let with_me = flare_contract::ShareCursor::from_hex(
+        flare_contract::ListScope::WithMe,
+        1,
+        "0123456789abcdef0123456789abcdef",
+    )
+    .unwrap()
+    .to_string();
+    for cursor in [with_me.as_str(), "not-a-cursor"] {
+        assert_eq!(
+            api.owned(&ana, Some(cursor)).await.unwrap_err(),
+            OwnedRefusal::BadCursor,
+            "{cursor}"
+        );
+    }
+    let mine = flare_contract::ShareCursor::from_hex(
+        flare_contract::ListScope::Mine,
+        NOW.as_secs() + 1,
+        "ffffffffffffffffffffffffffffffff",
+    )
+    .unwrap()
+    .to_string();
+    let owned = api.owned(&ana, Some(&mine)).await.unwrap();
+    assert_eq!((owned.total, owned.rows.len()), (1, 1));
 }

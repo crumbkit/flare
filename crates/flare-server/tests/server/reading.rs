@@ -88,10 +88,10 @@ async fn a_granted_reader_sees_the_latest_version_of_a_markdown_share() {
     );
     assert!(body.contains("data-lang=\"rust\""), "{body}");
     assert!(
-        body.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+        body.contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"),
         "{body}"
     );
-    for absent in ["Shared by me", "Search", "responses"] {
+    for absent in ["Search", "responses"] {
         assert!(!body.contains(absent), "{absent}");
     }
     assert!(

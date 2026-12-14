@@ -262,3 +262,21 @@ fn a_share_id_followed_by_responses_finds_the_responses_route_and_a_share_id_alo
         Found::Nothing
     ));
 }
+
+#[test]
+fn the_shared_by_me_page_is_a_hosted_get_that_needs_a_credential_and_the_local_site_has_none() {
+    let Found::Route(route, _) = find(&Method::GET, "/mine", SiteKind::Hosted) else {
+        panic!("the hosted site has no /mine route");
+    };
+    assert_eq!(route.handler, Handler::Mine);
+    assert_eq!(route.credential, Need::Credential);
+    assert!(!route.handler.writes());
+    assert!(matches!(
+        find(&Method::POST, "/mine", SiteKind::Hosted),
+        Found::MethodNotAllowed
+    ));
+    assert!(matches!(
+        find(&Method::GET, "/mine", SiteKind::Local),
+        Found::Nothing
+    ));
+}

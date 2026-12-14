@@ -163,6 +163,32 @@ body.inbox :is(.item-title, .item-meta a):hover { text-decoration: underline; }
   .inbox .item { grid-template-columns: 10px minmax(0, 1fr); }
   .inbox .item-side { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; }
 }
+/* Shared by me (Flare page mockups, artboards 01 to 07) */
+body.mine { background: var(--app); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.mine *, .mine *::before, .mine *::after { box-sizing: border-box; }
+.mine :is(h1, p, pre) { margin: 0; }
+.mine .narrow { max-width: 900px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mine .page-head { display: flex; flex-direction: column; gap: 4px; }
+.mine .page-head h1 { font-size: 22px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.mine .muted { color: var(--muted); }
+.mine .list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.mine .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.mine .item:last-child { border-bottom: 0; }
+.mine .item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+body.mine .item-title { font-size: 15px; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; text-decoration: none; }
+body.mine .item-title:hover { text-decoration: underline; }
+.mine .item-meta { font-size: 13px; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
+.mine .item-side { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.mine .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: var(--card); white-space: nowrap; color: var(--fg); }
+body.mine .ghost { background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0 12px; min-height: 32px; font: 13px var(--font-body); color: var(--fg); white-space: nowrap; display: inline-flex; align-items: center; text-decoration: none; }
+body.mine .ghost:hover { border-color: var(--accent); }
+.mine .more { align-self: flex-start; }
+.mine pre.cmd { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font: 13px/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
+.mine a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .mine .item { grid-template-columns: minmax(0, 1fr); }
+  .mine .item-side { padding-top: 0; }
+}
 /* The cards on page text (comment parts mockup, artboards 08 to 13) */
 :root { --anchor: oklch(95% .05 90); }
 @media (prefers-color-scheme: dark) { :root { --anchor: oklch(29% .04 85); } }

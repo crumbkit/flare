@@ -1,9 +1,10 @@
 //! `GET /inbox` on the hosted site: the Inbox page of artboard 05 of the
 //! signed Flare mockup v2, for a signed-in reader. The server writes the
-//! header, with the Inbox link marked as the current page, the heading and
-//! a loading line. The Inbox entry script reads `GET /api/inbox` and draws
-//! the summary, the filters and the rows in their place, and writes the
-//! count of new rows beside the Inbox link. When that script never runs, a
+//! header, with the Inbox link marked as the current page beside the
+//! Shared by me link, the heading and a loading line. The Inbox entry
+//! script reads `GET /api/inbox` and draws the summary, the filters and
+//! the rows in their place, and writes the count of new rows beside the
+//! Inbox link. When that script never runs, a
 //! line saying the Inbox did not load shows after ten seconds (the `.late`
 //! rule in docs.rs). A site without the share API has no Inbox page.
 
@@ -19,9 +20,9 @@ use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
 
-/// The Inbox link of the Inbox page's header, which the script gives its
-/// count of new rows.
-const NAV: &str = "<a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox <span class=\"count\" hidden></span></a>";
+/// The links of the Inbox page's header: the Inbox link, which the script
+/// gives its count of new rows, and the Shared by me link.
+const NAV: &str = "<a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox <span class=\"count\" hidden></span></a><a href=\"/mine\">Shared by me</a>";
 
 /// The Inbox page for `reader`, loading the entry script `entry` when the
 /// build embedded one.
