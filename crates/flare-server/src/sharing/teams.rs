@@ -18,7 +18,7 @@ fn team_name(text: &str) -> Result<TeamName, Refusal> {
     TeamName::try_from(text).map_err(|_| ApiCode::TeamNotFound.into())
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,

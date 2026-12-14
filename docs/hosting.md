@@ -20,6 +20,10 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - `/mine`, the Shared by me page, which lists the flares the signed-in
   person shared, 50 at a time. [shared-by-me.md](shared-by-me.md)
   describes the page.
+- `POST /s/<id>/access`, which asks a flare's owner for access, when
+  `hosted.no_access` is `"ask_owner"`. It is the one hosted route outside
+  `/api/` that writes, and it takes only a same-origin form post with the
+  session cookie. [access-requests.md](access-requests.md) describes it.
 - `/flare/assets/<file>`, the reading page's script files, with a cache of
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
@@ -99,7 +103,8 @@ The share API lets people share Markdown files with named people from the
   "get_flare": "https://example.com/flare",
   "identity": "email",
   "everyone_signed_in": false,
-  "teams": "stored"
+  "teams": "stored",
+  "no_access": "not_found"
 }
 ```
 
@@ -176,6 +181,15 @@ The share API lets people share Markdown files with named people from the
   grant stores the audience `signed-in` and opens to no one while the
   setting is off; the grant stays until its owner revokes it.
   `everyone_signed_in` without `stores` is refused.
+- `no_access` says what a signed-in person sees at a flare they cannot
+  open. `"not_found"`, the default, gives the same not-found page as a
+  missing flare. `"ask_owner"` gives a page that says a flare is at the
+  link and lets the person ask its owner for access, which keeps each
+  request in the table for 30 days. That page tells anyone signed in that
+  a flare exists at an id they hold, so a deployment turns it on by
+  choice. [access-requests.md](access-requests.md) describes it. Any
+  other value stops `flare serve` with `flare::config::invalid` naming
+  `hosted.no_access`, and `no_access` without `stores` is refused.
 - `teams` says where the share API's teams come from. Left out, or
   `"stored"`, flare keeps them in the table and people manage them with
   `flare teams`. `{"file": "<absolute path>"}` reads a teams document from
@@ -269,6 +283,9 @@ Routes:
 - `GET /api/activity?flare=<id>&since=<cursor>&since_last=<name>&limit=<n>`
   lists the responses and comment events on flares that the caller may
   read, oldest first, at most 100 a page.
+- `GET /api/access-requests` lists the live access requests on the
+  caller's flares, newest first, at most 100, with `more` set when older
+  ones exist. On a site without `"ask_owner"` the list is empty.
 - `GET` and `POST /api/comments`, `PATCH` and `DELETE /api/comments/<id>`
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.

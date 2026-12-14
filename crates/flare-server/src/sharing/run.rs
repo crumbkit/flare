@@ -2,21 +2,18 @@
 
 pub(super) use super::convert::shared;
 use super::convert::{flare_error, share_error, standing, summary};
-use super::tokens::{code_digest, digest, new_secret, random_id, same, split, token_text};
+use super::tokens::random_id;
 use super::upload::{Upload, Uploaded};
 use super::{
-    Answer, Api, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading, Refusal, Sharing,
-    TokenCheck, Versions, check_share, check_version,
+    Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
+    Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
-use flare_contract::{
-    ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, TokenIssued, VersionRequest, utc,
-};
+use flare_contract::{ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, VersionRequest};
 use flare_core::{
-    CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore, LoginCode, NewFlare,
-    NewToken, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError, ShareId,
-    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenLabel, TokenStore,
-    TokenStoreError,
+    AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore,
+    NewFlare, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError, ShareId,
+    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
@@ -37,7 +34,7 @@ pub(super) fn share_id(text: &str) -> Result<ShareId, Refusal> {
 }
 
 /// The token store's failure as a code.
-fn token_error(error: TokenStoreError) -> ApiCode {
+pub(super) fn token_error(error: TokenStoreError) -> ApiCode {
     match error {
         TokenStoreError::CodeRefused => ApiCode::CodeRefused,
         TokenStoreError::NotFound => ApiCode::TokenNotFound,
@@ -45,7 +42,7 @@ fn token_error(error: TokenStoreError) -> ApiCode {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -136,94 +133,9 @@ where
             .map_err(token_error)?;
         Ok((204, None))
     }
-
-    async fn checked(&self, token: &SecretString, now: Timestamp) -> TokenCheck {
-        let Some((id, presented)) = split(token) else {
-            return TokenCheck::NotOurs;
-        };
-        let stored = match self.tokens.get(&id).await {
-            Ok(stored) => stored,
-            Err(TokenStoreError::NotFound) => return TokenCheck::Refused(ApiCode::SignInNeeded),
-            Err(_) => return TokenCheck::Refused(ApiCode::TokensUnavailable),
-        };
-        let owner = stored.owner();
-        let admitted = self.admit.admits(owner, stored.email());
-        if !same(stored.digest(), &presented) || !stored.is_active(now) || !admitted {
-            return TokenCheck::Refused(ApiCode::SignInNeeded);
-        }
-        let email = stored.email().cloned();
-        TokenCheck::Principal(Principal::with_person(
-            owner.principal_id(),
-            owner.clone(),
-            email,
-        ))
-    }
-
-    async fn code(
-        &self,
-        who: &Principal,
-        port: u16,
-        now: Timestamp,
-    ) -> Result<SecretString, ApiCode> {
-        let owner = self.caller(who)?;
-        for _ in 0..DRAWS {
-            let code = new_secret().ok_or(ApiCode::TokensUnavailable)?;
-            let login = LoginCode::new(digest(&code), owner.clone(), port, now)
-                .with_email(who.email().cloned());
-            match self.tokens.issue_code(login).await {
-                Ok(()) => return Ok(code),
-                Err(TokenStoreError::Taken) => {}
-                Err(error) => return Err(token_error(error)),
-            }
-        }
-        Err(ApiCode::TokensUnavailable)
-    }
-
-    async fn exchanged(&self, request: ExchangeRequest, now: Timestamp) -> Answer {
-        let label = TokenLabel::try_from(request.label.as_str()).map_err(|error| Refusal {
-            code: ApiCode::BadBody,
-            detail: Some(error.to_string()),
-            share: None,
-            errors: Vec::new(),
-        })?;
-        let code = code_digest(&request.code).ok_or(ApiCode::CodeRefused)?;
-        let used = self
-            .tokens
-            .use_code(&code, now)
-            .await
-            .map_err(token_error)?;
-        for _ in 0..DRAWS {
-            let id = TokenId::from_random(random_id().ok_or(ApiCode::TokensUnavailable)?);
-            let secret = new_secret().ok_or(ApiCode::TokensUnavailable)?;
-            let token = NewToken::new(
-                id.clone(),
-                digest(&secret),
-                used.owner.clone(),
-                label.clone(),
-                now,
-            )
-            .with_email(used.email.clone());
-            let expires = token.clone().stored().expires();
-            match self.tokens.create(token).await {
-                Ok(_) => {
-                    let issued = TokenIssued {
-                        id: id.as_str().to_owned(),
-                        token: token_text(&id, &secret),
-                        owner: used.owner.as_str().to_owned(),
-                        label: label.as_str().to_owned(),
-                        expires: utc(expires.as_secs()),
-                    };
-                    return json(201, &issued);
-                }
-                Err(TokenStoreError::Taken) => {}
-                Err(error) => return Err(token_error(error).into()),
-            }
-        }
-        Err(ApiCode::TokensUnavailable.into())
-    }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Api for Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Api for Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -236,6 +148,7 @@ where
     K: Creators,
     F: FileStore,
     E: SeenStore,
+    A: AccessRequests,
 {
     fn admits(&self, who: &Principal) -> bool {
         who.person()
@@ -322,6 +235,7 @@ where
                 } => self.search(who, &text, limit, everyone).await,
                 Call::SearchFields => super::search::fields(),
                 Call::Inbox => self.inbox(who).await,
+                Call::AccessRequests => self.access_requests(who, now).await,
                 Call::Seen(id, marker) => self.mark_seen(who, &id, &marker, now).await,
             }
         })
@@ -332,8 +246,18 @@ where
         who: &'a Principal,
         id: &'a str,
         version: Option<&'a str>,
+        now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>> {
-        Box::pin(self.reading(who, id, version))
+        Box::pin(self.reading(who, id, version, now))
+    }
+
+    fn ask<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        now: Timestamp,
+    ) -> Boxed<'a, Result<Asking, AskRefusal>> {
+        Box::pin(self.ask_owner(who, id, now))
     }
 
     fn versions<'a>(

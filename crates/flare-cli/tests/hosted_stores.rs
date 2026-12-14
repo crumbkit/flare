@@ -16,6 +16,9 @@
 //! `hosted_stores/files.rs`, and of a start whose `hosted.teams` changed,
 //! in `hosted_stores/teams.rs`, sign nobody in and run on every system.
 //!
+//! `hosted_stores/access.rs` runs a request for access through the
+//! no-access page on a config with `hosted.no_access = "ask_owner"`.
+//!
 //! The tests need `FLARE_TEST_DYNAMODB` and `FLARE_TEST_S3`, as flare-aws's
 //! tests do, and fail naming the one that is unset.
 #![cfg(test)]
@@ -67,6 +70,9 @@ pub mod stand_in;
 )]
 pub mod tls_provider;
 
+#[cfg(target_os = "linux")]
+#[path = "hosted_stores/access.rs"]
+mod access;
 #[path = "hosted_stores/files.rs"]
 mod files;
 #[path = "hosted_stores/teams.rs"]

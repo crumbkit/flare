@@ -62,7 +62,7 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .verbs(&[
         "serve", "open", "publish", "bind", "login", "logout", "share", "grant", "shares",
         "activity", "comments", "comment", "reply", "comment-edit", "comment-delete", "search",
-        "metrics", "usage", "install", "check", "print", "revoke", "grants", "create", "add",
+        "metrics", "usage", "install", "check", "print", "revoke", "grants", "requests", "create", "add",
         "remove", "transfer", "delete", "sweep",
     ])
     .examples(EXAMPLES)

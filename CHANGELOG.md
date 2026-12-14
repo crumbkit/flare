@@ -8,6 +8,19 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A hosted site whose config sets `hosted.no_access` to `"ask_owner"`
+  lets a signed-in person who opens a flare they cannot read ask its owner
+  for access. The page says a flare is at the link without its title or
+  owner, and its button posts a same-origin form to `POST /s/<id>/access`.
+  A request lives 30 days, and a second press writes nothing. The owner
+  sees who asked on the flare's reading page, and `flare requests` lists
+  the live requests on their flares with the `flare grant` command that
+  answers each, from `GET /api/access-requests`, with each value quoted
+  for a POSIX shell. Without the setting a
+  person without access still gets the not-found page. flare-core gains
+  `AccessRequests` with a contract suite, flare-aws gains
+  `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
+  requests. docs/access-requests.md describes it.
 - On a hosted site, the reading page of a share with more than one version
   shows a version picker that lists every version newest first, and an
   older version carries a banner that links to the latest and to a

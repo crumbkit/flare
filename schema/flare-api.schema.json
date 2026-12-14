@@ -1,5 +1,59 @@
 {
   "$defs": {
+    "AccessRequestList": {
+      "description": "`GET /api/access-requests`: the live requests on every flare the\ncaller owns, newest first, at most 100.",
+      "properties": {
+        "items": {
+          "description": "The requests, newest first.",
+          "items": {
+            "$ref": "#/$defs/AccessRequestRow"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Whether more live requests exist than the 100 newest that the list\nholds.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "more"
+      ],
+      "type": "object"
+    },
+    "AccessRequestRow": {
+      "description": "One person's live request for access to a flare the caller owns.",
+      "properties": {
+        "asked": {
+          "description": "When the person asked, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "grant": {
+          "description": "The `flare grant` command that gives the person access, with the\nflare's id and the person's identifier each quoted so that a POSIX\nshell reads it as one word. It is empty when the identifier holds a\ncomma, which `--with` would split.",
+          "type": "string"
+        },
+        "requester": {
+          "description": "The identifier of the person who asked.",
+          "type": "string"
+        },
+        "share": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The flare's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requester",
+        "share",
+        "title",
+        "asked",
+        "grant"
+      ],
+      "type": "object"
+    },
     "ActivityItem": {
       "description": "One item of the activity feed, tagged by `kind`.",
       "oneOf": [

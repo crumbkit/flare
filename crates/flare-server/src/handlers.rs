@@ -3,6 +3,7 @@
 //! handler answers a [`Reply`] or a [`Problem`], and `handle` turns both
 //! into one reply.
 
+mod access;
 mod api;
 mod compare;
 mod edit;
@@ -12,6 +13,7 @@ mod mine;
 mod oidc;
 mod read;
 
+pub(crate) use access::ACCESS_CSS;
 pub(crate) use api::ApiRoute;
 mod view;
 
@@ -336,6 +338,7 @@ where
         )),
         (Handler::Asset, _) => crate::assets::serve(name),
         (Handler::Read, Some((admitted, _))) => read::page(ctx, &admitted, name).await,
+        (Handler::Ask, Some((admitted, _))) => access::post(ctx, &admitted, name).await,
         (Handler::Compare, Some((admitted, _))) => compare::page(ctx, &admitted, name).await,
         (Handler::Probe, _) => probe(ctx),
         (Handler::Launch, _) => launch::launch(ctx),

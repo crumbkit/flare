@@ -19,7 +19,8 @@ pub(crate) mod attr {
     pub(crate) const PORT: &str = "port";
     pub(crate) const EXPIRES: &str = "expires";
     /// The attribute that the table's TTL reads, which login codes,
-    /// sessions with their links and guards, and old sealing keys carry.
+    /// sessions with their links and guards, old sealing keys and access
+    /// requests carry.
     pub(crate) const TTL: &str = "expires_at";
     pub(crate) const USED_BY: &str = "used_by";
     pub(crate) const DIGEST: &str = "digest";
@@ -89,6 +90,7 @@ pub(crate) enum ItemKind {
     Identity,
     TeamsMarker,
     Seen,
+    AccessRequest,
 }
 
 impl ItemKind {
@@ -122,6 +124,7 @@ impl ItemKind {
             Self::Identity => "identity marker",
             Self::TeamsMarker => "teams marker",
             Self::Seen => "seen marker",
+            Self::AccessRequest => "access request",
         }
     }
 }

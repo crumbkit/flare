@@ -165,8 +165,16 @@ fn meta_line(reading: &Reading) -> String {
     };
     let (shown, stamp) = date(reading.published);
     let chips = chips(reading);
+    let asked = if reading.asked.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "<div class=\"asked\"><b>Asked for access</b><span>{}</span></div>",
+            escape(&reading.asked.join(", "))
+        )
+    };
     format!(
-        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{chips}</div>\n",
+        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{asked}{chips}</div>\n",
         initials = escape(&initials(&reading.owner)),
         version = versions::picker(reading),
         stamp = escape(&stamp),

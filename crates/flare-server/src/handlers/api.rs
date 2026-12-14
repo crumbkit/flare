@@ -103,6 +103,8 @@ pub(crate) enum ApiRoute {
     Inbox,
     /// `PUT /api/seen/{id}`.
     Seen,
+    /// `GET /api/access-requests`.
+    AccessRequests,
 }
 
 /// The most entries a share list holds, and its default.
@@ -370,6 +372,7 @@ where
         }),
         ApiRoute::SearchFields => Ok(Call::SearchFields),
         ApiRoute::Inbox => Ok(Call::Inbox),
+        ApiRoute::AccessRequests => Ok(Call::AccessRequests),
         ApiRoute::Seen => body_of(ctx, body)
             .await?
             .map(|marker| Call::Seen(name.to_owned(), marker)),

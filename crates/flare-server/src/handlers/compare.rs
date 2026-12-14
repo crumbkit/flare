@@ -163,7 +163,9 @@ where
     let (older, newer) = pair(ctx.uri.query()).ok_or(Code::ShareNotFound)?;
     let versions = match api.versions(&admitted.principal, id, older, newer).await {
         Ok(versions) => versions,
-        Err(ReadRefusal::NotFound) => return Err(Code::ShareNotFound.into()),
+        Err(ReadRefusal::NotFound | ReadRefusal::NoAccess(_)) => {
+            return Err(Code::ShareNotFound.into());
+        }
         Err(ReadRefusal::Unavailable) => {
             let again = ctx
                 .uri

@@ -41,10 +41,10 @@ impl SeenStore for NoSeen {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A> {
     /// The same share API keeping each reader's seen markers in `seen`.
     #[must_use]
-    pub fn with_seen<V: SeenStore>(self, seen: V) -> Sharing<S, G, R, C, U, T, X, M, K, F, V> {
+    pub fn with_seen<V: SeenStore>(self, seen: V) -> Sharing<S, G, R, C, U, T, X, M, K, F, V, A> {
         Sharing {
             flares: self.flares,
             files: self.files,
@@ -53,6 +53,8 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
             recipients: self.recipients,
             admit: self.admit,
             get_flare: self.get_flare,
+            access: self.access,
+            ask_owner: self.ask_owner,
         }
     }
 }
@@ -110,7 +112,7 @@ fn inbox_error(error: FlareError) -> ApiCode {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
 where
     S: ShareStore,
     G: GrantStore,
