@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::Notify;
+use tokio::task::JoinHandle;
 
 /// A clock that moves only when a test moves it.
 #[derive(Debug, Clone)]
@@ -327,6 +328,92 @@ async fn a_request_that_waited_for_a_failed_count_answers_its_error_without_coun
     );
     assert_eq!(first, Err(UsageError::Deadline));
     assert_eq!(second, Err(UsageError::Deadline));
+    assert_eq!(counter.calls(), 1);
+}
+
+/// Starts a request for the counts on its own task, as the server runs
+/// each request, so a test can cancel it as a closed connection does.
+fn request(usage: &Arc<UsagePage>, clock: &Hand) -> JoinHandle<Result<Counted, UsageError>> {
+    let (usage, clock) = (usage.clone(), clock.clone());
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test aborts this task as a closed connection drops its request"
+    )]
+    tokio::spawn(async move { usage.counts(&clock).await })
+}
+
+/// Yields often enough for every spawned request to reach its wait.
+async fn settle() {
+    for _ in 0..16 {
+        tokio::task::yield_now().await;
+    }
+}
+
+#[tokio::test]
+async fn cancelled_requests_during_one_slow_count_start_no_second_count() {
+    let counter = Scripted::default();
+    let gate = counter.hold();
+    let usage = Arc::new(page(&counter));
+    let clock = Hand::new();
+    // The request that starts the count and two reloads are cancelled
+    // while the count runs; two other readers stay.
+    let cancelled: Vec<_> = (0..3).map(|_| request(&usage, &clock)).collect();
+    let mut open: Vec<_> = (0..2).map(|_| request(&usage, &clock)).collect();
+    settle().await;
+    assert_eq!(counter.calls(), 1);
+    for each in &cancelled {
+        each.abort();
+    }
+    settle().await;
+    // A reload and a Retry after the cancellations join the running count.
+    open.extend((0..2).map(|_| request(&usage, &clock)));
+    settle().await;
+    gate.notify_one();
+    for each in open {
+        assert_eq!(versions(&each.await.unwrap().unwrap()), 1);
+    }
+    assert_eq!(counter.calls(), 1);
+    // The count's result stands for the recount window.
+    clock.advance(RECOUNT - Duration::from_secs(1));
+    assert_eq!(versions(&usage.counts(&clock).await.unwrap()), 1);
+    assert_eq!(counter.calls(), 1);
+}
+
+#[tokio::test]
+async fn a_count_whose_every_request_is_cancelled_records_its_result_for_the_recount_window() {
+    let counter = Scripted::default();
+    let gate = counter.hold();
+    let usage = Arc::new(page(&counter));
+    let clock = Hand::new();
+    let only = request(&usage, &clock);
+    settle().await;
+    only.abort();
+    settle().await;
+    gate.notify_one();
+    settle().await;
+    let counted = usage.counts(&clock).await.unwrap();
+    assert_eq!((versions(&counted), counter.calls()), (1, 1));
+    // The twin: once the window has passed, a request counts again.
+    clock.advance(RECOUNT);
+    gate.notify_one();
+    let counted = usage.counts(&clock).await.unwrap();
+    assert_eq!((versions(&counted), counter.calls()), (2, 2));
+}
+
+#[tokio::test]
+async fn a_cancelled_failed_count_stands_for_the_recount_window() {
+    let counter = Scripted::default();
+    counter.fail_with(Some(UsageError::Deadline));
+    let gate = counter.hold();
+    let usage = Arc::new(page(&counter));
+    let clock = Hand::new();
+    let only = request(&usage, &clock);
+    settle().await;
+    only.abort();
+    settle().await;
+    gate.notify_one();
+    settle().await;
+    assert_eq!(usage.counts(&clock).await, Err(UsageError::Deadline));
     assert_eq!(counter.calls(), 1);
 }
 

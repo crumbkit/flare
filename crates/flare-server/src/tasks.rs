@@ -8,6 +8,9 @@
 //! with 500, so the connection and the server keep serving. [`blocking`]
 //! runs CPU-bound work, an image's strip and decode, on a blocking thread;
 //! that work cannot be aborted, and ends by itself within its own limits.
+//! [`detached`] runs work that must finish even when the request that
+//! started it is dropped, such as a usage count; it too ends by itself
+//! within its own limits.
 
 use std::any::Any;
 use std::future::Future;
@@ -80,6 +83,18 @@ pub(crate) async fn blocking<T: Send + 'static>(
     )]
     let handle = tokio::task::spawn_blocking(work);
     handle.await.ok()
+}
+
+/// Starts `work` on a task that no request owns, so it runs to its end even
+/// when the request that started it is dropped. `serve` does not wait for
+/// it: `work` must end by itself within its own limits, as blocking work
+/// does, and a runtime that stops drops it.
+pub(crate) fn detached(work: impl Future<Output = ()> + Send + 'static) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "this is the task owner; detached work bounds itself, as blocking work does"
+    )]
+    drop(tokio::spawn(work));
 }
 
 /// Runs `future` for at most `limit`; `None` when the limit passed first.

@@ -10,7 +10,9 @@
 //! request for the page once that time has passed starts a count, and one
 //! count runs at a time: a request that arrives during the count waits for
 //! it when there is no earlier result, and gets the earlier result when
-//! there is one. A count that fails, or passes [`DEADLINE`] or
+//! there is one. A count runs on its own task, so it finishes, and its
+//! outcome stands, even when every request that waited for it is
+//! cancelled, such as by a reader who reloads or closes the page. A count that fails, or passes [`DEADLINE`] or
 //! [`MAX_USAGE_ITEMS`] items, logs one warning that names the limit it hit
 //! and keeps the earlier result, which the page then shows with its own
 //! time; with no earlier result the page answers 503 `usage::unavailable`
@@ -24,8 +26,9 @@ use flare_core::{
 };
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant, SystemTime};
+use tokio::sync::watch;
 
 mod chart;
 pub(crate) mod page;
@@ -81,14 +84,43 @@ struct Attempt {
     failed: Option<UsageError>,
 }
 
+/// The last result, the last count that finished, and the count that is
+/// running, whose channel turns `true` once its outcome is recorded.
+#[derive(Debug, Default)]
+struct State {
+    last: Option<Counted>,
+    attempt: Option<Attempt>,
+    running: Option<watch::Receiver<bool>>,
+}
+
+impl State {
+    /// The outcome of the last count while it is younger than [`RECOUNT`]
+    /// at `now`.
+    fn standing(&self, now: Instant) -> Option<Result<Counted, UsageError>> {
+        let attempt = self.attempt?;
+        if now.saturating_duration_since(attempt.started) >= RECOUNT {
+            return None;
+        }
+        Some(self.outcome())
+    }
+
+    /// The last result, or after a failure with no earlier result the
+    /// failure's error.
+    fn outcome(&self) -> Result<Counted, UsageError> {
+        self.last.clone().ok_or_else(|| {
+            self.attempt
+                .and_then(|attempt| attempt.failed)
+                .unwrap_or(UsageError::Unavailable)
+        })
+    }
+}
+
 /// The usage page's settings, its last result and its last count.
 pub struct UsagePage {
-    counter: Box<dyn Counter>,
+    counter: Arc<dyn Counter>,
     readers: UsageReaders,
     teams: bool,
-    last: Mutex<Option<Counted>>,
-    attempt: Mutex<Option<Attempt>>,
-    running: tokio::sync::Mutex<()>,
+    state: Arc<Mutex<State>>,
 }
 
 impl std::fmt::Debug for UsagePage {
@@ -106,12 +138,10 @@ impl UsagePage {
     #[must_use]
     pub fn new(counter: impl UsageCounts + 'static, readers: UsageReaders) -> Self {
         Self {
-            counter: Box::new(counter),
+            counter: Arc::new(counter),
             readers,
             teams: true,
-            last: Mutex::new(None),
-            attempt: Mutex::new(None),
-            running: tokio::sync::Mutex::new(()),
+            state: Arc::default(),
         }
     }
 
@@ -147,75 +177,81 @@ impl UsagePage {
     /// Returns the count's error when it failed and there is no earlier
     /// result.
     pub(crate) async fn counts(&self, clock: &dyn Clock) -> Result<Counted, UsageError> {
-        if let Some(standing) = self.standing(clock.now()) {
-            return standing;
-        }
-        let _running = match self.running.try_lock() {
-            Ok(guard) => guard,
-            Err(_) => {
-                if let Some(last) = self.last() {
-                    return Ok(last);
-                }
-                self.running.lock().await
+        let mut finished = {
+            let mut state = lock(&self.state);
+            if let Some(standing) = state.standing(clock.now()) {
+                return standing;
+            }
+            match &state.running {
+                Some(running) => match &state.last {
+                    Some(last) => return Ok(last.clone()),
+                    None => running.clone(),
+                },
+                None => self.start(&mut state, clock),
             }
         };
-        if let Some(standing) = self.standing(clock.now()) {
-            return standing;
-        }
+        // The sender goes only with its recorded outcome, or with the
+        // runtime, so either way the state below is the count's last word.
+        let _ = finished.wait_for(|done| *done).await;
+        lock(&self.state).outcome()
+    }
+
+    /// Starts a count on its own task, which records its outcome in the
+    /// state whether or not any request still waits for it, and answers the
+    /// channel that says when it has.
+    fn start(&self, state: &mut State, clock: &dyn Clock) -> watch::Receiver<bool> {
+        let (done, finished) = watch::channel(false);
+        state.running = Some(finished.clone());
         let started = clock.now();
-        let counted = self.count(clock).await;
-        if let Ok(counted) = &counted
-            && let Ok(mut last) = self.last.lock()
-        {
-            *last = Some(counted.clone());
-        }
-        let failed = counted.as_ref().err().copied();
-        if let Some(error) = failed {
-            tracing::warn!(
-                limit = limit(error),
-                error = %error,
-                "a usage count failed"
-            );
-        }
-        if let Ok(mut attempt) = self.attempt.lock() {
-            *attempt = Some(Attempt { started, failed });
-        }
-        counted.or_else(|error| self.last().ok_or(error))
-    }
-
-    /// The last result, fresh or not.
-    fn last(&self) -> Option<Counted> {
-        self.last.lock().ok().and_then(|last| last.clone())
-    }
-
-    /// The outcome of the last count while it is younger than [`RECOUNT`] at
-    /// `now`: its result, or after a failure the earlier result or the
-    /// failure's error.
-    fn standing(&self, now: Instant) -> Option<Result<Counted, UsageError>> {
-        let attempt = self.attempt.lock().ok().and_then(|attempt| *attempt)?;
-        if now.saturating_duration_since(attempt.started) >= RECOUNT {
-            return None;
-        }
-        Some(
-            self.last()
-                .ok_or(attempt.failed.unwrap_or(UsageError::Unavailable)),
-        )
-    }
-
-    /// One count, which fails once it passes [`DEADLINE`].
-    async fn count(&self, clock: &dyn Clock) -> Result<Counted, UsageError> {
         let seconds = clock
             .wall()
             .duration_since(SystemTime::UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
         let at = Timestamp::from_secs(seconds);
-        let weeks = Weeks::before(at, USAGE_WEEKS);
-        let budget = Budget::new(Instant::now() + DEADLINE, MAX_USAGE_ITEMS);
-        let usage = tokio::time::timeout(DEADLINE, self.counter.run(&weeks, &budget))
-            .await
-            .map_err(|_| UsageError::Deadline)??;
-        Ok(Counted { usage, at })
+        let counter = Arc::clone(&self.counter);
+        let shared = Arc::clone(&self.state);
+        // The count ends within DEADLINE, so the detached task ends too.
+        crate::tasks::detached(async move {
+            // A count that panics fails like a store that did not answer.
+            let counted = crate::tasks::caught(count(counter, at))
+                .await
+                .unwrap_or(Err(UsageError::Unavailable));
+            let failed = counted.as_ref().err().copied();
+            if let Some(error) = failed {
+                tracing::warn!(
+                    limit = limit(error),
+                    error = %error,
+                    "a usage count failed"
+                );
+            }
+            let mut state = lock(&shared);
+            if let Ok(counted) = counted {
+                state.last = Some(counted);
+            }
+            state.attempt = Some(Attempt { started, failed });
+            state.running = None;
+            drop(state);
+            done.send_replace(true);
+        });
+        finished
     }
+}
+
+/// The state, whether or not a task panicked while it held it: each write
+/// to it is whole, so a panic leaves no half-written state.
+fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
+    state.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// One count of the weeks before `at`, which fails once it passes
+/// [`DEADLINE`].
+async fn count(counter: Arc<dyn Counter>, at: Timestamp) -> Result<Counted, UsageError> {
+    let weeks = Weeks::before(at, USAGE_WEEKS);
+    let budget = Budget::new(Instant::now() + DEADLINE, MAX_USAGE_ITEMS);
+    let usage = crate::tasks::within(DEADLINE, counter.run(&weeks, &budget))
+        .await
+        .ok_or(UsageError::Deadline)??;
+    Ok(Counted { usage, at })
 }
 
 /// The limit that `error` names in the log: the deadline, the items, or
