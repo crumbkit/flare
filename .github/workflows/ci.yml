@@ -291,6 +291,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_MINE_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The versions journey runs against a flare-server test that starts
+      # the hosted server and publishes four versions of one flare.
+      - name: versions journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server a_reader_picks_an_older_version
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_VERSIONS_JOURNEY: ${{ github.workspace }}/ui/flare
       # The HTML journey uploads a Compliance file that flightdeck built and
       # checks that Chromium and WebKit draw it in the sandboxed frame.
       - name: html journey

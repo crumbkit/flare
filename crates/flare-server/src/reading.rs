@@ -7,6 +7,12 @@
 //! the Inbox page alone shows what is new. Beside it is the Shared by me
 //! link. It has no Search link; the change that builds that page adds it.
 //!
+//! On a share with more than one version, the version in the line is a
+//! picker that lists every version, and a version older than the latest
+//! carries a banner that links to the latest and to the comparison of the
+//! two (`versions.rs`, artboards 08, 09 and 15 of the signed Flare page
+//! mockups).
+//!
 //! The body names the share, the version shown and the activity cursor
 //! of the head read before the page's other reads, and the seen entry
 //! script stores them as the reader's seen marker once the page loads. A
@@ -160,9 +166,9 @@ fn meta_line(reading: &Reading) -> String {
     let (shown, stamp) = date(reading.published);
     let chips = chips(reading);
     format!(
-        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} version {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{chips}</div>\n",
+        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{chips}</div>\n",
         initials = escape(&initials(&reading.owner)),
-        version = reading.version,
+        version = versions::picker(reading),
         stamp = escape(&stamp),
         shown = escape(&shown),
     )
@@ -307,7 +313,7 @@ fn seen_data(reading: &Reading) -> String {
 /// The page around `body`, loading the entry scripts in `files`.
 fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{banner}{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
         title = escape(&reading.title),
         script = script_tags(files),
         seen = seen_data(reading),
@@ -315,12 +321,15 @@ fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
             reader,
             "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>",
         ),
+        banner = versions::banner(reading),
         meta = meta_line(reading),
         responses = responses(reading),
         comments = comments(reading),
         foot = foot(reading),
     )
 }
+
+mod versions;
 
 #[cfg(test)]
 mod tests;

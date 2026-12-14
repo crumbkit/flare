@@ -1,22 +1,22 @@
 //! The generic implementation of [`Api`] over flare-core's stores.
 
+pub(super) use super::convert::shared;
 use super::convert::{flare_error, share_error, standing, summary};
 use super::tokens::{code_digest, digest, new_secret, random_id, same, split, token_text};
 use super::upload::{Upload, Uploaded};
 use super::{
     Answer, Api, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading, Refusal, Sharing,
-    TokenCheck, check_share, check_version,
+    TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
 use flare_contract::{
-    ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, Shared, TokenIssued, VersionRequest,
-    utc,
+    ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, TokenIssued, VersionRequest, utc,
 };
 use flare_core::{
-    CommentStore, Creators, CursorStore, FileStore, FlareError, Flared, GrantStore, LoginCode,
-    NewFlare, NewToken, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError,
-    ShareId, ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenLabel,
-    TokenStore, TokenStoreError,
+    CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore, LoginCode, NewFlare,
+    NewToken, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError, ShareId,
+    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenLabel, TokenStore,
+    TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
@@ -42,25 +42,6 @@ fn token_error(error: TokenStoreError) -> ApiCode {
         TokenStoreError::CodeRefused => ApiCode::CodeRefused,
         TokenStoreError::NotFound => ApiCode::TokenNotFound,
         _ => ApiCode::TokensUnavailable,
-    }
-}
-
-/// The `Shared` body of what `share` or `grant` did, for the caller with
-/// `role`.
-pub(super) fn shared(flared: &Flared, role: WireRole) -> Shared {
-    Shared {
-        share: summary(&flared.share, role),
-        granted: flared
-            .granted
-            .iter()
-            .map(|email| email.as_str().to_owned())
-            .chain(flared.groups.iter().map(ToString::to_string))
-            .collect(),
-        responds_to: flared
-            .responds_to
-            .iter()
-            .map(|id| id.as_str().to_owned())
-            .collect(),
     }
 }
 
@@ -353,6 +334,16 @@ where
         version: Option<&'a str>,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>> {
         Box::pin(self.reading(who, id, version))
+    }
+
+    fn versions<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        older: u32,
+        newer: u32,
+    ) -> Boxed<'a, Result<Versions, ReadRefusal>> {
+        Box::pin(self.versions(who, id, older, newer))
     }
 
     fn owned<'a>(

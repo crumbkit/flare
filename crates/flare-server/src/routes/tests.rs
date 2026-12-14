@@ -280,3 +280,27 @@ fn the_shared_by_me_page_is_a_hosted_get_that_needs_a_credential_and_the_local_s
         Found::Nothing
     ));
 }
+
+#[test]
+fn the_compare_page_is_a_hosted_get_below_a_share_and_the_reading_page_keeps_its_own_path() {
+    let id = "0123456789abcdef0123456789abcdef";
+    let (compare, read) = (format!("/s/{id}/compare"), format!("/s/{id}"));
+    let Found::Route(route, name) = find(&Method::GET, &compare, SiteKind::Hosted) else {
+        panic!("the hosted site has no compare route");
+    };
+    assert_eq!((route.handler, name), (Handler::Compare, id));
+    assert_eq!(route.credential, Need::Credential);
+    assert!(!route.handler.writes());
+    let Found::Route(read, name) = find(&Method::GET, &read, SiteKind::Hosted) else {
+        panic!("the hosted site has no reading route");
+    };
+    assert_eq!((read.handler, name), (Handler::Read, id));
+    assert!(matches!(
+        find(&Method::POST, &format!("/s/{id}/compare"), SiteKind::Hosted),
+        Found::MethodNotAllowed
+    ));
+    assert!(matches!(
+        find(&Method::GET, &format!("/s/{id}/compare"), SiteKind::Local),
+        Found::Nothing
+    ));
+}
