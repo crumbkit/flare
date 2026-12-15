@@ -94,9 +94,9 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
   the count finishes gets the new counts. Only when the process has no
   counts yet does a view wait for the count, up to its 20-second limit.
 - A count runs to its end or to its 20-second limit even when the view
-  that started it is closed or reloaded, and its outcome is kept for 15
-  minutes as usual. So reloading the page during a slow count starts no
-  new Scan. A server that stops ends a running count before it exits.
+  that started it is closed or reloaded, and its outcome is kept for one
+  hour as usual. So reloading the page during a slow count starts no new
+  Scan. A server that stops ends a running count before it exits.
 - A count that fails keeps the earlier counts, which the page shows with
   their own time. It logs one warning, "a usage count failed", whose
   `limit` field names what it hit: `store`, `deadline` or `items`. A
