@@ -6,8 +6,10 @@
 //! gets this page in place of the not-found page. It shows no title and no
 //! owner. Before a request it holds the "Ask the owner for access" button;
 //! while the person's request lives it says on which date the request was
-//! sent, and holds no button. The server draws the whole page, and it loads
-//! no script.
+//! sent, and holds no button. The server draws the whole page. It loads
+//! only the header menus' script, when the build embedded it, so its menus
+//! close on Escape and when focus leaves them; without the script they
+//! still open and close as `<details>` elements.
 //!
 //! The button posts a same-origin form, which `hosted::check` admits only
 //! with the site's exact Origin and `Sec-Fetch-Site: same-origin`, so a page
@@ -19,11 +21,13 @@
 
 use super::Ctx;
 use crate::appearance::Look;
+use crate::assets;
 use crate::auth::Admitted;
 use crate::docs::escape;
 use crate::header::header;
 use crate::metrics::Event;
 use crate::problem::{Code, Problem};
+use crate::reading::script_tags;
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{AskRefusal, Asking};
@@ -100,9 +104,16 @@ fn long_date(seconds: u64) -> (String, String) {
     (format!("{day} {month} {year}"), stamp)
 }
 
-/// The no-access page of share `id` for `reader`, drawn with `look`. Its
+/// The no-access page of share `id` for `reader`, drawn with `look`,
+/// loading the menus entry script `menus` when the build embedded one. Its
 /// appearance menu returns to the share's link.
-pub(crate) fn document(look: &Look<'_>, reader: &str, id: &str, gate: Gate) -> String {
+pub(crate) fn document(
+    look: &Look<'_>,
+    reader: &str,
+    id: &str,
+    gate: Gate,
+    menus: Option<&str>,
+) -> String {
     let button = format!(
         "<form action=\"/s/{id}/access\" method=\"post\"><button class=\"btn\" type=\"submit\">Ask the owner for access</button></form>",
         id = escape(id),
@@ -122,22 +133,30 @@ pub(crate) fn document(look: &Look<'_>, reader: &str, id: &str, gate: Gate) -> S
         ),
     };
     format!(
-        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}</head>\n<body class=\"flare access\">\n{header}<main class=\"screen\">\n<div class=\"gate\"><h1>You cannot open this flare</h1><p>A flare is at this link, but it is not shared with you.</p>{under}</div>\n</main>\n</body>\n</html>\n",
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare access\">\n{header}<main class=\"screen\">\n<div class=\"gate\"><h1>You cannot open this flare</h1><p>A flare is at this link, but it is not shared with you.</p>{under}</div>\n</main>\n</body>\n</html>\n",
         html = look.theme.html(),
         head = look.head("You cannot open this flare"),
+        script = script_tags(&menus.into_iter().collect::<Vec<_>>()),
         header = header(look, reader, NAV, &format!("/s/{id}")),
     )
 }
 
 /// The no-access page as a reply: 403, since the reader may not open the
-/// flare, or 503 when the ask did not reach a store.
+/// flare, or 503 when the ask did not reach a store. Its policy lets it
+/// run flare's own scripts when it loads the menus entry.
 pub(crate) fn reply(look: &Look<'_>, reader: &str, id: &str, gate: Gate) -> Reply {
     let status = if gate == Gate::Failed {
         StatusCode::SERVICE_UNAVAILABLE
     } else {
         StatusCode::FORBIDDEN
     };
-    Reply::html(status, document(look, reader, id, gate))
+    let menus = assets::menus_entry();
+    let reply = Reply::html(status, document(look, reader, id, gate, menus));
+    if menus.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    }
 }
 
 /// The server's wall-clock time as a [`Timestamp`].

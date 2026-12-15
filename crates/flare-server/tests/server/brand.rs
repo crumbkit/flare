@@ -337,28 +337,40 @@ const DARK_SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 
 /// in Chromium and WebKit against an Acme-branded server and its memory
 /// stores, in the journey's light, dark and phone projects. The browser
 /// reaches the server through a TLS front, so it keeps the Secure cookies
-/// the server sets. alice shares a flare with bob, and bob's session cookie
-/// stands for his sign-in in the browser.
+/// the server sets. The deployment turns access requests on. alice shares
+/// a flare with bob and publishes a second version of it, so bob has a
+/// compare page; carol, who has no access, gets the no-access page. bob's
+/// and carol's session cookies stand for their sign-ins in the browser.
 /// `FLARE_BRAND_JOURNEY` names the `ui/flare` directory; with it unset the
-/// test only checks that the reading page carries the brand.
+/// test only checks that the reading, compare and no-access pages carry
+/// the brand.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_sees_the_brand_and_picks_dark_light_and_system_appearance_in_a_browser() {
     let brand = acme()
         .with_logo(Logo::try_from(WIDE_SVG.to_vec()).unwrap())
         .with_logo_dark(Logo::try_from(DARK_SVG.to_vec()).unwrap());
-    let api = Api::start_behind_tls_with(|app| app.with_brand(brand)).await;
+    let api = Api::start_asking_owner_behind_tls_with(|app| app.with_brand(brand)).await;
     let token = api.token_for("alice").await;
     let id = api
         .share(&token, "Release notes for 0.9", &["bob@example.com"], &[])
         .await;
+    api.publish(
+        "alice",
+        &id,
+        "# Release notes for 0.9\n\nThis release moves search to the new index.\n",
+    )
+    .await;
     let bob = api.session("bob").await;
-    let page = api
-        .hosted
-        .get(&format!("/s/{id}"))
-        .cookie(&bob)
-        .send()
-        .await;
-    assert!(page.body.contains("Acme Research</span>"), "{}", page.body);
+    let carol = api.session("carol").await;
+    for (path, cookie, status) in [
+        (format!("/s/{id}"), &bob, 200),
+        (format!("/s/{id}/compare?from=1&to=2"), &bob, 200),
+        (format!("/s/{id}"), &carol, 403),
+    ] {
+        let page = api.hosted.get(&path).cookie(cookie).send().await;
+        assert_eq!(page.status, status, "{path}: {}", page.body);
+        assert!(page.body.contains("Acme Research</span>"), "{}", page.body);
+    }
     #[expect(
         clippy::disallowed_methods,
         reason = "CI names the ui/flare directory for the journey this test starts"
@@ -377,6 +389,7 @@ async fn a_reader_sees_the_brand_and_picks_dark_light_and_system_appearance_in_a
             .current_dir(ui)
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
+            .env("FLARE_JOURNEY_STRANGER_COOKIE", &carol)
             .env("FLARE_JOURNEY_FLARE", &id)
             .status()
     })

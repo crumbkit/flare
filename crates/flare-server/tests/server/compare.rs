@@ -138,9 +138,16 @@ async fn a_reader_compares_two_versions_and_sees_removed_and_added_words_with_th
         body.contains("aria-label=\"Markdown source of version 4, with changes marked\""),
         "{body}"
     );
-    assert!(!body.contains("<script"), "{body}");
+    // The page loads the header menus' script and no other; a build with
+    // no bundle loads none, and the policy allows scripts only with it.
+    let menus = body.contains("<script type=\"module\" src=\"/flare/assets/menus-");
+    assert_eq!(
+        body.matches("<script").count(),
+        usize::from(menus),
+        "{body}"
+    );
     let policy = page.header("content-security-policy").unwrap_or_default();
-    assert!(!policy.contains("script-src 'self'"), "{policy}");
+    assert_eq!(policy.contains("script-src 'self'"), menus, "{policy}");
 }
 
 #[tokio::test]

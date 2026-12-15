@@ -12,8 +12,8 @@ import { signIn } from "./session.ts";
 // them. carol opens the flare, sees the no-access page with no title,
 // presses "Ask the owner for access" and sees the date her request was
 // sent with no button. alice opens the same flare and sees carol's
-// address on the "Asked for access" line. No page loads a script except
-// the owner's reading page.
+// address on the "Asked for access" line. The no-access page loads the
+// header menus' script and no other.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -24,6 +24,14 @@ const origin = setting("FLARE_JOURNEY_ORIGIN");
 const requesterCookie = setting("FLARE_JOURNEY_COOKIE");
 const ownerCookie = setting("FLARE_JOURNEY_OWNER_COOKIE");
 const flares: Record<string, string> = JSON.parse(setting("FLARE_JOURNEY_FLARES"));
+
+/** Checks that `page` loads the header menus' script and no other script. */
+async function expectOnlyMenus(page: Page) {
+  const sources = await page
+    .locator("script")
+    .evaluateAll((scripts) => scripts.map((script) => script.getAttribute("src")));
+  expect(sources).toEqual([expect.stringMatching(/^\/flare\/assets\/menus-[\w-]+\.js$/)]);
+}
 
 async function axe(page: Page): Promise<string[]> {
   const report = await new AxeBuilder({ page }).analyze();
@@ -62,7 +70,7 @@ test("a person without access asks the owner, sees when they asked, and the owne
   await expect(page.getByText("Quarterly plan")).toHaveCount(0);
   await expect(page.getByText("alice@example.com")).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  await expectOnlyMenus(page);
   await page.screenshot({
     path: info.outputPath(`access-ask-${info.project.name}.png`),
     fullPage: true,
@@ -84,6 +92,7 @@ test("a person without access asks the owner, sees when they asked, and the owne
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Ask the owner for access" })).toHaveCount(0);
   expect(await axe(page)).toEqual([]);
+  await expectOnlyMenus(page);
   await page.screenshot({
     path: info.outputPath(`access-sent-${info.project.name}.png`),
     fullPage: true,

@@ -1,9 +1,9 @@
 //! [`Reply`]: every answer the server gives, and the one function that
 //! turns it into a response with the threat model's policy and its six
 //! other headers, so no handler can leave one out. Every hosted reply adds
-//! `connect-src 'self'`. A reading page that loads a script carries the
-//! script policy, which also adds `script-src 'self'`, so its comments
-//! section can call the comment routes. An embedded asset, whose name holds
+//! `connect-src 'self'`. A page that loads flare's own scripts carries the
+//! script policy, which also adds `script-src 'self'`, so a reading page's
+//! comments section can call the comment routes. An embedded asset, whose name holds
 //! its content's hash, is cached for a year. A share's image file carries
 //! [`FILE_POLICY`], which runs nothing and sandboxes the file when it is
 //! opened as a page, is shown inline, and is kept by no shared cache.
@@ -25,8 +25,8 @@ pub(crate) const POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-in
 /// connections to their own origin, which the comment routes need.
 pub(crate) const HOSTED_POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-/// The policy of a reading page that loads a script: the hosted policy with
-/// the page's own scripts allowed. /evals/flare-reading-scripts-under-csp
+/// The policy of a page that loads flare's own scripts: the hosted policy
+/// with the page's own scripts allowed. /evals/flare-reading-scripts-under-csp
 /// found that Shiki runs under it with no violation, and needs no
 /// `'unsafe-eval'`, worker or `blob:` source. Its `connect-src 'self'` lets
 /// the comments section read and write comments on the page's own origin.

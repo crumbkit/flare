@@ -10,8 +10,11 @@ import { signIn } from "./session.ts";
 // The reader sees the brand's name, logo and site links (in a Links menu
 // on a phone), opens the appearance menu under their initials, and
 // chooses Dark, Light and System in turn. In each theme the page passes
-// axe, colour contrast with the brand's accent included. Each menu closes
-// with Escape and when focus leaves it, and on a phone every item of an
+// axe, colour contrast with the brand's accent included. On the reading
+// page, on the compare page of the flare's two versions, and on the
+// no-access page that carol, who has no access, gets for the same flare,
+// each menu closes with Escape and when focus leaves it, and still opens
+// and closes when its script does not load. On a phone every item of an
 // open menu lies inside the screen.
 function setting(name: string): string {
   const value = process.env[name];
@@ -21,8 +24,16 @@ function setting(name: string): string {
 
 const origin = setting("FLARE_JOURNEY_ORIGIN");
 const readerCookie = setting("FLARE_JOURNEY_COOKIE");
+const strangerCookie = setting("FLARE_JOURNEY_STRANGER_COOKIE");
 const flare = setting("FLARE_JOURNEY_FLARE");
 const path = `/s/${flare}`;
+
+/** The pages whose header menus the journey checks, and whose session opens each. */
+const pages = [
+  { name: "reading page", path, cookie: readerCookie },
+  { name: "compare page", path: `${path}/compare?from=1&to=2`, cookie: readerCookie },
+  { name: "no-access page", path, cookie: strangerCookie },
+];
 /** The name of the appearance cookie, which the server sets. */
 const APPEARANCE = "__Host-flare_appearance";
 
@@ -176,42 +187,68 @@ test("a reader sees the brand and chooses dark, light and system appearance", as
   expect(errors).toEqual([]);
 });
 
-test("Escape closes each menu and returns focus to the button that opened it", async ({
-  page,
-  browserName,
-}) => {
-  await page.goto(`${origin}${path}`);
-  for (const { name, details, trigger } of menus(page)) {
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    expect(await isOpen(details), `${name} opens`).toBe(true);
-    await page.keyboard.press("Escape");
-    expect(await isOpen(details), `${name} closes from its button`).toBe(false);
-    await expect(trigger, name).toBeFocused();
+for (const shown of pages) {
+  test(`on the ${shown.name}, Escape closes each menu and returns focus to the button that opened it`, async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await signIn(context, origin, shown.cookie);
+    await page.goto(`${origin}${shown.path}`);
+    for (const { name, details, trigger } of menus(page)) {
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      expect(await isOpen(details), `${name} opens`).toBe(true);
+      await page.keyboard.press("Escape");
+      expect(await isOpen(details), `${name} closes from its button`).toBe(false);
+      await expect(trigger, name).toBeFocused();
 
-    await page.keyboard.press("Enter");
-    await page.keyboard.press(nextKey(browserName));
-    await expect(details.locator(".menu :is(a, button)").first(), name).toBeFocused();
-    await page.keyboard.press("Escape");
-    expect(await isOpen(details), `${name} closes from an item`).toBe(false);
-    await expect(trigger, name).toBeFocused();
-  }
-});
+      await page.keyboard.press("Enter");
+      await page.keyboard.press(nextKey(browserName));
+      await expect(details.locator(".menu :is(a, button)").first(), name).toBeFocused();
+      await page.keyboard.press("Escape");
+      expect(await isOpen(details), `${name} closes from an item`).toBe(false);
+      await expect(trigger, name).toBeFocused();
+    }
+  });
 
-test("tabbing past a menu's last item closes the menu", async ({ page, browserName }) => {
-  await page.goto(`${origin}${path}`);
-  for (const { name, details, trigger } of menus(page)) {
-    await trigger.focus();
-    await page.keyboard.press("Enter");
-    const items = details.locator(".menu :is(a, button)");
-    const count = await items.count();
-    for (let index = 0; index < count; index += 1) await page.keyboard.press(nextKey(browserName));
-    await expect(items.last(), name).toBeFocused();
-    await page.keyboard.press(nextKey(browserName));
-    expect(await isOpen(details), `${name} closes when focus leaves it`).toBe(false);
-    await expect(items.last(), name).toBeHidden();
-  }
-});
+  test(`on the ${shown.name}, tabbing past a menu's last item closes the menu`, async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    await signIn(context, origin, shown.cookie);
+    await page.goto(`${origin}${shown.path}`);
+    for (const { name, details, trigger } of menus(page)) {
+      await trigger.focus();
+      await page.keyboard.press("Enter");
+      const items = details.locator(".menu :is(a, button)");
+      const count = await items.count();
+      for (let index = 0; index < count; index += 1)
+        await page.keyboard.press(nextKey(browserName));
+      await expect(items.last(), name).toBeFocused();
+      await page.keyboard.press(nextKey(browserName));
+      expect(await isOpen(details), `${name} closes when focus leaves it`).toBe(false);
+      await expect(items.last(), name).toBeHidden();
+    }
+  });
+
+  test(`on the ${shown.name}, each menu still opens and closes when its script does not load`, async ({
+    page,
+    context,
+  }) => {
+    await page.route("**/flare/assets/menus-*.js", (route) => route.abort());
+    await signIn(context, origin, shown.cookie);
+    await page.goto(`${origin}${shown.path}`);
+    for (const { name, details, trigger } of menus(page)) {
+      await trigger.click();
+      await expect(details.locator(".menu"), name).toBeVisible();
+      expect(await isOpen(details), `${name} opens`).toBe(true);
+      await trigger.click();
+      expect(await isOpen(details), `${name} closes`).toBe(false);
+    }
+  });
+}
 
 test("every item of an open menu lies inside the screen", async ({ page }, info) => {
   const width = page.viewportSize()?.width ?? 0;

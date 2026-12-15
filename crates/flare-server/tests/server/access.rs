@@ -73,7 +73,19 @@ async fn with_ask_owner_a_person_without_access_sees_the_no_access_page_with_no_
     assert!(page.body.contains(&format!("action=\"/s/{id}/access\"")));
     assert!(!page.body.contains(TITLE));
     assert!(!page.body.contains("alice"));
-    assert!(!page.body.contains("<script"));
+    // The page loads the header menus' script and no other; a build with
+    // no bundle loads none, and the policy allows scripts only with it.
+    let menus = page
+        .body
+        .contains("<script type=\"module\" src=\"/flare/assets/menus-");
+    assert_eq!(
+        page.body.matches("<script").count(),
+        usize::from(menus),
+        "{}",
+        page.body
+    );
+    let policy = page.header("content-security-policy").unwrap_or_default();
+    assert_eq!(policy.contains("script-src 'self'"), menus, "{policy}");
     // A reader still reads the flare.
     let bob = api.session("bob").await;
     assert_eq!(read(&api, &bob, &format!("/s/{id}")).await.status, 200);

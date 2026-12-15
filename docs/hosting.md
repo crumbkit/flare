@@ -586,10 +586,11 @@ is the only limit on sign-in requests:
 - Serve flare on a name whose parent domain has no untrusted subdomains.
   A sibling host can set many cookies on the parent domain and push every
   request past the header size limit.
-- A reading page with code or a diagram carries the script policy, whose
-  `Content-Security-Policy` has `script-src 'self'` and no `connect-src`,
-  so its scripts can make no request. Every other hosted reply's policy
-  has `connect-src 'self'`, which limits the requests a page makes to this
-  site's origin, and those pages run no script.
+- A page that loads flare's own scripts carries the script policy, which
+  adds `script-src 'self'` to the hosted policy, so the page runs only
+  scripts this site serves. The reading page, the Inbox and Shared by me
+  load them; the no-access page and the compare page load only the header
+  menus' script. Every hosted reply's policy has `connect-src 'self'`,
+  which limits the requests a page makes to this site's origin.
 - Every reply carries `Strict-Transport-Security: max-age=63072000`, so a
   browser that has visited uses HTTPS for two years.

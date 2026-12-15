@@ -11,6 +11,7 @@ fn the_page_before_asking_shows_the_button_and_no_title_or_owner() {
         "eve@example.com",
         "0123456789abcdef0123456789abcdef",
         Gate::Ask,
+        None,
     );
     assert!(page.contains("<h1>You cannot open this flare</h1>"));
     assert!(page.contains("A flare is at this link, but it is not shared with you."));
@@ -31,6 +32,7 @@ fn the_page_after_asking_names_the_date_in_full_and_has_no_button() {
         "eve@example.com",
         "0123456789abcdef0123456789abcdef",
         Gate::Asked(1_797_120_000),
+        None,
     );
     assert!(page.contains("Your request for access was sent on <time datetime=\"2026-12-13T00:00:00Z\">13 December 2026</time>."), "{page}");
     assert!(!page.contains("/access\""), "{page}");
@@ -44,6 +46,7 @@ fn the_page_after_a_failed_ask_says_to_try_again_and_keeps_the_button() {
         "eve@example.com",
         "0123456789abcdef0123456789abcdef",
         Gate::Failed,
+        None,
     );
     assert!(page.contains("Your request may not have been sent. Try again."));
     assert!(page.contains("Ask the owner for access</button>"));
@@ -64,7 +67,7 @@ fn the_page_carries_the_deployments_brand_and_the_readers_theme_and_its_menu_ret
         brand: &brand,
         theme: Theme::Dark,
     };
-    let page = document(&look, "eve@example.com", ID, Gate::Ask);
+    let page = document(&look, "eve@example.com", ID, Gate::Ask, None);
     assert!(
         page.contains("<html lang=\"en\" data-theme=\"dark\">"),
         "{page}"
@@ -81,4 +84,24 @@ fn the_page_carries_the_deployments_brand_and_the_readers_theme_and_its_menu_ret
         "{page}"
     );
     assert!(!page.contains("<script"), "{page}");
+}
+
+#[test]
+fn the_page_loads_only_the_menus_script_when_the_build_embedded_it() {
+    for gate in [Gate::Ask, Gate::Asked(1_797_120_000), Gate::Failed] {
+        let page = document(
+            &plain(),
+            "eve@example.com",
+            ID,
+            gate,
+            Some("menus-AbCd1234.js"),
+        );
+        assert!(
+            page.contains(
+                "<script type=\"module\" src=\"/flare/assets/menus-AbCd1234.js\"></script>\n</head>"
+            ),
+            "{gate:?}: {page}"
+        );
+        assert_eq!(page.matches("<script").count(), 1, "{gate:?}: {page}");
+    }
 }

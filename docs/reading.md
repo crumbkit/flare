@@ -110,10 +110,10 @@ the link stack and the link is 44 px tall.
 
 The reader's initials at the right of the header of the reading page, the
 Inbox, Shared by me, the no-access page and the compare page open a menu, a
-`<details>` element that needs no script. The no-access page and the
-compare page load no script, so on those two pages the menu and the Links
-menu do not close on Escape or when focus leaves them; the reader closes
-them by pressing the summary again. It says "Signed in as" with the reader's address and offers three
+`<details>` element that needs no script. Each of those pages loads the
+small menus script, which closes the open menu and the Links menu on
+Escape, returning focus to the summary, and when focus leaves the menu;
+the no-access page and the compare page load no other script. It says "Signed in as" with the reader's address and offers three
 choices: System, Light and Dark. The chosen one is marked with a tint, a
 tick and `aria-pressed="true"`; with no choice made, System is marked.
 

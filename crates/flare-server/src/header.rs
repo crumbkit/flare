@@ -8,12 +8,10 @@
 //! menu that names the reader and offers System, Light and Dark, each a
 //! submit button of one form that posts to `/flare/appearance` with the
 //! page to return to. Both menus are `<details>` elements, so they open
-//! and close without a script. The reading page, the Inbox and Shared by
-//! me load the menus entry script when the build embedded it, and that
-//! script also closes the open menu on Escape, returning focus to its
-//! summary, and when focus leaves it. The no-access page and the compare
-//! page load no script, so their menus close only when the reader presses
-//! the summary again, and do not close on Escape or when focus leaves them.
+//! and close without a script. Every page with the header loads the menus
+//! entry script when the build embedded it, and that script also closes
+//! the open menu on Escape, returning focus to its summary, and when focus
+//! leaves it.
 //!
 //! The initials stay at the top right of the header at every width, and
 //! below 640px the Links menu's summary sits at the right end of the
