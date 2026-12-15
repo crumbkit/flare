@@ -1,0 +1,38 @@
+/* The version picker and the older-version banner (Flare page mockups, artboards 08, 09 and 15) */
+.picker { position: relative; display: inline-block; }
+.picker summary { list-style: none; cursor: pointer; color: var(--accent); display: inline-flex; gap: 4px; align-items: center; }
+.picker summary::-webkit-details-marker { display: none; }
+.picker summary::after { content: ""; border: 4px solid transparent; border-top: 5px solid currentColor; border-bottom: 0; margin-top: 2px; }
+body.reading .vlist { display: block; position: absolute; left: 0; top: calc(100% + 6px); z-index: 2; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: 0 8px 24px oklch(20% .02 240 / .14); min-width: 190px; max-height: calc(12 * 33px + 10px); overflow-y: auto; list-style: none; margin: 0; padding: 4px 0; }
+body.reading .vlist li { margin: 0; }
+body.reading .vlist a { display: flex; justify-content: space-between; gap: 12px; padding: 7px 12px; line-height: 19px; white-space: nowrap; color: var(--fg); text-decoration: none; font-size: 13px; }
+body.reading .vlist a:hover { background: var(--surface-2); }
+body.reading .vlist a[aria-current] { background: var(--accent-tint); color: var(--accent-ink); font-weight: 500; }
+.vlist .tag { font-size: 12px; color: var(--muted); }
+.vlist a[aria-current] .tag { color: var(--accent-ink); }
+.older { background: var(--amber-tint); color: var(--amber-ink); border-radius: var(--radius); padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; font-size: 14px; }
+.older .row { display: flex; gap: 8px 12px; flex-wrap: wrap; }
+body.reading .older a { color: var(--amber-ink); font-weight: 500; }
+:is(.picker summary, .vlist a, .older a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The compare page (Flare page mockups, artboards 10 to 15) */
+body.compare { background: var(--app); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.compare *, .compare *::before, .compare *::after { box-sizing: border-box; }
+.compare :is(h1, p) { margin: 0; }
+.compare .narrow { max-width: 760px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.compare .page-head { display: flex; flex-direction: column; gap: 4px; }
+.compare .page-head h1 { font-size: 22px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.cmp-form { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: end; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.cmp-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.cmp-form select { font: 15px var(--font-body); color: var(--fg); background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); min-height: 36px; padding: 0 8px; min-width: 120px; }
+body.compare .btn { background: var(--accent); color: var(--on-accent); border: 0; border-radius: var(--radius); padding: 0 16px; min-height: 36px; font: 500 14px var(--font-body); white-space: nowrap; cursor: pointer; }
+.counts { display: flex; gap: 6px 16px; flex-wrap: wrap; font-size: 13px; }
+.counts .add { color: var(--green-ink); }
+.counts .rem { color: var(--red-ink); }
+.notice { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font-size: 13px; }
+.src { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; font: 13px/1.65 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 12px; }
+.src del { background: var(--red-tint); color: var(--red-ink); text-decoration: line-through; }
+.src ins { background: var(--green-tint); color: var(--green-ink); text-decoration: underline; text-decoration-thickness: 1px; }
+.src .ln { display: block; }
+.fold summary { cursor: pointer; font: 12px var(--font-body); color: var(--muted); background: var(--surface-2); border-radius: var(--radius); padding: 4px 10px; display: inline-block; }
+.fold > div { margin-top: 10px; }
+.compare :is(a, select, button, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

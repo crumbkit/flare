@@ -196,11 +196,21 @@ mark.sel { background: var(--accent-tint); }
 }
 "#;
 
-/// flare-render's stylesheet followed by the server's rules.
+/// The rules for the Share button and the sharing dialog, which the
+/// sharing entry script draws.
+const SHARING_CSS: &str = include_str!("../assets/sharing.css");
+
+/// The rules of the version picker, the older-version banner and the
+/// compare page.
+const VERSIONS_CSS: &str = include_str!("docs/versions.css");
+
+/// flare-render's stylesheet followed by the server's rules, the version
+/// rules, the access request rules and the sharing dialog's.
 pub(crate) fn stylesheet() -> String {
     format!(
-        "{}{SERVER_CSS}{}{}",
+        "{}{SERVER_CSS}{VERSIONS_CSS}{}{SHARING_CSS}{}{}",
         flare_render::stylesheet(),
+        crate::handlers::ACCESS_CSS,
         crate::handlers::MINE_CSS,
         crate::header::CSS
     )

@@ -27,6 +27,35 @@ script runs. Raw HTML in the Markdown shows as text.
   diagram, table or code block at the top level of the document, becomes
   that block's caption. Any other paragraph stays a paragraph.
 
+## Versions
+
+- On a share with more than one version, the version in the line above the
+  title is a picker. It lists every version, newest first, marks the one
+  shown and labels the latest "latest". The latest links to `/s/<id>` and
+  each other version to `/s/<id>?version=<n>`. A share has at most 100
+  versions, and the list scrolls past 12.
+- A version older than the latest carries a banner above that line: "You
+  are reading version 2. The latest is version 4." Its links are "Read the
+  latest" and, on a Markdown share, "Compare with the latest".
+- `/s/<id>/compare?from=<a>&to=<b>` compares the Markdown source of two
+  versions word by word, from the older to the newer whichever order the
+  query names them in. Removed words are struck through and added words
+  underlined, and the page counts the words added and removed. More than
+  three unchanged paragraphs in a row fold into one line that opens to show
+  them, and an unchanged title heading at the top stays outside the fold.
+  A form of two selects picks another pair.
+- The comparison stops after 500 ms, or when more than 5,000 runs of words
+  changed. The page then compares whole lines, says "These versions differ
+  too much to compare word by word, so changes are shown by line", and
+  still counts the words.
+- When `from` and `to` name the same version, the page says so and compares
+  nothing. A query without one `from` and one `to`, each a number of 1 or
+  more, a version above the latest, a refused or missing share and an HTML
+  share give the reading page's not-found page. When the share store does
+  not answer, the page is a 503 with a Retry link.
+- The picker is a `<details>` element and the compare form is a GET form,
+  so neither needs a script, and the compare page loads none.
+
 ## Diagrams
 
 flare-server draws each diagram with limu-rs 0.2.1, a Rust port of a

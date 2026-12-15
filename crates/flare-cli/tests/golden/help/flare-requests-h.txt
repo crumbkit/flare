@@ -1,0 +1,14 @@
+List the requests for access to the flares you own
+
+Usage: flare requests [OPTIONS]
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Examples:
+  flare requests
+
+Effects: read-only, closed-world.
+Children: Each request is followed by the flare grant command that answers it.
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare requests --help` describes them.
+Next: flare requests --help explains each column.

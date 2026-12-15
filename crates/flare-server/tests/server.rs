@@ -73,6 +73,8 @@ pub mod proxied;
 )]
 pub mod api;
 
+#[path = "server/access.rs"]
+mod access;
 #[path = "server/anchors.rs"]
 mod anchors;
 #[path = "server/api.rs"]
@@ -83,6 +85,8 @@ mod authenticators;
 mod brand;
 #[path = "server/comments.rs"]
 mod comments;
+#[path = "server/compare.rs"]
+mod compare;
 #[path = "server/crashes.rs"]
 mod crashes;
 #[path = "server/edits.rs"]
@@ -123,6 +127,8 @@ mod reading;
 mod responses;
 #[path = "server/search.rs"]
 mod search;
+#[path = "server/sharing_dialog.rs"]
+mod sharing_dialog;
 #[path = "server/teams.rs"]
 mod teams;
 #[path = "server/teams_directory.rs"]

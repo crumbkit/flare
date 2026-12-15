@@ -60,6 +60,10 @@ pub(crate) enum ItemRole {
     IdentityMarker,
     TeamsMarker,
     SeenMarker,
+    RecipientItem,
+    EvictedRecipient,
+    AccessRequestItem,
+    AccessRequestEntry,
 }
 
 /// The items of one transaction, with the role of each.

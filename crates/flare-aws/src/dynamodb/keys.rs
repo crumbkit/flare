@@ -242,6 +242,14 @@ impl Key {
         Self::new(cursor_partition(owner), "COUNT")
     }
 
+    /// A past recipient in a granter's list: `RCPT#<granter>` / `R#<recipient>`.
+    pub(crate) fn recipient(granter: &PrincipalId, recipient: &PrincipalId) -> Self {
+        Self::new(
+            super::recipients::recipients_partition(granter),
+            format!("R#{}", recipient.as_str()),
+        )
+    }
+
     /// A reader's seen marker on a flare: `SEEN#<reader>` / `F#<flare>`.
     pub(crate) fn seen(reader: &PrincipalId, flare: &ShareId) -> Self {
         Self::new(

@@ -1,7 +1,9 @@
 //! The reading page's markup, against artboards 01, 03 and 04 of the signed
 //! mockup with the agreed differences: an Inbox link with no count, no
 //! Search link, and the foot of the get flare badge mockup. The Shared by
-//! me link follows artboard 07 of the signed Flare page mockups.
+//! me link follows artboard 07 of the signed Flare page mockups, and the
+//! version picker and the older-version banner follow artboards 08, 09 and
+//! 15.
 
 use super::*;
 
@@ -16,7 +18,9 @@ fn reading() -> Reading {
         owner: String::from("ana.okafor@example.com"),
         own: false,
         with: None,
+        asked: Vec::new(),
         version: 3,
+        latest: 3,
         published: 1_795_219_200,
         markdown: String::from("A sailing is held.\n"),
         html: false,
@@ -27,6 +31,7 @@ fn reading() -> Reading {
             more: false,
         }),
         head: Some(String::from("fc1.AAAAAAAAACo")),
+        identity: "email",
     }
 }
 
@@ -36,6 +41,7 @@ const BUILT: Entries<'static> = Entries {
     comments: Some("comments-EfGh5678.js"),
     seen: Some("seen-IjKl9012.js"),
     menus: Some("menus-MnOp3456.js"),
+    sharing: Some("sharing-QrSt7890.js"),
 };
 
 fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
@@ -45,6 +51,7 @@ fn page(reading: &Reading, markdown: &str, script: Option<&str>) -> String {
         comments: None,
         seen: None,
         menus: None,
+        sharing: None,
     };
     document(
         (&crate::appearance::plain(), reading),
@@ -201,6 +208,7 @@ fn a_page_lets_scripts_run_only_when_it_loads_one() {
         comments: None,
         seen: None,
         menus: None,
+        sharing: None,
     };
     assert!(!loads_script(&shown, &code, unbuilt));
     let reading_only = Entries {
@@ -208,6 +216,7 @@ fn a_page_lets_scripts_run_only_when_it_loads_one() {
         comments: None,
         seen: None,
         menus: None,
+        sharing: None,
     };
     assert!(!loads_script(&shown, &plain, reading_only));
     assert!(loads_script(&shown, &code, reading_only));
@@ -374,6 +383,7 @@ fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the
         comments: Some("comments.js"),
         seen: None,
         menus: Some("menus.js"),
+        sharing: None,
     };
     let page = framed_document(
         (&crate::appearance::plain(), &html),
@@ -497,4 +507,161 @@ fn an_html_share_page_has_no_responses_section() {
     );
     assert_eq!(responses_section(&page), None, "{page}");
     assert_eq!(chip(&page, "responses"), None, "{page}");
+}
+
+/// The Share placeholder in the header, when the page holds one.
+fn share_slot(html: &str) -> Option<&str> {
+    let start = html.find("<span class=\"share-slot\"")?;
+    let length = html[start..].find("</span>")?;
+    Some(&html[start..start + length])
+}
+
+#[test]
+fn the_owner_and_an_admin_get_a_share_placeholder_and_the_sharing_script_and_a_reader_gets_neither()
+{
+    let owner = Reading {
+        own: true,
+        with: Some(Vec::new()),
+        ..reading()
+    };
+    let admin = Reading {
+        own: false,
+        with: Some(vec![String::from("bo@example.com")]),
+        ..reading()
+    };
+    for (who, shown) in [("owner", &owner), ("admin", &admin)] {
+        let html = built(shown, "Text.\n");
+        let slot = share_slot(&html).unwrap_or_else(|| panic!("{who}: {html}"));
+        assert!(
+            slot.contains("data-share-flare=\"0123456789abcdef0123456789abcdef\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains("data-share-title=\"Weather holds for the island ferry\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains("data-share-identity=\"email\""),
+            "{who}: {slot}"
+        );
+        assert!(
+            slot.contains(&format!("data-share-own=\"{}\"", shown.own)),
+            "{who}: {slot}"
+        );
+        assert!(
+            html.contains("/flare/assets/sharing-QrSt7890.js"),
+            "{who}: {html}"
+        );
+        let framed = framed_document(
+            (&crate::appearance::plain(), shown),
+            "bo@example.com",
+            "<iframe></iframe>",
+            BUILT,
+        );
+        assert!(share_slot(&framed).is_some(), "{who}: {framed}");
+        assert!(
+            framed.contains("/flare/assets/sharing-QrSt7890.js"),
+            "{who}: {framed}"
+        );
+    }
+    let reader = built(&reading(), "Text.\n");
+    assert_eq!(share_slot(&reader), None, "{reader}");
+    assert!(!reader.contains("sharing-QrSt7890.js"), "{reader}");
+}
+
+#[test]
+fn a_username_deployment_names_its_identifier_kind_on_the_share_placeholder() {
+    let owner = Reading {
+        own: true,
+        with: Some(Vec::new()),
+        identity: "username",
+        ..reading()
+    };
+    let html = built(&owner, "Text.\n");
+    assert!(
+        share_slot(&html).is_some_and(|slot| slot.contains("data-share-identity=\"username\"")),
+        "{html}"
+    );
+}
+
+/// The reading of version `version` of a share whose latest is `latest`.
+fn versioned(version: u32, latest: u32) -> Reading {
+    Reading {
+        version,
+        latest,
+        ..reading()
+    }
+}
+
+/// The version picker, from its opening tag to its closing one.
+fn picker(html: &str) -> Option<&str> {
+    html.split_once("<details class=\"picker\">")
+        .and_then(|(_, rest)| rest.split_once("</details>"))
+        .map(|(picker, _)| picker)
+}
+
+#[test]
+fn a_share_with_one_version_shows_plain_version_text_and_no_picker() {
+    let html = page(&versioned(1, 1), "Text.\n", None);
+    assert!(
+        html.contains("<span>\u{b7} version 1 \u{b7} <time"),
+        "{html}"
+    );
+    assert_eq!(picker(&html), None, "{html}");
+    let many = page(&versioned(1, 2), "Text.\n", None);
+    assert!(picker(&many).is_some(), "{many}");
+}
+
+#[test]
+fn the_picker_lists_every_version_newest_first_and_marks_the_shown_one_and_the_latest() {
+    let html = page(&versioned(2, 4), "Text.\n", None);
+    let picker = picker(&html).unwrap();
+    let id = "0123456789abcdef0123456789abcdef";
+    assert_eq!(
+        picker,
+        format!(
+            "<summary>version 2</summary><ul class=\"vlist\" aria-label=\"Versions\"><li><a href=\"/s/{id}\"><span>Version 4</span><span class=\"tag\">latest</span></a></li><li><a href=\"/s/{id}?version=3\"><span>Version 3</span></a></li><li><a href=\"/s/{id}?version=2\" aria-current=\"page\"><span>Version 2</span><span class=\"tag\">shown</span></a></li><li><a href=\"/s/{id}?version=1\"><span>Version 1</span></a></li></ul>"
+        )
+    );
+    let latest = page(&versioned(4, 4), "Text.\n", None);
+    assert!(
+        latest.contains(&format!(
+            "<a href=\"/s/{id}\" aria-current=\"page\"><span>Version 4</span><span class=\"tag\">latest \u{b7} shown</span></a>"
+        )),
+        "{latest}"
+    );
+}
+
+#[test]
+fn an_older_version_carries_the_banner_above_the_line_and_the_latest_carries_none() {
+    let html = page(&versioned(2, 4), "Text.\n", None);
+    let id = "0123456789abcdef0123456789abcdef";
+    assert!(
+        html.contains(&format!(
+            "<article class=\"doc\">\n<div class=\"older\" role=\"note\"><span>You are reading version 2. The latest is version 4.</span><span class=\"row\"><a href=\"/s/{id}\">Read the latest</a><a href=\"/s/{id}/compare?from=2&amp;to=4\">Compare with the latest</a></span></div>\n<div class=\"share-meta\">"
+        )),
+        "{html}"
+    );
+    let latest = page(&versioned(4, 4), "Text.\n", None);
+    assert!(!latest.contains("class=\"older\""), "{latest}");
+    assert!(!latest.contains("You are reading"), "{latest}");
+}
+
+#[test]
+fn an_older_version_of_an_html_share_offers_the_latest_and_no_comparison() {
+    let mut older = versioned(1, 2);
+    older.html = true;
+    let page = framed_document(
+        (&crate::appearance::plain(), &older),
+        "bo@example.com",
+        "<iframe></iframe>",
+        BUILT,
+    );
+    assert!(
+        page.contains("You are reading version 1. The latest is version 2."),
+        "{page}"
+    );
+    assert!(page.contains(">Read the latest</a>"), "{page}");
+    assert!(!page.contains("/compare"), "{page}");
+    assert!(picker(&page).is_some(), "{page}");
 }

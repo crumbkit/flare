@@ -24,6 +24,11 @@
 //! the HTML file of an uploaded HTML share to a frame of the reading page.
 //! It must differ from `hosted.origin`, so the uploaded page's scripts run
 //! in an origin of their own. Left out, the server refuses HTML uploads.
+//!
+//! `no_access` is what a signed-in person sees at a flare they cannot open:
+//! `"not_found"`, the default, gives the same not-found page as a missing
+//! flare, and `"ask_owner"` gives a page that offers to ask the owner for
+//! access and keeps each request in the table for 30 days.
 
 use super::teams::{TeamsSource, teams as teams_from};
 use flare_aws::HostedConfig;
@@ -56,6 +61,30 @@ impl Creators for HostedCreators {
     }
 }
 
+/// What `hosted.no_access` says a person without access to a flare sees.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum NoAccess {
+    /// The not-found page a missing flare gets: `"not_found"`, or the key
+    /// left out.
+    NotFound,
+    /// A page that offers to ask the flare's owner for access:
+    /// `"ask_owner"`.
+    AskOwner,
+}
+
+impl NoAccess {
+    fn from_value(value: Option<&Value>) -> Result<Self, String> {
+        match value.map(|value| value.as_str()) {
+            None | Some(Some("not_found")) => Ok(Self::NotFound),
+            Some(Some("ask_owner")) => Ok(Self::AskOwner),
+            Some(_) => Err(
+                "hosted.no_access must be \"not_found\", which shows a person without access the not-found page, or \"ask_owner\", which lets them ask the owner for access"
+                    .to_owned(),
+            ),
+        }
+    }
+}
+
 /// The share API's settings.
 #[derive(Debug)]
 pub(crate) struct Sharing {
@@ -78,6 +107,8 @@ pub(crate) struct Sharing {
     pub(crate) content_origin: Option<PublicOrigin>,
     /// Where the teams come from.
     pub(crate) teams: TeamsSource,
+    /// What a person without access to a flare sees.
+    pub(crate) no_access: NoAccess,
 }
 
 /// The hosted section's share API keys, as the file gave them.
@@ -98,6 +129,8 @@ pub(crate) struct Keys<'a> {
     pub(crate) everyone_signed_in: Option<bool>,
     /// `hosted.teams`.
     pub(crate) teams: Option<Value>,
+    /// `hosted.no_access`.
+    pub(crate) no_access: Option<Value>,
 }
 
 /// The share API's settings from the hosted section's keys, for an admit
@@ -120,6 +153,7 @@ pub(crate) fn sharing(
         origin,
         everyone_signed_in,
         teams,
+        no_access,
     } = keys;
     let Some(stores) = stores else {
         let orphan = if creators.is_some() {
@@ -134,6 +168,8 @@ pub(crate) fn sharing(
             "hosted.everyone_signed_in"
         } else if teams.is_some() {
             "hosted.teams"
+        } else if no_access.is_some() {
+            "hosted.no_access"
         } else {
             return Ok(None);
         };
@@ -163,6 +199,7 @@ pub(crate) fn sharing(
     let content_origin = content_origin
         .map(|text| content_origin_from(&text, origin))
         .transpose()?;
+    let no_access = NoAccess::from_value(no_access.as_ref())?;
     Ok(Some(Sharing {
         stores,
         creators,
@@ -172,6 +209,7 @@ pub(crate) fn sharing(
         get_flare,
         content_origin,
         teams,
+        no_access,
     }))
 }
 

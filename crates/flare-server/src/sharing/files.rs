@@ -4,8 +4,8 @@
 use super::{ReadRefusal, Sharing};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileCursor, FileId, FilePage, FileStore, FileStoreError,
-    GrantStore, NewFile, Principal, ResponseStore, ShareError, ShareId, ShareStore, ShareVersion,
-    StoredFile, Teams,
+    GrantStore, NewFile, Principal, RecipientStore, ResponseStore, ShareError, ShareId, ShareStore,
+    ShareVersion, StoredFile, Teams,
 };
 
 /// The file store of a site that stores no images. A put answers
@@ -37,10 +37,17 @@ impl FileStore for NoFiles {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The same share API keeping the images of shares in `files`.
     #[must_use]
-    pub fn with_files<V: FileStore>(self, files: V) -> Sharing<S, G, R, C, U, T, X, M, K, V, E> {
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
+    pub fn with_files<V: FileStore>(
+        self,
+        files: V,
+    ) -> Sharing<S, G, R, C, U, T, X, M, K, V, E, P, A> {
         Sharing {
             flares: self.flares,
             files,
@@ -49,11 +56,13 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
             recipients: self.recipients,
             admit: self.admit,
             get_flare: self.get_flare,
+            access: self.access,
+            ask_owner: self.ask_owner,
         }
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -62,6 +71,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     F: FileStore,
 {
     /// File `file` of version `version` of share `id`, for a caller who

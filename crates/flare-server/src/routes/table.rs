@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 49] = [
+pub(crate) static ROUTES: [Route; 54] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -64,6 +64,27 @@ pub(crate) static ROUTES: [Route; 49] = [
         (Need::Credential, None),
         Handler::Root,
         Sites::Both,
+    ),
+    // The ask route comes before the reading page's, whose pattern ends in
+    // <name>. It is the hosted site's one form post outside /api/, which
+    // hosted::check admits only with the site's Origin and
+    // Sec-Fetch-Site: same-origin. It writes an access request and never
+    // a board record.
+    route(
+        Method::POST,
+        "/s/<name>/access",
+        (Need::Credential, None),
+        Handler::Ask,
+        Sites::Hosted,
+    ),
+    // The compare page precedes the reading page, whose pattern takes the
+    // rest of the path after `/s/`.
+    route(
+        Method::GET,
+        "/s/<name>/compare",
+        (Need::Credential, None),
+        Handler::Compare,
+        Sites::Hosted,
     ),
     route(
         Method::GET,
@@ -190,22 +211,36 @@ pub(crate) static ROUTES: [Route; 49] = [
     route(
         Method::POST,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::Grant),
         Sites::Hosted,
     ),
     route(
         Method::GET,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::ListGrants),
         Sites::Hosted,
     ),
     route(
         Method::DELETE,
         "/api/grants/<name>",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::RevokeGrants),
+        Sites::Hosted,
+    ),
+    route(
+        Method::GET,
+        "/api/recipients",
+        BROWSER,
+        Handler::Api(ApiRoute::Recipients),
+        Sites::Hosted,
+    ),
+    route(
+        Method::DELETE,
+        "/api/recipients/<name>",
+        BROWSER,
+        Handler::Api(ApiRoute::ForgetRecipient),
         Sites::Hosted,
     ),
     route(
@@ -218,7 +253,7 @@ pub(crate) static ROUTES: [Route; 49] = [
     route(
         Method::GET,
         "/api/teams",
-        TOKEN,
+        BROWSER,
         Handler::Api(ApiRoute::ListTeams),
         Sites::Hosted,
     ),
@@ -321,6 +356,13 @@ pub(crate) static ROUTES: [Route; 49] = [
         "/api/inbox",
         BROWSER,
         Handler::Api(ApiRoute::Inbox),
+        Sites::Hosted,
+    ),
+    route(
+        Method::GET,
+        "/api/access-requests",
+        TOKEN,
+        Handler::Api(ApiRoute::AccessRequests),
         Sites::Hosted,
     ),
     route(

@@ -140,8 +140,20 @@ fn appearance(theme: Theme, reader: &str, back: &str) -> String {
 /// after the brand and the site links, and an appearance menu that returns
 /// to `back`.
 pub(crate) fn header(look: &Look<'_>, reader: &str, nav: &str, back: &str) -> String {
+    header_with(look, reader, nav, back, "")
+}
+
+/// The header of [`header`] with `extra`, such as the reading page's Share
+/// placeholder, just before the reader's initials.
+pub(crate) fn header_with(
+    look: &Look<'_>,
+    reader: &str,
+    nav: &str,
+    back: &str,
+    extra: &str,
+) -> String {
     format!(
-        "<header class=\"bar\"><div class=\"row\">{brand}{links}<nav aria-label=\"Flare\">{nav}</nav></div>{appearance}</header>\n",
+        "<header class=\"bar\"><div class=\"row\">{brand}{links}<nav aria-label=\"Flare\">{nav}</nav></div>{extra}{appearance}</header>\n",
         brand = brand(look.brand),
         links = links(look.brand),
         appearance = appearance(look.theme, reader, back),

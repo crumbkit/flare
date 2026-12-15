@@ -75,4 +75,8 @@ pub enum FlareError {
     /// unknown.
     #[error("the seen store is unavailable")]
     SeenUnavailable,
+    /// The store of past recipients could not answer. After a forget the
+    /// outcome is unknown, and a repeat is safe.
+    #[error("the list of past recipients is unavailable")]
+    PastRecipientsUnavailable,
 }

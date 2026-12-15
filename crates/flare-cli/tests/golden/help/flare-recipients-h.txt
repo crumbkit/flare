@@ -1,0 +1,13 @@
+List or forget the people you shared with before
+
+Usage: flare recipients [OPTIONS] <COMMAND>
+
+Commands:
+  list    List the people you shared with before, which the sharing dialog suggests
+  forget  Forget one person, so the sharing dialog stops suggesting them; their grants stay
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare recipients --help` describes them.
+Next: flare recipients <COMMAND> -h

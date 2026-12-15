@@ -19,7 +19,8 @@ pub(crate) mod attr {
     pub(crate) const PORT: &str = "port";
     pub(crate) const EXPIRES: &str = "expires";
     /// The attribute that the table's TTL reads, which login codes,
-    /// sessions with their links and guards, and old sealing keys carry.
+    /// sessions with their links and guards, old sealing keys and access
+    /// requests carry.
     pub(crate) const TTL: &str = "expires_at";
     pub(crate) const USED_BY: &str = "used_by";
     pub(crate) const DIGEST: &str = "digest";
@@ -57,6 +58,11 @@ pub(crate) mod attr {
     pub(crate) const HTML_SIZE: &str = "html_size";
     /// When a seen marker was last moved, in seconds since 1970.
     pub(crate) const MARKED: &str = "marked";
+    /// When a granter last shared with a past recipient, in seconds since
+    /// 1970.
+    pub(crate) const LAST_SHARED: &str = "last_shared";
+    /// How many times a granter has shared with a past recipient.
+    pub(crate) const SHARES: &str = "shares";
 }
 
 /// The kinds of item, which a log line names in place of the item's key.
@@ -89,6 +95,8 @@ pub(crate) enum ItemKind {
     Identity,
     TeamsMarker,
     Seen,
+    Recipient,
+    AccessRequest,
 }
 
 impl ItemKind {
@@ -122,6 +130,8 @@ impl ItemKind {
             Self::Identity => "identity marker",
             Self::TeamsMarker => "teams marker",
             Self::Seen => "seen marker",
+            Self::Recipient => "past recipient",
+            Self::AccessRequest => "access request",
         }
     }
 }

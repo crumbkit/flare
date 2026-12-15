@@ -290,8 +290,8 @@ pub use metrics::{METRICS_TARGET, Metrics, Totals};
 pub use problem::{SERVER_BUSY, SERVER_DEADLINE, SERVER_FAULT};
 pub use schemas::Schemas;
 pub use sharing::{
-    BodyRefused, GetFlare, NoFiles, NoSeen, NotGetFlare, Sharing, check_html, check_html_share,
-    check_html_version, check_share, check_version,
+    BodyRefused, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing, check_html,
+    check_html_share, check_html_version, check_share, check_version,
 };
 pub use sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 pub use site::{OriginError, PublicOrigin, Site};

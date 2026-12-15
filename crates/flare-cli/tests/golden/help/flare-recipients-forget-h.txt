@@ -1,0 +1,17 @@
+Forget one person, so the sharing dialog stops suggesting them; their grants stay
+
+Usage: flare recipients forget [OPTIONS] <PERSON>
+
+Arguments:
+  <PERSON>  The person: an email address or a username, as the server names people
+
+Options:
+      --yes   Proceed without asking for confirmation
+  -h, --help  Print help (see more with '--help')
+
+Examples:
+  flare recipients forget mei@example.org --yes
+
+Effects: destructive, idempotent, closed-world.
+Global flags: --json, --fields <FIELD>, --full, --no-input. `flare recipients forget --help` describes them.
+Next: flare recipients forget --help explains each column.

@@ -21,6 +21,42 @@ This file records the notable changes to flare. The format follows
   `__Host-flare_appearance` for a year, and every page, a board page's frame
   included, marks its root `data-theme` from it. docs/reading.md
   describes it.
+- The owner and the admins of a flare share it from the reading page. The
+  Share button in the header opens a dialog that adds people, teams the
+  caller belongs to and, for the owner, everyone signed in, and lists the
+  flare's grants with a Remove that asks in its row. The dialog suggests
+  the people the caller shared with before: `flare share`, `flare grant`
+  and the dialog record each person granted in the granter's own list of
+  at most 200 past recipients. `GET /api/recipients` reads that list and
+  `DELETE /api/recipients/<person>` forgets one person without changing a
+  grant; `flare recipients list` and `flare recipients forget` do the same.
+  `GET /api/grants/<id>` gains `everyone` for the owner, which names the
+  audience an everyone grant would record or the refusal it would get. The
+  grant routes, `GET /api/teams` and the recipient routes take a same-site
+  page's session cookie. flare-core gains `RecipientStore` with a contract
+  suite, and flare-aws gains `DynamoRecipientStore`. docs/sharing.md
+  describes it.
+- A hosted site whose config sets `hosted.no_access` to `"ask_owner"`
+  lets a signed-in person who opens a flare they cannot read ask its owner
+  for access. The page says a flare is at the link without its title or
+  owner, and its button posts a same-origin form to `POST /s/<id>/access`.
+  A request lives 30 days, and a second press writes nothing. The owner
+  sees who asked on the flare's reading page, and `flare requests` lists
+  the live requests on their flares with the `flare grant` command that
+  answers each, from `GET /api/access-requests`, with each value quoted
+  for a POSIX shell. Without the setting a
+  person without access still gets the not-found page. flare-core gains
+  `AccessRequests` with a contract suite, flare-aws gains
+  `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
+  requests. docs/access-requests.md describes it.
+- On a hosted site, the reading page of a share with more than one version
+  shows a version picker that lists every version newest first, and an
+  older version carries a banner that links to the latest and to a
+  comparison with it. `/s/<id>/compare?from=<a>&to=<b>` compares the
+  Markdown source of two versions word by word, with removed words struck
+  through, added words underlined and both counted. It falls back to whole
+  lines after 500 ms or past 5,000 changed runs. None of it needs a
+  script. flare-render gains `compare`, which uses the similar crate.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new
@@ -636,6 +672,15 @@ This file records the notable changes to flare. The format follows
   sets it under both admit rules.
 
 ### Fixed
+
+- The managed policy in `infra/flare-stores.template.json` grants
+  `dynamodb:BatchGetItem` and `dynamodb:Scan` on the table. Without them a
+  grant to a person who holds responses did not finish its index writes,
+  and a new deployment could not record its identity marker on its first
+  start. A test now fails when flare-aws calls a DynamoDB operation that
+  the template does not grant, or when the template grants an action that
+  no code calls. docs/hosting.md says how an existing stack takes the new
+  policy.
 
 - When the system clock moves back past the time flare last fetched the
   key set, the key cache counts from the clock's new time. The set is

@@ -1,5 +1,5 @@
 //! In-memory stores for tests. The share, grant, file, token, response,
-//! seen and team stores exist only under the `testing` feature and in this crate's own tests.
+//! seen, recipient, access request and team stores exist only under the `testing` feature and in this crate's own tests.
 //!
 //! Each store is a [`std::sync::Mutex`] over maps. Every operation is one
 //! step under the lock, so no state sits between two steps. A binding's
@@ -19,12 +19,16 @@
 //! poisoned.
 
 #[cfg(any(test, feature = "testing"))]
+mod access;
+#[cfg(any(test, feature = "testing"))]
 mod comments;
 #[cfg(any(test, feature = "testing"))]
 mod files;
 #[cfg(any(test, feature = "testing"))]
 mod grants;
 mod pages;
+#[cfg(any(test, feature = "testing"))]
+mod recipients;
 mod records;
 #[cfg(any(test, feature = "testing"))]
 mod responses;
@@ -42,12 +46,16 @@ mod teams;
 mod tokens;
 
 #[cfg(any(test, feature = "testing"))]
+pub use access::MemoryAccessRequests;
+#[cfg(any(test, feature = "testing"))]
 pub use comments::{MemoryCommentStore, MemoryCursorStore};
 #[cfg(any(test, feature = "testing"))]
 pub use files::MemoryFileStore;
 #[cfg(any(test, feature = "testing"))]
 pub use grants::MemoryGrantStore;
 pub use pages::MemoryPageStore;
+#[cfg(any(test, feature = "testing"))]
+pub use recipients::MemoryRecipientStore;
 pub use records::MemoryRecordStore;
 #[cfg(any(test, feature = "testing"))]
 pub use responses::MemoryResponseStore;

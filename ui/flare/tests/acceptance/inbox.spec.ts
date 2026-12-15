@@ -5,7 +5,7 @@ import { signIn } from "./session.ts";
 // Two signed-in people in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/inbox.rs starts it. That test
 // shares one flare from the sharer to the reader for each project (light,
-// dark and phone), so the projects never read each other's markers, and
+// dark, phone and webkit), so the projects never read each other's markers, and
 // gives the server's origin, both session cookies, the flares' ids by
 // project and the title they share. The reader sees the flare as a new
 // share, opens it, sees the row clear, and sees "1 new comment" after the

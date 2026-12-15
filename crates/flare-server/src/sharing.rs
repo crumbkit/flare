@@ -6,7 +6,7 @@
 //! the app keeps its four type parameters and no handler names a store
 //! type. `run.rs` holds the generic implementation, `read.rs` the reading
 //! page's read and its get flare address, `owned.rs` the Shared by me
-//! page's read, `convert.rs` turns
+//! page's read, `compare.rs` the compare page's read, `convert.rs` turns
 //! flare-core's values and refusals into the contract's, and `tokens.rs`
 //! mints and reads tokens and login codes. `upload.rs` runs a share or a
 //! version sent with its images, and `files.rs` holds the file store a
@@ -22,9 +22,12 @@
 //! The store keeps the SHA-256 of the secret. A login code is 43 base64url
 //! characters of 32 random bytes, and the store keeps its SHA-256.
 
+mod access;
 mod activity;
 mod call;
+mod checks;
 mod comments;
+mod compare;
 mod convert;
 mod files;
 mod grants;
@@ -33,14 +36,22 @@ mod list;
 mod open;
 mod owned;
 mod read;
+mod recipients;
 mod responses;
 mod run;
 mod search;
 mod teams;
+mod token_calls;
 mod tokens;
 mod upload;
 
+pub use access::NoAccessRequests;
+pub(crate) use access::{AskRefusal, Asking};
 pub(crate) use call::Call;
+pub use checks::{
+    BodyRefused, check_html, check_html_share, check_html_version, check_share, check_version,
+};
+pub(crate) use compare::Versions;
 pub use files::NoFiles;
 pub use inbox::NoSeen;
 pub(crate) use list::list_after;
@@ -52,14 +63,12 @@ pub(crate) use search::search_call;
 pub(crate) use tokens::{LoginRedirect, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
 
-use convert::content_error;
-
 use crate::clock::Clock;
 use flare_auth_oidc::Admit;
-use flare_contract::{ApiCode, ExchangeRequest, Format, ShareRequest, VersionRequest};
+use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, DocumentText, Flares, MAX_HTML, MailDomain, NoTeams, Principal,
-    ShareTitle, StoredFile, Timestamp,
+    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, StoredFile,
+    Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -72,12 +81,31 @@ pub(crate) type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// The share API's parts: the [`Flares`] service with its teams and its
 /// creators rule, the token store, the directory that resolves `--with`
 /// identifiers, the admit rule that every token's owner must still pass,
-/// the get flare address that [`Sharing::with_get_flare`] sets, and the
-/// seen store that [`Sharing::with_seen`] sets.
-pub struct Sharing<S, G, R, C, U, T, X, M = NoTeams, K = AllAdmitted, F = NoFiles, E = NoSeen> {
-    flares: Flares<S, G, R, C, U, M, K>,
+/// the get flare address that [`Sharing::with_get_flare`] sets, the seen
+/// store that [`Sharing::with_seen`] sets, and the access request store
+/// that [`Sharing::with_access_requests`] sets, which also turns on the
+/// no-access page. `P` keeps each granter's past recipients, which
+/// [`Flares::with_recipients`] sets.
+pub struct Sharing<
+    S,
+    G,
+    R,
+    C,
+    U,
+    T,
+    X,
+    M = NoTeams,
+    K = AllAdmitted,
+    F = NoFiles,
+    E = NoSeen,
+    P = NoRecipients,
+    A = NoAccessRequests,
+> {
+    flares: Flares<S, G, R, C, U, M, K, P>,
     files: F,
     seen: E,
+    access: A,
+    ask_owner: bool,
     tokens: T,
     recipients: X,
     admit: Admit,
@@ -97,7 +125,7 @@ fn admission(admit: &Admit) -> Admission {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
+impl<S, G, R, C, U, T, X, M, K, P> Sharing<S, G, R, C, U, T, X, M, K, NoFiles, NoSeen, P> {
     /// The share API over `flares`, keeping tokens in `tokens`, resolving
     /// recipients with `recipients` and accepting a token only while
     /// `admit`, the site's sign-in rule, admits its owner's address. The
@@ -105,7 +133,7 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     /// reading pages link to no get flare address.
     #[must_use]
     pub fn new(
-        flares: Flares<S, G, R, C, U, M, K>,
+        flares: Flares<S, G, R, C, U, M, K, P>,
         tokens: T,
         recipients: X,
         admit: Admit,
@@ -114,6 +142,8 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
             flares: flares.admitting(admission(&admit), false),
             files: NoFiles,
             seen: NoSeen,
+            access: NoAccessRequests,
+            ask_owner: false,
             tokens,
             recipients,
             admit,
@@ -122,7 +152,9 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> fmt::Debug for Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> fmt::Debug
+    for Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
+{
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_struct("Sharing").finish_non_exhaustive()
     }
@@ -142,16 +174,6 @@ pub(crate) struct Refusal {
     pub(crate) errors: Vec<flare_contract::SearchError>,
 }
 
-/// Why a share's body fails the checks of [`check_share`] or
-/// [`check_version`]: the code the API answers with, and its detail.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct BodyRefused {
-    /// The code, such as `flare::shares::too_large`.
-    pub code: ApiCode,
-    /// What is wrong, when the code alone does not say.
-    pub detail: Option<String>,
-}
-
 impl From<BodyRefused> for Refusal {
     fn from(refused: BodyRefused) -> Self {
         Self {
@@ -161,117 +183,6 @@ impl From<BodyRefused> for Refusal {
             errors: Vec::new(),
         }
     }
-}
-
-/// The checks a create applies to its body before any store call: the
-/// format, then the title, then the content.
-///
-/// # Errors
-///
-/// Returns `flare::html::needs_form` for HTML,
-/// `flare::shares::too_large` for content over 256 KiB, and
-/// `flare::shares::invalid` with a detail for any other title or content
-/// that its type refuses.
-pub fn check_share(request: &ShareRequest) -> Result<(ShareTitle, DocumentText), BodyRefused> {
-    served(request.format)?;
-    let title = ShareTitle::try_from(request.title.as_str()).map_err(|e| content_error(&e))?;
-    let text = DocumentText::try_from(request.content.as_str()).map_err(|e| content_error(&e))?;
-    Ok((title, text))
-}
-
-/// The checks a new version applies to its body before any store call:
-/// the format, then the content.
-///
-/// # Errors
-///
-/// Returns the refusals of [`check_share`] other than the title's.
-pub fn check_version(request: &VersionRequest) -> Result<DocumentText, BodyRefused> {
-    served(request.format)?;
-    DocumentText::try_from(request.content.as_str()).map_err(|e| content_error(&e))
-}
-
-/// Refuses a format that a JSON body cannot carry: an HTML share is sent as
-/// a multipart form with its file in the `html` part.
-fn served(format: Format) -> Result<(), BodyRefused> {
-    match format {
-        Format::Markdown => Ok(()),
-        Format::Html => Err(BodyRefused {
-            code: ApiCode::HtmlNeedsForm,
-            detail: None,
-        }),
-    }
-}
-
-/// The checks an HTML file passes before any store call: it is not empty,
-/// at most [`MAX_HTML`] bytes and valid UTF-8, in that order. The server
-/// stores its bytes unchanged.
-///
-/// # Errors
-///
-/// Returns `flare::shares::invalid` for an empty file,
-/// `flare::html::too_large` for a file over 4 MiB and `flare::html::not_utf8`
-/// for any other text encoding.
-pub fn check_html(bytes: &[u8]) -> Result<(), BodyRefused> {
-    let refused = |code, detail: Option<&str>| BodyRefused {
-        code,
-        detail: detail.map(str::to_owned),
-    };
-    if bytes.is_empty() {
-        return Err(refused(
-            ApiCode::ShareInvalid,
-            Some("the HTML file is empty"),
-        ));
-    }
-    if bytes.len() > MAX_HTML {
-        return Err(refused(ApiCode::HtmlTooLarge, None));
-    }
-    match std::str::from_utf8(bytes) {
-        Ok(_) => Ok(()),
-        Err(error) => Err(BodyRefused {
-            code: ApiCode::HtmlNotUtf8,
-            detail: Some(format!(
-                "the file is not UTF-8 after byte {}",
-                error.valid_up_to()
-            )),
-        }),
-    }
-}
-
-/// The checks a create of an HTML share applies before any store call: the
-/// share part says `html` with no content, then the title, then the file.
-///
-/// # Errors
-///
-/// Returns the refusals of [`check_html`] and the title's of
-/// [`check_share`].
-pub fn check_html_share(request: &ShareRequest, bytes: &[u8]) -> Result<ShareTitle, BodyRefused> {
-    check_html_part(request.format, &request.content)?;
-    let title = ShareTitle::try_from(request.title.as_str()).map_err(|e| content_error(&e))?;
-    check_html(bytes)?;
-    Ok(title)
-}
-
-/// The checks a new HTML version applies before any store call.
-///
-/// # Errors
-///
-/// Returns the refusals of [`check_html`].
-pub fn check_html_version(request: &VersionRequest, bytes: &[u8]) -> Result<(), BodyRefused> {
-    check_html_part(request.format, &request.content)?;
-    check_html(bytes)
-}
-
-/// The share part of an HTML form says `html` and holds no Markdown.
-fn check_html_part(format: Format, content: &str) -> Result<(), BodyRefused> {
-    if format == Format::Html && content.is_empty() {
-        return Ok(());
-    }
-    Err(BodyRefused {
-        code: ApiCode::BadBody,
-        detail: Some(
-            "a form with an html part names the format html and an empty content".to_owned(),
-        ),
-    })
 }
 
 impl From<ApiCode> for Refusal {
@@ -333,7 +244,27 @@ pub(crate) trait Api: Send + Sync {
         who: &'a Principal,
         id: &'a str,
         version: Option<&'a str>,
+        now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>>;
+
+    /// Asks the owner of share `id` for access for `who` at `now`, from
+    /// the no-access page's button.
+    fn ask<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        now: Timestamp,
+    ) -> Boxed<'a, Result<Asking, AskRefusal>>;
+
+    /// Opens versions `older` and `newer` of share `id` for the compare
+    /// page, each through `Shares::open`.
+    fn versions<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        older: u32,
+        newer: u32,
+    ) -> Boxed<'a, Result<Versions, ReadRefusal>>;
 
     /// One page of the flares `who` owns for the Shared by me page, after
     /// the share cursor `after` when the page's link names one.

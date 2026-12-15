@@ -97,3 +97,16 @@ export async function requestText(path: string): Promise<string> {
     throw new ApiError("malformed", response.status, { cause });
   }
 }
+
+/**
+ * Sends `init` to `path` on this origin with the session cookie, and
+ * answers the response, or none when nothing answered. The sharing dialog
+ * reads a refusal's problem document from it.
+ */
+export async function send(path: string, init: RequestInit): Promise<Response | undefined> {
+  try {
+    return await fetch(path, { ...init, credentials: "same-origin" });
+  } catch {
+    return undefined;
+  }
+}

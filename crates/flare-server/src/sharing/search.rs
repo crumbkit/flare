@@ -14,8 +14,8 @@ use flare_contract::{
     SearchFields, SearchPart,
 };
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Principal, Recipients, ResponseStore,
-    SearchError, ShareStore, Teams, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore, Recipients,
+    ResponseStore, SearchError, ShareStore, Teams, TokenStore,
 };
 use flare_query::fields::{FIELDS, FieldKind};
 use flare_query::{ErrorCode, QueryError, parse};
@@ -86,7 +86,7 @@ pub(super) fn fields() -> Answer {
     json(200, &SearchFields { fields })
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -97,6 +97,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// The answer of `GET /api/search` for `text`, with at most `limit`
     /// results, searching the shares open to everyone signed in only with

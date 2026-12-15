@@ -11,8 +11,16 @@ use crate::store::{CommentStore, CursorStore, GrantStore, ResponseStore, ShareSt
 use crate::teams::Teams;
 use crate::time::Timestamp;
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// Grants Reader on `response` to the owner of each flare in `flares`,
     /// once per owner. `who` owns the response. An owner who already holds

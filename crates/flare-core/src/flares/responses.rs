@@ -46,8 +46,16 @@ pub struct ResponsesPage {
     pub before: Option<Position>,
 }
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// The responses to `flare` below `before`, or from the newest without
     /// it, that the caller can open, newest first, at most `limit` of them

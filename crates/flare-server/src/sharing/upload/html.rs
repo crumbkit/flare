@@ -14,8 +14,8 @@ use crate::sharing::{Answer, Refusal, check_html_share, check_html_version};
 use flare_contract::{Role as WireRole, ShareRequest, VersionRequest};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileBytes, FileId, FileStore, FileStoreError, FlareError,
-    GrantStore, HtmlFile, MediaType, NewFile, NewFlare, Principal, Recipients, ResponseStore,
-    ShareContent, ShareError, ShareId, ShareStore, Teams, Timestamp, TokenStore,
+    GrantStore, HtmlFile, MediaType, NewFile, NewFlare, Principal, RecipientStore, Recipients,
+    ResponseStore, ShareContent, ShareError, ShareId, ShareStore, Teams, Timestamp, TokenStore,
 };
 use hyper::body::Bytes;
 use std::time::Instant;
@@ -33,7 +33,7 @@ fn content(file: &FileId, size: usize) -> Result<ShareContent, Refusal> {
         .map_err(|_| unavailable())
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -44,6 +44,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     F: FileStore,
 {
     /// Puts `bytes` as file `file` of share `id`, and records the file in

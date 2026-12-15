@@ -14,9 +14,16 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
+- `/s/<id>/compare?from=<a>&to=<b>`, which compares two versions of a
+  Markdown share word by word. [reading.md](reading.md#versions)
+  describes it.
 - `/mine`, the Shared by me page, which lists the flares the signed-in
   person shared, 50 at a time. [shared-by-me.md](shared-by-me.md)
   describes the page.
+- `POST /s/<id>/access`, which asks a flare's owner for access, when
+  `hosted.no_access` is `"ask_owner"`. It is the one hosted route outside
+  `/api/` that writes, and it takes only a same-origin form post with the
+  session cookie. [access-requests.md](access-requests.md) describes it.
 - `/flare/assets/<file>`, the reading page's script files, with a cache of
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
@@ -96,7 +103,8 @@ The share API lets people share Markdown files with named people from the
   "get_flare": "https://example.com/flare",
   "identity": "email",
   "everyone_signed_in": false,
-  "teams": "stored"
+  "teams": "stored",
+  "no_access": "not_found"
 }
 ```
 
@@ -104,6 +112,25 @@ The share API lets people share Markdown files with named people from the
   `infra/flare-stores.template.json` creates both, with the table's
   time-to-live on `expires_at` and a managed policy that grants what flare
   needs.
+- A stack created from an earlier template picks up a changed policy when
+  it is updated with the current template:
+
+  ```sh
+  aws cloudformation deploy --template-file infra/flare-stores.template.json \
+    --stack-name <stack> --capabilities CAPABILITY_IAM \
+    --parameter-overrides TableName=<table> BucketName=<bucket>
+  ```
+
+  The stack creates an IAM managed policy without a name, so the deploy
+  needs `--capabilities CAPABILITY_IAM`. Without it CloudFormation refuses
+  the update with `InsufficientCapabilities`.
+
+  The update changes the managed policy in place and leaves the table and
+  the bucket as they are. `flare serve` needs no restart. A stack whose
+  policy lacks `dynamodb:BatchGetItem` cannot finish a grant to a person
+  who holds responses. A stack whose policy lacks `dynamodb:Scan` makes
+  `flare serve` exit with `flare::stores::unavailable` when it first starts
+  on a new table.
 - flare reads AWS credentials from the AWS SDK's default chain, such as
   the environment, a profile or an instance role. They are never in the
   config.
@@ -154,6 +181,15 @@ The share API lets people share Markdown files with named people from the
   grant stores the audience `signed-in` and opens to no one while the
   setting is off; the grant stays until its owner revokes it.
   `everyone_signed_in` without `stores` is refused.
+- `no_access` says what a signed-in person sees at a flare they cannot
+  open. `"not_found"`, the default, gives the same not-found page as a
+  missing flare. `"ask_owner"` gives a page that says a flare is at the
+  link and lets the person ask its owner for access, which keeps each
+  request in the table for 30 days. That page tells anyone signed in that
+  a flare exists at an id they hold, so a deployment turns it on by
+  choice. [access-requests.md](access-requests.md) describes it. Any
+  other value stops `flare serve` with `flare::config::invalid` naming
+  `hosted.no_access`, and `no_access` without `stores` is refused.
 - `teams` says where the share API's teams come from. Left out, or
   `"stored"`, flare keeps them in the table and people manage them with
   `flare teams`. `{"file": "<absolute path>"}` reads a teams document from
@@ -247,6 +283,9 @@ Routes:
 - `GET /api/activity?flare=<id>&since=<cursor>&since_last=<name>&limit=<n>`
   lists the responses and comment events on flares that the caller may
   read, oldest first, at most 100 a page.
+- `GET /api/access-requests` lists the live access requests on the
+  caller's flares, newest first, at most 100, with `more` set when older
+  ones exist. On a site without `"ask_owner"` the list is empty.
 - `GET` and `POST /api/comments`, `PATCH` and `DELETE /api/comments/<id>`
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.

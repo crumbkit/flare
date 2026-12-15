@@ -1,7 +1,8 @@
 //! The reading page's script files, which the build script embeds from
 //! `ui/flare/dist/assets`, served at `/flare/assets/<file>`: the reading
 //! entry, which colours code, the comments entry, the Inbox entry, the
-//! seen entry, which stores a reading page's seen marker, the menus entry,
+//! seen entry, which stores a reading page's seen marker, the sharing
+//! entry, which draws the Share button and its dialog, the menus entry,
 //! which closes the header's menus, and the chunks they import. Each name
 //! holds a hash of the file's content, so a reply is cached for a year.
 //! A build with no bundle embeds no file, and the reading page then loads
@@ -42,6 +43,12 @@ pub(crate) fn inbox_entry() -> Option<&'static str> {
 /// marker, when the build embedded the bundle.
 pub(crate) fn seen_entry() -> Option<&'static str> {
     embedded::SEEN
+}
+
+/// The file name of the entry script that draws the Share button and the
+/// sharing dialog, when the build embedded the bundle.
+pub(crate) fn sharing_entry() -> Option<&'static str> {
+    embedded::SHARING
 }
 
 /// The file name of the entry script of the header's menus, which every
