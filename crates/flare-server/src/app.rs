@@ -1,6 +1,7 @@
 //! [`App`]: the stores, the site, the limits and the in-memory tables that
 //! every request shares.
 
+use crate::brand::{Brand, Branding};
 use crate::clock::{Clock, SystemClock};
 use crate::content::ContentHost;
 use crate::forms::Forms;
@@ -15,21 +16,25 @@ use crate::sign_in::HostedSignIn;
 use crate::site::{Site, SiteKind};
 use crate::tasks;
 use bytes_alias::Body;
-use flare_auth_loopback::StateError;
 use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator, SystemClock as OidcSystemClock};
 use flare_core::{
-    CommentStore, Creators, CursorStore, FileStore, GrantStore, Recipients, ResponseStore,
-    SeenStore, ShareStore, Teams, TokenStore,
+    AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, RecipientStore,
+    Recipients, ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
 };
 use flare_core::{PageStore, RecordStore};
 use hyper::body::Incoming;
 use hyper::{Request, Response};
+use slot::Slot;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
+
+mod housekeeping;
+pub(crate) mod slot;
+mod usage;
 
 /// The reply body type every route answers with.
 pub(crate) mod bytes_alias {
@@ -81,13 +86,18 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) forms: Forms,
     pub(crate) handover: Handover,
     pub(crate) sharing: Option<Arc<dyn Api>>,
+    pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
     pub(crate) content: Option<ContentHost>,
     pub(crate) metrics: Metrics,
+    pub(crate) brand: Branding,
     pub(crate) in_work: Semaphore,
     token_calls: Semaphore,
     /// Callbacks that hold or wait for a slot of `token_calls`: at most
     /// [`Limits::token_calls`] plus [`Limits::token_waiters`].
     token_queue: Semaphore,
+    /// Usage page requests that wait for a first count: at most
+    /// [`Limits::usage_waiters`].
+    pub(crate) usage_waiters: Semaphore,
     oidc_origin: OnceLock<String>,
     last_request: Mutex<Instant>,
     next_request: AtomicU64,
@@ -120,9 +130,12 @@ where
                     .saturating_add(limits.token_waiters)
                     .min(Semaphore::MAX_PERMITS),
             ),
+            usage_waiters: Semaphore::new(limits.usage_waiters.min(Semaphore::MAX_PERMITS)),
             sharing: None,
+            usage: None,
             content: None,
             metrics: Metrics::default(),
+            brand: Branding::default(),
             pages,
             records,
             schemas,
@@ -152,9 +165,13 @@ where
     /// site. Call it before cloning the app; on a cloned app it changes
     /// nothing.
     #[must_use]
-    pub fn with_sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE>(
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
+    pub fn with_sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>(
         mut self,
-        sharing: Sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE>,
+        sharing: Sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>,
     ) -> Self
     where
         SS: ShareStore + 'static,
@@ -168,6 +185,8 @@ where
         W: Creators + 'static,
         FS: FileStore + 'static,
         SE: SeenStore + 'static,
+        PR: RecipientStore + 'static,
+        AR: AccessRequests + 'static,
     {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.sharing = Some(Arc::new(sharing));
@@ -198,6 +217,17 @@ where
         self
     }
 
+    /// The same app drawing every page with `brand`: its name, logos,
+    /// header links and accent. Call it before cloning the app; on a cloned
+    /// app it changes nothing.
+    #[must_use]
+    pub fn with_brand(mut self, brand: Brand) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.brand = Branding::new(brand);
+        }
+        self
+    }
+
     pub(crate) fn limits(&self) -> &Limits {
         &self.shared.limits
     }
@@ -205,59 +235,6 @@ where
     /// Which site the app serves.
     pub(crate) fn site(&self) -> SiteKind {
         self.shared.site.kind()
-    }
-
-    /// Prepares the state directory and writes the server file, on the
-    /// local site. The hosted site writes no file.
-    pub(crate) fn open_files(&self) -> Result<(), StateError> {
-        let shared = &self.shared;
-        let Site::Local { gate, state } = &shared.site else {
-            return Ok(());
-        };
-        state.prepare(shared.clock.wall())?;
-        state.write_server(&gate.loopback().server_record())
-    }
-
-    /// Removes the server file, when it is still this server's, and every
-    /// opener this server wrote, on the local site.
-    pub(crate) fn close_files(&self) {
-        let shared = &self.shared;
-        let Site::Local { gate, state } = &shared.site else {
-            return;
-        };
-        if let Err(error) = state.remove_server(&gate.loopback().server_record()) {
-            tracing::warn!(error = %error, "the server file could not be removed");
-        }
-        let far = shared.clock.now() + Duration::from_secs(365 * 24 * 60 * 60);
-        for opener in gate.loopback().expire(far) {
-            let _ = state.remove_opener(&opener);
-        }
-    }
-
-    /// Drops expired launch codes, form tokens and hand-over codes every
-    /// [`Limits::sweep_every`], removing their openers and signing out the
-    /// sessions of hand-over codes that were never redeemed.
-    pub(crate) async fn sweep_forever(self) {
-        loop {
-            tasks::tick(self.shared.limits.sweep_every).await;
-            self.sweep().await;
-        }
-    }
-
-    pub(crate) async fn sweep(&self) {
-        let shared = &self.shared;
-        let now = shared.clock.now();
-        if let Site::Local { gate, state } = &shared.site {
-            for opener in gate.loopback().expire(now) {
-                let _ = state.remove_opener(&opener);
-            }
-        }
-        shared.forms.expire(now);
-        for session in shared.handover.expire(now) {
-            if let Some(oidc) = shared.site.oidc() {
-                let _ = oidc.sign_out(&session).await;
-            }
-        }
     }
 
     /// When the idle period ends unless a request arrives, on the local
@@ -308,18 +285,27 @@ where
         } else {
             Some(None)
         };
-        let held = budget.and_then(|budget| Some((budget, shared.in_work.try_acquire().ok()?)));
+        let held = budget.and_then(|budget| Some((budget, Slot::take(&shared.in_work)?)));
         let (reply, route) = match held {
-            None => (Problem::from(Code::ServerBusy).reply(&headers), "-"),
-            Some(_held) => {
-                let work = tasks::caught(handlers::handle(shared, kind, peer, request));
+            None => (
+                Problem::from(Code::ServerBusy).reply(&headers, &shared.brand),
+                "-",
+            ),
+            Some((_budget, slot)) => {
+                let work = tasks::caught(handlers::handle(shared, &slot, kind, peer, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {
                         tracing::error!(request = id, "a handler panicked; answered 500");
-                        (Problem::from(Code::Fault).reply(&headers), "-")
+                        (
+                            Problem::from(Code::Fault).reply(&headers, &shared.brand),
+                            "-",
+                        )
                     }
-                    None => (Problem::from(Code::Deadline).reply(&headers), "-"),
+                    None => (
+                        Problem::from(Code::Deadline).reply(&headers, &shared.brand),
+                        "-",
+                    ),
                 }
             }
         };

@@ -12,8 +12,8 @@ use flare_contract::{
 };
 use flare_core::{
     CommentStore, Creators, CursorStore, FlareError, Fresh, GrantStore, Group, InboxRow, Position,
-    Principal, PrincipalId, ResponseStore, SeenMark, SeenStore, SeenStoreError, ShareError,
-    ShareId, ShareStore, ShareVersion, Teams, Timestamp,
+    Principal, PrincipalId, RecipientStore, ResponseStore, SeenMark, SeenStore, SeenStoreError,
+    ShareError, ShareId, ShareStore, ShareVersion, Teams, Timestamp,
 };
 
 /// The seen store of a share API with none: every call answers
@@ -41,10 +41,17 @@ impl SeenStore for NoSeen {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The same share API keeping each reader's seen markers in `seen`.
     #[must_use]
-    pub fn with_seen<V: SeenStore>(self, seen: V) -> Sharing<S, G, R, C, U, T, X, M, K, F, V> {
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
+    pub fn with_seen<V: SeenStore>(
+        self,
+        seen: V,
+    ) -> Sharing<S, G, R, C, U, T, X, M, K, F, V, P, A> {
         Sharing {
             flares: self.flares,
             files: self.files,
@@ -53,6 +60,8 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
             recipients: self.recipients,
             admit: self.admit,
             get_flare: self.get_flare,
+            access: self.access,
+            ask_owner: self.ask_owner,
         }
     }
 }
@@ -110,7 +119,7 @@ fn inbox_error(error: FlareError) -> ApiCode {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -119,6 +128,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     E: SeenStore,
 {
     pub(super) async fn inbox(&self, who: &Principal) -> Answer {

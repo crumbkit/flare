@@ -1,4 +1,4 @@
-use super::{HostedCreators, Problem, Secret, SignIn, Site, TeamsSource, parse};
+use super::{HostedCreators, NoAccess, Problem, Secret, SignIn, Site, TeamsSource, parse};
 use flare_server::PublicOrigin;
 
 const DOMAIN: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","admit":{"domain":"example.com","reach":"everything"}}}"#;
@@ -78,7 +78,7 @@ fn text_that_is_not_json_is_invalid() {
     assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
 }
 
-const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
 
 fn invalid(text: &str) -> String {
     match parse(text) {
@@ -190,7 +190,7 @@ const STORES: &str =
     r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#;
 
 /// The hosted config with `extra` added to its hosted section.
-fn hosted_with(extra: &str) -> String {
+pub(super) fn hosted_with(extra: &str) -> String {
     HOSTED.replacen("\"origin\"", &format!("{extra},\"origin\""), 1)
 }
 
@@ -626,5 +626,48 @@ fn a_teams_value_of_another_shape_is_refused_naming_hosted_teams() {
 #[test]
 fn teams_without_stores_are_refused_naming_hosted_stores() {
     let message = invalid(&hosted_with(r#""teams":{"file":"/etc/flare/teams.json"}"#));
+    assert!(message.contains("hosted.stores"), "{message}");
+}
+
+#[test]
+fn a_hosted_section_without_no_access_gives_a_person_without_access_the_not_found_page() {
+    let Site::Hosted(hosted) = parse(&hosted_with(STORES)).unwrap().site else {
+        panic!("a hosted config");
+    };
+    assert_eq!(
+        hosted.sharing.expect("the share API").no_access,
+        NoAccess::NotFound
+    );
+}
+
+#[test]
+fn no_access_ask_owner_lets_a_person_without_access_ask_the_owner_and_not_found_is_the_default_spelled_out()
+ {
+    for (value, expected) in [
+        ("ask_owner", NoAccess::AskOwner),
+        ("not_found", NoAccess::NotFound),
+    ] {
+        let text = hosted_with(&format!(r#"{STORES},"no_access":"{value}""#));
+        let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+            panic!("a hosted config");
+        };
+        assert_eq!(hosted.sharing.expect("the share API").no_access, expected);
+    }
+}
+
+#[test]
+fn a_no_access_value_other_than_the_two_is_refused_naming_the_key_and_both_values() {
+    for value in [r#""ask""#, "true", r#""Ask_Owner""#] {
+        let message = invalid(&hosted_with(&format!(r#"{STORES},"no_access":{value}"#)));
+        assert!(message.contains("hosted.no_access"), "{message}");
+        assert!(message.contains("\"not_found\""), "{message}");
+        assert!(message.contains("\"ask_owner\""), "{message}");
+    }
+}
+
+#[test]
+fn no_access_without_stores_is_refused_naming_hosted_stores() {
+    let message = invalid(&hosted_with(r#""no_access":"ask_owner""#));
+    assert!(message.contains("hosted.no_access"), "{message}");
     assert!(message.contains("hosted.stores"), "{message}");
 }

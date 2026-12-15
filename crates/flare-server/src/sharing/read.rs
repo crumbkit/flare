@@ -5,8 +5,9 @@ use super::convert::grant_entry;
 use super::{FIRST_PAGE, ResponseCount, Sharing};
 use flare_contract::Cursor;
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
-    ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
+    AccessRequests, CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore,
+    ResponseStore, ShareContent, ShareError, ShareId, ShareStore, ShareVersion, SharedVersion,
+    Standing, Teams, Timestamp,
 };
 use flare_render::ImageSources;
 use std::fmt;
@@ -90,6 +91,9 @@ pub(crate) struct Reading {
     pub(crate) with: Option<Vec<String>>,
     /// The version shown.
     pub(crate) version: u32,
+    /// The share's latest version, read from the share the read already
+    /// loads, so the picker and the banner cost no store read.
+    pub(crate) latest: u32,
     /// When the version was published, in seconds since 1970.
     pub(crate) published: u64,
     /// The version's Markdown, empty for an HTML share.
@@ -105,10 +109,16 @@ pub(crate) struct Reading {
     /// The responses the reader can open, or `None` when a store did not
     /// answer.
     pub(crate) responses: Option<ResponseCount>,
+    /// Who asked for access to the share, newest first, on its owner's page
+    /// of a deployment that shows the no-access page; empty otherwise.
+    pub(crate) asked: Vec<String>,
     /// The activity cursor of the head read before the page's other reads,
     /// which the page's seen marker stores, or `None` when the response
     /// store did not answer, so the page stores no marker.
     pub(crate) head: Option<String>,
+    /// How the deployment names people, `email` or `username`, which the
+    /// sharing dialog's words follow.
+    pub(crate) identity: &'static str,
 }
 
 /// Why the reading page cannot show a share.
@@ -118,11 +128,15 @@ pub(crate) enum ReadRefusal {
     /// does not exist or the share is not Markdown. Each answers the same,
     /// so a reader cannot tell a refused share from a missing one.
     NotFound,
+    /// The share exists and the reader has no standing in it, on a
+    /// deployment that shows the no-access page, with the time of the
+    /// reader's live request for access, in seconds since 1970, if any.
+    NoAccess(Option<u64>),
     /// A store did not answer.
     Unavailable,
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The share API of `self`, whose reading pages link a reader who has
     /// never shared a flare to `address`.
     #[must_use]
@@ -132,7 +146,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -141,6 +155,8 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
+    A: AccessRequests,
 {
     /// The get flare address for `who`, reading a share whose standing is
     /// `standing`: the configured address when `who` owns no share, and
@@ -169,6 +185,7 @@ where
         who: &Principal,
         id: &str,
         version: Option<&str>,
+        now: Timestamp,
     ) -> Result<Reading, ReadRefusal> {
         let refused = |error: ShareError| match error {
             ShareError::Unavailable => ReadRefusal::Unavailable,
@@ -184,7 +201,11 @@ where
             })
             .transpose()?;
         let shares = self.flares.shares();
-        let opened = shares.open(who, &id, number).await.map_err(refused)?;
+        let opened = match shares.open(who, &id, number).await {
+            Ok(opened) => opened,
+            Err(ShareError::NotFound) => return Err(self.no_access(who, &id, now).await),
+            Err(error) => return Err(refused(error)),
+        };
         // The head is read before the page's other reads, so the marker
         // the page stores never covers activity the page did not read.
         let head = self.head_cursor().await;
@@ -205,14 +226,22 @@ where
             ),
             Standing::Reader | Standing::Stranger => None,
         };
+        let own = opened.standing == Standing::Owner;
+        let asked = if own {
+            self.asked_for(&id, opened.share.owner(), now).await
+        } else {
+            Vec::new()
+        };
         Ok(Reading {
             id: id.as_str().to_owned(),
             comments: self.shown_count(who, &id).await.ok(),
             title: opened.share.title().as_str().to_owned(),
             owner: opened.share.owner().as_str().to_owned(),
-            own: opened.standing == Standing::Owner,
+            own,
+            asked,
             with,
             version: opened.version.number().get(),
+            latest: opened.share.latest().get(),
             published: opened.version.created().as_secs(),
             markdown,
             html,
@@ -224,6 +253,7 @@ where
                 self.response_count(who, &id).await
             },
             head,
+            identity: shares.identity().as_str(),
         })
     }
 

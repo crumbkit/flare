@@ -84,7 +84,7 @@ where
     if let Some(opener) = signed_in.opener() {
         let _ = state.remove_opener(opener);
     }
-    let document = docs::launch(signed_in.target().as_str());
+    let document = docs::launch(signed_in.target().as_str(), &ctx.look());
     Ok(Reply::html(StatusCode::OK, document)
         .cookie(secret::loopback_cookie(signed_in.set_cookie())))
 }
@@ -115,5 +115,5 @@ where
         secret::session_cookie(&handed.session, handed.lasts).ok_or(Code::HandoverUnknown)?;
     let target =
         ReturnPath::try_from(handed.return_to.as_str()).map_or(HOME, |_| handed.return_to.as_str());
-    Ok(Reply::html(StatusCode::OK, docs::launch(target)).cookie(cookie))
+    Ok(Reply::html(StatusCode::OK, docs::launch(target, &ctx.look())).cookie(cookie))
 }

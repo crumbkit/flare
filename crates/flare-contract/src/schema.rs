@@ -2,11 +2,12 @@
 //! `schema/flare-api.schema.json` commits.
 
 use crate::{
-    ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread, ExchangeRequest, GrantList,
-    GrantRequest, InboxList, MembersChanged, MembersRequest, NamedCursor, NewComment, OpenedShare,
-    ProblemDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields,
-    SeenMarker, ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown,
-    TokenIssued, TransferRequest, VersionRequest,
+    AccessRequestList, ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread,
+    ExchangeRequest, GrantList, GrantRequest, InboxList, MembersChanged, MembersRequest,
+    NamedCursor, NewComment, OpenedShare, ProblemDocument, RecipientForgotten, RecipientList,
+    Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields, SeenMarker, ShareList,
+    ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown, TokenIssued,
+    TransferRequest, UsageReport, VersionRequest,
 };
 use schemars::generate::SchemaSettings;
 use std::fmt;
@@ -29,12 +30,16 @@ pub fn generate() -> String {
     generator.subschema_for::<ActivityPage>();
     generator.subschema_for::<ResponseList>();
     generator.subschema_for::<InboxList>();
+    generator.subschema_for::<AccessRequestList>();
     generator.subschema_for::<SeenMarker>();
+    generator.subschema_for::<UsageReport>();
     generator.subschema_for::<ExchangeRequest>();
     generator.subschema_for::<TokenIssued>();
     generator.subschema_for::<RevokeRequest>();
     generator.subschema_for::<Revoked>();
     generator.subschema_for::<GrantList>();
+    generator.subschema_for::<RecipientList>();
+    generator.subschema_for::<RecipientForgotten>();
     generator.subschema_for::<TeamRequest>();
     generator.subschema_for::<MembersRequest>();
     generator.subschema_for::<TeamList>();

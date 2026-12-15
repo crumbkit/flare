@@ -1,0 +1,46 @@
+List the people you shared with before, which the sharing dialog suggests
+
+The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first.
+
+Usage: flare recipients list [OPTIONS]
+
+Options:
+      --like <TEXT>
+          Only the people whose identifier contains this text, at most 254 bytes
+
+      --limit <N>
+          Print at most this many rows, up to 20
+          
+          [default: 20]
+
+      --all
+          Print every row
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare recipients list
+          List the people you shared with before
+
+  flare recipients list --like example.org
+          List the people at example.org you shared with before
+
+Columns:
+  person       The person's identifier on the server: an email address or a username.
+  last_shared  When you last shared a flare with them, in RFC 3339 UTC.
+  shares       How many times you have shared a flare with them.
+
+Effects: read-only, closed-world.

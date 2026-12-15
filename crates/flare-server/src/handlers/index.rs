@@ -71,5 +71,8 @@ where
             bindings,
         });
     }
-    Ok(Reply::html(StatusCode::OK, docs::index(&entries)))
+    Ok(Reply::html(
+        StatusCode::OK,
+        docs::index(&entries, &ctx.look()),
+    ))
 }

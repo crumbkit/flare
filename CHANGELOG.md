@@ -6,8 +6,89 @@ This file records the notable changes to flare. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
+  hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
+  adoption map and index name crumbkit 0.6.10.
+
 ### Added
 
+- A hosted site can turn on `/flare/usage`, a page of counts read from its
+  table: documents, versions published, people who have shared, documents
+  shared with everyone signed in, comments, responses and active teams,
+  with a chart and table of the documents shared and the people who shared
+  in each of the last 12 complete weeks, under the hosted site's header
+  and its appearance menu. No count names a person or a document. `hosted.usage` opens the page to everyone signed in or only to
+  the people `hosted.admins` lists, and a site whose admit rule is
+  `anyone` must use the admins; left out, the path answers
+  exactly as an unknown path does. The page also answers JSON as a `UsageReport`, which an
+  agent reads with its `flare login` token as a bearer token; the token is
+  checked and refused as on the `/api/` routes, and a refused token
+  counts the metric `TokensRefused` as it does there. A count
+  scans the table once, at most 500,000 items within 20 seconds, and each
+  process keeps its outcome, counts or a failure, for one hour before it
+  counts again. A process runs one count at a time. While a recount runs,
+  every view gets the earlier counts at once; only a view with no earlier
+  counts waits, and it gives back its request slot while it waits. At most
+  16 views wait at once (`Limits::usage_waiters`); the next answers 503
+  `server::busy` at once, so waiting views never hold every
+  connection. A count finishes and keeps its outcome even when the view
+  that started it is closed, and a server that stops ends a running count
+  before it exits. A failed count says which limit it hit, on the page, in
+  the JSON and in one log line. The new failure codes are `usage::admins_only` and
+  `usage::unavailable`. flare-core gains `UsageCounts` with a
+  contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
+  describes it.
+- A hosted deployment brands its site with an optional `hosted.brand`
+  section: a `name` that replaces "flare" in each page's header, band and
+  title, a `logo` and an optional `logo_dark` shown 24 px high beside it,
+  up to 6 header `links`, which move into a Links menu on a phone, and an
+  `accent` colour whose hue and chroma flare keeps at its own tokens'
+  lightness, so contrast holds in both themes. A bad value stops
+  `flare serve` with `flare::config::invalid` naming the key. An SVG logo
+  is served sandboxed. docs/hosting.md describes it.
+- A reader picks System, Light or Dark from a menu under their initials in
+  the header. `POST /flare/appearance` keeps the choice in the cookie
+  `__Host-flare_appearance` for a year, and every page, a board page's frame
+  included, marks its root `data-theme` from it. docs/reading.md
+  describes it.
+- The owner and the admins of a flare share it from the reading page. The
+  Share button in the header opens a dialog that adds people, teams the
+  caller belongs to and, for the owner, everyone signed in, and lists the
+  flare's grants with a Remove that asks in its row. The dialog suggests
+  the people the caller shared with before: `flare share`, `flare grant`
+  and the dialog record each person granted in the granter's own list of
+  at most 200 past recipients. `GET /api/recipients` reads that list and
+  `DELETE /api/recipients/<person>` forgets one person without changing a
+  grant; `flare recipients list` and `flare recipients forget` do the same.
+  `GET /api/grants/<id>` gains `everyone` for the owner, which names the
+  audience an everyone grant would record or the refusal it would get. The
+  grant routes, `GET /api/teams` and the recipient routes take a same-site
+  page's session cookie. flare-core gains `RecipientStore` with a contract
+  suite, and flare-aws gains `DynamoRecipientStore`. docs/sharing.md
+  describes it.
+- A hosted site whose config sets `hosted.no_access` to `"ask_owner"`
+  lets a signed-in person who opens a flare they cannot read ask its owner
+  for access. The page says a flare is at the link without its title or
+  owner, and its button posts a same-origin form to `POST /s/<id>/access`.
+  A request lives 30 days, and a second press writes nothing. The owner
+  sees who asked on the flare's reading page, and `flare requests` lists
+  the live requests on their flares with the `flare grant` command that
+  answers each, from `GET /api/access-requests`, with each value quoted
+  for a POSIX shell. Without the setting a
+  person without access still gets the not-found page. flare-core gains
+  `AccessRequests` with a contract suite, flare-aws gains
+  `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
+  requests. docs/access-requests.md describes it.
+- On a hosted site, the reading page of a share with more than one version
+  shows a version picker that lists every version newest first, and an
+  older version carries a banner that links to the latest and to a
+  comparison with it. `/s/<id>/compare?from=<a>&to=<b>` compares the
+  Markdown source of two versions word by word, with removed words struck
+  through, added words underlined and both counted. It falls back to whole
+  lines after 500 ms or past 5,000 changed runs. None of it needs a
+  script. flare-render gains `compare`, which uses the similar crate.
 - A signed-in reader opens `/inbox` on a hosted site to see every flare
   granted to them directly or through a team, newest activity first, with
   what is new on each since they last opened it: a new share, a new
@@ -623,6 +704,15 @@ This file records the notable changes to flare. The format follows
   sets it under both admit rules.
 
 ### Fixed
+
+- The managed policy in `infra/flare-stores.template.json` grants
+  `dynamodb:BatchGetItem` and `dynamodb:Scan` on the table. Without them a
+  grant to a person who holds responses did not finish its index writes,
+  and a new deployment could not record its identity marker on its first
+  start. A test now fails when flare-aws calls a DynamoDB operation that
+  the template does not grant, or when the template grants an action that
+  no code calls. docs/hosting.md says how an existing stack takes the new
+  policy.
 
 - When the system clock moves back past the time flare last fetched the
   key set, the key cache counts from the clock's new time. The set is

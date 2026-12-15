@@ -1,9 +1,12 @@
 //! `GET /s/<id>` on the hosted site: the reading page of a Markdown share
 //! for a signed-in reader that `Shares::open` admits. `?version=<n>` shows
 //! an older version. A missing share, a refused share and a missing version
-//! give the same not-found page.
+//! give the same not-found page, except that a deployment that turns access
+//! requests on shows a person with no standing in a share that exists the
+//! no-access page of `access.rs`.
 
 use super::Ctx;
+use super::access;
 use crate::assets;
 use crate::auth::Admitted;
 use crate::content::Claims;
@@ -37,9 +40,22 @@ where
     if ctx.uri.query().is_some_and(|query| !query.is_empty()) && version.is_none() {
         return Err(Code::ShareNotFound.into());
     }
-    let reading = match api.read(&admitted.principal, id, version.as_deref()).await {
+    let now = access::now(ctx);
+    let reading = match api
+        .read(&admitted.principal, id, version.as_deref(), now)
+        .await
+    {
         Ok(reading) => reading,
         Err(ReadRefusal::NotFound) => return Err(Code::ShareNotFound.into()),
+        Err(ReadRefusal::NoAccess(asked)) => {
+            let gate = asked.map_or(access::Gate::Ask, access::Gate::Asked);
+            return Ok(access::reply(
+                &ctx.look(),
+                &access::reader(admitted),
+                id,
+                gate,
+            ));
+        }
         Err(ReadRefusal::Unavailable) => {
             let again = ctx
                 .uri
@@ -64,8 +80,10 @@ where
         reading: assets::entry(),
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
+        sharing: assets::sharing_entry(),
+        menus: assets::menus_entry(),
     };
-    let document = reading::document(&reading, &reader, &article, entries);
+    let document = reading::document((&ctx.look(), &reading), &reader, &article, entries);
     let reply = Reply::html(StatusCode::OK, document);
     Ok(if reading::loads_script(&reading, &article, entries) {
         reply.with_scripts()
@@ -118,8 +136,10 @@ where
         reading: None,
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
+        sharing: assets::sharing_entry(),
+        menus: assets::menus_entry(),
     };
-    let document = reading::framed_document(reading, &reader, &frame, entries);
+    let document = reading::framed_document((&ctx.look(), reading), &reader, &frame, entries);
     let reply =
         Reply::html(StatusCode::OK, document).with_frame_src(host.origin().as_str().to_owned());
     Ok(if entries.comments.is_some() {

@@ -6,15 +6,19 @@
 //! schema that [`schema::generate`] writes, and a test fails when the two
 //! differ, so a client cannot drift from the server unseen.
 
+mod access;
 mod cursor;
 mod groups;
 mod inbox;
 mod problem;
+mod recipients;
 pub mod schema;
 mod search;
 mod time;
+mod usage;
 mod wire;
 
+pub use access::{AccessRequestList, AccessRequestRow};
 pub use cursor::{Cursor, CursorError, ListScope, ResponseCursor, ShareCursor};
 pub use groups::{
     GrantEntry, GrantList, GrantState, GranteeKind, MembersChanged, MembersRequest, RevokeRequest,
@@ -23,11 +27,13 @@ pub use groups::{
 };
 pub use inbox::{InboxList, InboxNew, InboxRow, SeenMarker};
 pub use problem::{ApiCode, ProblemDocument, Recovery};
+pub use recipients::{EveryoneChoice, RecipientEntry, RecipientForgotten, RecipientList};
 pub use search::{
     FieldKind, SearchAnswer, SearchError, SearchField, SearchFields, SearchPart, SearchSpan,
     SearchValue,
 };
 pub use time::utc;
+pub use usage::{UsageReport, UsageWeek};
 pub use wire::{
     ActivityItem, ActivityPage, Anchor, Comment, CommentEdit, CommentOrReply, CommentThread,
     ExchangeRequest, FlareRef, Format, GrantRequest, NamedCursor, NewComment, OpenedShare, Reply,

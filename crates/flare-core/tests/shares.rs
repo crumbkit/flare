@@ -914,6 +914,28 @@ fn mine_page_pages_an_owners_120_shares_in_pages_of_50_newest_first_with_a_key_u
 }
 
 #[test]
+fn mine_page_counts_every_share_the_owner_holds_beside_each_page() {
+    for count in [0_u32, 1, 50, 51, 500] {
+        let shares = memory();
+        for number in 0..count {
+            let created = at(u64::from(number));
+            block_on(shares.create(&alice(), numbered(number), title(), doc("# N\n"), created))
+                .unwrap();
+        }
+        let bob = person("bob@example.com");
+        block_on(shares.create(&bob, id(1), title(), doc("# Bob's\n"), at(1))).unwrap();
+        let first = block_on(shares.mine_page(&alice(), None, 50)).unwrap();
+        let total = usize::try_from(count).unwrap();
+        assert_eq!(first.total, total, "{count} shares");
+        assert_eq!(first.items.len(), total.min(50), "{count} shares");
+        if let Some(key) = first.next.as_ref() {
+            let second = block_on(shares.mine_page(&alice(), Some(key), 50)).unwrap();
+            assert_eq!(second.total, total, "{count} shares");
+        }
+    }
+}
+
+#[test]
 fn shared_with_me_page_advances_its_key_past_a_grant_whose_share_does_not_exist() {
     let grants = Shared(Arc::new(MemoryGrantStore::new()));
     let shares = Shares::new(MemoryShareStore::new(), grants.clone());

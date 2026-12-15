@@ -10,7 +10,7 @@
 //! flare-auth-loopback's state and flare-auth-oidc's authenticator and
 //! calls flare-server. `login`, `logout`, `share`, `show`, `grant`,
 //! `shares`, `activity`, `comments`, `comment`, `reply`, `comment-edit`,
-//! `comment-delete` and `search` call a flare server's share API with the token that
+//! `comment-delete`, `search`, `teams` and `recipients` call a flare server's share API with the token that
 //! `login` keeps in the Keychain; `share --dry-run` calls no server.
 //! `metrics` totals the metric lines of a server's log. `files sweep`
 //! deletes the image files that no version lists from a hosted site's
@@ -38,6 +38,8 @@ mod open;
 mod opener;
 mod pages;
 mod publish;
+mod recipients;
+mod requests;
 mod search;
 mod serve;
 mod sharing;
@@ -47,7 +49,9 @@ mod token_command;
 pub use cli::{Cli, TOOL};
 pub use codes::CODES;
 
-use cli::{CommandsVerb, FilesVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb};
+use cli::{
+    CommandsVerb, FilesVerb, RecipientsVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb,
+};
 use codes::Failed;
 use env::Snapshot;
 use std::process::ExitCode;
@@ -123,7 +127,12 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             let result = block_on(false, sharing::grants(&args, &env));
             crumbkit::finish(run, documents::GRANTS, result)
         }
+        Verb::Requests(_) => {
+            let result = block_on(false, requests::requests(&env));
+            crumbkit::finish(run, requests::REQUESTS, result)
+        }
         Verb::Teams { command } => run_teams(run, command, &env),
+        Verb::Recipients { command } => run_recipients(run, command, &env),
         Verb::Shares(args) => {
             let result = block_on(false, sharing::shares(&args, &env));
             crumbkit::finish(run, documents::SHARES, result)
@@ -199,6 +208,28 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             crumbkit::finish(run, crumbkit_usage::SELF_USAGE, result)
         }
         Verb::Skills { command } => crumbkit_skills::run(run, &[SKILL], command),
+    }
+}
+
+/// Runs one `flare recipients` command.
+fn run_recipients(mut run: crumbkit::Run, command: RecipientsVerb, env: &Snapshot) -> ExitCode {
+    use documents::recipients::{RECIPIENTS_FORGET, RECIPIENTS_LIST};
+    match command {
+        RecipientsVerb::List(args) => {
+            let result = block_on(false, recipients::list(&args, env));
+            crumbkit::finish(run, RECIPIENTS_LIST, result)
+        }
+        RecipientsVerb::Forget(args) => {
+            let question = format!(
+                "Forget {}? The sharing dialog stops suggesting them, and their grants stay.",
+                args.person
+            );
+            if let Err(refused) = run.confirm(args.yes, &question) {
+                return crumbkit::finish(run, RECIPIENTS_FORGET, Err(refused));
+            }
+            let result = block_on(false, recipients::forget(&args.person, env));
+            crumbkit::finish(run, RECIPIENTS_FORGET, result)
+        }
     }
 }
 

@@ -7,11 +7,15 @@ use std::fmt;
 /// The longest address, in bytes.
 const MAX_EMAIL: usize = 254;
 
-/// An email address of visible ASCII characters, held in lower case.
+/// An email address of visible ASCII characters other than a comma, held
+/// in lower case. A comma is refused because `flare grant --with` splits
+/// its value on commas, so a line that names such an address would grant
+/// each piece, such as `everyone`.
 ///
 /// Shortcut: the parser checks only that the address has one `@` between a
 /// non-empty local part and a non-empty domain, at most 254 bytes and only
-/// visible ASCII characters. It does not check RFC 5321 syntax, because the
+/// visible ASCII characters other than a comma. It does not check RFC 5321
+/// syntax, which admits a comma in a quoted local part, because the
 /// provider has verified the address and flare only compares it. Dots and
 /// plus tags stay significant, so `a.lice@x.com` and `alice+t@x.com` are
 /// two addresses that differ from `alice@x.com`.
@@ -37,7 +41,7 @@ impl TryFrom<&str> for Email {
         }
         let malformed = ParseError::Malformed {
             subject,
-            rule: "one address of visible ASCII characters with one @ between two parts",
+            rule: "one address of visible ASCII characters other than a comma, with one @ between two parts",
         };
         let mut halves = text.split('@');
         let (Some(local), Some(domain), None) = (halves.next(), halves.next(), halves.next())
@@ -47,7 +51,9 @@ impl TryFrom<&str> for Email {
         // Only ASCII is admitted: Unicode lower-casing maps some other
         // characters onto ASCII letters, such as U+212A KELVIN SIGN onto k,
         // which would let one address match another's grant.
-        let clean = text.bytes().all(|byte| byte.is_ascii_graphic());
+        let clean = text
+            .bytes()
+            .all(|byte| byte.is_ascii_graphic() && byte != b',');
         if local.is_empty() || domain.is_empty() || !clean {
             return Err(malformed);
         }

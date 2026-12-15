@@ -51,6 +51,11 @@ on AWS, the operator reads them in CloudWatch, and anyone the operator
 gives CloudWatch read access in the account can read them too. On a local
 `flare serve`, the person who runs it reads them with `flare metrics`.
 
+The usage page at `/flare/usage`, which a deployment can turn on, does not
+serve these counts either. It counts what the table holds, such as
+documents and comments, and leaves page views, sign-ins and refusals to
+these metric lines. [usage.md](usage.md) describes it.
+
 A `/metrics` route was left out for three reasons. On Lambda, a request
 reaches one instance, which holds only the counts of the requests it
 served and is gone later. The hosted site's route table lists every route
@@ -71,8 +76,9 @@ and has the value 1 on each line.
 | `SignIns` | none | Each OpenID Connect callback that signed a browser in. |
 | `SignInsRefused` | `Reason` | Each OpenID Connect callback that refused a sign-in. |
 | `TokensExchanged` | none | Each login code that `POST /api/tokens/exchange` traded for a token. |
-| `TokensRefused` | none | Each exchange that answered 4xx, and each other `/api/` request answered 401, whether or not it carried a bearer token. |
+| `TokensRefused` | none | Each exchange that answered 4xx, each other `/api/` request answered 401, whether or not it carried a bearer token, and each request for the usage JSON at `/flare/usage` whose bearer token was refused with 401. |
 | `FilesCleanupFailed` | none | Each refused upload that could not delete an image file it had sent. The warning in the log names the share id and the file ids, and `flare files sweep` deletes the files after 30 minutes. |
+| `AccessRequests` | none | Each press of "Ask the owner for access" that stored a new request. A press that finds a request already waiting is not counted. |
 
 ### Dimensions
 

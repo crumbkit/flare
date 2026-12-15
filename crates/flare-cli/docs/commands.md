@@ -19,7 +19,9 @@ Serve a board's pages and bindings on this machine, open them in a browser, publ
 - [`flare grant`](#flare-grant): Grant a share to readers
 - [`flare revoke`](#flare-revoke): End grants on a share
 - [`flare grants`](#flare-grants): List grants
+- [`flare requests`](#flare-requests): List the requests for access to the flares you own
 - [`flare teams`](#flare-teams): Manage teams
+- [`flare recipients`](#flare-recipients): List or forget the people you shared with before
 - [`flare shares`](#flare-shares): List your shares or those granted to you
 - [`flare activity`](#flare-activity): List responses and comments since a cursor
 - [`flare comments`](#flare-comments): List a flare's comments and replies
@@ -424,6 +426,35 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 
 Effects: read-only, closed-world.
 
+## `flare requests`
+
+List the requests for access to the flares you own
+
+A request lives 30 days. The list holds the 100 newest, and each request is followed by the flare grant command that answers it.
+
+### Examples
+
+List who asked for access to your flares, with the command that grants each.
+
+```sh
+flare requests
+```
+
+### Columns
+
+- `requester`: Who asked for access.
+- `day`: The day they asked, in UTC, after the word `asked`, such as `asked 13 Dec 2026`.
+- `title`: The flare's title.
+
+### Columns that `--long` adds
+
+- `share`: The flare's id.
+- `asked`: When they asked, in RFC 3339 UTC.
+
+Effects: read-only, closed-world.
+
+Children: Each request is followed by the flare grant command that answers it.
+
 ## `flare teams`
 
 Manage teams
@@ -628,6 +659,73 @@ flare teams delete design --yes
 - `team`: The team's name.
 - `finished`: Whether the team is gone: its grant removed from every flare, its members removed and its name free. False only when the command stopped before the server finished; running it again goes on.
 - `grants_removed`: How many flares' grants to the team this command removed.
+
+Effects: destructive, idempotent, closed-world.
+
+## `flare recipients`
+
+List or forget the people you shared with before
+
+### Commands
+
+- [`flare recipients list`](#flare-recipients-list): List the people you shared with before, which the sharing dialog suggests
+- [`flare recipients forget`](#flare-recipients-forget): Forget one person, so the sharing dialog stops suggesting them; their grants stay
+
+## `flare recipients list`
+
+List the people you shared with before, which the sharing dialog suggests
+
+The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first.
+
+### Arguments
+
+- `--like <TEXT>`: Only the people whose identifier contains this text, at most 254 bytes
+- `--limit <N>`: Print at most this many rows, up to 20. Default: `20`.
+- `--all`: Print every row
+
+### Examples
+
+List the people you shared with before.
+
+```sh
+flare recipients list
+```
+
+List the people at example.org you shared with before.
+
+```sh
+flare recipients list --like example.org
+```
+
+### Columns
+
+- `person`: The person's identifier on the server: an email address or a username.
+- `last_shared`: When you last shared a flare with them, in RFC 3339 UTC.
+- `shares`: How many times you have shared a flare with them.
+
+Effects: read-only, closed-world.
+
+## `flare recipients forget`
+
+Forget one person, so the sharing dialog stops suggesting them; their grants stay
+
+### Arguments
+
+- `<PERSON>`: The person: an email address or a username, as the server names people. Required.
+- `--yes`: Proceed without asking for confirmation
+
+### Examples
+
+Stop suggesting mei@example.org in the sharing dialog.
+
+```sh
+flare recipients forget mei@example.org --yes
+```
+
+### Columns
+
+- `person`: The person's identifier.
+- `forgotten`: Whether your list held them; false when it did not, so a repeat changes nothing.
 
 Effects: destructive, idempotent, closed-world.
 
@@ -1211,7 +1309,7 @@ Report the patterns in flare's usage log where callers waste effort
 
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
-- `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as flightdeck. Takes more than one value.
+- `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 
 ### Examples
 

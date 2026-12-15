@@ -87,7 +87,7 @@
 //! | bound | [`Listeners::bind_hosted`] on the configured address | serving starting; or a failure, which closes the listener and exits |
 //! | serving | the accept loop starting; no server file is written | Ctrl-C or SIGTERM; a listener error. There is no idle exit |
 //! | draining | either of the above | every request in work finishing; or [`Limits::drain`] passing, which drops the requests still in work and waits until each board child they started has ended |
-//! | stopped | draining ending | final; every session and the sealing key are gone with the process |
+//! | stopped | draining ending, then the abort of a running usage count, which `serve` waits for | final; every session and the sealing key are gone with the process |
 //! | killed | SIGKILL, a crash, a host restart | final; nothing on disk to repair, and the next start serves with an empty session table and a new key |
 //!
 //! A hosted session (one browser):
@@ -238,8 +238,10 @@
 //!     leaves the process only in the exchange's answer.
 
 mod app;
+mod appearance;
 mod assets;
 mod auth;
+mod brand;
 mod checks;
 mod clock;
 mod content;
@@ -249,6 +251,7 @@ mod forms;
 mod frame;
 mod handlers;
 mod handover;
+mod header;
 mod hosted;
 mod images;
 mod launch;
@@ -266,6 +269,7 @@ mod sharing;
 mod sign_in;
 mod site;
 mod tasks;
+mod usage;
 
 /// Every route the local site's launch host serves, as its method and
 /// pattern. A pattern names its one variable segment `<name>`.
@@ -275,6 +279,10 @@ pub fn routes() -> impl Iterator<Item = (http::Method, &'static str)> {
 
 pub use app::App;
 pub use auth::{Admitted, Gate, Side};
+pub use brand::{
+    Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal, MAX_LINKS, MAX_LOGO_BYTES,
+    NotAccent, NotBrandName, TooManyLinks,
+};
 pub use clock::{Clock, SystemClock};
 pub use content::ContentHost;
 pub use limits::Limits;
@@ -283,8 +291,11 @@ pub use metrics::{METRICS_TARGET, Metrics, Totals};
 pub use problem::{SERVER_BUSY, SERVER_DEADLINE, SERVER_FAULT};
 pub use schemas::Schemas;
 pub use sharing::{
-    BodyRefused, GetFlare, NoFiles, NoSeen, NotGetFlare, Sharing, check_html, check_html_share,
-    check_html_version, check_share, check_version,
+    BodyRefused, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing, check_html,
+    check_html_share, check_html_version, check_share, check_version,
 };
 pub use sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 pub use site::{OriginError, PublicOrigin, Site};
+pub use usage::{
+    DEADLINE as USAGE_DEADLINE, MAX_ADMINS, RECOUNT as USAGE_RECOUNT, UsagePage, UsageReaders,
+};

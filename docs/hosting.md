@@ -14,6 +14,16 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
+- `/s/<id>/compare?from=<a>&to=<b>`, which compares two versions of a
+  Markdown share word by word. [reading.md](reading.md#versions)
+  describes it.
+- `/mine`, the Shared by me page, which lists the flares the signed-in
+  person shared, 50 at a time. [shared-by-me.md](shared-by-me.md)
+  describes the page.
+- `POST /s/<id>/access`, which asks a flare's owner for access, when
+  `hosted.no_access` is `"ask_owner"`. It is the one hosted route outside
+  `/api/` that writes, and it takes only a same-origin form post with the
+  session cookie. [access-requests.md](access-requests.md) describes it.
 - `/flare/assets/<file>`, the reading page's script files, with a cache of
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
@@ -75,6 +85,10 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   [metrics.md](metrics.md) lists the metrics.
 - A hosted config takes exactly one of the `oidc` section and a `proxy`
   section. [sign-in.md](sign-in.md) describes the `proxy` section.
+- `hosted.usage` turns on the usage page at `/flare/usage`, for everyone
+  signed in or only for the people `hosted.admins` lists. It needs
+  `hosted.stores`, and under an admit rule of `anyone` it must be the
+  admins. [usage.md](usage.md) describes both keys.
 - A config error exits with `flare::config::invalid` and names the key.
 
 ## The share API
@@ -93,7 +107,8 @@ The share API lets people share Markdown files with named people from the
   "get_flare": "https://example.com/flare",
   "identity": "email",
   "everyone_signed_in": false,
-  "teams": "stored"
+  "teams": "stored",
+  "no_access": "not_found"
 }
 ```
 
@@ -101,6 +116,25 @@ The share API lets people share Markdown files with named people from the
   `infra/flare-stores.template.json` creates both, with the table's
   time-to-live on `expires_at` and a managed policy that grants what flare
   needs.
+- A stack created from an earlier template picks up a changed policy when
+  it is updated with the current template:
+
+  ```sh
+  aws cloudformation deploy --template-file infra/flare-stores.template.json \
+    --stack-name <stack> --capabilities CAPABILITY_IAM \
+    --parameter-overrides TableName=<table> BucketName=<bucket>
+  ```
+
+  The stack creates an IAM managed policy without a name, so the deploy
+  needs `--capabilities CAPABILITY_IAM`. Without it CloudFormation refuses
+  the update with `InsufficientCapabilities`.
+
+  The update changes the managed policy in place and leaves the table and
+  the bucket as they are. `flare serve` needs no restart. A stack whose
+  policy lacks `dynamodb:BatchGetItem` cannot finish a grant to a person
+  who holds responses. A stack whose policy lacks `dynamodb:Scan` makes
+  `flare serve` exit with `flare::stores::unavailable` when it first starts
+  on a new table.
 - flare reads AWS credentials from the AWS SDK's default chain, such as
   the environment, a profile or an instance role. They are never in the
   config.
@@ -151,6 +185,15 @@ The share API lets people share Markdown files with named people from the
   grant stores the audience `signed-in` and opens to no one while the
   setting is off; the grant stays until its owner revokes it.
   `everyone_signed_in` without `stores` is refused.
+- `no_access` says what a signed-in person sees at a flare they cannot
+  open. `"not_found"`, the default, gives the same not-found page as a
+  missing flare. `"ask_owner"` gives a page that says a flare is at the
+  link and lets the person ask its owner for access, which keeps each
+  request in the table for 30 days. That page tells anyone signed in that
+  a flare exists at an id they hold, so a deployment turns it on by
+  choice. [access-requests.md](access-requests.md) describes it. Any
+  other value stops `flare serve` with `flare::config::invalid` naming
+  `hosted.no_access`, and `no_access` without `stores` is refused.
 - `teams` says where the share API's teams come from. Left out, or
   `"stored"`, flare keeps them in the table and people manage them with
   `flare teams`. `{"file": "<absolute path>"}` reads a teams document from
@@ -244,6 +287,9 @@ Routes:
 - `GET /api/activity?flare=<id>&since=<cursor>&since_last=<name>&limit=<n>`
   lists the responses and comment events on flares that the caller may
   read, oldest first, at most 100 a page.
+- `GET /api/access-requests` lists the live access requests on the
+  caller's flares, newest first, at most 100, with `more` set when older
+  ones exist. On a site without `"ask_owner"` the list is empty.
 - `GET` and `POST /api/comments`, `PATCH` and `DELETE /api/comments/<id>`
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.
@@ -341,6 +387,75 @@ it:
   this command, for example hourly with a cron job, a systemd timer or a
   scheduled task: `flare files sweep --config /etc/flare/config.json --yes`.
 
+## The brand
+
+A deployment gives its site a name, a logo, header links and an accent
+colour with an optional `brand` key in the `hosted` section. It needs no
+`stores`. Without it, every page looks as it always has: "flare" in the
+header, the band and every title, and flare's blue.
+
+```json
+"hosted": {
+  "origin": "https://flare.example.com",
+  "listen": "127.0.0.1:8080",
+  "brand": {
+    "name": "Acme Research",
+    "logo": "/etc/flare/acme.svg",
+    "logo_dark": "/etc/flare/acme-dark.svg",
+    "accent": "#2b7a63",
+    "links": [
+      { "label": "Handbook", "href": "https://handbook.example.com/" },
+      { "label": "Status", "href": "https://status.example.com/", "new_tab": true }
+    ]
+  }
+}
+```
+
+- `name` replaces "flare" in the header of the hosted pages, in the band
+  of flare's other pages and in every `<title>`. It is 1 to 40 characters
+  with no control character. The foot still says "Shared with Flare", and
+  the Get Flare link is unchanged.
+- `logo` is the absolute path of a PNG, WebP or SVG file of at most
+  64 KiB, typed from its first bytes. `flare serve` reads it once when it
+  starts and holds it in memory; flare copies it nowhere. The header shows
+  it 24 px high beside the name. `logo_dark`, which needs `logo`, is the
+  logo the dark theme shows; without it the dark theme shows `logo`. Each
+  file is served at `/flare/assets/brand-logo-<hash>.<type>`, where the
+  hash is of its bytes, and is cached for a year, so a changed file
+  reaches readers when `flare serve` restarts. An SVG logo is served with
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
+  sandbox`, so a script in it never runs, and every logo carries
+  `X-Content-Type-Options: nosniff`. A hosted image must ship the logo
+  files beside the config.
+- `accent` is `#` and six hex digits. flare keeps the colour's hue and,
+  up to the chroma of its own blue, its chroma, and sets the lightness of
+  `--accent`, `--accent-tint` and `--accent-ink` to the levels of flare's
+  own tokens in each theme, so links, buttons and focus rings keep at least
+  4.5:1 contrast in light and dark. A colour that falls outside sRGB at a
+  token's lightness has its chroma lowered until it fits.
+- `links` holds up to 6 links, each a `label` of 1 to 24 characters and an
+  `href` that is an `https` URL with a host and no user name or password.
+  `new_tab: true` opens the link in a new tab with
+  `rel="noopener noreferrer"`, and marks it with an arrow and the words
+  "opens in a new tab" for screen readers. The links sit in the header
+  after the name, before Inbox and Shared by me. On a screen 640 px wide or
+  narrower they move into a Links menu, which opens without a script.
+- The brand's rules are appended to `/flare/style.css` when `flare serve`
+  starts, and the pages link the stylesheet as
+  `/flare/style.css?brand=<hash>`, where the hash is of those rules, so a
+  changed brand reaches a browser that cached the old stylesheet. A brand
+  with only a name, links or one logo adds no rule, and the address stays
+  `/flare/style.css`.
+- A missing, unreadable, oversized or wrongly typed logo, a bad name,
+  accent or link, more than 6 links, `logo_dark` without `logo`, or an
+  unknown key in `brand` or in a link stops `flare serve` with
+  `flare::config::invalid` naming the key, such as
+  `hosted.brand.links[2].href`, before it listens. The message never
+  repeats the refused value.
+- The reader chooses light, dark or system appearance from the menu under
+  their initials ([reading.md](reading.md#appearance)), on a branded site
+  and on an unbranded one.
+
 ## The client secret file
 
 - `flare serve` reads the file once, at start.
@@ -361,9 +476,10 @@ forwards plain HTTP to `hosted.listen`.
 - The proxy must pass the Host header through unchanged. flare refuses a
   request whose Host is not the origin's host with 403
   `request::host`.
-- The proxy must pass the Authorization header of `/api/` requests through
-  unchanged and must not add one to any request. flare refuses an
-  Authorization header outside `/api/` with 401 `auth::bad_credential`.
+- The proxy must pass the Authorization header of `/api/` requests, and of
+  `/flare/usage` requests that ask for JSON, through unchanged and must not
+  add one to any request. flare refuses an Authorization header anywhere
+  else with 401 `auth::bad_credential`.
 - flare reads no `X-Forwarded-*` or `Forwarded` header, and it does not
   use the peer address.
 - Only the proxy may reach `hosted.listen`. Bind it to a loopback or
@@ -475,10 +591,16 @@ is the only limit on sign-in requests:
 - Serve flare on a name whose parent domain has no untrusted subdomains.
   A sibling host can set many cookies on the parent domain and push every
   request past the header size limit.
-- A reading page with code or a diagram carries the script policy, whose
-  `Content-Security-Policy` has `script-src 'self'` and no `connect-src`,
-  so its scripts can make no request. Every other hosted reply's policy
-  has `connect-src 'self'`, which limits the requests a page makes to this
-  site's origin, and those pages run no script.
+- A page that loads flare's own scripts carries the script policy, which
+  adds `script-src 'self'` to the hosted policy, so the page runs only
+  scripts this site serves. The reading page, the Inbox and Shared by me
+  load them; the no-access page, the compare page and the usage page load
+  only the header menus' script. Both policies have `connect-src 'self'`, which limits
+  the requests a page makes to this site's origin. A share's image file
+  carries `default-src 'none'; sandbox`, and an SVG logo carries
+  `default-src 'none'; style-src 'unsafe-inline'; sandbox`, so neither
+  loads or runs anything. The content host's replies carry their own
+  policies: an uploaded page may run its inline scripts but has
+  `connect-src 'none'`, and a refusal loads nothing.
 - Every reply carries `Strict-Transport-Security: max-age=63072000`, so a
   browser that has visited uses HTTPS for two years.

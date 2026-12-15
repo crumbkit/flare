@@ -3,124 +3,46 @@
 //! handler answers a [`Reply`] or a [`Problem`], and `handle` turns both
 //! into one reply.
 
+mod access;
 mod api;
+mod compare;
+mod ctx;
 mod edit;
 mod inbox;
 mod index;
+mod mine;
 mod oidc;
 mod read;
+mod usage;
 
+pub(crate) use access::ACCESS_CSS;
 pub(crate) use api::ApiRoute;
+pub(crate) use ctx::Ctx;
+pub(crate) use edit::read_limited;
+pub(crate) use mine::CSS as MINE_CSS;
 mod view;
 
+use crate::app::slot::Slot;
 use crate::app::{Kind, Shared};
+use crate::appearance;
 use crate::auth::Admitted;
 use crate::checks;
-use crate::docs;
 use crate::hosted;
 use crate::launch;
 use crate::metrics::Event;
-use crate::problem::{Code, Help, Problem};
+use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::routes::{self, Found, Handler, Need, Route};
 use crate::schemas::Schemas;
-use crate::sign_in::{HostedRefusal, HostedSignIn, Unsigned};
+use crate::sign_in::HostedSignIn;
 use crate::site::{Site, SiteKind};
 use flare_auth_loopback::Nonce;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{
-    Access, AuthError, Credential, Decision, PageStore, PageStoreError, RecordStore, Resource,
-};
-use http::{HeaderMap, Method, StatusCode, Uri};
+use flare_core::{Access, Credential, PageStore, PageStoreError, RecordStore};
+use http::{HeaderMap, Method, StatusCode};
 use hyper::Request;
 use hyper::body::Incoming;
 use std::net::IpAddr;
-use std::time::Instant;
-
-/// What one request carries into its handler.
-pub(crate) struct Ctx<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> {
-    pub(crate) shared: &'a Shared<P, R, S, K, H>,
-    pub(crate) headers: &'a HeaderMap,
-    pub(crate) uri: &'a Uri,
-    pub(crate) now: Instant,
-}
-
-impl<P, R, S, K, H> Ctx<'_, P, R, S, K, H>
-where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
-    K: OidcClock,
-    H: HostedSignIn<K>,
-{
-    /// The one value of `name` in the query, decoded.
-    pub(crate) fn query(&self, name: &str) -> Option<String> {
-        checks::query_value(self.uri, name)
-    }
-
-    /// Asks the side that admitted the request whether it may do `access`
-    /// to `resource`.
-    pub(crate) async fn allow(
-        &self,
-        admitted: &Admitted,
-        access: Access,
-        resource: &Resource,
-    ) -> Result<(), Problem> {
-        match self.shared.site.authorize(admitted, access, resource).await {
-            Ok(Decision::Allowed) => Ok(()),
-            Ok(_) => Err(Code::Denied.into()),
-            Err(AuthError::Rejected) => Err(self.sign_in_needed()),
-            Err(_) => Err(Code::AuthUnavailable.into()),
-        }
-    }
-
-    /// The 401 problem, with the sign-in link when there is one: the
-    /// OpenID Connect start link when it is on, or the hosted sign-in's
-    /// address. The local site also says to run `flare open`.
-    pub(crate) fn sign_in_needed(&self) -> Problem {
-        let site = &self.shared.site;
-        if let Some(Unsigned::SignInAt(at)) = site.hosted_sign_in().map(HostedSignIn::unsigned) {
-            let help = Help::ProxySignIn(at.map(str::to_owned));
-            return Problem::with_help(Code::SignInNeeded, help);
-        }
-        let start = self.shared.oidc_origin().map(|origin| {
-            let back = if self.uri.path().starts_with('/') {
-                self.uri.path()
-            } else {
-                "/flare/"
-            };
-            let encoded: String = form_urlencoded::byte_serialize(back.as_bytes()).collect();
-            format!("{origin}/auth/oidc/start?return_to={encoded}")
-        });
-        let help = match (site.kind(), start) {
-            (SiteKind::Hosted, Some(start)) => Help::HostedSignIn(start),
-            (_, start) => Help::SignIn(start),
-        };
-        Problem::with_help(Code::SignInNeeded, help)
-    }
-
-    /// The problem of a credential that the site's sign-in refused. A
-    /// refused check is logged by name and answers with no sign-in link, so
-    /// a misconfigured issuer or audience cannot loop the browser.
-    pub(crate) fn refused(&self, refusal: HostedRefusal) -> Problem {
-        match refusal {
-            HostedRefusal::Refused { check } => {
-                tracing::info!(check, "the sign-in refused a credential");
-                Code::ProxyRefused.into()
-            }
-            HostedRefusal::NotAdmitted => {
-                let out = self
-                    .shared
-                    .site
-                    .hosted_sign_in()
-                    .and_then(HostedSignIn::sign_out);
-                Problem::with_help(Code::NotAdmitted, Help::SignOut(out.map(str::to_owned)))
-            }
-            HostedRefusal::Unavailable => Code::AuthUnavailable.into(),
-            _ => self.sign_in_needed(),
-        }
-    }
-}
 
 /// The page store's refusal as a problem.
 pub(crate) fn store_problem(error: &PageStoreError, not_found: Code) -> Problem {
@@ -133,6 +55,7 @@ pub(crate) fn store_problem(error: &PageStoreError, not_found: Code) -> Problem 
 /// Answers one request, and names the route pattern for the log.
 pub(crate) async fn handle<P, R, S, K, H>(
     shared: &Shared<P, R, S, K, H>,
+    slot: &Slot<'_>,
     kind: Kind,
     peer: IpAddr,
     request: Request<Incoming>,
@@ -147,13 +70,14 @@ where
     let (parts, body) = request.into_parts();
     let ctx = Ctx {
         shared,
+        slot,
         headers: &parts.headers,
         uri: &parts.uri,
         now: shared.clock.now(),
     };
     if checks::header_bytes(&parts.headers) > shared.limits.header_bytes {
         return (
-            Problem::from(Code::HeadersTooLarge).reply(&parts.headers),
+            Problem::from(Code::HeadersTooLarge).reply(&parts.headers, &shared.brand),
             "-",
         );
     }
@@ -173,7 +97,7 @@ where
         }
         _ => (Err(Code::NotFound.into()), "-"),
     };
-    let reply = answer.unwrap_or_else(|problem| problem.reply(&parts.headers));
+    let reply = answer.unwrap_or_else(|problem| problem.reply(&parts.headers, &shared.brand));
     (reply, pattern)
 }
 
@@ -231,7 +155,8 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers) {
+    let usage = ctx.shared.usage.is_some();
+    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers, usage) {
         Ok(credential) => routed(ctx, method, credential, body, SiteKind::Hosted).await,
         Err(code) => (Err(code.into()), "-"),
     }
@@ -256,7 +181,8 @@ where
     if let Err(code) = checks::cross_site(ctx.headers, credential.is_some()) {
         return (Err(code.into()), "-");
     }
-    let (route, name) = match routes::find(method, ctx.uri.path(), site) {
+    let usage = ctx.shared.usage.is_some();
+    let (route, name) = match routes::find_served(method, ctx.uri.path(), site, usage) {
         Found::Route(route, name) => (route, name),
         Found::MethodNotAllowed => return (Err(Code::MethodNotAllowed.into()), "-"),
         Found::Nothing => return (Err(Code::NotFound.into()), "-"),
@@ -282,7 +208,7 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    if matches!(need, Need::Nothing | Need::Token | Need::TokenOrCookie) {
+    if need.left_to_handler(credential) {
         return Ok(None);
     }
     let credential = credential.ok_or_else(|| ctx.sign_in_needed())?;
@@ -321,6 +247,7 @@ where
         Handler::Api(api_route) => {
             return api::handle(ctx, api_route, name, credential, body).await;
         }
+        Handler::Usage => return usage::page(ctx, admitted, credential.as_ref()).await,
         _ => {}
     }
     let signed_in = admitted.map(|admitted| (admitted, credential));
@@ -330,15 +257,19 @@ where
         (Handler::Style, _) => Ok(Reply::with_body(
             StatusCode::OK,
             "text/css; charset=utf-8",
-            docs::stylesheet(),
+            ctx.shared.brand.stylesheet().to_owned(),
         )),
-        (Handler::Asset, _) => crate::assets::serve(name),
+        (Handler::Asset, _) => crate::assets::serve(name, &ctx.shared.brand),
+        (Handler::Appearance, _) => appearance::post(ctx, body).await,
         (Handler::Read, Some((admitted, _))) => read::page(ctx, &admitted, name).await,
+        (Handler::Ask, Some((admitted, _))) => access::post(ctx, &admitted, name).await,
+        (Handler::Compare, Some((admitted, _))) => compare::page(ctx, &admitted, name).await,
         (Handler::Probe, _) => probe(ctx),
         (Handler::Launch, _) => launch::launch(ctx),
         (Handler::Finish, _) => launch::finish(ctx).await,
         (Handler::Root, Some(_)) => Ok(Reply::see_other(root(ctx).to_owned())),
         (Handler::Inbox, Some((admitted, _))) => inbox::page(ctx, &admitted),
+        (Handler::Mine, Some((admitted, _))) => mine::page(ctx, &admitted).await,
         (Handler::Index, Some((admitted, _))) => index::index(ctx, &admitted, access).await,
         (Handler::Page, Some((admitted, _))) => {
             let answer = view::page(ctx, &admitted, access, name).await;

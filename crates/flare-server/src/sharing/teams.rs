@@ -9,8 +9,8 @@ use flare_contract::{
     TransferRequest,
 };
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Principal, Recipients, ResponseStore,
-    ShareStore, TeamName, TeamView, Teams, TeamsError, Timestamp, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore, Recipients,
+    ResponseStore, ShareStore, TeamName, TeamView, Teams, TeamsError, Timestamp, TokenStore,
 };
 
 /// The team that `text` names; a malformed name is a missing team.
@@ -18,7 +18,7 @@ fn team_name(text: &str) -> Result<TeamName, Refusal> {
     TeamName::try_from(text).map_err(|_| ApiCode::TeamNotFound.into())
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -29,6 +29,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     pub(super) async fn create_team(
         &self,

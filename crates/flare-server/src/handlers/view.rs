@@ -44,14 +44,17 @@ where
         .await
         .map_err(|error| store_problem(&error, Code::PageNotFound))?;
     let document = render_page(published.page(), &[]).map_err(|_| Code::CannotRender)?;
-    let framed = frame::frame(&document, "Showing the sample records").ok_or(Code::CannotRender)?;
+    let framed = frame::frame(&document, "Showing the sample records", ctx.look().theme)
+        .ok_or(Code::CannotRender)?;
     let band = Band::Page {
         name: name.as_str(),
         version: published.version().as_str(),
     };
     Ok(Reply::html(
         StatusCode::OK,
-        Doc::new(name.as_str(), band).main(framed).finish(),
+        Doc::new(name.as_str(), band)
+            .main(framed)
+            .finish(&ctx.look()),
     ))
 }
 
@@ -145,8 +148,8 @@ where
     let bound = bound(ctx, admitted, &name, access).await?;
     let page = bound.published.page();
     let document = render_page(page, &bound.fills).map_err(|_| Code::CannotRender)?;
-    let mut main =
-        frame::frame(&document, "Showing the bound records").ok_or(Code::CannotRender)?;
+    let mut main = frame::frame(&document, "Showing the bound records", ctx.look().theme)
+        .ok_or(Code::CannotRender)?;
     let notice = match ctx.query("notice").as_deref() {
         Some("saved") => Notice::Saved,
         Some("unchanged") => Notice::Unchanged,
@@ -180,7 +183,7 @@ where
     let band = binding_band(&bound);
     Ok(Reply::html(
         StatusCode::OK,
-        Doc::new(name.as_str(), band).main(main).finish(),
+        Doc::new(name.as_str(), band).main(main).finish(&ctx.look()),
     ))
 }
 

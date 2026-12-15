@@ -6,8 +6,8 @@ use super::run::json;
 use super::{Answer, Refusal, Scope, Sharing};
 use flare_contract::{ApiCode, Role as WireRole, ShareCursor, ShareList};
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, ListKey, Principal, Recipients, ResponseStore,
-    ShareStore, Teams, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, ListKey, Principal, RecipientStore,
+    Recipients, ResponseStore, ShareStore, Teams, TokenStore,
 };
 
 /// The key after which a share list of `scope` starts, from the query's
@@ -30,7 +30,7 @@ pub(crate) fn list_after(cursors: Vec<String>, scope: Scope) -> Result<Option<Li
     list_key(cursor).map(Some)
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -41,6 +41,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// At most `limit` shares of `scope` after `after`, or from the first,
     /// and the cursor of the next page when more follow. With `everyone`,

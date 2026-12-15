@@ -36,7 +36,7 @@ const GATES: [&str; 6] = ["board", "lane", "flare", "reading", "ui", "hosted"];
 /// the cases of the suite `gates` and the `skill` job, which is not required.
 const JOBS: [&str; 7] = ["board", "lane", "flare", "reading", "ui", "hosted", "skill"];
 
-/// Each profile of crumbkit 0.6.5 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.6.10 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 4] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -110,7 +110,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.5"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.10"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -139,9 +139,9 @@ fn reviewed_rules() -> BTreeSet<String> {
 }
 
 #[test]
-fn standards_toml_adopts_the_rust_standards_and_crumbkits_standard_with_their_indexes() {
+fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_indexes() {
     let standards = table("standards.toml");
-    assert_eq!(string(&standards, "schema"), "trew/standards/v1");
+    assert_eq!(string(&standards, "schema"), "trew/standards/v2");
     assert_eq!(string(&standards, "repository"), "crumbkit/flare");
     let adopted: Vec<(&str, &str)> = tables(&standards, "adopt")
         .into_iter()
@@ -152,12 +152,24 @@ fn standards_toml_adopts_the_rust_standards_and_crumbkits_standard_with_their_in
         [
             ("rust-standards.toml", "standards/rust-standards.toml"),
             ("crumbkit-standards.toml", "standards/crumbkit.toml"),
+            (
+                "ui/typescript-standards.toml",
+                "standards/typescript-standards.toml"
+            ),
+            ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
+    for (_, index) in &adopted {
+        assert_eq!(
+            string(&table(index), "schema"),
+            "trew/index/v3",
+            "{index} is a trew/index/v3 index, which names each rule's profile"
+        );
+    }
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.5");
+    assert_eq!(string(version, "version"), "0.6.10");
     assert_eq!(
         string(version, "commit"),
         string(&table("standards/crumbkit.toml"), "commit"),
@@ -384,6 +396,48 @@ fn every_index_names_the_same_commit_of_crumbkit_standards() {
         1,
         "trew names the standards commit in the report only when every index names the same \
          one: {commits:?}"
+    );
+}
+
+#[test]
+fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_v0_5_0() {
+    let call = "uses: crumbkit/trew/.github/workflows/compliance.yml@725528da81a527b19b0bca7a61ceaf28d1b570da";
+    let standards = ci_job("standards");
+    assert!(
+        standards.contains("    if: github.event_name == 'pull_request'"),
+        "the `standards` job runs on pull requests: {standards}"
+    );
+    assert!(
+        standards.contains(call),
+        "the `standards` job calls trew's compliance.yml at v0.5.0: {standards}"
+    );
+    assert!(
+        standards.contains("      gate: true"),
+        "the `standards` job fails when a rule fails: {standards}"
+    );
+    let compliance = ci_job("compliance");
+    assert!(
+        compliance.contains(call),
+        "the `compliance` job calls trew's compliance.yml at v0.5.0: {compliance}"
+    );
+}
+
+#[test]
+fn repo_standards_toml_binds_repo_1_to_agents_md_with_no_exception() {
+    let map = table("repo-standards.toml");
+    assert_eq!(string(&map, "schema"), "repo-standards/adoption/v1");
+    let bindings = tables(&map, "binding");
+    let [binding] = bindings.as_slice() else {
+        panic!("repo-standards.toml binds one rule: {bindings:?}");
+    };
+    assert_eq!(string(binding, "rule"), "REPO-1");
+    assert_eq!(
+        strings(binding, "owners"),
+        BTreeSet::from(["AGENTS.md".to_owned()])
+    );
+    assert!(
+        tables(&map, "exception").is_empty(),
+        "REPO-1 holds every AGENTS.md to its limit"
     );
 }
 

@@ -35,8 +35,16 @@ const ENTRIES_READ: usize = 32;
 /// after the caller left the team that read them, shows no new response.
 const RESPONSES_CHECKED: usize = 2;
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// The row of `entry` for `who`, whose id is `person`, whose active
     /// teams are `teams` and whose marker on it is `mark`, or `None` when

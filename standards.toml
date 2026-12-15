@@ -1,20 +1,16 @@
 # flare's standards, which trew reads to write the report that the
 # `compliance` job in .github/workflows/ci.yml uploads from every run of
 # ci.yml on main that is not a pull request.
-# https://github.com/crumbkit/trew/blob/v0.3.0/docs/standards-toml.md
+# https://github.com/crumbkit/trew/blob/v0.5.0/docs/standards-toml.md
 # describes this file and the index.
 #
 # The rust-standards `index` is written by trew's scripts/write-index at a
 # later commit of rust-standards than the map's `standards.commit`, because
 # write-index cannot read the adopted draft, whose rule tables have no
-# Group column. trew takes the rules from the map's bindings and uses the
-# index only for each rule's concern group and version pins. The map's
+# Group column. trew takes each rule of the map's adopted profiles from the
+# index, with its concern group, its profile and the version pins. The map's
 # commit moves only with a standards upgrade, which is a change of its own.
-#
-# The reading page's map, ui/typescript-standards.toml, is not adopted
-# here yet: it needs an index of the TypeScript standards, which a change of
-# its own adds.
-schema = "trew/standards/v1"
+schema = "trew/standards/v2"
 repository = "crumbkit/flare"
 set = "crumbkit/standards"
 
@@ -31,6 +27,22 @@ index = "standards/rust-standards.toml"
 [[adopt]]
 file = "crumbkit-standards.toml"
 index = "standards/crumbkit.toml"
+
+# The TypeScript standards, for the TypeScript workspace in ui/. standards/typescript-standards.toml
+# is its index, which trew's scripts/write-index writes from
+# crumbkit/typescript-standards at a later commit than the map's
+# `standards.commit`, because write-index cannot read the adopted commit,
+# whose rule tables have no Group column.
+[[adopt]]
+file = "ui/typescript-standards.toml"
+index = "standards/typescript-standards.toml"
+
+# crumbkit/standards' repo-standards, whose REPO-1 holds each AGENTS.md to
+# at most 200 words. standards/repo-standards.toml is its index, which
+# trew's scripts/write-index writes from crumbkit/standards' commit.
+[[adopt]]
+file = "repo-standards.toml"
+index = "standards/repo-standards.toml"
 
 # The jobs of .github/workflows/ci.yml that the ruleset of main requires, as
 # one result, which the report counts in the concern group Tests. CI's

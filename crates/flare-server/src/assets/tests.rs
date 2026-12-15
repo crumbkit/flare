@@ -53,7 +53,7 @@ fn each_entry_is_one_of_the_embedded_files() {
 #[test]
 fn an_embedded_file_is_served_with_an_immutable_cache_and_an_unknown_name_is_not_found() {
     if let Some((name, bytes)) = files().first() {
-        let reply = serve(name).unwrap();
+        let reply = serve(name, &crate::brand::Branding::default()).unwrap();
         assert_eq!(reply.status(), StatusCode::OK);
         let response = reply.into_response(crate::site::SiteKind::Hosted);
         assert_eq!(
@@ -63,8 +63,8 @@ fn an_embedded_file_is_served_with_an_immutable_cache_and_an_unknown_name_is_not
         assert_eq!(response.headers()["content-type"], media_type(name));
         assert!(!bytes.is_empty());
     }
-    assert!(serve("reading-00000000.js").is_err());
-    assert!(serve("../Cargo.toml").is_err());
+    assert!(serve("reading-00000000.js", &crate::brand::Branding::default()).is_err());
+    assert!(serve("../Cargo.toml", &crate::brand::Branding::default()).is_err());
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn each_vendored_font_is_a_woff2_file_named_for_its_hash() {
 #[test]
 fn a_font_is_served_as_woff2_with_an_immutable_cache() {
     for (name, bytes) in FONTS {
-        let reply = serve(name).unwrap();
+        let reply = serve(name, &crate::brand::Branding::default()).unwrap();
         assert_eq!(reply.status(), StatusCode::OK);
         let response = reply.into_response(crate::site::SiteKind::Hosted);
         assert_eq!(response.headers()["content-type"], "font/woff2");

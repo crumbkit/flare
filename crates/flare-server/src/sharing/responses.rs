@@ -7,8 +7,8 @@ use super::run::{json, share_id};
 use super::{Answer, Sharing};
 use flare_contract::{ApiCode, ResponseCursor, ResponseList};
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Position, Principal, Recipients,
-    ResponseStore, ShareId, ShareStore, Teams, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, Position, Principal, RecipientStore,
+    Recipients, ResponseStore, ShareId, ShareStore, Teams, TokenStore,
 };
 
 /// How many responses the first page of a flare's responses holds when
@@ -37,7 +37,7 @@ fn below(flare: &ShareId, text: &str) -> Result<Position, ApiCode> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E> Sharing<S, G, R, C, U, T, X, M, K, F, E>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -48,6 +48,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     pub(super) async fn responses(
         &self,

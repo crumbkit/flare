@@ -280,7 +280,7 @@ async fn the_inbox_page_names_it_in_the_header_and_the_hosted_root_leads_there()
             .contains("<a class=\"on\" href=\"/inbox\" aria-current=\"page\">Inbox")
     );
     assert!(page.body.contains("id=\"inbox\""));
-    assert!(!page.body.contains("Shared by me"));
+    assert!(page.body.contains("<a href=\"/mine\">Shared by me</a>"));
     let signed_out = api.hosted.get("/inbox").send().await;
     assert_eq!(signed_out.status, 401);
     let root = api.hosted.get("/").cookie(&bob).send().await;
@@ -295,7 +295,7 @@ async fn the_inbox_page_names_it_in_the_header_and_the_hosted_root_leads_there()
     assert!(
         reading
             .body
-            .contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a></nav>"),
+            .contains("<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"),
         "{}",
         reading.body
     );
@@ -323,19 +323,27 @@ async fn the_reading_page_of_an_older_version_names_that_version_for_the_marker(
 }
 
 /// The Inbox journey of `ui/flare/tests/acceptance/inbox.spec.ts`, run in
-/// Chromium against this server and its memory stores. alice shares a page
-/// with bob for each of the journey's three projects, so no project reads
-/// another's marker, and each one's session cookie stands for their sign-in
-/// in the browser. `FLARE_INBOX_JOURNEY` names the `ui/flare` directory; with it
+/// Chromium and WebKit against this server and its memory stores, which the
+/// browser reaches through a TLS front. alice shares a page with bob for
+/// each of the journey's six projects, so no project reads another's
+/// marker, and each one's session cookie stands for their sign-in in the
+/// browser. `FLARE_INBOX_JOURNEY` names the `ui/flare` directory; with it
 /// unset the test only checks that the Inbox page holds the place its
 /// script draws in.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a_browser() {
-    let api = Api::start().await;
+    let api = Api::start_behind_tls().await;
     let alice_token = api.token_for("alice").await;
     let title = "Weather holds for the island ferry";
     let mut shares = Vec::new();
-    for project in ["light", "dark", "phone"] {
+    for project in [
+        "light",
+        "dark",
+        "phone",
+        "webkit-light",
+        "webkit-dark",
+        "webkit-phone",
+    ] {
         let flare = api
             .share(
                 &alice_token,

@@ -46,6 +46,14 @@ pub mod harness;
 )]
 pub mod hosted;
 
+#[path = "support/tls_front.rs"]
+#[expect(
+    clippy::missing_panics_doc,
+    clippy::must_use_candidate,
+    reason = "the TLS front is test support: it panics on a broken fixture"
+)]
+pub mod tls_front;
+
 #[path = "support/faulty.rs"]
 pub mod faulty;
 
@@ -65,14 +73,20 @@ pub mod proxied;
 )]
 pub mod api;
 
+#[path = "server/access.rs"]
+mod access;
 #[path = "server/anchors.rs"]
 mod anchors;
 #[path = "server/api.rs"]
 mod api_routes;
 #[path = "server/authenticators.rs"]
 mod authenticators;
+#[path = "server/brand.rs"]
+mod brand;
 #[path = "server/comments.rs"]
 mod comments;
+#[path = "server/compare.rs"]
+mod compare;
 #[path = "server/crashes.rs"]
 mod crashes;
 #[path = "server/edits.rs"]
@@ -95,6 +109,8 @@ mod inbox;
 mod limits;
 #[path = "server/loopback.rs"]
 mod loopback;
+#[path = "server/mine.rs"]
+mod mine;
 #[path = "server/oidc.rs"]
 mod oidc;
 #[path = "server/ops.rs"]
@@ -111,9 +127,13 @@ mod reading;
 mod responses;
 #[path = "server/search.rs"]
 mod search;
+#[path = "server/sharing_dialog.rs"]
+mod sharing_dialog;
 #[path = "server/teams.rs"]
 mod teams;
 #[path = "server/teams_directory.rs"]
 mod teams_directory;
+#[path = "server/usage.rs"]
+mod usage;
 #[path = "server/versions.rs"]
 mod versions;

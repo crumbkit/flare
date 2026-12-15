@@ -27,6 +27,35 @@ script runs. Raw HTML in the Markdown shows as text.
   diagram, table or code block at the top level of the document, becomes
   that block's caption. Any other paragraph stays a paragraph.
 
+## Versions
+
+- On a share with more than one version, the version in the line above the
+  title is a picker. It lists every version, newest first, marks the one
+  shown and labels the latest "latest". The latest links to `/s/<id>` and
+  each other version to `/s/<id>?version=<n>`. A share has at most 100
+  versions, and the list scrolls past 12.
+- A version older than the latest carries a banner above that line: "You
+  are reading version 2. The latest is version 4." Its links are "Read the
+  latest" and, on a Markdown share, "Compare with the latest".
+- `/s/<id>/compare?from=<a>&to=<b>` compares the Markdown source of two
+  versions word by word, from the older to the newer whichever order the
+  query names them in. Removed words are struck through and added words
+  underlined, and the page counts the words added and removed. More than
+  three unchanged paragraphs in a row fold into one line that opens to show
+  them, and an unchanged title heading at the top stays outside the fold.
+  A form of two selects picks another pair.
+- The comparison stops after 500 ms, or when more than 5,000 runs of words
+  changed. The page then compares whole lines, says "These versions differ
+  too much to compare word by word, so changes are shown by line", and
+  still counts the words.
+- When `from` and `to` name the same version, the page says so and compares
+  nothing. A query without one `from` and one `to`, each a number of 1 or
+  more, a version above the latest, a refused or missing share and an HTML
+  share give the reading page's not-found page. When the share store does
+  not answer, the page is a 503 with a Retry link.
+- The picker is a `<details>` element and the compare form is a GET form,
+  so neither needs a script, and the compare page loads none.
+
 ## Diagrams
 
 flare-server draws each diagram with limu-rs 0.2.1, a Rust port of a
@@ -76,6 +105,49 @@ adds one read for a reader who is not the owner when the address is set.
 When that read fails, the page shows the note without the link and the
 server logs a warning. On a screen 640 px wide or narrower, the note and
 the link stack and the link is 44 px tall.
+
+## Appearance
+
+The reader's initials at the right of the header of the reading page, the
+Inbox, Shared by me, the no-access page, the compare page and the usage
+page open a menu, a `<details>` element that needs no script. Each of
+those pages loads the small menus script, which closes the open menu and
+the Links menu on Escape, returning focus to the summary, and when focus
+leaves the menu; the no-access page, the compare page and the usage page
+load no other script. The
+initials' menu says "Signed in as" with the reader's address and offers
+three choices: System, Light and Dark. The chosen one is marked with a
+tint, a tick and `aria-pressed="true"`; with no choice made, System is
+marked.
+
+Each choice is a submit button of one form that posts `appearance` and
+`back`, the page's own path and query, to `POST /flare/appearance`:
+
+- `light` or `dark` sets the cookie `__Host-flare_appearance` to that
+  value with `Path=/`, `Max-Age` of one year, `SameSite=Lax`, `HttpOnly`
+  and `Secure`. Like every cookie the hosted site sets, its `__Host-`
+  prefix binds it to the site's exact host. `system` clears it. The route
+  then answers 303 to `back`.
+- `back` must be a local path of at most 2,048 bytes that starts with one
+  `/` and holds no control character; anything else, such as
+  `https://evil.example/` or `//evil.example`, returns to `/flare/`.
+- A post from another origin is refused with 403 `request::origin`, as
+  every hosted form post is. An `appearance` other than `system`, `light`
+  or `dark`, none, or two is refused with 400 `request::bad_query`, and no
+  cookie is set.
+
+Every flare page, refusal pages included, marks its root
+`<html data-theme="light">` or `"dark"` from the cookie, and leaves it
+unmarked for System, when the page follows `prefers-color-scheme` as
+before. A cookie holding any other value is ignored. A board page's frame
+gets the same mark in its `srcdoc`. The stylesheet applies the dark tokens
+on a dark system unless the page is marked light, and whenever it is
+marked dark; Shiki's dark colours and the diagrams follow the same rule.
+
+The cookie holds only a display choice, so it is not signed: the server
+accepts only `light` and `dark`, and keeps nothing per reader. It expires
+after a year, after which the page follows the system again. The local
+`flare serve` site has no header with initials, so it shows no menu.
 
 ## The comment count and the comments section
 

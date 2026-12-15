@@ -3,7 +3,7 @@
 //! get flare address a reading page links to.
 
 use super::tokens::{digest, new_secret, token_text};
-use super::{Api, Call, GetFlare, Sharing, TokenCheck};
+use super::{Api, Call, GetFlare, OwnedRefusal, Sharing, TokenCheck};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
 use flare_contract::{ApiCode, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
@@ -296,15 +296,25 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
     };
     let call = || Call::ListGrants(id.as_str().to_owned());
     let (_, by_admin) = api.run(&bob, call(), NOW).await.unwrap();
+    let everyone = |answer: &Option<String>| -> serde_json::Value {
+        let list: serde_json::Value = serde_json::from_str(answer.as_deref().unwrap()).unwrap();
+        list["everyone"].clone()
+    };
+    // Only the owner learns whether everyone signed in can be chosen.
+    assert_eq!(everyone(&by_admin), serde_json::Value::Null);
     assert_eq!(grantees(by_admin), vec!["team:*".to_owned()]);
     let (_, by_owner) = api.run(&ana, call(), NOW).await.unwrap();
+    assert_eq!(
+        everyone(&by_owner),
+        serde_json::json!({"available": true, "audience": "admitted", "refusal": null})
+    );
     assert_eq!(grantees(by_owner), vec!["team:design".to_owned()]);
-    let read_by_admin = api.read(&bob, id.as_str(), None).await.unwrap();
+    let read_by_admin = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(
         read_by_admin.with,
         Some(vec!["bob@example.org".to_owned(), "team:*".to_owned()])
     );
-    let read_by_owner = api.read(&ana, id.as_str(), None).await.unwrap();
+    let read_by_owner = api.read(&ana, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(
         read_by_owner.with,
         Some(vec!["bob@example.org".to_owned(), "team:design".to_owned()])
@@ -443,7 +453,7 @@ fn owned_reads(store: &Counting) -> usize {
 async fn a_reader_who_has_never_shared_gets_the_get_flare_address() {
     let (api, id, _) = badged(Some(GET_FLARE)).await;
     let bob = person("bob@example.org");
-    let reading = api.read(&bob, id.as_str(), None).await.unwrap();
+    let reading = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(reading.badge.as_deref(), Some(GET_FLARE));
 }
 
@@ -458,7 +468,7 @@ async fn a_reader_who_owns_a_share_gets_no_get_flare_address() {
     )
     .await
     .unwrap();
-    let reading = api.read(&bob, id.as_str(), None).await.unwrap();
+    let reading = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(reading.badge, None);
 }
 
@@ -466,12 +476,12 @@ async fn a_reader_who_owns_a_share_gets_no_get_flare_address() {
 async fn the_owner_gets_no_get_flare_address_and_their_shares_are_not_read() {
     let (api, id, store) = badged(Some(GET_FLARE)).await;
     let ana = person("ana@example.org");
-    let reading = api.read(&ana, id.as_str(), None).await.unwrap();
+    let reading = api.read(&ana, id.as_str(), None, NOW).await.unwrap();
     assert!(reading.own);
     assert_eq!(reading.badge, None);
     assert_eq!(owned_reads(&store), 0);
     // The reader twin: bob's read does list his shares.
-    api.read(&person("bob@example.org"), id.as_str(), None)
+    api.read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(owned_reads(&store), 1);
@@ -481,7 +491,7 @@ async fn the_owner_gets_no_get_flare_address_and_their_shares_are_not_read() {
 async fn a_site_with_no_get_flare_address_gives_no_reader_one_and_reads_no_shares() {
     let (api, id, store) = badged(None).await;
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge, None);
@@ -495,7 +505,7 @@ async fn a_store_that_cannot_list_the_readers_shares_still_gives_the_page_with_n
         .fail_owned
         .store(true, std::sync::atomic::Ordering::SeqCst);
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge, None);
@@ -504,7 +514,7 @@ async fn a_store_that_cannot_list_the_readers_shares_still_gives_the_page_with_n
         .fail_owned
         .store(false, std::sync::atomic::Ordering::SeqCst);
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge.as_deref(), Some(GET_FLARE));
@@ -592,4 +602,54 @@ fn an_html_form_names_the_format_html_with_no_content_then_the_title_then_the_fi
     };
     assert_eq!(version(Format::Html, page), Ok(()));
     assert_eq!(version(Format::Markdown, page), Err(ApiCode::BadBody));
+}
+
+#[tokio::test]
+async fn the_owners_page_lists_their_flares_with_the_total_and_a_principal_with_no_person_is_not_found()
+ {
+    let (api, id, _) = badged(None).await;
+    let ana = person("ana@example.org");
+    let owned = api.owned(&ana, None).await.unwrap();
+    assert_eq!(owned.total, 1);
+    assert_eq!(owned.next, None);
+    let row = &owned.rows[0];
+    assert_eq!(row.id, id.as_str());
+    assert_eq!(row.version, 1);
+    assert!(!row.html);
+    assert_eq!(row.shared, NOW.as_secs());
+    let nameless = Principal::new(PrincipalId::try_from("service-7").unwrap());
+    assert_eq!(
+        api.owned(&nameless, None).await.unwrap_err(),
+        OwnedRefusal::NotFound
+    );
+}
+
+#[tokio::test]
+async fn a_cursor_of_the_shared_with_me_list_or_a_malformed_one_is_refused_and_a_mine_cursor_is_read()
+ {
+    let (api, _, _) = badged(None).await;
+    let ana = person("ana@example.org");
+    let with_me = flare_contract::ShareCursor::from_hex(
+        flare_contract::ListScope::WithMe,
+        1,
+        "0123456789abcdef0123456789abcdef",
+    )
+    .unwrap()
+    .to_string();
+    for cursor in [with_me.as_str(), "not-a-cursor"] {
+        assert_eq!(
+            api.owned(&ana, Some(cursor)).await.unwrap_err(),
+            OwnedRefusal::BadCursor,
+            "{cursor}"
+        );
+    }
+    let mine = flare_contract::ShareCursor::from_hex(
+        flare_contract::ListScope::Mine,
+        NOW.as_secs() + 1,
+        "ffffffffffffffffffffffffffffffff",
+    )
+    .unwrap()
+    .to_string();
+    let owned = api.owned(&ana, Some(&mine)).await.unwrap();
+    assert_eq!((owned.total, owned.rows.len()), (1, 1));
 }

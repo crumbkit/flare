@@ -1,6 +1,7 @@
 //! The bodies of the routes that list and end grants, and of the team
 //! routes.
 
+use crate::recipients::EveryoneChoice;
 use crate::wire::Role;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -82,6 +83,10 @@ pub struct GrantList {
     pub share: String,
     /// The grants, oldest first.
     pub items: Vec<GrantEntry>,
+    /// What the owner may choose about everyone signed in. Only the share's
+    /// owner gets it; an admin's list leaves it out.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub everyone: Option<EveryoneChoice>,
 }
 
 /// `POST /api/teams`: a new team.

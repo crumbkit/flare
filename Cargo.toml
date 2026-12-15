@@ -33,8 +33,8 @@ aws-lc-rs = "1.19.0"
 # /evals/flare-board-dependencies.
 # Replaces flare-auth-loopback's server file atomically: a new file beside
 # it, synced, renamed, with the directory synced (DUR-1).
-crumbkit-durable = "=0.6.5"
-crumbkit-process = { version = "=0.6.5", default-features = false }
+crumbkit-durable = "=0.6.10"
+crumbkit-process = { version = "=0.6.10", default-features = false }
 # base64url for the state, nonce, PKCE verifier and session secrets.
 base64 = "0.23.1"
 # flare-aws keeps shares and grants in DynamoDB and files in S3 through the
@@ -45,7 +45,7 @@ base64 = "0.23.1"
 # hand-written client on aws-sigv4 before it was adopted.
 aws-config = { version = "=1.13.4", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
 aws-sdk-dynamodb = { version = "=1.141.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-s3 = { version = "=1.162.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
+aws-sdk-s3 = { version = "=1.163.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
 # The types and traits that flare-auth-oidc and flare-auth-loopback
 # implement and that flare-render builds on.
 flare-core = { path = "crates/flare-core", version = "0.1.0" }
@@ -99,13 +99,13 @@ flare-server = { path = "crates/flare-server", version = "0.1.0" }
 # The flare binary's command line, failures, documents and usage log
 # (the cli profile). Evaluated in /evals/flare-server-dependencies.
 clap = { version = "=4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
-crumbkit = { version = "=0.6.5", features = ["derive"] }
-crumbkit-usage = "=0.6.5"
+crumbkit = { version = "=0.6.10", features = ["derive"] }
+crumbkit-usage = "=0.6.10"
 # Installs, checks and prints flare's agent skill (`flare skills`).
 # Evaluated in /evals/hangar-skills-dependencies.
-crumbkit-skills = "=0.6.5"
+crumbkit-skills = "=0.6.10"
 # Test-only: the cli profile's convention checks.
-crumbkit-test = "=0.6.5"
+crumbkit-test = "=0.6.10"
 # The JSON Schemas of the binary's documents, which crumbkit's Row and
 # Document need; crumbkit already brings it in.
 schemars = "1.2.3"
@@ -116,6 +116,9 @@ tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
 # Decodes a form post's body; url and reqwest already bring it in.
 form_urlencoded = "1.2.2"
+# Encodes and decodes the person in the path of
+# DELETE /api/recipients/{person}; url and form_urlencoded already bring it in.
+percent-encoding = "2.3.2"
 # flare-server proves that each uploaded image is a PNG, JPEG, GIF or WebP
 # by decoding it under pixel and allocation limits, and strips its metadata
 # without touching the compressed pixels. Evaluated in
@@ -133,6 +136,10 @@ hyper = "1.12.0"
 hyper-util = "0.1.21"
 # The request and reply bodies, and the body size limit.
 http-body-util = "0.1.5"
+# flare-render's word-level comparison of two versions of a Markdown share,
+# with a deadline. Evaluated in /evals/flare-word-diff-crate: the std
+# feature makes the deadline work, and Myers is the algorithm it measured.
+similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
 # Test-only: the HTML tokenizer that flare-render's tests read its output
 # with, as a browser would.
 html5ever = "0.40.1"
@@ -146,11 +153,14 @@ proptest = "1.12.0"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # Test-only: flare-cli's hosted_stores test makes a CA and a leaf certificate
 # for `localhost` on each run and serves its fake OpenID provider over TLS,
-# because the shipped `flare serve` accepts only an https issuer. Neither
+# because the shipped `flare serve` accepts only an https issuer.
+# flare-server's branding journey puts a TLS front with such a certificate
+# before its test server, because WebKit keeps a Secure cookie only from an
+# https origin. Neither
 # crate is in the flare command's normal or build tree. Evaluated in
 # /evals/hangar-rcgen-test-certificates and
 # /evals/hangar-tokio-rustls-test-provider.
-rcgen = { version = "=0.14.10", default-features = false, features = ["aws_lc_rs", "pem"] }
+rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 
 # BASE-27: an integer overflow panics in a release build as it does in a

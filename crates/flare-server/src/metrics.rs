@@ -80,10 +80,13 @@ pub(crate) enum Event {
     SignInRefused { reason: Reason },
     /// The exchange traded a login code for a token.
     TokenExchanged,
-    /// The exchange answered 4xx, or another `/api/` request answered 401.
+    /// The exchange answered 4xx, another `/api/` request answered 401, or
+    /// the usage JSON refused a bearer token with 401.
     TokenRefused,
     /// An upload that was refused could not delete a file it had sent.
     FileCleanupFailed,
+    /// `POST /s/<id>/access` stored a new request for access.
+    AccessRequested,
 }
 
 impl Event {
@@ -98,6 +101,7 @@ impl Event {
             Self::TokenExchanged => Metric::TokensExchanged,
             Self::TokenRefused => Metric::TokensRefused,
             Self::FileCleanupFailed => Metric::FilesCleanupFailed,
+            Self::AccessRequested => Metric::AccessRequests,
         }
     }
 
@@ -123,12 +127,13 @@ pub(crate) enum Metric {
     TokensExchanged,
     TokensRefused,
     FilesCleanupFailed,
+    AccessRequests,
 }
 
 impl Metric {
     /// Every metric, in the order docs/metrics.md lists them.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Requests,
         Self::SharesCreated,
         Self::PagesViewed,
@@ -137,6 +142,7 @@ impl Metric {
         Self::TokensExchanged,
         Self::TokensRefused,
         Self::FilesCleanupFailed,
+        Self::AccessRequests,
     ];
 
     /// The metric's name in CloudWatch.
@@ -150,6 +156,7 @@ impl Metric {
             Self::TokensExchanged => "TokensExchanged",
             Self::TokensRefused => "TokensRefused",
             Self::FilesCleanupFailed => "FilesCleanupFailed",
+            Self::AccessRequests => "AccessRequests",
         }
     }
 

@@ -82,7 +82,9 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::IndexMarker
         | ItemRole::IdentityMarker
         | ItemRole::TeamsMarker
-        | ItemRole::SeenMarker => 1,
+        | ItemRole::SeenMarker
+        | ItemRole::RecipientItem
+        | ItemRole::AccessRequestItem => 1,
         ItemRole::GrantCount
         | ItemRole::ShareCount
         | ItemRole::LabelSlot
@@ -91,7 +93,8 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::OldSealingKey
         | ItemRole::OldSession
         | ItemRole::CommentCount
-        | ItemRole::CursorCount => 2,
+        | ItemRole::CursorCount
+        | ItemRole::EvictedRecipient => 2,
         ItemRole::Version
         | ItemRole::OwnerEntry
         | ItemRole::GranteeEntry
@@ -99,7 +102,8 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::SessionItem
         | ItemRole::SessionLink
         | ItemRole::CommentEvent
-        | ItemRole::IndexEntry => 3,
+        | ItemRole::IndexEntry
+        | ItemRole::AccessRequestEntry => 3,
     }
 }
 

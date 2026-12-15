@@ -43,9 +43,10 @@ pub(super) struct DomainSection {
 }
 
 impl AdmitSection {
-    /// Whether the rule admits anyone.
+    /// Whether the rule admits anyone. An `anyone` key of false admits no
+    /// one: [`admit`] refuses it, naming the rule.
     pub(super) fn is_anyone(&self) -> bool {
-        matches!(self, Self::Anyone(_))
+        matches!(self, Self::Anyone(rule) if rule.anyone)
     }
 }
 

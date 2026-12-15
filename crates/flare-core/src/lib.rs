@@ -19,6 +19,7 @@
 //! keeps them in a [`TeamStore`], and [`DocumentTeams`] reads them, read
 //! only, from a teams document that the deployment writes.
 
+mod access;
 mod auth;
 mod binding;
 mod comment;
@@ -33,6 +34,7 @@ mod name;
 mod page;
 mod person;
 mod provenance;
+mod recipients;
 mod record;
 mod response;
 mod sealing;
@@ -44,7 +46,9 @@ mod store;
 mod teams;
 mod time;
 mod token;
+mod usage;
 
+pub use access::{ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, RequestList};
 pub use auth::{Access, AuthError, Authenticator, Credential, Decision, Principal, Resource};
 pub use binding::Binding;
 pub use comment::{
@@ -74,6 +78,10 @@ pub use page::{
 };
 pub use person::{IdentityKind, Person, Username};
 pub use provenance::{MadeFrom, Provenance, RecordRef, WriteProvenance};
+pub use recipients::{
+    DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_RECIPIENTS, MAX_SUGGESTED, PastRecipient,
+    most_recent_first,
+};
 pub use record::{Blob, MAX_RECORD_BYTES, Record, RecordBody, RecordPath, RecordType};
 pub use response::{IndexEntry, MAX_PAGE, NewEntry, NewLink, Position, Reader, ResponseLink};
 pub use sealing::{
@@ -89,11 +97,14 @@ pub use share::{
     MAX_TITLE, MAX_VERSIONS, NewShare, NewVersion, Share, ShareContent, ShareId, ShareKind,
     ShareTitle, ShareVersion, SharedVersion,
 };
-pub use sharing::{ListedGrant, Opened, ShareError, SharedWithMe, Shares, Standing};
+pub use sharing::{
+    ListedGrant, Opened, OwnedPage, Reach, ShareError, SharedWithMe, Shares, Standing,
+};
 pub use store::{
-    Added, CommentStore, CommentStoreError, CursorStore, FileCursor, FilePage, FileStore,
-    FileStoreError, FillTypes, GrantStore, GrantStoreError, ListKey, ListPage, ListedFile,
-    MAX_FILE_PAGE, MoveError, PageStore, PageStoreError, ReadError, RecordStore, Rejection,
+    AccessRequests, AccessRequestsError, Added, CommentStore, CommentStoreError, CursorStore,
+    FileCursor, FilePage, FileStore, FileStoreError, FillTypes, GrantStore, GrantStoreError,
+    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MoveError, NoRecipients, PageStore,
+    PageStoreError, ReadError, RecipientStore, RecipientStoreError, RecordStore, Rejection,
     ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
     TokenStore, TokenStoreError, WriteError,
 };
@@ -106,4 +117,7 @@ pub use teams::{
 pub use time::Timestamp;
 pub use token::{
     CODE_LIFE, Digest, LoginCode, NewToken, StoredToken, TOKEN_LIFE, TokenId, TokenLabel, UsedCode,
+};
+pub use usage::{
+    Budget, MAX_USAGE_ITEMS, Tally, USAGE_WEEKS, Usage, UsageCounts, UsageError, WeekCount, Weeks,
 };

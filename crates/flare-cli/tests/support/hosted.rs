@@ -23,6 +23,13 @@ use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 use tokio::runtime::Runtime;
 
+/// The address of the person who asks for access in [`Rig::asking_owner`].
+pub const ASKER: &str = "bea@example.com";
+
+/// The `oidc.admit` of every rig but [`Rig::admitting_anyone`]: ada as
+/// `ada` and [`ASKER`] as `bea`.
+const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada","reach":"everything"},{"email":"bea@example.com","principal":"bea","reach":"everything"}]}"#;
+
 /// How long a step waits for the server or for the CLI.
 const WAIT: Duration = Duration::from_secs(60);
 
@@ -119,6 +126,29 @@ impl Rig {
     /// file and the config. The table and bucket are created as `made`
     /// says.
     pub fn new(made: Made) -> Self {
+        Self::configured(made, "", ALLOW_LIST)
+    }
+
+    /// The rig of [`Rig::new`] with both stores, whose config admits every
+    /// address the provider verifies and lets each of them share.
+    pub fn admitting_anyone() -> Self {
+        Self::configured(
+            Made::Both,
+            r#","creators":"anyone admitted""#,
+            r#"{"anyone":true,"reach":"everything"}"#,
+        )
+    }
+
+    /// The rig of [`Rig::new`] with both stores, whose config sets
+    /// `hosted.no_access` to `"ask_owner"` and also admits
+    /// [`ASKER`], who signs in with the provider's `login_hint`.
+    pub fn asking_owner() -> Self {
+        Self::configured(Made::Both, r#","no_access":"ask_owner""#, ALLOW_LIST)
+    }
+
+    /// The rig of [`Rig::new`], whose `hosted` object ends with `extra` and
+    /// whose `oidc.admit` is `admit`.
+    fn configured(made: Made, extra: &str, admit: &str) -> Self {
         let runtime = Runtime::new().unwrap();
         let provider = runtime.block_on(Provider::start());
         let home = Home::new();
@@ -151,7 +181,7 @@ exit 1
             }
         });
         home.write_config(&format!(
-            r#"{{"hosted":{{"origin":"https://localhost:{port}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{{"emails":[{{"email":"ada@example.com","principal":"ada","reach":"everything"}}]}}}}}}"#,
+            r#"{{"hosted":{{"origin":"https://localhost:{port}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
             issuer = provider.issuer,
             secret = secret.display(),
         ));
@@ -261,14 +291,69 @@ exit 1
         request.send().await
     }
 
-    /// Plays the person's browser through the sign-in that the URL `login`
-    /// opened asks for, and delivers the login code to the CLI.
-    pub async fn browser(&self, login: &str) {
+    /// A POST of a same-origin form with no fields, as the person's browser
+    /// sends it with the session cookie `session`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the request.
+    pub async fn post_form(
+        &self,
+        client: &Client,
+        target: &str,
+        session: &str,
+    ) -> Result<Response, reqwest::Error> {
+        client
+            .post(format!("http://127.0.0.1:{}{target}", self.port))
+            .header(HOST, format!("localhost:{}", self.port))
+            .header("origin", format!("https://localhost:{}", self.port))
+            .header("sec-fetch-site", "same-origin")
+            .header(COOKIE, session)
+            .header("content-type", "application/x-www-form-urlencoded")
+            .body("")
+            .send()
+            .await
+    }
+
+    /// Signs `email` in through the provider in a browser that does not
+    /// follow redirects, coming back to `back`, and returns the session
+    /// cookie's `name=value` pair.
+    pub async fn sign_in(&self, email: &str, back: &str) -> String {
+        let signed = self.sign_in_reply(email, back).await;
+        assert_eq!(signed.status(), 303, "callback: {signed:?}");
+        cookies(&signed, "__Host-flare_session")
+    }
+
+    /// Signs `email` in as [`Rig::sign_in`] does, and returns the reply of
+    /// the provider's callback.
+    pub async fn sign_in_reply(&self, email: &str, back: &str) -> Response {
         let plain = Client::builder()
             .redirect(redirect::Policy::none())
             .build()
             .unwrap();
-        let tls = Client::builder()
+        let start = format!(
+            "/auth/oidc/start?{}",
+            url::form_urlencoded::Serializer::new(String::new())
+                .append_pair("return_to", back)
+                .finish()
+        );
+        let started = self.get(&plain, &start, None).await.unwrap();
+        assert_eq!(started.status(), 303, "start: {started:?}");
+        let kept = cookies(&started, "__Host-flare_oidc_state");
+        let mut authorize = Url::parse(&location(&started)).unwrap();
+        authorize.query_pairs_mut().append_pair("login_hint", email);
+        let approved = self.provider_client().get(authorize).send().await.unwrap();
+        assert_eq!(approved.status(), 302, "authorize: {approved:?}");
+        let callback = Url::parse(&location(&approved)).unwrap();
+        let target = format!("{}?{}", callback.path(), callback.query().unwrap());
+        self.get(&plain, &target, Some((COOKIE.as_str(), &kept)))
+            .await
+            .unwrap()
+    }
+
+    /// A client that trusts the provider's CA and reaches it at localhost.
+    fn provider_client(&self) -> Client {
+        Client::builder()
             .redirect(redirect::Policy::none())
             .add_root_certificate(
                 reqwest::Certificate::from_pem(self.provider.ca_pem.as_bytes()).unwrap(),
@@ -278,7 +363,17 @@ exit 1
                 SocketAddr::from((Ipv4Addr::LOCALHOST, self.provider.port)),
             )
             .build()
+            .unwrap()
+    }
+
+    /// Plays the person's browser through the sign-in that the URL `login`
+    /// opened asks for, and delivers the login code to the CLI.
+    pub async fn browser(&self, login: &str) {
+        let plain = Client::builder()
+            .redirect(redirect::Policy::none())
+            .build()
             .unwrap();
+        let tls = self.provider_client();
         let wanted = Url::parse(login).unwrap();
         let back = format!("{}?{}", wanted.path(), wanted.query().unwrap_or_default());
         let start = format!(
