@@ -44,7 +44,7 @@ fn not_of(kind: IdentityKind, text: &str) -> Refusal {
     recipient_error(error, text)
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,

@@ -136,6 +136,10 @@ hyper = "1.12.0"
 hyper-util = "0.1.21"
 # The request and reply bodies, and the body size limit.
 http-body-util = "0.1.5"
+# flare-render's word-level comparison of two versions of a Markdown share,
+# with a deadline. Evaluated in /evals/flare-word-diff-crate: the std
+# feature makes the deadline work, and Myers is the algorithm it measured.
+similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
 # Test-only: the HTML tokenizer that flare-render's tests read its output
 # with, as a browser would.
 html5ever = "0.40.1"

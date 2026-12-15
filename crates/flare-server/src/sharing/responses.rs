@@ -37,7 +37,7 @@ fn below(flare: &ShareId, text: &str) -> Result<Position, ApiCode> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,

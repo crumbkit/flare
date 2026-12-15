@@ -86,7 +86,7 @@ pub(super) fn fields() -> Answer {
     json(200, &SearchFields { fields })
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,

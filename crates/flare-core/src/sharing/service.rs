@@ -6,8 +6,10 @@ mod group_grants;
 mod groups;
 mod images;
 mod lists;
+mod reach;
 
 pub(crate) use groups::CallerTeams;
+pub use reach::Reach;
 
 use super::error::ShareError;
 use super::{Decision, ShareAction, Standing, Step, decide_actor};

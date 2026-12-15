@@ -40,15 +40,15 @@
     {
       "rule": "help-budget/root",
       "applies_to": "flare",
-      "reason": "The root lists 20 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
+      "reason": "The root lists 21 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
       "costs": [
-        "Each read of the page can cost 500 bytes more than the default, about 125 tokens."
+        "Each read of the page can cost 600 bytes more than the default, about 150 tokens."
       ],
       "budget": {
-        "bytes": 2000,
+        "bytes": 2100,
         "default": 1500,
-        "extra_bytes": 500,
-        "extra_tokens": 125
+        "extra_bytes": 600,
+        "extra_tokens": 150
       }
     },
     {
@@ -69,7 +69,7 @@
   "declarations": [
     {
       "declaration": "root-verbs",
-      "applies_to": "flare serve, flare open, flare publish, flare bind, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics",
+      "applies_to": "flare serve, flare open, flare publish, flare bind, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare requests, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics",
       "declares": "Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.",
       "reason": "each command names what a person does with the board flare serves, the server flare shares through or the log a flare server writes"
     },
@@ -181,6 +181,16 @@
     {
       "declaration": "example-precondition",
       "applies_to": "flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
+      "declares": "The example runs only in a test run that provides server."
+    },
+    {
+      "declaration": "children",
+      "applies_to": "flare requests",
+      "declares": "The text prints lines under each row for its grant, and help describes them as: Each request is followed by the flare grant command that answers it."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare requests",
       "declares": "The example runs only in a test run that provides server."
     },
     {

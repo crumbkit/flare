@@ -11,6 +11,7 @@ flare show               Show one version of a share you can open, or its latest
 flare grant              Grant a share to readers
 flare revoke             End grants on a share
 flare grants             List grants
+flare requests           List the requests for access to the flares you own
 flare teams              Manage teams
 flare teams create       Create a team that you own, with you as its first member
 flare teams add          Add people to a team you own
@@ -23,4 +24,3 @@ flare recipients         List or forget the people you shared with before
 flare recipients list    List the people you shared with before, which the sharing dialog suggests
 flare recipients forget  Forget one person, so the sharing dialog stops suggesting them; their grants stay
 flare shares             List your shares or those granted to you
-flare activity           List responses and comments since a cursor

@@ -20,6 +20,7 @@
 
 use std::fmt;
 
+pub mod access_requests;
 pub mod authenticator;
 pub mod comment_store;
 pub mod cursor_store;
@@ -226,6 +227,12 @@ clauses! {
     AFullListDropsTheLeastRecent => "a record of a new person into a full list of 200 removes the least recently shared and keeps 200, and a repeat removes no one",
     AForgetRemovesOnePerson => "a forget removes one person and answers true, a second forget answers false, and the rest of the list stays",
     RecipientListsAreKeptApart => "one granter's records never show in another granter's list",
+    AnAskReadsBack => "an ask stores the request, which reads back by its flare and requester, in its flare's list and in its owner's list",
+    ARepeatAskWritesNothing => "a second ask of one person on one flare while the first lives writes nothing and answers the first",
+    AnExpiredRequestIsGone => "a request is gone from every read at its expiry, and an ask from then on stores a new request that each list holds once",
+    RequestsAreKeptApart => "requests of two people, on two flares or of two owners do not meet, and each list holds its requests newest first",
+    AListHoldsTheNewestHundred => "a list holds at most 100 requests, the newest, and says when more exist",
+    ConcurrentAsksStoreOneRequest => "two asks of one person on one flare that run together store one request",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

@@ -96,3 +96,17 @@ fn the_principal_id_of_an_email_is_the_address_in_lower_case() {
         PrincipalId::try_from("alice@example.com").unwrap()
     );
 }
+
+#[test]
+fn an_email_with_a_comma_is_refused_because_flare_grant_with_splits_on_commas() {
+    for text in [
+        "everyone,a@corp.example",
+        "team:x,a@corp.example",
+        "{a,b}|>pwned;x${ifs}@x.example",
+        "a@corp.example,",
+        "\"x,everyone,y\"@corp.example",
+    ] {
+        assert!(refused(text), "{text:?}");
+    }
+    assert!(Email::try_from("a+b.c@corp.example").is_ok());
+}

@@ -14,7 +14,8 @@
 //! shares.
 //! `identity` says whether people are named by email or by username, and
 //! `everyone_signed_in` lets an everyone grant under an `anyone` rule open
-//! to every signed-in person, and `teams` says where the teams come from. A
+//! to every signed-in person, `teams` says where the teams come from, and
+//! `no_access` says what a person without access to a flare sees. A
 //! `log` section with `"metrics": true` turns on the metric lines of
 //! docs/metrics.md; they are off without it. Every object refuses
 //! unknown keys, and a
@@ -47,7 +48,7 @@ mod tests;
 use admit::{AdmitSection, admit};
 pub(crate) use client::{Client, TokenCommand};
 use proxy::ProxySection;
-pub(crate) use sharing::{HostedCreators, Sharing};
+pub(crate) use sharing::{HostedCreators, NoAccess, Sharing};
 pub(crate) use sign_in::SignIn;
 pub(crate) use teams::TeamsSource;
 
@@ -151,6 +152,7 @@ struct HostedSection {
     identity: Option<Value>,
     everyone_signed_in: Option<bool>,
     teams: Option<Value>,
+    no_access: Option<Value>,
 }
 
 #[derive(Deserialize)]
@@ -326,6 +328,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             origin: &origin,
             everyone_signed_in: section.everyone_signed_in,
             teams: section.teams,
+            no_access: section.no_access,
         },
         anyone,
         identity.kind(),

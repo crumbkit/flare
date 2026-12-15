@@ -14,6 +14,7 @@ Verbs
   grant           Grant a share to readers
   revoke          End grants on a share
   grants          List grants
+  requests        List the requests for access to the flares you own
   shares          List your shares or those granted to you
   activity        List responses and comments since a cursor
   comments        List a flare's comments and replies

@@ -5,7 +5,9 @@
 //! speaks TLS. It serves discovery, authorisation, token and key set
 //! endpoints with a new RSA key, and signs RS256 ID tokens. The token
 //! endpoint checks the code, the PKCE verifier, the client id, the client
-//! secret and the redirect URI, and accepts each code once. It is a
+//! secret and the redirect URI, and accepts each code once. It signs in
+//! [`EMAIL`], or the address an authorisation request names in
+//! `login_hint`, so a test can sign a second person in. It is a
 //! trimmed copy of the HTTP half of
 //! `flare-auth-oidc/tests/support/fake_provider.rs`, which cannot be
 //! included whole because it needs that crate's `testing` feature.
@@ -38,10 +40,12 @@ use url::Url;
 pub const CLIENT_ID: &str = "flare-e2e-client";
 /// The client secret that the provider knows, a made-up test value.
 pub const CLIENT_SECRET: &str = "made-up-e2e-client-secret";
-/// The email of the person the provider signs in.
+/// The email of the person the provider signs in when an authorisation
+/// request names no `login_hint`.
 pub const EMAIL: &str = "ada@example.com";
 
 struct Grant {
+    email: String,
     nonce: String,
     challenge: String,
     redirect_uri: String,
@@ -228,6 +232,9 @@ fn authorize(state: &mut State, query: &str) -> Response<Full<Bytes>> {
     state.grants.insert(
         code.clone(),
         Grant {
+            email: Some(param(&url, "login_hint"))
+                .filter(|hint| !hint.is_empty())
+                .unwrap_or_else(|| EMAIL.to_owned()),
             nonce: param(&url, "nonce"),
             challenge: param(&url, "code_challenge"),
             redirect_uri: param(&url, "redirect_uri"),
@@ -273,7 +280,7 @@ fn token(state: &mut State, body: &str) -> Response<Full<Bytes>> {
             &json!({ "error": "invalid_client" }),
         );
     }
-    let nonce = grant.nonce.clone();
+    let (nonce, email) = (grant.nonce.clone(), grant.email.clone());
     state.redeemed.insert(code);
     reply(
         StatusCode::OK,
@@ -281,20 +288,21 @@ fn token(state: &mut State, body: &str) -> Response<Full<Bytes>> {
             "access_token": "made-up-access-token",
             "token_type": "Bearer",
             "expires_in": 3600,
-            "id_token": mint(state, &nonce),
+            "id_token": mint(state, &nonce, &email),
         }),
     )
 }
 
-/// An RS256 ID token for [`EMAIL`] with `nonce`.
-fn mint(state: &State, nonce: &str) -> String {
+/// An RS256 ID token for `email` with `nonce`. Each address has its own
+/// subject.
+fn mint(state: &State, nonce: &str, email: &str) -> String {
     let now = now_seconds();
     let claims = json!({
         "iss": state.issuer,
         "aud": CLIENT_ID,
         "azp": CLIENT_ID,
-        "sub": "1234567890",
-        "email": EMAIL,
+        "sub": if email == EMAIL { "1234567890".to_owned() } else { format!("sub-{email}") },
+        "email": email,
         "email_verified": true,
         "nonce": nonce,
         "iat": now,

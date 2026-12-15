@@ -309,12 +309,12 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
         serde_json::json!({"available": true, "audience": "admitted", "refusal": null})
     );
     assert_eq!(grantees(by_owner), vec!["team:design".to_owned()]);
-    let read_by_admin = api.read(&bob, id.as_str(), None).await.unwrap();
+    let read_by_admin = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(
         read_by_admin.with,
         Some(vec!["bob@example.org".to_owned(), "team:*".to_owned()])
     );
-    let read_by_owner = api.read(&ana, id.as_str(), None).await.unwrap();
+    let read_by_owner = api.read(&ana, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(
         read_by_owner.with,
         Some(vec!["bob@example.org".to_owned(), "team:design".to_owned()])
@@ -453,7 +453,7 @@ fn owned_reads(store: &Counting) -> usize {
 async fn a_reader_who_has_never_shared_gets_the_get_flare_address() {
     let (api, id, _) = badged(Some(GET_FLARE)).await;
     let bob = person("bob@example.org");
-    let reading = api.read(&bob, id.as_str(), None).await.unwrap();
+    let reading = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(reading.badge.as_deref(), Some(GET_FLARE));
 }
 
@@ -468,7 +468,7 @@ async fn a_reader_who_owns_a_share_gets_no_get_flare_address() {
     )
     .await
     .unwrap();
-    let reading = api.read(&bob, id.as_str(), None).await.unwrap();
+    let reading = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(reading.badge, None);
 }
 
@@ -476,12 +476,12 @@ async fn a_reader_who_owns_a_share_gets_no_get_flare_address() {
 async fn the_owner_gets_no_get_flare_address_and_their_shares_are_not_read() {
     let (api, id, store) = badged(Some(GET_FLARE)).await;
     let ana = person("ana@example.org");
-    let reading = api.read(&ana, id.as_str(), None).await.unwrap();
+    let reading = api.read(&ana, id.as_str(), None, NOW).await.unwrap();
     assert!(reading.own);
     assert_eq!(reading.badge, None);
     assert_eq!(owned_reads(&store), 0);
     // The reader twin: bob's read does list his shares.
-    api.read(&person("bob@example.org"), id.as_str(), None)
+    api.read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(owned_reads(&store), 1);
@@ -491,7 +491,7 @@ async fn the_owner_gets_no_get_flare_address_and_their_shares_are_not_read() {
 async fn a_site_with_no_get_flare_address_gives_no_reader_one_and_reads_no_shares() {
     let (api, id, store) = badged(None).await;
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge, None);
@@ -505,7 +505,7 @@ async fn a_store_that_cannot_list_the_readers_shares_still_gives_the_page_with_n
         .fail_owned
         .store(true, std::sync::atomic::Ordering::SeqCst);
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge, None);
@@ -514,7 +514,7 @@ async fn a_store_that_cannot_list_the_readers_shares_still_gives_the_page_with_n
         .fail_owned
         .store(false, std::sync::atomic::Ordering::SeqCst);
     let reading = api
-        .read(&person("bob@example.org"), id.as_str(), None)
+        .read(&person("bob@example.org"), id.as_str(), None, NOW)
         .await
         .unwrap();
     assert_eq!(reading.badge.as_deref(), Some(GET_FLARE));

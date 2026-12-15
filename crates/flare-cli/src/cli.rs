@@ -1,21 +1,23 @@
 //! `flare`'s command-line grammar and tool record.
 
+mod board;
 pub(crate) mod comments;
 mod files;
-mod pages;
 mod recipients;
+mod requests;
 mod schemas;
 mod search;
 mod sharing;
 mod skills;
 mod teams;
 
+pub(crate) use board::{BindArgs, BoardArgs, OpenArgs, PublishArgs, ServeArgs};
 pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
 pub(crate) use files::{FilesVerb, SweepArgs};
-pub(crate) use pages::{BindArgs, PublishArgs};
 pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
+pub(crate) use requests::RequestsArgs;
 pub(crate) use schemas::SchemasCommand;
 pub(crate) use search::SearchArgs;
 pub(crate) use skills::{FlareSkills, SKILL};
@@ -86,6 +88,11 @@ pub(crate) enum Verb {
     Revoke(RevokeArgs),
     /// List grants
     Grants(GrantsArgs),
+    /// List the requests for access to the flares you own
+    ///
+    /// A request lives 30 days. The list holds the 100 newest, and each
+    /// request is followed by the flare grant command that answers it.
+    Requests(RequestsArgs),
     /// Manage teams
     Teams {
         /// What to do with teams.
@@ -183,45 +190,6 @@ pub(crate) enum SelfVerb {
     Usage(SelfUsage),
 }
 
-/// Where the board is, and the program that reads it.
-#[derive(Debug, Args)]
-pub(crate) struct BoardArgs {
-    /// The board's directory; without it, the nearest directory at or above the current one that holds .board/board.json
-    #[arg(long, value_name = "DIR")]
-    pub(crate) board: Option<PathBuf>,
-    /// The board program; without it, FLARE_BOARD, then the first board on PATH
-    #[arg(long, value_name = "PATH")]
-    pub(crate) board_program: Option<PathBuf>,
-}
-
-/// The arguments of `flare serve`.
-#[derive(Debug, Args)]
-pub(crate) struct ServeArgs {
-    /// Where the board is and the program that reads it.
-    #[command(flatten)]
-    pub(crate) board: BoardArgs,
-    /// The launch host's port on 127.0.0.1; 0 picks a free port. A hosted server listens on hosted.listen instead
-    #[arg(long, value_name = "N", default_value_t = 0)]
-    pub(crate) port: u16,
-    /// The config file, whose hosted section serves the pages behind a TLS proxy; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
-    #[arg(long, value_name = "PATH")]
-    pub(crate) config: Option<PathBuf>,
-    /// Stop after this long without a request, such as 30m or 8h. A hosted server never stops by itself
-    #[arg(long, value_name = "DURATION", default_value = "8h", value_parser = crate::duration::parse)]
-    pub(crate) idle_exit: std::time::Duration,
-}
-
-/// The arguments of `flare open`.
-#[derive(Debug, Args)]
-pub(crate) struct OpenArgs {
-    /// The page or binding to open; without it, the index
-    #[arg(value_name = "NAME")]
-    pub(crate) name: Option<String>,
-    /// The board's directory; without it, the nearest directory at or above the current one that holds .board/board.json
-    #[arg(long, value_name = "DIR")]
-    pub(crate) board: Option<PathBuf>,
-}
-
 /// The arguments of `flare metrics`.
 #[derive(Debug, Args)]
 pub(crate) struct MetricsArgs {
@@ -240,7 +208,7 @@ pub const TOOL: Tool = Tool::new()
             .root_verbs(
                 &[
                     "serve", "open", "publish", "bind", "login", "logout", "share", "show",
-                    "grant", "revoke", "grants", "shares", "activity", "comments", "comment",
+                    "grant", "revoke", "grants", "requests", "shares", "activity", "comments", "comment",
                     "reply", "comment-edit", "comment-delete", "search", "metrics",
                 ],
                 ROOT,
@@ -317,6 +285,7 @@ pub const TOOL: Tool = Tool::new()
     sharing::GRANT_LEAF,
     sharing::REVOKE_LEAF,
     sharing::GRANTS_LEAF,
+    requests::LEAF,
     teams::CREATE_LEAF,
     teams::ADD_LEAF,
     teams::REMOVE_LEAF,

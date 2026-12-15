@@ -33,7 +33,7 @@ fn content(file: &FileId, size: usize) -> Result<ShareContent, Refusal> {
         .map_err(|_| unavailable())
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, P> Sharing<S, G, R, C, U, T, X, M, K, F, E, P>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,

@@ -220,10 +220,18 @@ mark.sel { background: var(--accent-tint); }
 /// sharing entry script draws.
 const SHARING_CSS: &str = include_str!("../assets/sharing.css");
 
-/// flare-render's stylesheet followed by the server's rules and the
-/// sharing dialog's.
+/// The rules of the version picker, the older-version banner and the
+/// compare page.
+const VERSIONS_CSS: &str = include_str!("docs/versions.css");
+
+/// flare-render's stylesheet followed by the server's rules, the version
+/// rules, the access request rules and the sharing dialog's.
 pub(crate) fn stylesheet() -> String {
-    format!("{}{SERVER_CSS}{SHARING_CSS}", flare_render::stylesheet())
+    format!(
+        "{}{SERVER_CSS}{VERSIONS_CSS}{}{SHARING_CSS}",
+        flare_render::stylesheet(),
+        crate::handlers::ACCESS_CSS
+    )
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.
