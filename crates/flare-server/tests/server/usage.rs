@@ -544,9 +544,12 @@ async fn requests_waiting_for_a_first_count_leave_every_request_slot_free_for_ot
     tokio::time::timeout(Duration::from_secs(10), held.started.notified())
         .await
         .expect("the first count starts");
-    // More readers than the server has request slots wait for the count,
-    // half of them for the page and half for its JSON.
-    for reader in 0..Limits::default().in_work + 4 {
+    // The most readers the server lets wait for the count do so, half of
+    // them for the page and half for its JSON. That is every request slot the server
+    // has, so a reader that kept its slot would leave none for the inbox.
+    let limits = Limits::default();
+    assert!(limits.usage_waiters >= limits.in_work);
+    for reader in 1..limits.usage_waiters {
         let call = api.hosted.get("/flare/usage").cookie(&alice);
         let call = if reader % 2 == 0 {
             call
@@ -582,7 +585,63 @@ async fn requests_waiting_for_a_first_count_leave_every_request_slot_free_for_ot
         }
         answered += 1;
     }
-    assert_eq!(answered, Limits::default().in_work + 5);
+    assert_eq!(answered, limits.usage_waiters);
+}
+
+#[tokio::test]
+async fn more_readers_waiting_for_a_first_count_than_connections_leave_other_pages_answering() {
+    let held = Held::default();
+    let api =
+        Api::start_with(|app| app.with_usage(UsagePage::new(held.clone(), UsageReaders::SignedIn)))
+            .await;
+    let alice = api.session("alice").await;
+    let limits = Limits::default();
+    let mut readers = tokio::task::JoinSet::new();
+    readers.spawn(api.hosted.get("/flare/usage").cookie(&alice).send());
+    tokio::time::timeout(Duration::from_secs(10), held.started.notified())
+        .await
+        .expect("the first count starts");
+    // More readers than the server has connections ask for the counts
+    // while the first count is held.
+    let total = limits.connections + 8;
+    for _ in 1..total {
+        readers.spawn(api.hosted.get("/flare/usage").cookie(&alice).send());
+    }
+    // A reader past the cap answers at once and closes its connection,
+    // so another page still finds a connection and answers. Each inbox
+    // request is also a round trip in which the readers reach their wait.
+    for _ in 0..20 {
+        let inbox = tokio::time::timeout(
+            Duration::from_secs(5),
+            api.hosted.get("/inbox").cookie(&alice).send(),
+        )
+        .await
+        .expect("the inbox answers while readers wait for the count");
+        assert_eq!(inbox.status, 200, "{}", inbox.body);
+    }
+    let mut busy = 0;
+    while busy < total - limits.usage_waiters {
+        let reader = tokio::time::timeout(Duration::from_secs(5), readers.join_next())
+            .await
+            .expect("a reader past the cap answers before the count finishes")
+            .expect("a reader is left")
+            .unwrap();
+        assert_eq!(reader.status, 503, "{}", reader.body);
+        assert_eq!(reader.code().as_deref(), Some("server::busy"));
+        busy += 1;
+    }
+    held.open.notify_one();
+    let mut counted = 0;
+    while let Some(reader) = tokio::time::timeout(Duration::from_secs(10), readers.join_next())
+        .await
+        .expect("every waiting reader gets the counts")
+    {
+        let reply = reader.unwrap();
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        assert!(reply.body.contains("<h1>Usage</h1>"), "{}", reply.body);
+        counted += 1;
+    }
+    assert_eq!(counted, limits.usage_waiters);
 }
 
 /// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run in

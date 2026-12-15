@@ -24,7 +24,10 @@ This file records the notable changes to flare. The format follows
   process keeps its outcome, counts or a failure, for one hour before it
   counts again. A process runs one count at a time. While a recount runs,
   every view gets the earlier counts at once; only a view with no earlier
-  counts waits, and it holds no request slot while it waits. A count finishes and keeps its outcome even when the view
+  counts waits, and it gives back its request slot while it waits. At most
+  16 views wait at once (`Limits::usage_waiters`); the next answers 503
+  `server::busy` at once, so waiting views never hold every
+  connection. A count finishes and keeps its outcome even when the view
   that started it is closed, and a server that stops ends a running count
   before it exits. A failed count says which limit it hit, on the page, in
   the JSON and in one log line. The new failure codes are `flare::usage::admins_only` and

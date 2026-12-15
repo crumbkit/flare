@@ -11,9 +11,11 @@
 //! count runs at a time. While it runs, every request, the one that started
 //! it included, gets the earlier result at once, and the first request
 //! after it finishes gets the new one. Only when there is no earlier result
-//! does a request wait for the count, and it lets go of its in-work slot
-//! for the wait, so readers waiting for a count never leave other pages
-//! answering 503 `server::busy`. A count runs on its own task, so it
+//! does a request wait for the count. It lets go of its in-work slot for
+//! the wait, so readers waiting for a count never leave other pages
+//! answering 503 `server::busy`, and at most
+//! [`Limits::usage_waiters`](crate::Limits) wait at once, so they never
+//! hold every connection; the next answers 503 `server::busy` at once. A count runs on its own task, so it
 //! finishes, and its outcome stands, even when every request that waited
 //! for it is cancelled, such as by a reader who reloads or closes the
 //! page. The
@@ -180,22 +182,25 @@ impl UsagePage {
     /// The outcome of the last count while it is younger than [`RECOUNT`].
     /// Once that has passed, the last result at once while a count runs,
     /// including to the request that starts it; with no earlier result, the
-    /// new count's outcome, after calling `waiting` once just before the
-    /// wait, so the request can let go of its in-work slot.
+    /// new count's outcome. In that case `waiting` is called once just
+    /// before the wait, so the request can take a place among the waiting
+    /// requests and let go of its in-work slot. The place it gives back is
+    /// held until the wait ends; when it gives none, `counts` answers
+    /// `None` at once and the count runs on.
     ///
     /// # Errors
     ///
     /// Returns the count's error when it failed and there is no earlier
     /// result.
-    pub(crate) async fn counts(
+    pub(crate) async fn counts<W>(
         &self,
         clock: &dyn Clock,
-        waiting: impl FnOnce(),
-    ) -> Result<Counted, UsageError> {
+        waiting: impl FnOnce() -> Option<W>,
+    ) -> Option<Result<Counted, UsageError>> {
         let mut finished = {
             let mut state = lock(&self.state);
             if let Some(standing) = state.standing(clock.now()) {
-                return standing;
+                return Some(standing);
             }
             let running = match &state.running {
                 Some(running) => running.clone(),
@@ -204,15 +209,15 @@ impl UsagePage {
             // With an earlier result, no request waits for the count: the
             // next request after it finishes gets the new result.
             if let Some(last) = &state.last {
-                return Ok(last.clone());
+                return Some(Ok(last.clone()));
             }
             running
         };
-        waiting();
+        let _place = waiting()?;
         // The sender goes only with its recorded outcome, or with the
         // runtime, so either way the state below is the count's last word.
         let _ = finished.wait_for(|done| *done).await;
-        lock(&self.state).outcome()
+        Some(lock(&self.state).outcome())
     }
 
     /// Starts a count on its own task, which records its outcome in the

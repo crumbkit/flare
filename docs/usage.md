@@ -22,6 +22,8 @@ the signed Flare page mockups. It is off unless the config turns it on.
   everyone who can sign in to the site.
 - A site whose admit rule is `anyone` admits every verified account, so
   `flare serve` refuses `"signed in"` there and the page needs `"admins"`.
+  The refusal reads: `hosted.usage readers "signed in" would show the usage
+  page to anyone, because admit is anyone; set readers to "admins".`
 - `hosted.usage` set to `{"readers": "admins"}` opens it only to the people
   `hosted.admins` lists.
 - `hosted.admins` lists 1 to 100 people, as addresses under the email
@@ -98,9 +100,13 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
   the kept counts at once, and start no second count. The first view after
   the count finishes gets the new counts. Only when the process has no
   counts yet does a view wait for the count, up to its 20-second limit.
-  A waiting view holds none of the server's request slots
-  (`Limits::in_work`, 16 by default), so other pages keep answering
-  however many views wait.
+  A waiting view gives back its request slot (`Limits::in_work`, 16 by
+  default) before it waits and does not take it back to draw the page, so
+  other pages keep their request slots however many views wait. At most
+  16 views wait at once (`Limits::usage_waiters`), because each holds its
+  connection while it waits and the server has 64 (`Limits::connections`).
+  The next view answers 503 `server::busy` at once, so other pages
+  keep their connections too.
 - A count runs to its end or to its 20-second limit even when the view
   that started it is closed or reloaded, and its outcome is kept for one
   hour as usual. So reloading the page during a slow count starts no new
@@ -126,6 +132,7 @@ The site's IAM policy needs `dynamodb:Scan` on the table.
 | A CLI token asking for JSON that is unknown, expired or revoked | 401 `flare::tokens::sign_in_needed`, as on the `/api/` routes |
 | A CLI token on a request that does not ask for JSON | 401 `auth::bad_credential`, as on every page |
 | Signed in, under `readers: admins`, and not in `hosted.admins` | 403 `usage::admins_only`, "Only this site's admins can see the usage page." Nothing is read. |
+| The process has no kept count and 16 views already wait for the first one | 503 `server::busy`, "The server is busy. Try again." at once |
 | The count fails and the process has no kept count | 503 `usage::unavailable` with a Retry link to `/flare/usage`, and a title that names the limit the count hit |
 
 The failure's title, on the page and in the JSON problem document, is one

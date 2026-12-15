@@ -31,8 +31,10 @@ pub struct Limits {
     /// queue until one closes. The default is 64.
     pub connections: usize,
     /// The most requests in work at once. The next one answers 503
-    /// `server::busy`. A usage page request that waits for a usage count holds
-    /// none while it waits. The default is 16.
+    /// `server::busy`. A usage page request that waits for a first usage
+    /// count gives its slot back before it waits, and does not take it back
+    /// to draw its reply, so it holds none from then until it answers. The
+    /// default is 16.
     pub in_work: usize,
     /// The most `/auth/oidc/callback` requests in work at once, each of
     /// which may hold a token request to the provider for up to its
@@ -56,6 +58,13 @@ pub struct Limits {
     /// [`Limits::connections`] and the rest stay free for readers. The
     /// default is 16.
     pub token_waiters: usize,
+    /// The most usage page requests that wait for a first usage count at
+    /// once. Each holds its connection for up to the count's 20-second
+    /// deadline. The next one answers 503 `server::busy` at once, so
+    /// waiting usage readers hold at most this many of the
+    /// [`Limits::connections`] and the rest stay free for other pages. The
+    /// default is 16.
+    pub usage_waiters: usize,
     /// How long one request may take, from its route starting to its
     /// reply. A slower one is dropped and answers 503 `server::deadline`.
     /// The request's store calls are dropped before the 503 is sent;
@@ -102,6 +111,7 @@ impl Default for Limits {
             token_calls: 4,
             token_wait: Duration::from_secs(10),
             token_waiters: 16,
+            usage_waiters: 16,
             request_time: Duration::from_secs(30),
             form_tokens: 1024,
             form_token_life: Duration::from_secs(60 * 60),

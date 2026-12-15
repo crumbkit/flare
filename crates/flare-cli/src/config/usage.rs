@@ -49,7 +49,7 @@ pub(super) fn usage(
     };
     match (readers, admins) {
         (Some("signed in"), _) if anyone => Err(
-            "an admit rule of anyone needs hosted.usage readers \"admins\", the people hosted.admins lists, because readers \"signed in\" would open the usage page to everyone the rule admits"
+            "hosted.usage readers \"signed in\" would show the usage page to anyone, because admit is anyone; set readers to \"admins\"."
                 .to_owned(),
         ),
         (Some("signed in"), _) => Ok(Some(Box::new(UsageReaders::SignedIn))),

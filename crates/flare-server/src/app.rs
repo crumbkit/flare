@@ -95,6 +95,9 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     /// Callbacks that hold or wait for a slot of `token_calls`: at most
     /// [`Limits::token_calls`] plus [`Limits::token_waiters`].
     token_queue: Semaphore,
+    /// Usage page requests that wait for a first count: at most
+    /// [`Limits::usage_waiters`].
+    pub(crate) usage_waiters: Semaphore,
     oidc_origin: OnceLock<String>,
     last_request: Mutex<Instant>,
     next_request: AtomicU64,
@@ -127,6 +130,7 @@ where
                     .saturating_add(limits.token_waiters)
                     .min(Semaphore::MAX_PERMITS),
             ),
+            usage_waiters: Semaphore::new(limits.usage_waiters.min(Semaphore::MAX_PERMITS)),
             sharing: None,
             usage: None,
             content: None,

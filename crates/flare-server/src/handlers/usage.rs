@@ -18,7 +18,10 @@
 //! session, before any count starts. A count that fails with no
 //! earlier result answers 503 `usage::unavailable` with a Retry link, in
 //! words that name the limit the count hit. A request that waits for a
-//! first count lets go of its in-work slot while it waits.
+//! first count takes one of the places of
+//! [`Limits::usage_waiters`](crate::Limits) and then lets go of its in-work
+//! slot until it answers; with no place free it answers 503 `server::busy`
+//! at once.
 
 use super::Ctx;
 use super::api::token_holder;
@@ -59,9 +62,15 @@ where
     if !usage.admits(&principal) {
         return Err(Code::UsageAdminsOnly.into());
     }
+    let waiting = || {
+        let place = ctx.shared.usage_waiters.try_acquire().ok()?;
+        ctx.slot.release();
+        Some(place)
+    };
     let counted = usage
-        .counts(ctx.shared.clock.as_ref(), || ctx.slot.release())
+        .counts(ctx.shared.clock.as_ref(), waiting)
         .await
+        .ok_or(Code::ServerBusy)?
         .map_err(|error| Problem::with_help(failure(error), Help::Retry(PATH.to_owned())))?;
     let teams = usage.counts_teams();
     if wants_json(ctx.headers) {

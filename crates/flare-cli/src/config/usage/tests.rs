@@ -109,7 +109,44 @@ fn readers_signed_in_on_a_site_that_admits_anyone_is_refused_naming_hosted_usage
     };
     assert_eq!(
         message,
-        "an admit rule of anyone needs hosted.usage readers \"admins\", the people hosted.admins lists, because readers \"signed in\" would open the usage page to everyone the rule admits"
+        "hosted.usage readers \"signed in\" would show the usage page to anyone, because admit is anyone; set readers to \"admins\"."
+    );
+}
+
+/// A proxy sign-in config, which admits the example.com domain, with
+/// `extra` in its hosted section.
+fn proxy_with(extra: &str) -> String {
+    format!(
+        r#"{{"hosted":{{{extra},"origin":"https://flare.example.com","listen":"0.0.0.0:8080"}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com","reach":"everything"}},"sign_in_url":"https://sso.example.com/sign-in"}}}}"#
+    )
+}
+
+#[test]
+fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_admit_rule() {
+    let not_anyone = r#"{"anyone":false,"reach":"everything"}"#;
+    let extra = format!(r#"{STORES},{CREATORS},"usage":{{"readers":"signed in"}}"#);
+    let domain = r#"{"domain":"example.com","reach":"everything"}"#;
+    let rule = "admit.anyone must be true; to admit fewer people, list emails or a domain";
+    for (config, expected) in [
+        (admitting(not_anyone, &extra), format!("oidc.{rule}")),
+        (
+            proxy_with(&extra).replace(domain, not_anyone),
+            format!("proxy.admit: proxy.{rule}"),
+        ),
+    ] {
+        let message = match parse(&config) {
+            Err(crate::config::Problem::Invalid(message)) => message,
+            Ok(_) => panic!("admit.anyone false was accepted: {config}"),
+        };
+        assert_eq!(message, expected);
+    }
+    // The twin: the same proxy config admitting the domain is accepted.
+    let Site::Hosted(hosted) = parse(&proxy_with(&extra)).unwrap().site else {
+        panic!("a hosted config");
+    };
+    assert_eq!(
+        hosted.usage.map(|readers| *readers),
+        Some(UsageReaders::SignedIn)
     );
 }
 
