@@ -265,12 +265,12 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
-    let usage = usage::usage(&section, identity.kind())?;
-    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let anyone = match &sign_in {
         HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
         HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),
     };
+    let usage = usage::usage(&section, anyone, identity.kind())?;
+    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let sharing = sharing::sharing(
         sharing::Keys {
             stores: section.stores,

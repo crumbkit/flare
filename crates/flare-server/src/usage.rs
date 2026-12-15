@@ -11,7 +11,9 @@
 //! count runs at a time. While it runs, every request, the one that started
 //! it included, gets the earlier result at once, and the first request
 //! after it finishes gets the new one. Only when there is no earlier result
-//! does a request wait for the count. A count runs on its own task, so it
+//! does a request wait for the count, and it lets go of its in-work slot
+//! for the wait, so readers waiting for a count never leave other pages
+//! answering 503 `server::busy`. A count runs on its own task, so it
 //! finishes, and its outcome stands, even when every request that waited
 //! for it is cancelled, such as by a reader who reloads or closes the
 //! page. The
@@ -178,13 +180,18 @@ impl UsagePage {
     /// The outcome of the last count while it is younger than [`RECOUNT`].
     /// Once that has passed, the last result at once while a count runs,
     /// including to the request that starts it; with no earlier result, the
-    /// new count's outcome.
+    /// new count's outcome, after calling `waiting` once just before the
+    /// wait, so the request can let go of its in-work slot.
     ///
     /// # Errors
     ///
     /// Returns the count's error when it failed and there is no earlier
     /// result.
-    pub(crate) async fn counts(&self, clock: &dyn Clock) -> Result<Counted, UsageError> {
+    pub(crate) async fn counts(
+        &self,
+        clock: &dyn Clock,
+        waiting: impl FnOnce(),
+    ) -> Result<Counted, UsageError> {
         let mut finished = {
             let mut state = lock(&self.state);
             if let Some(standing) = state.standing(clock.now()) {
@@ -201,6 +208,7 @@ impl UsagePage {
             }
             running
         };
+        waiting();
         // The sender goes only with its recorded outcome, or with the
         // runtime, so either way the state below is the count's last word.
         let _ = finished.wait_for(|done| *done).await;

@@ -22,6 +22,7 @@ pub(crate) use edit::read_limited;
 pub(crate) use mine::CSS as MINE_CSS;
 mod view;
 
+use crate::app::slot::Slot;
 use crate::app::{Kind, Shared};
 use crate::appearance;
 use crate::auth::Admitted;
@@ -54,6 +55,7 @@ pub(crate) fn store_problem(error: &PageStoreError, not_found: Code) -> Problem 
 /// Answers one request, and names the route pattern for the log.
 pub(crate) async fn handle<P, R, S, K, H>(
     shared: &Shared<P, R, S, K, H>,
+    slot: &Slot<'_>,
     kind: Kind,
     peer: IpAddr,
     request: Request<Incoming>,
@@ -68,6 +70,7 @@ where
     let (parts, body) = request.into_parts();
     let ctx = Ctx {
         shared,
+        slot,
         headers: &parts.headers,
         uri: &parts.uri,
         now: shared.clock.now(),

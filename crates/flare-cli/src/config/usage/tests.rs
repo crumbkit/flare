@@ -89,3 +89,55 @@ fn a_bad_admin_an_empty_list_or_more_than_100_admins_is_refused_without_the_valu
         assert!(!message.contains("not an address"), "{message}");
     }
 }
+
+/// The hosted config with `extra` in its hosted section, whose sign-in
+/// admits `admit` in place of the example.com domain.
+fn admitting(admit: &str, extra: &str) -> String {
+    hosted_with(extra).replace(r#"{"domain":"example.com","reach":"everything"}"#, admit)
+}
+
+const ANYONE: &str = r#"{"anyone":true,"reach":"everything"}"#;
+
+const CREATORS: &str = r#""creators":["ana@example.com"]"#;
+
+#[test]
+fn readers_signed_in_on_a_site_that_admits_anyone_is_refused_naming_hosted_usage() {
+    let extra = format!(r#"{STORES},{CREATORS},"usage":{{"readers":"signed in"}}"#);
+    let message = match parse(&admitting(ANYONE, &extra)) {
+        Err(crate::config::Problem::Invalid(message)) => message,
+        Ok(_) => panic!("readers \"signed in\" was accepted on a site that admits anyone"),
+    };
+    assert_eq!(
+        message,
+        "an admit rule of anyone needs hosted.usage readers \"admins\", the people hosted.admins lists, because readers \"signed in\" would open the usage page to everyone the rule admits"
+    );
+}
+
+#[test]
+fn readers_admins_on_a_site_that_admits_anyone_is_admitted() {
+    let extra = format!(
+        r#"{STORES},{CREATORS},"usage":{{"readers":"admins"}},"admins":["ana@example.com"]"#
+    );
+    let Site::Hosted(hosted) = parse(&admitting(ANYONE, &extra)).unwrap().site else {
+        panic!("a hosted config");
+    };
+    let ana = Person::try_from("ana@example.com").unwrap();
+    assert_eq!(
+        hosted.usage.map(|readers| *readers),
+        Some(UsageReaders::Admins(vec![ana]))
+    );
+}
+
+#[test]
+fn readers_signed_in_on_a_site_that_admits_a_list_of_addresses_is_admitted() {
+    let list =
+        r#"{"emails":[{"email":"ana@example.com","principal":"google:ana","reach":"everything"}]}"#;
+    let extra = format!(r#"{STORES},"usage":{{"readers":"signed in"}}"#);
+    let Site::Hosted(hosted) = parse(&admitting(list, &extra)).unwrap().site else {
+        panic!("a hosted config");
+    };
+    assert_eq!(
+        hosted.usage.map(|readers| *readers),
+        Some(UsageReaders::SignedIn)
+    );
+}

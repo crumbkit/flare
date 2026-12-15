@@ -31,7 +31,8 @@ pub struct Limits {
     /// queue until one closes. The default is 64.
     pub connections: usize,
     /// The most requests in work at once. The next one answers 503
-    /// `server::busy`. The default is 16.
+    /// `server::busy`. A usage page request that waits for a usage count holds
+    /// none while it waits. The default is 16.
     pub in_work: usize,
     /// The most `/auth/oidc/callback` requests in work at once, each of
     /// which may hold a token request to the provider for up to its

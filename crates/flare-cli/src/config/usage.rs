@@ -4,7 +4,9 @@
 //! everyone who can sign in, or `{"readers": "admins"}`, which opens it
 //! only to the people `hosted.admins` lists. Left out, the page is off and
 //! `GET /flare/usage` answers the not-found page of any unknown path. The
-//! page counts the stores, so it needs `hosted.stores`.
+//! page counts the stores, so it needs `hosted.stores`. An admit rule of
+//! anyone admits every verified account, so on such a site the page needs
+//! `"admins"`, as the share API there needs `hosted.creators` written out.
 //!
 //! `hosted.admins` lists the site's admins, 1 to 100 people of the
 //! deployment's identifier kind: addresses under the email kind and
@@ -16,13 +18,15 @@ use flare_server::{MAX_ADMINS, UsageReaders};
 use serde_json::Value;
 
 /// The readers that the hosted section's `usage` names, checking its
-/// `admins` as people of `kind`. `None` when the page is off.
+/// `admins` as people of `kind`, for an admit rule that admits anyone when
+/// `anyone` is set. `None` when the page is off.
 ///
 /// # Errors
 ///
 /// Returns the refusal, naming the key. No refusal repeats a value.
 pub(super) fn usage(
     section: &HostedSection,
+    anyone: bool,
     kind: IdentityKind,
 ) -> Result<Option<Box<UsageReaders>>, String> {
     let admins = section
@@ -44,6 +48,10 @@ pub(super) fn usage(
         _ => None,
     };
     match (readers, admins) {
+        (Some("signed in"), _) if anyone => Err(
+            "an admit rule of anyone needs hosted.usage readers \"admins\", the people hosted.admins lists, because readers \"signed in\" would open the usage page to everyone the rule admits"
+                .to_owned(),
+        ),
         (Some("signed in"), _) => Ok(Some(Box::new(UsageReaders::SignedIn))),
         (Some("admins"), Some(admins)) => Ok(Some(Box::new(UsageReaders::Admins(admins)))),
         (Some("admins"), None) => Err(

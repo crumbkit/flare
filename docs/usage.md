@@ -20,6 +20,8 @@ the signed Flare page mockups. It is off unless the config turns it on.
 
 - `hosted.usage` set to `{"readers": "signed in"}` opens the page to
   everyone who can sign in to the site.
+- A site whose admit rule is `anyone` admits every verified account, so
+  `flare serve` refuses `"signed in"` there and the page needs `"admins"`.
 - `hosted.usage` set to `{"readers": "admins"}` opens it only to the people
   `hosted.admins` lists.
 - `hosted.admins` lists 1 to 100 people, as addresses under the email
@@ -96,6 +98,9 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
   the kept counts at once, and start no second count. The first view after
   the count finishes gets the new counts. Only when the process has no
   counts yet does a view wait for the count, up to its 20-second limit.
+  A waiting view holds none of the server's request slots
+  (`Limits::in_work`, 16 by default), so other pages keep answering
+  however many views wait.
 - A count runs to its end or to its 20-second limit even when the view
   that started it is closed or reloaded, and its outcome is kept for one
   hour as usual. So reloading the page during a slow count starts no new

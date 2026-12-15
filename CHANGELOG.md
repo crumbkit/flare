@@ -14,7 +14,8 @@ This file records the notable changes to flare. The format follows
   with a chart and table of the documents shared and the people who shared
   in each of the last 12 complete weeks, under the hosted site's header
   and its appearance menu. No count names a person or a document. `hosted.usage` opens the page to everyone signed in or only to
-  the people `hosted.admins` lists; left out, the path answers
+  the people `hosted.admins` lists, and a site whose admit rule is
+  `anyone` must use the admins; left out, the path answers
   exactly as an unknown path does. The page also answers JSON as a `UsageReport`, which an
   agent reads with its `flare login` token as a bearer token; the token is
   checked and refused as on the `/api/` routes, and a refused token
@@ -23,7 +24,7 @@ This file records the notable changes to flare. The format follows
   process keeps its outcome, counts or a failure, for one hour before it
   counts again. A process runs one count at a time. While a recount runs,
   every view gets the earlier counts at once; only a view with no earlier
-  counts waits. A count finishes and keeps its outcome even when the view
+  counts waits, and it holds no request slot while it waits. A count finishes and keeps its outcome even when the view
   that started it is closed, and a server that stops ends a running count
   before it exits. A failed count says which limit it hit, on the page, in
   the JSON and in one log line. The new failure codes are `flare::usage::admins_only` and

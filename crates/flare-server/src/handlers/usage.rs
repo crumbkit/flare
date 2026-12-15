@@ -17,7 +17,8 @@
 //! document the `/api/` routes answer. The admins rule then holds as for a
 //! session, before any count starts. A count that fails with no
 //! earlier result answers 503 `usage::unavailable` with a Retry link, in
-//! words that name the limit the count hit.
+//! words that name the limit the count hit. A request that waits for a
+//! first count lets go of its in-work slot while it waits.
 
 use super::Ctx;
 use super::api::token_holder;
@@ -59,7 +60,7 @@ where
         return Err(Code::UsageAdminsOnly.into());
     }
     let counted = usage
-        .counts(ctx.shared.clock.as_ref())
+        .counts(ctx.shared.clock.as_ref(), || ctx.slot.release())
         .await
         .map_err(|error| Problem::with_help(failure(error), Help::Retry(PATH.to_owned())))?;
     let teams = usage.counts_teams();

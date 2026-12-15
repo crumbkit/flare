@@ -87,7 +87,8 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   section. [sign-in.md](sign-in.md) describes the `proxy` section.
 - `hosted.usage` turns on the usage page at `/flare/usage`, for everyone
   signed in or only for the people `hosted.admins` lists. It needs
-  `hosted.stores`. [usage.md](usage.md) describes both keys.
+  `hosted.stores`, and under an admit rule of `anyone` it must be the
+  admins. [usage.md](usage.md) describes both keys.
 - A config error exits with `flare::config::invalid` and names the key.
 
 ## The share API

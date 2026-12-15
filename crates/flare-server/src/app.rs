@@ -24,6 +24,7 @@ use flare_core::{
 use flare_core::{PageStore, RecordStore};
 use hyper::body::Incoming;
 use hyper::{Request, Response};
+use slot::Slot;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,6 +33,7 @@ use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
 mod housekeeping;
+pub(crate) mod slot;
 mod usage;
 
 /// The reply body type every route answers with.
@@ -279,14 +281,14 @@ where
         } else {
             Some(None)
         };
-        let held = budget.and_then(|budget| Some((budget, shared.in_work.try_acquire().ok()?)));
+        let held = budget.and_then(|budget| Some((budget, Slot::take(&shared.in_work)?)));
         let (reply, route) = match held {
             None => (
                 Problem::from(Code::ServerBusy).reply(&headers, &shared.brand),
                 "-",
             ),
-            Some(_held) => {
-                let work = tasks::caught(handlers::handle(shared, kind, peer, request));
+            Some((_budget, slot)) => {
+                let work = tasks::caught(handlers::handle(shared, &slot, kind, peer, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {

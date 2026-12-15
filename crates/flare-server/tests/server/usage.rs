@@ -6,7 +6,7 @@ use crate::api::Api;
 use crate::harness::Reply;
 use flare_contract::UsageReport;
 use flare_core::{Budget, Person, Tally, Usage, UsageCounts, UsageError, Weeks};
-use flare_server::{USAGE_RECOUNT, UsagePage, UsageReaders};
+use flare_server::{Limits, USAGE_RECOUNT, UsagePage, UsageReaders};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::time::Duration;
@@ -514,6 +514,75 @@ async fn stopping_the_server_during_a_count_ends_the_count_before_serve_returns(
         "serve returned while the recount still ran"
     );
     assert_eq!(stalls.calls.load(Ordering::SeqCst), 2);
+}
+
+/// A counter whose one count waits until the test opens it, and then
+/// answers zero of everything. It says when the count has started.
+#[derive(Debug, Clone, Default)]
+struct Held {
+    started: Arc<Notify>,
+    open: Arc<Notify>,
+}
+
+impl UsageCounts for Held {
+    async fn count(&self, weeks: &Weeks, budget: &Budget) -> Result<Usage, UsageError> {
+        self.started.notify_one();
+        self.open.notified().await;
+        Ok(Tally::new(weeks, budget).finish())
+    }
+}
+
+#[tokio::test]
+async fn requests_waiting_for_a_first_count_leave_every_request_slot_free_for_other_pages() {
+    let held = Held::default();
+    let api =
+        Api::start_with(|app| app.with_usage(UsagePage::new(held.clone(), UsageReaders::SignedIn)))
+            .await;
+    let alice = api.session("alice").await;
+    let mut waiting = tokio::task::JoinSet::new();
+    waiting.spawn(api.hosted.get("/flare/usage").cookie(&alice).send());
+    tokio::time::timeout(Duration::from_secs(10), held.started.notified())
+        .await
+        .expect("the first count starts");
+    // More readers than the server has request slots wait for the count,
+    // half of them for the page and half for its JSON.
+    for reader in 0..Limits::default().in_work + 4 {
+        let call = api.hosted.get("/flare/usage").cookie(&alice);
+        let call = if reader % 2 == 0 {
+            call
+        } else {
+            call.header("accept", "application/json")
+        };
+        waiting.spawn(call.send());
+    }
+    // Each inbox request is a round trip in which the readers reach their
+    // wait. A reader that held its slot while it waited would leave the
+    // inbox answering 503 `server::busy` within the first few.
+    for _ in 0..40 {
+        let inbox = api.hosted.get("/inbox").cookie(&alice).send().await;
+        assert_eq!(inbox.status, 200, "{}", inbox.body);
+    }
+    assert!(
+        waiting.try_join_next().is_none(),
+        "a reader answered before the count finished"
+    );
+    held.open.notify_one();
+    let mut answered = 0;
+    while let Some(reader) = tokio::time::timeout(Duration::from_secs(10), waiting.join_next())
+        .await
+        .expect("every reader gets the counts")
+    {
+        let reply = reader.unwrap();
+        assert_eq!(reply.status, 200, "{}", reply.body);
+        if reply.header("content-type") == Some("application/json") {
+            let report: UsageReport = serde_json::from_str(&reply.body).unwrap();
+            assert_eq!(report.documents, 0);
+        } else {
+            assert!(reply.body.contains("<h1>Usage</h1>"), "{}", reply.body);
+        }
+        answered += 1;
+    }
+    assert_eq!(answered, Limits::default().in_work + 5);
 }
 
 /// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run in
