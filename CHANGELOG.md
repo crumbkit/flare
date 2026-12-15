@@ -30,8 +30,8 @@ This file records the notable changes to flare. The format follows
   connection. A count finishes and keeps its outcome even when the view
   that started it is closed, and a server that stops ends a running count
   before it exits. A failed count says which limit it hit, on the page, in
-  the JSON and in one log line. The new failure codes are `flare::usage::admins_only` and
-  `flare::usage::unavailable`. flare-core gains `UsageCounts` with a
+  the JSON and in one log line. The new failure codes are `usage::admins_only` and
+  `usage::unavailable`. flare-core gains `UsageCounts` with a
   contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
   describes it.
 - A hosted deployment brands its site with an optional `hosted.brand`
