@@ -34,6 +34,7 @@ mod name;
 mod page;
 mod person;
 mod provenance;
+mod recipients;
 mod record;
 mod response;
 mod sealing;
@@ -76,6 +77,10 @@ pub use page::{
 };
 pub use person::{IdentityKind, Person, Username};
 pub use provenance::{MadeFrom, Provenance, RecordRef, WriteProvenance};
+pub use recipients::{
+    DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_RECIPIENTS, MAX_SUGGESTED, PastRecipient,
+    most_recent_first,
+};
 pub use record::{Blob, MAX_RECORD_BYTES, Record, RecordBody, RecordPath, RecordType};
 pub use response::{IndexEntry, MAX_PAGE, NewEntry, NewLink, Position, Reader, ResponseLink};
 pub use sealing::{
@@ -97,9 +102,10 @@ pub use sharing::{
 pub use store::{
     AccessRequests, AccessRequestsError, Added, CommentStore, CommentStoreError, CursorStore,
     FileCursor, FilePage, FileStore, FileStoreError, FillTypes, GrantStore, GrantStoreError,
-    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MoveError, PageStore, PageStoreError, ReadError,
-    RecordStore, Rejection, ResponseStore, ResponseStoreError, SeenStore, SeenStoreError,
-    ShareStore, ShareStoreError, TokenStore, TokenStoreError, WriteError,
+    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MoveError, NoRecipients, PageStore,
+    PageStoreError, ReadError, RecipientStore, RecipientStoreError, RecordStore, Rejection,
+    ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
+    TokenStore, TokenStoreError, WriteError,
 };
 pub use teams::{
     Admission, Audience, DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable,

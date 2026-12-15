@@ -5,11 +5,11 @@ use super::run::{json, share_id};
 use super::{Answer, Sharing};
 use flare_contract::OpenedShare;
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore, ShareContent,
-    ShareStore, ShareVersion, Teams,
+    CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore, ResponseStore,
+    ShareContent, ShareStore, ShareVersion, Teams,
 };
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -18,6 +18,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// Opens version `number` of a share, or its latest. A number above
     /// the latest answers `flare::shares::not_found`, as a share the caller

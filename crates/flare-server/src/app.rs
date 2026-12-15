@@ -18,8 +18,8 @@ use bytes_alias::Body;
 use flare_auth_loopback::StateError;
 use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator, SystemClock as OidcSystemClock};
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, Recipients,
-    ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
+    AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, RecipientStore,
+    Recipients, ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
 };
 use flare_core::{PageStore, RecordStore};
 use hyper::body::Incoming;
@@ -152,9 +152,13 @@ where
     /// site. Call it before cloning the app; on a cloned app it changes
     /// nothing.
     #[must_use]
-    pub fn with_sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, AR>(
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
+    pub fn with_sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>(
         mut self,
-        sharing: Sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, AR>,
+        sharing: Sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>,
     ) -> Self
     where
         SS: ShareStore + 'static,
@@ -168,6 +172,7 @@ where
         W: Creators + 'static,
         FS: FileStore + 'static,
         SE: SeenStore + 'static,
+        PR: RecipientStore + 'static,
         AR: AccessRequests + 'static,
     {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {

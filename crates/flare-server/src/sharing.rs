@@ -36,6 +36,7 @@ mod list;
 mod open;
 mod owned;
 mod read;
+mod recipients;
 mod responses;
 mod run;
 mod search;
@@ -66,7 +67,8 @@ use crate::clock::Clock;
 use flare_auth_oidc::Admit;
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, Flares, MailDomain, NoTeams, Principal, StoredFile, Timestamp,
+    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, StoredFile,
+    Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -82,7 +84,8 @@ pub(crate) type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 /// the get flare address that [`Sharing::with_get_flare`] sets, the seen
 /// store that [`Sharing::with_seen`] sets, and the access request store
 /// that [`Sharing::with_access_requests`] sets, which also turns on the
-/// no-access page.
+/// no-access page. `P` keeps each granter's past recipients, which
+/// [`Flares::with_recipients`] sets.
 pub struct Sharing<
     S,
     G,
@@ -95,9 +98,10 @@ pub struct Sharing<
     K = AllAdmitted,
     F = NoFiles,
     E = NoSeen,
+    P = NoRecipients,
     A = NoAccessRequests,
 > {
-    flares: Flares<S, G, R, C, U, M, K>,
+    flares: Flares<S, G, R, C, U, M, K, P>,
     files: F,
     seen: E,
     access: A,
@@ -121,7 +125,7 @@ fn admission(admit: &Admit) -> Admission {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
+impl<S, G, R, C, U, T, X, M, K, P> Sharing<S, G, R, C, U, T, X, M, K, NoFiles, NoSeen, P> {
     /// The share API over `flares`, keeping tokens in `tokens`, resolving
     /// recipients with `recipients` and accepting a token only while
     /// `admit`, the site's sign-in rule, admits its owner's address. The
@@ -129,7 +133,7 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     /// reading pages link to no get flare address.
     #[must_use]
     pub fn new(
-        flares: Flares<S, G, R, C, U, M, K>,
+        flares: Flares<S, G, R, C, U, M, K, P>,
         tokens: T,
         recipients: X,
         admit: Admit,
@@ -148,8 +152,8 @@ impl<S, G, R, C, U, T, X, M, K> Sharing<S, G, R, C, U, T, X, M, K> {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> fmt::Debug
-    for Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> fmt::Debug
+    for Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.debug_struct("Sharing").finish_non_exhaustive()

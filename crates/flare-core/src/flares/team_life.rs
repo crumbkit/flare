@@ -23,7 +23,9 @@
 
 use super::{Creators, Flares, Unfinished};
 use crate::auth::Principal;
-use crate::store::{CommentStore, CursorStore, GrantStore, ListKey, ResponseStore, ShareStore};
+use crate::store::{
+    CommentStore, CursorStore, GrantStore, ListKey, RecipientStore, ResponseStore, ShareStore,
+};
 use crate::teams::{Group, Team, TeamName, Teams, TeamsError};
 use crate::time::Timestamp;
 
@@ -55,7 +57,8 @@ impl<
     U: CursorStore,
     T: Teams,
     K: Creators,
-> Flares<S, G, R, C, U, T, K>
+    P: RecipientStore,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// Creates a team owned by the caller, who must be a creator. When no
     /// team has the name, grants still listed under it are removed first,

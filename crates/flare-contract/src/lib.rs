@@ -11,6 +11,7 @@ mod cursor;
 mod groups;
 mod inbox;
 mod problem;
+mod recipients;
 pub mod schema;
 mod search;
 mod time;
@@ -25,6 +26,7 @@ pub use groups::{
 };
 pub use inbox::{InboxList, InboxNew, InboxRow, SeenMarker};
 pub use problem::{ApiCode, ProblemDocument, Recovery};
+pub use recipients::{EveryoneChoice, RecipientEntry, RecipientForgotten, RecipientList};
 pub use search::{
     FieldKind, SearchAnswer, SearchError, SearchField, SearchFields, SearchPart, SearchSpan,
     SearchValue,

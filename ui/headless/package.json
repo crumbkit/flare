@@ -13,7 +13,12 @@
     "./responses/list": "./src/responses/list.ts",
     "./responses/a11y": "./src/responses/a11y.ts",
     "./inbox/list": "./src/inbox/list.ts",
-    "./inbox/a11y": "./src/inbox/a11y.ts"
+    "./inbox/a11y": "./src/inbox/a11y.ts",
+    "./sharing/picks": "./src/sharing/picks.ts",
+    "./sharing/suggestions": "./src/sharing/suggestions.ts",
+    "./sharing/grants": "./src/sharing/grants.ts",
+    "./sharing/dialog": "./src/sharing/dialog.ts",
+    "./sharing/a11y": "./src/sharing/a11y.ts"
   },
   "scripts": {
     "typecheck": "tsc",

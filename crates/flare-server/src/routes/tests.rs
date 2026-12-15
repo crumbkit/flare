@@ -54,8 +54,12 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
                 route.pattern
             );
             let exchange = route.pattern == "/api/tokens/exchange";
+            // The sharing dialog writes grants and forgets past recipients
+            // from the reading page.
             let page = route.pattern.starts_with("/api/comments")
-                || route.pattern.starts_with("/api/seen/");
+                || route.pattern.starts_with("/api/seen/")
+                || route.pattern.starts_with("/api/grants/")
+                || route.pattern.starts_with("/api/recipients/");
             assert!(
                 route.credential == Need::Token
                     || (exchange && route.credential == Need::Nothing)
@@ -186,7 +190,7 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
 }
 
 #[test]
-fn only_the_comment_routes_activity_responses_the_inbox_seen_and_the_file_route_take_the_session_cookie()
+fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_the_sharing_dialogs_routes_take_the_session_cookie()
  {
     let mut taking: Vec<(String, &str)> = ROUTES
         .iter()
@@ -198,16 +202,22 @@ fn only_the_comment_routes_activity_responses_the_inbox_seen_and_the_file_route_
         taking,
         [
             ("DELETE".to_owned(), "/api/comments/<name>"),
+            ("DELETE".to_owned(), "/api/grants/<name>"),
+            ("DELETE".to_owned(), "/api/recipients/<name>"),
             ("GET".to_owned(), "/api/activity"),
             ("GET".to_owned(), "/api/comments"),
+            ("GET".to_owned(), "/api/grants/<name>"),
             ("GET".to_owned(), "/api/inbox"),
+            ("GET".to_owned(), "/api/recipients"),
             ("GET".to_owned(), "/api/shares/<name>/responses"),
             (
                 "GET".to_owned(),
                 "/api/shares/<name>/versions/<n>/files/<file>"
             ),
+            ("GET".to_owned(), "/api/teams"),
             ("PATCH".to_owned(), "/api/comments/<name>"),
             ("POST".to_owned(), "/api/comments"),
+            ("POST".to_owned(), "/api/grants/<name>"),
             ("PUT".to_owned(), "/api/seen/<name>"),
         ]
     );

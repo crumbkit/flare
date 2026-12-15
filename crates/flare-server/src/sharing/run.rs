@@ -9,11 +9,12 @@ use super::{
     Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
-use flare_contract::{ApiCode, ExchangeRequest, Role as WireRole, ShareRequest, VersionRequest};
+use flare_contract::{ApiCode, ExchangeRequest, ShareRequest, VersionRequest};
 use flare_core::{
     AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore,
-    NewFlare, Principal, Recipients, ResponseStore, SeenStore, ShareContent, ShareError, ShareId,
-    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
+    NewFlare, Principal, RecipientStore, Recipients, ResponseStore, SeenStore, ShareContent,
+    ShareError, ShareId, ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId,
+    TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
@@ -42,7 +43,7 @@ pub(super) fn token_error(error: TokenStoreError) -> ApiCode {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -53,6 +54,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     async fn create(&self, who: &Principal, request: ShareRequest, now: Timestamp) -> Answer {
         let (title, text) = check_share(&request)?;
@@ -73,7 +75,7 @@ where
             )
             .with_groups(groups.clone());
             match self.flares.share(who, flare, now).await {
-                Ok(flared) => return json(201, &shared(&flared, WireRole::Owner)),
+                Ok(flared) => return super::recipients::created(&flared),
                 Err(FlareError::Share(ShareError::IdTaken)) => {}
                 Err(error) => return Err(flare_error(error)),
             }
@@ -135,7 +137,7 @@ where
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Api for Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Api for Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -146,6 +148,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     F: FileStore,
     E: SeenStore,
     A: AccessRequests,
@@ -237,6 +240,8 @@ where
                 Call::Inbox => self.inbox(who).await,
                 Call::AccessRequests => self.access_requests(who, now).await,
                 Call::Seen(id, marker) => self.mark_seen(who, &id, &marker, now).await,
+                Call::Recipients { like, limit } => self.past_recipients(who, &like, limit).await,
+                Call::Forget(person) => self.forget_recipient(who, &person).await,
             }
         })
     }

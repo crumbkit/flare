@@ -168,8 +168,8 @@ fn granted(role: Role) -> Standing {
     }
 }
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C, U, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<S: ShareStore, G: GrantStore, R: ResponseStore, C, U, T: Teams, K, P>
+    Flares<S, G, R, C, U, T, K, P>
 {
     /// The shares `who` can open that match every part of `query`, newest
     /// first and then by id, at most `limit` and at most [`MAX_HITS`]. A

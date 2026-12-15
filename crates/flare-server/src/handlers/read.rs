@@ -75,6 +75,7 @@ where
         reading: assets::entry(),
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
+        sharing: assets::sharing_entry(),
     };
     let document = reading::document(&reading, &reader, &article, entries);
     let reply = Reply::html(StatusCode::OK, document);
@@ -129,6 +130,7 @@ where
         reading: None,
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
+        sharing: assets::sharing_entry(),
     };
     let document = reading::framed_document(reading, &reader, &frame, entries);
     let reply =

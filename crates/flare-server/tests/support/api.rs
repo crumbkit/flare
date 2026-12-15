@@ -4,8 +4,8 @@
 //! does: a browser session, `/cli/login`, then the code exchange.
 
 use crate::faulty::{
-    Faults, FaultyAccess, FaultyCreators, FaultyRecipients, FaultyResponses, FaultySeen,
-    FaultyShares, FaultyTokens,
+    Faults, FaultyAccess, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses,
+    FaultySeen, FaultyShares, FaultyTokens,
 };
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
@@ -104,6 +104,16 @@ impl Api {
     pub async fn start_with_domain() -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         Self::start_admitting(Admit::Domain(DomainRule::new(domain, Reach::Everything))).await
+    }
+
+    /// The server of [`Api::start_with_domain`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_with_domain_behind_tls() -> Self {
+        let domain = WorkspaceDomain::try_from("example.com").unwrap();
+        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        Self::launch_behind(Front::Tls, admit, None, (false, false), teams, |app, _| app).await
     }
 
     /// The server of [`Api::start`] with the share API's admit rule `admit`,
@@ -220,7 +230,11 @@ impl Api {
                 MemoryCursorStore::new(),
                 creators,
             )
-            .with_teams(teams);
+            .with_teams(teams)
+            .with_recipients(FaultyPastRecipients {
+                fail: switches.past_recipients.clone(),
+                ..FaultyPastRecipients::default()
+            });
             let tokens = FaultyTokens {
                 fail: switches.tokens.clone(),
                 ..FaultyTokens::default()

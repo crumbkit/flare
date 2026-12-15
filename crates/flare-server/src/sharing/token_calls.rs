@@ -11,7 +11,7 @@ use flare_core::{
 };
 use secrecy::SecretString;
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     T: TokenStore,
 {

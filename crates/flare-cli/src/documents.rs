@@ -3,6 +3,7 @@
 
 mod grants;
 mod metrics;
+pub(crate) mod recipients;
 mod shares;
 pub(crate) mod teams;
 

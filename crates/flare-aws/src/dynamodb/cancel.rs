@@ -83,6 +83,7 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::IdentityMarker
         | ItemRole::TeamsMarker
         | ItemRole::SeenMarker
+        | ItemRole::RecipientItem
         | ItemRole::AccessRequestItem => 1,
         ItemRole::GrantCount
         | ItemRole::ShareCount
@@ -92,7 +93,8 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::OldSealingKey
         | ItemRole::OldSession
         | ItemRole::CommentCount
-        | ItemRole::CursorCount => 2,
+        | ItemRole::CursorCount
+        | ItemRole::EvictedRecipient => 2,
         ItemRole::Version
         | ItemRole::OwnerEntry
         | ItemRole::GranteeEntry

@@ -6,11 +6,11 @@ use super::run::{json, share_id};
 use super::{Answer, Sharing};
 use flare_contract::{ActivityPage, ApiCode, Cursor};
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Position, Principal, Recipients,
-    ResponseStore, ShareStore, Teams, TokenStore,
+    CommentStore, Creators, CursorStore, GrantStore, Position, Principal, RecipientStore,
+    Recipients, ResponseStore, ShareStore, Teams, TokenStore,
 };
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -21,6 +21,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     pub(super) async fn activity(
         &self,

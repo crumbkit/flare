@@ -74,16 +74,20 @@ pub(crate) enum AskRefusal {
     Unavailable,
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The same share API keeping access requests in `access`. A signed-in
     /// person who opens a flare that exists and has no standing in it then
     /// sees the no-access page and can ask its owner for access, in place
     /// of the not-found page.
     #[must_use]
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
     pub fn with_access_requests<B: AccessRequests>(
         self,
         access: B,
-    ) -> Sharing<S, G, R, C, U, T, X, M, K, F, E, B> {
+    ) -> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, B> {
         Sharing {
             flares: self.flares,
             files: self.files,
@@ -98,7 +102,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,

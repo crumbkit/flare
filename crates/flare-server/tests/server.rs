@@ -125,6 +125,8 @@ mod reading;
 mod responses;
 #[path = "server/search.rs"]
 mod search;
+#[path = "server/sharing_dialog.rs"]
+mod sharing_dialog;
 #[path = "server/teams.rs"]
 mod teams;
 #[path = "server/teams_directory.rs"]

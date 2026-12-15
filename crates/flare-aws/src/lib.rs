@@ -1,10 +1,11 @@
 //! flare's share, grant, file, token, response, team, comment, cursor,
-//! session and sealing key stores, kept in DynamoDB and S3.
+//! seen, past recipient, session and sealing key stores, kept in DynamoDB and S3.
 //!
 //! [`Stores::connect`] builds a [`DynamoShareStore`], a
 //! [`DynamoGrantStore`], an [`S3FileStore`], a [`DynamoTokenStore`], a
 //! [`DynamoResponseStore`], a [`DynamoTeamStore`], a [`DynamoCommentStore`],
-//! a [`DynamoCursorStore`], a [`DynamoSeenStore`], a [`DynamoSessionStore`] and a
+//! a [`DynamoCursorStore`], a [`DynamoSeenStore`], a [`DynamoRecipientStore`],
+//! a [`DynamoSessionStore`] and a
 //! [`DynamoSealingKeys`] from a [`HostedConfig`], which names the region,
 //! the table and the bucket. Credentials come only
 //! from the AWS provider chain. The table and the bucket are those that
@@ -35,7 +36,8 @@ pub use connect::{CheckError, Stores};
 pub use connect::{EndpointUrl, Endpoints, Fault};
 pub use dynamodb::{
     DynamoAccessRequests, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
-    DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore, DynamoSessionStore, DynamoShareStore,
-    DynamoTeamStore, DynamoTokenStore, IdentityError, TeamsKind, TeamsKindError,
+    DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
+    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, IdentityError,
+    TeamsKind, TeamsKindError,
 };
 pub use s3::{S3FileStore, S3TeamsDocument, TeamsKeyError, TeamsObjectKey};

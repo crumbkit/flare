@@ -40,15 +40,15 @@
     {
       "rule": "help-budget/root",
       "applies_to": "flare",
-      "reason": "The root lists 20 verbs, five of them the comment commands, and 6 groups, and each needs a line.",
+      "reason": "The root lists 21 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
       "costs": [
-        "Each read of the page can cost 500 bytes more than the default, about 125 tokens."
+        "Each read of the page can cost 600 bytes more than the default, about 150 tokens."
       ],
       "budget": {
-        "bytes": 2000,
+        "bytes": 2100,
         "default": 1500,
-        "extra_bytes": 500,
-        "extra_tokens": 125
+        "extra_bytes": 600,
+        "extra_tokens": 150
       }
     },
     {
@@ -226,6 +226,21 @@
     {
       "declaration": "example-precondition",
       "applies_to": "flare teams delete design --yes",
+      "declares": "The example runs only in a test run that provides server."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare recipients list",
+      "declares": "The example runs only in a test run that provides server."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare recipients list --like example.org",
+      "declares": "The example runs only in a test run that provides server."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare recipients forget mei@example.org --yes",
       "declares": "The example runs only in a test run that provides server."
     },
     {
