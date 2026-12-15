@@ -72,6 +72,19 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
   await page.goto(`${origin}/s/${share}`);
 
   const opener = page.locator(".share-open");
+  // The Share button sits just before the reader's initials, on their row,
+  // and the initials stay at the header's right end, inside the screen.
+  await expect(opener).toBeVisible();
+  const button = await opener.boundingBox();
+  const initials = await page.locator("summary.who").boundingBox();
+  const width = page.viewportSize()?.width ?? 0;
+  if (button === null || initials === null) throw new Error("the header has no Share or initials");
+  expect(button.x + button.width).toBeLessThanOrEqual(initials.x);
+  expect(Math.abs(button.y + button.height / 2 - (initials.y + initials.height / 2))).toBeLessThan(
+    8,
+  );
+  expect(button.x).toBeGreaterThanOrEqual(0);
+  expect(initials.x + initials.width).toBeLessThanOrEqual(width);
   await opener.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("combobox", { name: "Add people or teams" })).toBeFocused();

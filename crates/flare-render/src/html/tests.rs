@@ -132,3 +132,49 @@ fn the_stylesheet_keeps_no_rule_for_mermaids_two_drawings() {
         assert!(!css.contains(gone), "{gone}");
     }
 }
+
+/// The declarations of the first rule that `opener` starts in `css`.
+fn rule_after<'a>(css: &'a str, opener: &str) -> &'a str {
+    let (_, rest) = css
+        .split_once(opener)
+        .unwrap_or_else(|| panic!("no rule {opener}"));
+    rest.split_once('}').unwrap().0.trim()
+}
+
+#[test]
+fn a_page_marked_dark_takes_the_same_dark_tokens_as_a_dark_system_unless_it_is_marked_light() {
+    let css = stylesheet();
+    let system = rule_after(
+        css,
+        "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) {",
+    );
+    let chosen = rule_after(css, "\n:root[data-theme=\"dark\"] {");
+    assert!(system.contains("--fg: oklch(93% .008 240)"), "{system}");
+    let lines = |block: &str| -> Vec<String> {
+        block
+            .lines()
+            .map(str::trim)
+            .filter(|line| !line.is_empty() && *line != "color-scheme: dark;")
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(
+        lines(chosen),
+        lines(system),
+        "the chosen dark tokens differ from the system's"
+    );
+    assert!(chosen.contains("color-scheme: dark;"));
+    assert!(rule_after(css, "\n:root[data-theme=\"light\"] {").contains("color-scheme: light;"));
+}
+
+#[test]
+fn shikis_dark_colours_follow_a_dark_system_unless_marked_light_and_a_page_marked_dark() {
+    let css = stylesheet();
+    assert!(css.contains(
+        "@media (prefers-color-scheme: dark) {\n  :root:not([data-theme=\"light\"]) .code .shiki, :root:not([data-theme=\"light\"]) .code .shiki span { color: var(--shiki-dark) !important; }\n}"
+    ));
+    assert!(css.contains(
+        ":root[data-theme=\"dark\"] .code .shiki, :root[data-theme=\"dark\"] .code .shiki span { color: var(--shiki-dark) !important; }"
+    ));
+    assert!(!css.contains("  .code .shiki, .code .shiki span"));
+}

@@ -20,8 +20,8 @@ use flare_aws::{
 use flare_board::BoardStore;
 use flare_core::{Flares, IdentityKind, NamedRecipients};
 use flare_server::{
-    App, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests, PublicOrigin,
-    Sharing, Site,
+    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests,
+    PublicOrigin, Sharing, Site,
 };
 use std::net::SocketAddr;
 use std::path::Path;
@@ -39,6 +39,7 @@ pub(super) async fn hosted(
         listen,
         sign_in,
         sharing,
+        brand,
     } = hosted;
     let admit = sign_in.admit().clone();
     let kind = sign_in.identity().kind();
@@ -88,6 +89,7 @@ pub(super) async fn hosted(
         metrics,
         sharing,
         content,
+        brand,
     };
     match sign_in {
         Connected::Oidc(oidc) => start.serve(oidc).await,
@@ -166,6 +168,7 @@ struct Start<'a> {
     metrics: Metrics,
     sharing: Option<HostedApi>,
     content: Option<ContentHost>,
+    brand: Box<Brand>,
 }
 
 impl Start<'_> {
@@ -187,7 +190,8 @@ impl Start<'_> {
         let store = self.store;
         let app: App<_, _, _, _, H> =
             App::new(store.clone(), store.clone(), store, site, Limits::default())
-                .with_metrics(self.metrics);
+                .with_metrics(self.metrics)
+                .with_brand(*self.brand);
         let app = match self.sharing {
             Some(HostedApi::NotFound(sharing)) => app.with_sharing(sharing),
             Some(HostedApi::AskOwner(sharing)) => app.with_sharing(sharing),

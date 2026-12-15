@@ -247,15 +247,15 @@ async fn a_response_store_that_does_not_answer_gives_503_and_never_a_partial_pag
 }
 
 /// The responses journey of `ui/flare/tests/acceptance/responses.spec.ts`,
-/// run in Chromium against this server and its memory stores. alice shares
-/// a page with bob and carol, bob responds to it twice, sharing each
-/// response with carol, and carol's session cookie stands for her sign-in
-/// in the browser. `FLARE_RESPONSES_JOURNEY` names the `ui/flare`
-/// directory; with it unset the test only checks that the page holds the
-/// section the journey drives.
+/// run in Chromium and WebKit against this server and its memory stores,
+/// which the browser reaches through a TLS front. alice shares a page with
+/// bob and carol, bob responds to it twice, sharing each response with
+/// carol, and carol's session cookie stands for her sign-in in the browser.
+/// `FLARE_RESPONSES_JOURNEY` names the `ui/flare` directory; with it unset
+/// the test only checks that the page holds the section the journey drives.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_sees_two_responses_newest_first_in_a_browser() {
-    let api = Api::start().await;
+    let api = Api::start_behind_tls().await;
     let (_alice, bob, _carol, flare) = three(&api).await;
     let titles = [
         "Review: weather holds, with the deck plans",

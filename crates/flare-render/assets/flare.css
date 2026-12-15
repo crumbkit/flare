@@ -78,8 +78,13 @@
   --r-ctl: var(--radius);
 }
 
+/* The dark tokens apply on a dark system unless the reader chose light, and
+   whenever the reader chose dark: flare-server marks the page's root
+   data-theme="light" or "dark" from the reader's choice, and leaves it
+   unmarked for System. The two blocks hold the same tokens. */
+:root[data-theme="light"] { color-scheme: light; }
 @media (prefers-color-scheme: dark) {
-  :root {
+  :root:not([data-theme="light"]) {
     --canvas: oklch(13.5% .012 240);
     --app: oklch(17% .012 240);
     --surface-2: oklch(20% .012 240);
@@ -108,6 +113,36 @@
     --series-7: oklch(76% .015 240);
     --series-8: oklch(74% .08 260);
   }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: oklch(13.5% .012 240);
+  --app: oklch(17% .012 240);
+  --surface-2: oklch(20% .012 240);
+  --card: oklch(22% .012 240);
+  --line: oklch(32% .015 240);
+  --line-soft: oklch(27% .012 240);
+  --line-strong: oklch(52% .015 240);
+  --fg: oklch(93% .008 240);
+  --muted: oklch(72% .015 240);
+  --accent: oklch(72% .12 230);
+  --on-accent: oklch(17% .012 240);
+  --accent-tint: oklch(32% .06 230);
+  --accent-ink: oklch(86% .07 230);
+  --green-tint: oklch(30% .05 150);
+  --green-ink: oklch(85% .09 150);
+  --amber-tint: oklch(33% .06 85);
+  --amber-ink: oklch(88% .09 85);
+  --red-tint: oklch(29% .05 25);
+  --red-ink: oklch(85% .09 25);
+  --series-1: oklch(78% .11 230);
+  --series-2: oklch(80% .13 150);
+  --series-3: oklch(84% .12 85);
+  --series-4: oklch(78% .11 25);
+  --series-5: oklch(78% .1 300);
+  --series-6: oklch(80% .09 190);
+  --series-7: oklch(76% .015 240);
+  --series-8: oklch(74% .08 260);
 }
 
 body {
@@ -175,8 +210,9 @@ figcaption { font-size: 13px; color: var(--muted); }
 /* Shiki writes GitHub Light's colours and GitHub Dark's as --shiki-dark. */
 .code pre.shiki { background-color: transparent !important; }
 @media (prefers-color-scheme: dark) {
-  .code .shiki, .code .shiki span { color: var(--shiki-dark) !important; }
+  :root:not([data-theme="light"]) .code .shiki, :root:not([data-theme="light"]) .code .shiki span { color: var(--shiki-dark) !important; }
 }
+:root[data-theme="dark"] .code .shiki, :root[data-theme="dark"] .code .shiki span { color: var(--shiki-dark) !important; }
 .text-btn { background: none; border: 0; padding: 0; font: 13px var(--font-body); color: var(--accent); cursor: pointer; }
 
 /* flare's chrome: the edit form and the conflict view. */

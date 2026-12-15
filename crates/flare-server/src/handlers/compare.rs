@@ -3,7 +3,10 @@
 //! what changed in the Markdown source from the older of the two versions
 //! to the newer, word by word, whichever order the query names them in,
 //! with the words added and removed counted. A GET form of two selects
-//! picks another pair, so the page loads no script.
+//! picks another pair with no script. The page loads only the header
+//! menus' script, when the build embedded it, so its menus close on Escape
+//! and when focus leaves them; without the script they still open and
+//! close as `<details>` elements.
 //!
 //! The query must name one `from` and one `to`, each a version number of 1
 //! or more; any other query gets the reading page's not-found page before
@@ -16,10 +19,13 @@
 //! out.
 
 use super::Ctx;
+use crate::appearance::Look;
+use crate::assets;
 use crate::auth::Admitted;
 use crate::docs::escape;
+use crate::header::header;
 use crate::problem::{Code, Help, Problem};
-use crate::reading::header;
+use crate::reading::script_tags;
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{ReadRefusal, Versions};
@@ -136,12 +142,31 @@ fn body(versions: &Versions, comparison: Option<&Comparison>) -> String {
     )
 }
 
-/// The compare page for `reader`.
-fn document(reader: &str, versions: &Versions, comparison: Option<&Comparison>) -> String {
+/// The compare page for `reader`, drawn with `look`, loading the menus
+/// entry script `menus` when the build embedded one. Its appearance menu
+/// returns to the comparison, older version first, so a reversed pair
+/// draws the same page.
+fn document(
+    look: &Look<'_>,
+    reader: &str,
+    versions: &Versions,
+    comparison: Option<&Comparison>,
+    menus: Option<&str>,
+) -> String {
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Compare versions of {title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n</head>\n<body class=\"flare compare\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
-        title = escape(&versions.title),
-        header = header(reader, NAV),
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare compare\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
+        html = look.theme.html(),
+        head = look.head(&format!("Compare versions of {}", versions.title)),
+        script = script_tags(&menus.into_iter().collect::<Vec<_>>()),
+        header = header(
+            look,
+            reader,
+            NAV,
+            &format!(
+                "/s/{}/compare?from={}&to={}",
+                versions.id, versions.older, versions.newer
+            ),
+        ),
         body = body(versions, comparison),
     )
 }
@@ -189,10 +214,16 @@ where
         || admitted.principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),
     );
-    Ok(Reply::html(
+    let menus = assets::menus_entry();
+    let reply = Reply::html(
         StatusCode::OK,
-        document(&reader, &versions, comparison.as_ref()),
-    ))
+        document(&ctx.look(), &reader, &versions, comparison.as_ref(), menus),
+    );
+    Ok(if menus.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    })
 }
 
 #[cfg(test)]

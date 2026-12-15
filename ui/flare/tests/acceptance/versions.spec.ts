@@ -8,7 +8,8 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 // the flare's id. The reader opens version 1, sees the banner, opens the
 // version picker, follows "Compare with the latest", sees removed and
 // added words, and picks another pair with the compare form. The compare
-// page loads no script, so the journey also checks that none runs there.
+// page loads the header menus' script and no other, which the journey
+// checks.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -97,7 +98,10 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   expect(marked.filter((text) => /^\s|\s$/.test(text))).toEqual([]);
   await expect(page.locator(".counts")).toContainText("words added");
   expect(await axe(page)).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  const sources = await page
+    .locator("script")
+    .evaluateAll((scripts) => scripts.map((script) => script.getAttribute("src")));
+  expect(sources).toEqual([expect.stringMatching(/^\/flare\/assets\/menus-[\w-]+\.js$/)]);
   await page.screenshot({
     path: info.outputPath(`versions-compare-${info.project.name}.png`),
     fullPage: true,

@@ -2,6 +2,8 @@
 //! the signed Flare page mockups.
 
 use super::*;
+use crate::appearance::{Theme, plain};
+use crate::brand::{Brand, BrandName, Branding};
 
 #[test]
 fn a_query_of_one_from_and_one_to_names_the_pair_older_first() {
@@ -52,7 +54,7 @@ fn versions(texts: Option<(&str, &str)>, older: u32, newer: u32) -> Versions {
 fn the_page_heads_the_comparison_with_the_linked_title_and_the_form_selects_the_pair() {
     let shown = versions(Some(("a\n", "b\n")), 2, 4);
     let comparison = flare_render::compare("a\n", "b\n", BUDGET);
-    let html = document("bo@example.com", &shown, Some(&comparison));
+    let html = document(&plain(), "bo@example.com", &shown, Some(&comparison), None);
     assert!(
         html.contains("<div class=\"page-head\"><a href=\"/s/0123456789abcdef0123456789abcdef\">Release &lt;notes&gt;</a><h1>Changes from version 2 to version 4</h1></div>"),
         "{html}"
@@ -77,7 +79,7 @@ fn the_page_heads_the_comparison_with_the_linked_title_and_the_form_selects_the_
 fn a_comparison_by_line_says_so_above_the_counts_and_one_by_word_does_not() {
     let shown = versions(Some(("a\n", "b\n")), 2, 4);
     let comparison = flare_render::compare("a\n", "b\n", Duration::ZERO);
-    let html = document("bo@example.com", &shown, Some(&comparison));
+    let html = document(&plain(), "bo@example.com", &shown, Some(&comparison), None);
     assert!(
         html.contains("<p class=\"notice\">These versions differ too much to compare word by word, so changes are shown by line</p><p class=\"counts\">"),
         "{html}"
@@ -90,11 +92,64 @@ fn a_comparison_by_line_says_so_above_the_counts_and_one_by_word_does_not() {
 
 #[test]
 fn the_same_version_twice_says_so_and_offers_the_form_with_no_counts() {
-    let html = document("bo@example.com", &versions(None, 3, 3), None);
+    let html = document(
+        &plain(),
+        "bo@example.com",
+        &versions(None, 3, 3),
+        None,
+        None,
+    );
     assert!(html.contains("<h1>Compare versions</h1>"), "{html}");
     assert!(
         html.contains("<p>Version 3 and version 3 are the same version. Pick two different versions to compare.</p><form class=\"cmp-form\""),
         "{html}"
     );
     assert!(!html.contains("class=\"counts\""), "{html}");
+}
+
+#[test]
+fn the_page_carries_the_deployments_brand_and_the_readers_theme_and_its_menu_returns_to_the_older_first_comparison()
+ {
+    let brand = Branding::new(Brand::default().with_name(BrandName::try_from("Acme").unwrap()));
+    let look = Look {
+        brand: &brand,
+        theme: Theme::Light,
+    };
+    let html = document(&look, "bo@example.com", &versions(None, 2, 4), None, None);
+    assert!(
+        html.contains("<html lang=\"en\" data-theme=\"light\">"),
+        "{html}"
+    );
+    assert!(
+        html.contains("<title>Compare versions of Release &lt;notes&gt; - Acme</title>"),
+        "{html}"
+    );
+    assert!(html.contains("<span class=\"brand\">Acme</span>"), "{html}");
+    assert!(
+        html.contains("<input type=\"hidden\" name=\"back\" value=\"/s/0123456789abcdef0123456789abcdef/compare?from=2&amp;to=4\">"),
+        "{html}"
+    );
+    assert!(!html.contains("<script"), "{html}");
+}
+
+#[test]
+fn the_page_loads_only_the_menus_script_when_the_build_embedded_it() {
+    let shown = versions(Some(("a\n", "b\n")), 2, 4);
+    let comparison = flare_render::compare("a\n", "b\n", BUDGET);
+    for comparison in [Some(&comparison), None] {
+        let html = document(
+            &plain(),
+            "bo@example.com",
+            &shown,
+            comparison,
+            Some("menus-AbCd1234.js"),
+        );
+        assert!(
+            html.contains(
+                "<script type=\"module\" src=\"/flare/assets/menus-AbCd1234.js\"></script>\n</head>"
+            ),
+            "{html}"
+        );
+        assert_eq!(html.matches("<script").count(), 1, "{html}");
+    }
 }

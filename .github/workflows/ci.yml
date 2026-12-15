@@ -291,6 +291,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_MINE_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The branding journey runs against a flare-server test that starts
+      # an Acme-branded hosted server and shares a flare with the reader.
+      - name: branding journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server a_reader_sees_the_brand_and_picks
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_BRAND_JOURNEY: ${{ github.workspace }}/ui/flare
       # The sharing journey runs against a flare-server test that starts the
       # hosted server behind a TLS front, creates the owner's team and shares
       # a page with nobody for each project, in Chromium and in WebKit; it

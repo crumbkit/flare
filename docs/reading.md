@@ -106,6 +106,48 @@ When that read fails, the page shows the note without the link and the
 server logs a warning. On a screen 640 px wide or narrower, the note and
 the link stack and the link is 44 px tall.
 
+## Appearance
+
+The reader's initials at the right of the header of the reading page, the
+Inbox, Shared by me, the no-access page and the compare page open a menu,
+a `<details>` element that needs no script. Each of those pages loads the
+small menus script, which closes the open menu and the Links menu on
+Escape, returning focus to the summary, and when focus leaves the menu;
+the no-access page and the compare page load no other script. The
+initials' menu says "Signed in as" with the reader's address and offers
+three choices: System, Light and Dark. The chosen one is marked with a
+tint, a tick and `aria-pressed="true"`; with no choice made, System is
+marked.
+
+Each choice is a submit button of one form that posts `appearance` and
+`back`, the page's own path and query, to `POST /flare/appearance`:
+
+- `light` or `dark` sets the cookie `__Host-flare_appearance` to that
+  value with `Path=/`, `Max-Age` of one year, `SameSite=Lax`, `HttpOnly`
+  and `Secure`. Like every cookie the hosted site sets, its `__Host-`
+  prefix binds it to the site's exact host. `system` clears it. The route
+  then answers 303 to `back`.
+- `back` must be a local path of at most 2,048 bytes that starts with one
+  `/` and holds no control character; anything else, such as
+  `https://evil.example/` or `//evil.example`, returns to `/flare/`.
+- A post from another origin is refused with 403 `request::origin`, as
+  every hosted form post is. An `appearance` other than `system`, `light`
+  or `dark`, none, or two is refused with 400 `request::bad_query`, and no
+  cookie is set.
+
+Every flare page, refusal pages included, marks its root
+`<html data-theme="light">` or `"dark"` from the cookie, and leaves it
+unmarked for System, when the page follows `prefers-color-scheme` as
+before. A cookie holding any other value is ignored. A board page's frame
+gets the same mark in its `srcdoc`. The stylesheet applies the dark tokens
+on a dark system unless the page is marked light, and whenever it is
+marked dark; Shiki's dark colours and the diagrams follow the same rule.
+
+The cookie holds only a display choice, so it is not signed: the server
+accepts only `light` and `dark`, and keeps nothing per reader. It expires
+after a year, after which the page follows the system again. The local
+`flare serve` site has no header with initials, so it shows no menu.
+
 ## The comment count and the comments section
 
 The line under the header ends with the comment count, as a link to the

@@ -1,9 +1,13 @@
 //! flare's own documents: the shell with the band, the index, the launch
 //! document and the stylesheet. Page content never enters these documents
-//! except as the escaped `srcdoc` of a frame (`frame.rs`, threat 12).
+//! except as the escaped `srcdoc` of a frame (`frame.rs`, threat 12). Each
+//! is drawn with the request's [`Look`]: the deployment's name in the band
+//! and the title, and the reader's theme on the root.
 
-/// The band's mark: an arched outline with a door, beside the name.
-const MARK: &str = "<span class=\"mark\"><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M2 17V9q8-7 16 0v8Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M7 17v-5h6v5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/></svg>flare</span>";
+use crate::appearance::Look;
+
+/// The band's mark: an arched outline with a door, before the site's name.
+const MARK: &str = "<span class=\"mark\"><svg viewBox=\"0 0 20 20\" aria-hidden=\"true\"><path d=\"M2 17V9q8-7 16 0v8Z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/><path d=\"M7 17v-5h6v5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/></svg>";
 
 /// The rules for the server's own markup. flare-render's stylesheet comes
 /// first and holds the tokens these rules use.
@@ -115,7 +119,8 @@ body.reading a.chip:focus-visible { outline: 2px solid var(--accent); outline-of
 }
 /* The header's links and the Inbox (Flare mockup v2, artboard 05) */
 :root { --unread: oklch(46% .15 230); }
-@media (prefers-color-scheme: dark) { :root { --unread: oklch(72% .12 230); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --unread: oklch(72% .12 230); } }
+:root[data-theme="dark"] { --unread: oklch(72% .12 230); }
 .bar .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .bar nav { display: flex; gap: 4px; flex-wrap: wrap; }
 body.flare .bar nav a { padding: 6px 10px; border-radius: var(--radius); color: var(--fg); display: inline-flex; gap: 8px; align-items: center; text-decoration: none; }
@@ -163,35 +168,10 @@ body.inbox :is(.item-title, .item-meta a):hover { text-decoration: underline; }
   .inbox .item { grid-template-columns: 10px minmax(0, 1fr); }
   .inbox .item-side { grid-column: 2; flex-direction: row; align-items: center; flex-wrap: wrap; }
 }
-/* Shared by me (Flare page mockups, artboards 01 to 07) */
-body.mine { background: var(--app); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
-.mine *, .mine *::before, .mine *::after { box-sizing: border-box; }
-.mine :is(h1, p, pre) { margin: 0; }
-.mine .narrow { max-width: 900px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
-.mine .page-head { display: flex; flex-direction: column; gap: 4px; }
-.mine .page-head h1 { font-size: 22px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
-.mine .muted { color: var(--muted); }
-.mine .list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.mine .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
-.mine .item:last-child { border-bottom: 0; }
-.mine .item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-body.mine .item-title { font-size: 15px; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; text-decoration: none; }
-body.mine .item-title:hover { text-decoration: underline; }
-.mine .item-meta { font-size: 13px; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
-.mine .item-side { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
-.mine .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: var(--card); white-space: nowrap; color: var(--fg); }
-body.mine .ghost { background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0 12px; min-height: 32px; font: 13px var(--font-body); color: var(--fg); white-space: nowrap; display: inline-flex; align-items: center; text-decoration: none; }
-body.mine .ghost:hover { border-color: var(--accent); }
-.mine .more { align-self: flex-start; }
-.mine pre.cmd { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font: 13px/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
-.mine a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-@media (max-width: 640px) {
-  .mine .item { grid-template-columns: minmax(0, 1fr); }
-  .mine .item-side { padding-top: 0; }
-}
 /* The cards on page text (comment parts mockup, artboards 08 to 13) */
 :root { --anchor: oklch(95% .05 90); }
-@media (prefers-color-scheme: dark) { :root { --anchor: oklch(29% .04 85); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --anchor: oklch(29% .04 85); } }
+:root[data-theme="dark"] { --anchor: oklch(29% .04 85); }
 .with-margin { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; width: 100%; max-width: 1168px; margin-inline: auto; }
 .margin { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .quote { background: var(--surface-2); border-radius: var(--radius); padding: 8px 10px; font-size: 13px; color: var(--muted); }
@@ -228,9 +208,11 @@ const VERSIONS_CSS: &str = include_str!("docs/versions.css");
 /// rules, the access request rules and the sharing dialog's.
 pub(crate) fn stylesheet() -> String {
     format!(
-        "{}{SERVER_CSS}{VERSIONS_CSS}{}{SHARING_CSS}",
+        "{}{SERVER_CSS}{VERSIONS_CSS}{}{SHARING_CSS}{}{}",
         flare_render::stylesheet(),
-        crate::handlers::ACCESS_CSS
+        crate::handlers::ACCESS_CSS,
+        crate::handlers::MINE_CSS,
+        crate::header::CSS
     )
 }
 
@@ -275,7 +257,7 @@ pub(crate) enum Band<'a> {
 }
 
 impl Band<'_> {
-    fn markup(self) -> String {
+    fn markup(self, name: &str) -> String {
         let place = match self {
             Self::Flare => String::new(),
             Self::Page { name, version } => format!(
@@ -295,7 +277,8 @@ impl Band<'_> {
             ),
         };
         format!(
-            "<div class=\"band\"><a class=\"mark-link\" href=\"/flare/\">{MARK}</a>{place}</div>\n"
+            "<div class=\"band\"><a class=\"mark-link\" href=\"/flare/\">{MARK}{}</span></a>{place}</div>\n",
+            escape(name)
         )
     }
 }
@@ -340,8 +323,8 @@ impl<'a> Doc<'a> {
         self
     }
 
-    /// The whole document.
-    pub(crate) fn finish(self) -> String {
+    /// The whole document, drawn with `look`.
+    pub(crate) fn finish(self, look: &Look<'_>) -> String {
         let refresh = self.refresh.map_or_else(String::new, |target| {
             format!(
                 "<meta http-equiv=\"refresh\" content=\"0;url={}\">\n",
@@ -352,9 +335,10 @@ impl<'a> Doc<'a> {
             format!(" data-code=\"{}\"", escape(code))
         });
         format!(
-            "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{refresh}<title>{} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n</head>\n<body class=\"flare\">\n{}<main{code}>\n{}\n</main>\n</body>\n</html>\n",
-            escape(self.title),
-            self.band.markup(),
+            "<!DOCTYPE html>\n{}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{refresh}{}</head>\n<body class=\"flare\">\n{}<main{code}>\n{}\n</main>\n</body>\n</html>\n",
+            look.theme.html(),
+            look.head(self.title),
+            self.band.markup(look.brand.name()),
             self.main
         )
     }
@@ -362,7 +346,7 @@ impl<'a> Doc<'a> {
 
 /// The document that `/launch` and `/auth/oidc/finish` answer with: it
 /// sends the browser on to `target`, a local path, and links to it.
-pub(crate) fn launch(target: &str) -> String {
+pub(crate) fn launch(target: &str, look: &Look<'_>) -> String {
     let main = format!(
         "<div class=\"own\"><p>You are signed in. <a href=\"{}\">Continue</a></p></div>",
         escape(target)
@@ -370,7 +354,7 @@ pub(crate) fn launch(target: &str) -> String {
     Doc::new("Signed in", Band::Flare)
         .refresh(target)
         .main(main)
-        .finish()
+        .finish(look)
 }
 
 /// One line of the index.
@@ -383,7 +367,7 @@ pub(crate) struct Entry {
 }
 
 /// The index at `/flare/`: each page and its bindings as links.
-pub(crate) fn index(entries: &[Entry]) -> String {
+pub(crate) fn index(entries: &[Entry], look: &Look<'_>) -> String {
     let mut main = String::from("<div class=\"own\"><h1>Pages</h1>");
     if entries.is_empty() {
         main.push_str("<p>No page is published yet. Run <code>flare publish</code>.</p>");
@@ -404,5 +388,5 @@ pub(crate) fn index(entries: &[Entry]) -> String {
         main.push_str("</ul>");
     }
     main.push_str("</div>");
-    Doc::new("Pages", Band::Flare).main(main).finish()
+    Doc::new("Pages", Band::Flare).main(main).finish(look)
 }

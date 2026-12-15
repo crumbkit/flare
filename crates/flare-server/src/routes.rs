@@ -59,6 +59,7 @@ pub(crate) enum Handler {
     Finish,
     Style,
     Asset,
+    Appearance,
     Read,
     Ask,
     Compare,

@@ -21,8 +21,8 @@ links to it beside the Inbox link.
 - For a person who owns no flare, "You have not shared a flare yet." and
   the command `flare share <file> --with <address>`, with no count line.
 
-The server draws the whole page and loads no script, so the page has no
-loading state.
+The server draws the whole page, so the page has no loading state. Its
+only script is the header menus' script.
 
 ## Reads and limits
 

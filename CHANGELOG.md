@@ -8,6 +8,19 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A hosted deployment brands its site with an optional `hosted.brand`
+  section: a `name` that replaces "flare" in each page's header, band and
+  title, a `logo` and an optional `logo_dark` shown 24 px high beside it,
+  up to 6 header `links`, which move into a Links menu on a phone, and an
+  `accent` colour whose hue and chroma flare keeps at its own tokens'
+  lightness, so contrast holds in both themes. A bad value stops
+  `flare serve` with `flare::config::invalid` naming the key. An SVG logo
+  is served sandboxed. docs/hosting.md describes it.
+- A reader picks System, Light or Dark from a menu under their initials in
+  the header. `POST /flare/appearance` keeps the choice in the cookie
+  `__Host-flare_appearance` for a year, and every page, a board page's frame
+  included, marks its root `data-theme` from it. docs/reading.md
+  describes it.
 - The owner and the admins of a flare share it from the reading page. The
   Share button in the header opens a dialog that adds people, teams the
   caller belongs to and, for the owner, everyone signed in, and lists the

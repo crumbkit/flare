@@ -103,7 +103,7 @@ where
     match answer {
         Ok(reply) => Ok(reply.cookie(CLEAR_KEPT.to_owned())),
         Err(code) => Ok(Problem::from(code)
-            .reply(ctx.headers)
+            .reply(ctx.headers, &ctx.shared.brand)
             .cookie(CLEAR_KEPT.to_owned())),
     }
 }
@@ -172,7 +172,8 @@ where
             Err(code)
         }
     };
-    let reply = answer.unwrap_or_else(|code| Problem::from(code).reply(ctx.headers));
+    let reply =
+        answer.unwrap_or_else(|code| Problem::from(code).reply(ctx.headers, &ctx.shared.brand));
     Ok(reply.cookie(HOSTED_CLEAR_KEPT.to_owned()))
 }
 

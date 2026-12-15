@@ -49,7 +49,12 @@ where
         Err(ReadRefusal::NotFound) => return Err(Code::ShareNotFound.into()),
         Err(ReadRefusal::NoAccess(asked)) => {
             let gate = asked.map_or(access::Gate::Ask, access::Gate::Asked);
-            return Ok(access::reply(&access::reader(admitted), id, gate));
+            return Ok(access::reply(
+                &ctx.look(),
+                &access::reader(admitted),
+                id,
+                gate,
+            ));
         }
         Err(ReadRefusal::Unavailable) => {
             let again = ctx
@@ -76,8 +81,9 @@ where
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
         sharing: assets::sharing_entry(),
+        menus: assets::menus_entry(),
     };
-    let document = reading::document(&reading, &reader, &article, entries);
+    let document = reading::document((&ctx.look(), &reading), &reader, &article, entries);
     let reply = Reply::html(StatusCode::OK, document);
     Ok(if reading::loads_script(&reading, &article, entries) {
         reply.with_scripts()
@@ -131,8 +137,9 @@ where
         comments: assets::comments_entry(),
         seen: assets::seen_entry(),
         sharing: assets::sharing_entry(),
+        menus: assets::menus_entry(),
     };
-    let document = reading::framed_document(reading, &reader, &frame, entries);
+    let document = reading::framed_document((&ctx.look(), reading), &reader, &frame, entries);
     let reply =
         Reply::html(StatusCode::OK, document).with_frame_src(host.origin().as_str().to_owned());
     Ok(if entries.comments.is_some() {

@@ -63,6 +63,28 @@ impl Api {
         .await
     }
 
+    /// The server of [`Api::start`], which a browser reaches through a TLS
+    /// front, as [`Api::start_behind_tls_with`] says.
+    pub async fn start_behind_tls() -> Self {
+        Self::start_behind_tls_with(|app| app).await
+    }
+
+    /// The server of [`Api::start_with`], which a browser reaches through
+    /// a TLS front at `https://localhost:<front port>`, so it keeps the
+    /// `Secure` cookies the server sets.
+    pub async fn start_behind_tls_with(extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        Self::launch_behind(
+            Front::Tls,
+            Admit::Anyone(Reach::Everything),
+            None,
+            (false, false),
+            teams,
+            |app, _| extra(app),
+        )
+        .await
+    }
+
     /// The server of [`Api::start`] with a content host named
     /// `content.localhost` on its port, and an HTML-capable share API.
     pub async fn start_with_content_host() -> Self {
@@ -151,6 +173,15 @@ impl Api {
     /// through a TLS front at `https://localhost:<front port>`, so it keeps
     /// the `Secure` cookies the server sets.
     pub async fn start_asking_owner_behind_tls() -> Self {
+        Self::start_asking_owner_behind_tls_with(|app| app).await
+    }
+
+    /// The server of [`Api::start_asking_owner_behind_tls`], whose app
+    /// `extra` finishes after the share API is added, such as by giving
+    /// it a brand.
+    pub async fn start_asking_owner_behind_tls_with(
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         Self::launch_behind(
             Front::Tls,
@@ -158,7 +189,7 @@ impl Api {
             None,
             (false, true),
             teams,
-            |app, _| app,
+            |app, _| extra(app),
         )
         .await
     }

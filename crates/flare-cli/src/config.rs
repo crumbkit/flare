@@ -16,6 +16,8 @@
 //! `everyone_signed_in` lets an everyone grant under an `anyone` rule open
 //! to every signed-in person, `teams` says where the teams come from, and
 //! `no_access` says what a person without access to a flare sees. A
+//! `brand` key in the hosted section sets the deployment's name, logos,
+//! header links and accent colour, as config/brand.rs says. A
 //! `log` section with `"metrics": true` turns on the metric lines of
 //! docs/metrics.md; they are off without it. Every object refuses
 //! unknown keys, and a
@@ -23,22 +25,21 @@
 //! in the Keychain or in the file `client_secret_file` names. A refusal
 //! names the key, and no message repeats a value from the file.
 
-use crate::codes::Failed;
-use crate::env::Snapshot;
 use flare_auth_oidc::{ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
 use flare_core::IdentityKind;
 use flare_server::PublicOrigin;
 use serde::Deserialize;
 use serde_json::Value;
-use std::io::Read as _;
 use std::net::SocketAddr;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 mod admit;
+mod brand;
 mod client;
 mod identity;
 mod proxy;
 mod reach;
+mod read;
 mod sharing;
 mod sign_in;
 mod teams;
@@ -48,6 +49,7 @@ mod tests;
 use admit::{AdmitSection, admit};
 pub(crate) use client::{Client, TokenCommand};
 use proxy::ProxySection;
+pub(crate) use read::{load, path};
 pub(crate) use sharing::{HostedCreators, NoAccess, Sharing};
 pub(crate) use sign_in::SignIn;
 pub(crate) use teams::TeamsSource;
@@ -113,6 +115,8 @@ pub(crate) struct Hosted {
     pub(crate) sign_in: SignIn,
     /// The share API's settings, when the section names its stores.
     pub(crate) sharing: Option<Box<Sharing>>,
+    /// The deployment's brand: flare's own without `hosted.brand`.
+    pub(crate) brand: Box<flare_server::Brand>,
 }
 
 /// Why a config's text was refused.
@@ -152,6 +156,7 @@ struct HostedSection {
     identity: Option<Value>,
     everyone_signed_in: Option<bool>,
     teams: Option<Value>,
+    brand: Option<Value>,
     no_access: Option<Value>,
 }
 
@@ -162,65 +167,6 @@ struct OidcSection {
     client_id: String,
     client_secret_file: Option<String>,
     admit: AdmitSection,
-}
-
-/// The config file's path: `given`, else under `XDG_CONFIG_HOME`, else
-/// under `HOME`. `None` when neither variable is an absolute path.
-pub(crate) fn path(given: Option<&Path>, env: &Snapshot) -> Option<PathBuf> {
-    if let Some(given) = given {
-        return Some(given.to_path_buf());
-    }
-    let absolute = |name| {
-        env.get(name)
-            .map(PathBuf::from)
-            .filter(|path| path.is_absolute())
-    };
-    absolute("XDG_CONFIG_HOME")
-        .or_else(|| absolute("HOME").map(|home| home.join(".config")))
-        .map(|base| base.join("flare").join("config.json"))
-}
-
-/// The largest config file flare reads, in bytes.
-const MAX_BYTES: u64 = 64 * 1024;
-
-/// Reads and parses the config file. A missing file at the default path
-/// means loopback only; a missing file that `--config` names is refused.
-///
-/// # Errors
-///
-/// Returns [`Failed::ConfigUnreadable`] or [`Failed::ConfigInvalid`].
-pub(crate) fn load(given: Option<&Path>, env: &Snapshot) -> Result<Config, Failed> {
-    let local = || Config {
-        site: Site::Local { oidc: None },
-        metrics: false,
-        client: None,
-    };
-    let Some(path) = self::path(given, env) else {
-        return Ok(local());
-    };
-    let shown = path.display().to_string();
-    let unreadable = |problem: String| Failed::ConfigUnreadable {
-        path: shown.clone(),
-        problem,
-    };
-    let file = match std::fs::File::open(&path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound && given.is_none() => {
-            return Ok(local());
-        }
-        Err(error) => return Err(unreadable(error.to_string())),
-    };
-    let mut text = String::new();
-    file.take(MAX_BYTES + 1)
-        .read_to_string(&mut text)
-        .map_err(|error| unreadable(error.to_string()))?;
-    if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_BYTES {
-        return Err(unreadable(format!("it is longer than {MAX_BYTES} bytes")));
-    }
-    parse(&text).map_err(|Problem::Invalid(problem)| Failed::ConfigInvalid {
-        path: shown.clone(),
-        problem,
-    })
 }
 
 /// Parses a config's text.
@@ -314,6 +260,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
+    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let anyone = match &sign_in {
         HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
         HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),
@@ -343,6 +290,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
         listen,
         sign_in,
         sharing,
+        brand,
     })
 }
 
