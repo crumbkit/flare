@@ -1,16 +1,19 @@
-//! The header of the hosted site's pages (the reading page, the Inbox and
-//! Shared by me), as artboards 23 to 27 of the signed branding mockup draw
-//! it: the brand, with the logo 24px high beside the name, then the
-//! deployment's site links, then flare's own links, and the reader's
-//! initials at the far end.
+//! The header of the hosted site's pages (the reading page, the Inbox,
+//! Shared by me, the no-access page and the compare page), as artboards 23
+//! to 27 of the signed branding mockup draw it: the brand, with the logo
+//! 24px high beside the name, then the deployment's site links, then
+//! flare's own links, and the reader's initials at the far end.
 //!
 //! Below 640px the site links move into a Links menu. The initials open a
 //! menu that names the reader and offers System, Light and Dark, each a
 //! submit button of one form that posts to `/flare/appearance` with the
 //! page to return to. Both menus are `<details>` elements, so they open
-//! and close without a script. The menus entry script, which each hosted
-//! page loads when the build embedded it, also closes the open menu on
-//! Escape, returning focus to its summary, and when focus leaves it.
+//! and close without a script. The reading page, the Inbox and Shared by
+//! me load the menus entry script when the build embedded it, and that
+//! script also closes the open menu on Escape, returning focus to its
+//! summary, and when focus leaves it. The no-access page and the compare
+//! page load no script, so their menus close only when the reader presses
+//! the summary again, and do not close on Escape or when focus leaves them.
 //!
 //! The initials stay at the top right of the header at every width, and
 //! below 640px the Links menu's summary sits at the right end of the
