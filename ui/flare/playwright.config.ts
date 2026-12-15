@@ -13,16 +13,16 @@ import { defineConfig, devices } from "@playwright/test";
 // out of the run.
 // The responses, Inbox, Shared by me, versions, access request and sharing
 // journeys need the same server, which their own flare-server tests start.
-// The access request journey reaches its server through a TLS front whose
-// certificate each run makes, and puts the session cookie in the browser's
-// jar, because WebKit on Linux drops a Cookie header given as an extra
-// request header and the browser keeps the server's Secure cookies only
-// from an https origin. The journey accepts that certificate. It also runs
-// in WebKit, in light, in dark and at 390 px wide, because readers of a
-// hosted flare use Safari and iPhones.
+// The access request and sharing journeys reach their server through a
+// TLS front whose certificate each run makes, and put the session cookie in
+// the browser's jar, because WebKit on Linux drops a Cookie header given as
+// an extra request header and the browser keeps the server's Secure cookies
+// only from an https origin. The journeys accept that certificate. They
+// also run in WebKit, in light, in dark and at 390 px wide, because readers
+// and owners of a hosted flare use Safari and iPhones.
 // The HTML journey needs the same server, and runs in Chromium and WebKit,
 // because a frame's sandbox and policy are the browser's to enforce.
-const webkitJourneys = ["access.spec.ts"];
+const webkitJourneys = ["access.spec.ts", "sharing.spec.ts"];
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []
   : [

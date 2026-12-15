@@ -106,6 +106,16 @@ impl Api {
         Self::start_admitting(Admit::Domain(DomainRule::new(domain, Reach::Everything))).await
     }
 
+    /// The server of [`Api::start_with_domain`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_with_domain_behind_tls() -> Self {
+        let domain = WorkspaceDomain::try_from("example.com").unwrap();
+        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        Self::launch_behind(Front::Tls, admit, None, (false, false), teams, |app, _| app).await
+    }
+
     /// The server of [`Api::start`] with the share API's admit rule `admit`,
     /// whose app `extra` finishes after the share API is added.
     pub async fn start_full(admit: Admit, extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {

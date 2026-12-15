@@ -1,10 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { signIn } from "./session.ts";
 
 // The owner of a flare shares it from the sharing dialog in a real browser
 // against flare-server with memory stores, as
-// crates/flare-server/tests/server/sharing_dialog.rs starts it. That test
-// shares one flare with nobody for each project (light, dark and phone),
+// crates/flare-server/tests/server/sharing_dialog.rs starts it behind a TLS
+// front. It runs in Chromium and in WebKit. That test shares one flare with
+// nobody for each project (light, dark and phone in each browser),
 // creates the owner's team `design` with one other member, and gives the
 // server's origin, the owner's session cookie and the flares' ids by
 // project. The owner opens the dialog, adds a person and shares, sees Done,
@@ -55,6 +57,7 @@ async function axe(page: Page): Promise<string[]> {
 
 test("an owner adds a person, shares, sees Done, shares with a team and everyone and removes a grant", async ({
   page,
+  context,
 }, info) => {
   const share = shares.get(info.project.name);
   if (share === undefined) throw new Error(`no flare for ${info.project.name}`);
@@ -63,10 +66,7 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
       await target.screenshot({ path: `${shots}/${name}.png` });
     }
   };
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request carries the session cookie as a
-  // header instead.
-  await page.context().setExtraHTTPHeaders({ Cookie: ownerCookie });
+  await signIn(context, origin, ownerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto(`${origin}/s/${share}`);
@@ -82,9 +82,9 @@ test("an owner adds a person, shares, sees Done, shares with a team and everyone
 
   // A click on the backdrop keeps focus in the dialog and leaves it open,
   // so Escape still closes it. At 390 px the dialog is a sheet that covers
-  // the backdrop, so the phone project has none to click.
+  // the backdrop, so the phone projects have none to click.
   const field = dialog.getByRole("combobox");
-  if (info.project.name === "phone") {
+  if (page.viewportSize()?.width === 390) {
     const sheet = await dialog.boundingBox();
     expect(sheet?.x).toBe(0);
   } else {

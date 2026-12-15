@@ -292,8 +292,9 @@ jobs:
           FLARE_REQUIRE_UI: "1"
           FLARE_MINE_JOURNEY: ${{ github.workspace }}/ui/flare
       # The sharing journey runs against a flare-server test that starts the
-      # hosted server, creates the owner's team and shares a page with nobody
-      # for each project; it checks the open dialog with axe.
+      # hosted server behind a TLS front, creates the owner's team and shares
+      # a page with nobody for each project, in Chromium and in WebKit; it
+      # checks the open dialog with axe.
       - name: sharing journey
         working-directory: .
         run: cargo test --locked -p flare-server --test server an_owner_shares_from_the_dialog

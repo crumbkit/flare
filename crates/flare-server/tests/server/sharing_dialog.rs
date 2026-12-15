@@ -252,9 +252,10 @@ async fn under_an_admit_rule_that_admits_anyone_the_owner_learns_everyone_is_not
     assert_eq!(list["everyone"]["audience"], "signed-in");
 }
 
-/// The sharing journey: the owner shares from the dialog in a real browser.
-/// For each Playwright project (light, dark and phone) alice shares one
-/// flare with nobody, and her team `design` holds her and bob, so the
+/// The sharing journey: the owner shares from the dialog in a real browser,
+/// which reaches this server through a TLS front. For each Playwright
+/// project (light, dark and phone in Chromium and in WebKit) alice shares
+/// one flare with nobody, and her team `design` holds her and bob, so the
 /// projects never read each other's grants. `FLARE_SHARING_JOURNEY` names
 /// the `ui/flare` directory, and `FLARE_JOURNEY_SHOTS`, when set, the
 /// directory for the light project's screenshots; with the first unset the
@@ -262,7 +263,7 @@ async fn under_an_admit_rule_that_admits_anyone_the_owner_learns_everyone_is_not
 /// placeholder.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_owner_shares_from_the_dialog_and_removes_a_grant_in_a_browser() {
-    let api = Api::start_with_domain().await;
+    let api = Api::start_with_domain_behind_tls().await;
     let token = api.token_for("alice").await;
     let (status, _) = api
         .json(
@@ -283,7 +284,14 @@ async fn an_owner_shares_from_the_dialog_and_removes_a_grant_in_a_browser() {
         .await;
     assert_eq!(status, 200);
     let mut shares = Vec::new();
-    for project in ["light", "dark", "phone"] {
+    for project in [
+        "light",
+        "dark",
+        "phone",
+        "webkit-light",
+        "webkit-dark",
+        "webkit-phone",
+    ] {
         let flare = api
             .share(&token, &format!("Release notes ({project})"), &[], &[])
             .await;
