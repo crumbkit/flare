@@ -49,7 +49,7 @@ where
     }
 
     /// Drops expired launch codes, form tokens and hand-over codes every
-    /// [`Limits::sweep_every`], removing their openers and signing out the
+    /// [`Limits::sweep_every`](crate::limits::Limits::sweep_every), removing their openers and signing out the
     /// sessions of hand-over codes that were never redeemed.
     pub(crate) async fn sweep_forever(self) {
         loop {

@@ -590,7 +590,12 @@ is the only limit on sign-in requests:
   adds `script-src 'self'` to the hosted policy, so the page runs only
   scripts this site serves. The reading page, the Inbox and Shared by me
   load them; the no-access page and the compare page load only the header
-  menus' script. Every hosted reply's policy has `connect-src 'self'`,
-  which limits the requests a page makes to this site's origin.
+  menus' script. Both policies have `connect-src 'self'`, which limits
+  the requests a page makes to this site's origin. A share's image file
+  carries `default-src 'none'; sandbox`, and an SVG logo carries
+  `default-src 'none'; style-src 'unsafe-inline'; sandbox`, so neither
+  loads or runs anything. The content host's replies carry their own
+  policies: an uploaded page may run its inline scripts but has
+  `connect-src 'none'`, and a refusal loads nothing.
 - Every reply carries `Strict-Transport-Security: max-age=63072000`, so a
   browser that has visited uses HTTPS for two years.

@@ -1,7 +1,7 @@
 //! [`Reply`]: every answer the server gives, and the one function that
 //! turns it into a response with the threat model's policy and its six
-//! other headers, so no handler can leave one out. Every hosted reply adds
-//! `connect-src 'self'`. A page that loads flare's own scripts carries the
+//! other headers, so no handler can leave one out. Every hosted page of
+//! flare's own adds `connect-src 'self'`. A page that loads flare's own scripts carries the
 //! script policy, which also adds `script-src 'self'`, so a reading page's
 //! comments section can call the comment routes. An embedded asset, whose name holds
 //! its content's hash, is cached for a year. A share's image file carries
