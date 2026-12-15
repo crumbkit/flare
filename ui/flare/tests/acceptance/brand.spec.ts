@@ -64,9 +64,11 @@ async function kept(context: BrowserContext) {
 
 /**
  * Chooses `name` from the appearance menu and waits for the browser to
- * follow the 303 back to the page. The test checks the cookie in the
- * browser's jar, because WebKit does not show a reply's Set-Cookie header
- * to Playwright.
+ * follow the 303 back to the page and load it, stylesheet included. The
+ * 303 returns to the URL the page already has, so waiting for that URL
+ * alone can end on the old document; the next `load` event is the new
+ * one's. The test checks the cookie in the browser's jar, because WebKit
+ * does not show a reply's Set-Cookie header to Playwright.
  */
 async function choose(page: Page, name: string) {
   await page.locator("summary.who").click();
@@ -77,9 +79,11 @@ async function choose(page: Page, name: string) {
     (response) =>
       response.url() === `${origin}/flare/appearance` && response.request().method() === "POST",
   );
+  const loaded = page.waitForEvent("load");
   await menu.getByRole("button", { name }).click();
   const reply = await posted;
   expect(reply.status()).toBe(303);
+  await loaded;
   await page.waitForURL(`${origin}${path}`);
 }
 
