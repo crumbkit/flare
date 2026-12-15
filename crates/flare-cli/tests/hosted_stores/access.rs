@@ -85,7 +85,7 @@ fn a_person_without_access_asks_on_the_no_access_page_and_the_owner_lists_the_re
             after.contains("Your request for access was sent on"),
             "{after}"
         );
-        assert!(!after.contains("<form"), "{after}");
+        assert!(!after.contains("Ask the owner for access"), "{after}");
 
         // The table holds the flare's item and the owner's item.
         let table = dynamodb_client()
