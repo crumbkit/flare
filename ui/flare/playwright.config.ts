@@ -11,9 +11,10 @@ import { defineConfig, devices } from "@playwright/test";
 // flare-server's comments journey test starts the server and then this
 // journey with FLARE_JOURNEY_ORIGIN set, so without it the journey is left
 // out of the run.
-// The responses, Inbox, Shared by me, branding, versions, access request
-// and sharing journeys need the same server, which their own flare-server
-// tests start; the branding journey's server has a brand. Every journey but
+// The responses, Inbox, Shared by me, branding, versions, access request,
+// sharing and usage journeys need the same server, which their own
+// flare-server tests start; the branding journey's server has a brand, and
+// the usage journey's has the usage page on. Every journey but
 // the versions journey reaches its server through a TLS front whose
 // certificate each run makes, and puts the session cookie in the browser's
 // jar, because WebKit on Linux drops a Cookie header given as an extra
@@ -32,6 +33,7 @@ const webkitJourneys = [
   "brand.spec.ts",
   "sharing.spec.ts",
   "access.spec.ts",
+  "usage.spec.ts",
 ];
 const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
   ? []

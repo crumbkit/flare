@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 54] = [
+pub(crate) static ROUTES: [Route; 55] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -105,6 +105,13 @@ pub(crate) static ROUTES: [Route; 54] = [
         "/mine",
         (Need::Credential, None),
         Handler::Mine,
+        Sites::Hosted,
+    ),
+    route(
+        Method::GET,
+        "/flare/usage",
+        (Need::CookieOrJsonToken, None),
+        Handler::Usage,
         Sites::Hosted,
     ),
     route(Method::GET, "/flare/", READ, Handler::Index, Sites::Both),

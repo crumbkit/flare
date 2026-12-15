@@ -291,6 +291,14 @@ jobs:
         env:
           FLARE_REQUIRE_UI: "1"
           FLARE_MINE_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The usage journey runs against a flare-server test that turns the
+      # usage page on for one admin and signs in an admin and a non-admin.
+      - name: usage journey
+        working-directory: .
+        run: cargo test --locked -p flare-server --test server an_admin_sees_the_usage_page
+        env:
+          FLARE_REQUIRE_UI: "1"
+          FLARE_USAGE_JOURNEY: ${{ github.workspace }}/ui/flare
       # The branding journey runs against a flare-server test that starts
       # an Acme-branded hosted server and shares a flare with the reader.
       - name: branding journey

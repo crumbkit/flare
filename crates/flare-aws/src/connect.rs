@@ -7,7 +7,8 @@ use crate::dynamodb::retry::Policy;
 use crate::dynamodb::{
     DynamoAccessRequests, DynamoClient, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
     DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
-    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, Faults, Table,
+    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, DynamoUsageCounts,
+    Faults, Table,
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
@@ -48,6 +49,8 @@ pub struct Stores {
     pub sessions: DynamoSessionStore,
     /// The keys that seal the sign-in state, in the table.
     pub keys: DynamoSealingKeys,
+    /// The usage page's counts, from one scan of the table.
+    pub usage: DynamoUsageCounts,
     table: Table,
     bucket: Bucket,
 }
@@ -122,6 +125,7 @@ impl Stores {
             comments: DynamoCommentStore::from_table(table.clone()),
             cursors: DynamoCursorStore::from_table(table.clone()),
             seen: DynamoSeenStore::from_table(table.clone()),
+            usage: DynamoUsageCounts::from_table(table.clone()),
             recipients: DynamoRecipientStore::from_table(table.clone()),
             access: DynamoAccessRequests::from_table(table.clone()),
             sessions: DynamoSessionStore::from_table(table.clone()),

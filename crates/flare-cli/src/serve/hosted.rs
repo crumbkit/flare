@@ -21,7 +21,7 @@ use flare_board::BoardStore;
 use flare_core::{Flares, IdentityKind, NamedRecipients};
 use flare_server::{
     App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests,
-    PublicOrigin, Sharing, Site,
+    PublicOrigin, Sharing, Site, UsagePage,
 };
 use std::net::SocketAddr;
 use std::path::Path;
@@ -39,6 +39,7 @@ pub(super) async fn hosted(
         listen,
         sign_in,
         sharing,
+        usage,
         brand,
     } = hosted;
     let admit = sign_in.admit().clone();
@@ -71,8 +72,17 @@ pub(super) async fn hosted(
         );
     }
     let mut content = None;
+    let mut usage_page = None;
     let sharing = match (sharing, stores, teams) {
         (Some(config), Some(stores), Some(teams)) => {
+            usage_page = usage.map(|readers| {
+                let page = UsagePage::new(stores.usage.clone(), *readers);
+                // A teams document's teams are not in the table.
+                match config.teams {
+                    TeamsSource::Stored => page,
+                    TeamsSource::File(_) | TeamsSource::Object(_) => page.without_teams(),
+                }
+            });
             content = config
                 .content_origin
                 .clone()
@@ -89,6 +99,7 @@ pub(super) async fn hosted(
         metrics,
         sharing,
         content,
+        usage: usage_page,
         brand,
     };
     match sign_in {
@@ -168,6 +179,7 @@ struct Start<'a> {
     metrics: Metrics,
     sharing: Option<HostedApi>,
     content: Option<ContentHost>,
+    usage: Option<UsagePage>,
     brand: Box<Brand>,
 }
 
@@ -199,6 +211,10 @@ impl Start<'_> {
         };
         let app = match self.content {
             Some(content) => app.with_content_host(content),
+            None => app,
+        };
+        let app = match self.usage {
+            Some(usage) => app.with_usage(usage),
             None => app,
         };
         serve(self.root, listeners, app, &mut signals).await

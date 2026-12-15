@@ -207,13 +207,10 @@ const VERSIONS_CSS: &str = include_str!("docs/versions.css");
 /// flare-render's stylesheet followed by the server's rules, the version
 /// rules, the access request rules and the sharing dialog's.
 pub(crate) fn stylesheet() -> String {
-    format!(
-        "{}{SERVER_CSS}{VERSIONS_CSS}{}{SHARING_CSS}{}{}",
-        flare_render::stylesheet(),
-        crate::handlers::ACCESS_CSS,
-        crate::handlers::MINE_CSS,
-        crate::header::CSS
-    )
+    let (render, usage) = (flare_render::stylesheet(), crate::usage::page::CSS);
+    let (access, mine) = (crate::handlers::ACCESS_CSS, crate::handlers::MINE_CSS);
+    let header = crate::header::CSS;
+    format!("{render}{SERVER_CSS}{VERSIONS_CSS}{access}{SHARING_CSS}{mine}{header}{usage}")
 }
 
 /// Escapes `text` for an element's content or a quoted attribute.

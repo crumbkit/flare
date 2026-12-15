@@ -145,8 +145,9 @@ impl Listeners {
     /// `shutdown` resolves or the idle period passes; on the hosted site,
     /// writes nothing and serves until `shutdown` resolves. Then it stops
     /// accepting, lets requests in work finish for at most
-    /// [`Limits::drain`](crate::Limits::drain), removes the local site's
-    /// server file and openers, and returns. A listener bound for one site
+    /// [`Limits::drain`](crate::Limits::drain), aborts the sweeper and a
+    /// running usage count and waits for them to end, removes the local
+    /// site's server file and openers, and returns. A listener bound for one site
     /// answers 404 to every request when the app serves the other.
     ///
     /// # Errors
@@ -230,6 +231,7 @@ impl Listeners {
         let _ = tasks::within(limits.drain, drained).await;
         owned.finish(std::time::Duration::ZERO).await;
         sweeper.abort().await;
+        app.stop_usage().await;
         app.close_files();
         Ok(reason)
     }

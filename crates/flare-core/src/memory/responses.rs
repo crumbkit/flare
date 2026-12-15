@@ -2,8 +2,9 @@
 
 use super::{MemorySequence, locked};
 use crate::store::{ResponseStore, ResponseStoreError};
+use crate::usage::{Tally, UsageError};
 use crate::{IndexEntry, NewEntry, NewLink, Position, Reader, ResponseLink, ShareId};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// The links and the index entries, under one lock. Their positions come
 /// from the store's [`MemorySequence`], taken while the lock is held.
@@ -17,9 +18,11 @@ struct State {
 
 /// A [`ResponseStore`] that keeps its links and index entries in memory,
 /// in position order. Every operation is one step under one lock.
-#[derive(Default)]
+/// A clone reads and writes the same state, so a test can hand one clone
+/// to the API and count usage from another.
+#[derive(Default, Clone)]
 pub struct MemoryResponseStore {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
     sequence: MemorySequence,
 }
 
@@ -44,9 +47,19 @@ impl MemoryResponseStore {
     #[must_use]
     pub fn with_sequence(sequence: MemorySequence) -> Self {
         Self {
-            state: Mutex::default(),
+            state: Arc::default(),
             sequence,
         }
+    }
+
+    /// Adds each response link to `tally`, reading one item per link.
+    pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
+        let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
+        for link in &state.links {
+            tally.read(1)?;
+            tally.response(&link.response);
+        }
+        Ok(())
     }
 
     /// The next position from the shared sequence, which becomes the head.

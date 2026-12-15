@@ -45,6 +45,7 @@ mod sign_in;
 mod teams;
 #[cfg(test)]
 mod tests;
+mod usage;
 
 use admit::{AdmitSection, admit};
 pub(crate) use client::{Client, TokenCommand};
@@ -115,6 +116,8 @@ pub(crate) struct Hosted {
     pub(crate) sign_in: SignIn,
     /// The share API's settings, when the section names its stores.
     pub(crate) sharing: Option<Box<Sharing>>,
+    /// Who may see the usage page, when `hosted.usage` turns it on.
+    pub(crate) usage: Option<Box<flare_server::UsageReaders>>,
     /// The deployment's brand: flare's own without `hosted.brand`.
     pub(crate) brand: Box<flare_server::Brand>,
 }
@@ -156,6 +159,8 @@ struct HostedSection {
     identity: Option<Value>,
     everyone_signed_in: Option<bool>,
     teams: Option<Value>,
+    usage: Option<Value>,
+    admins: Option<Value>,
     brand: Option<Value>,
     no_access: Option<Value>,
 }
@@ -260,11 +265,12 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
-    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let anyone = match &sign_in {
         HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
         HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),
     };
+    let usage = usage::usage(&section, anyone, identity.kind())?;
+    let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let sharing = sharing::sharing(
         sharing::Keys {
             stores: section.stores,
@@ -290,6 +296,7 @@ fn hosted(section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Strin
         listen,
         sign_in,
         sharing,
+        usage,
         brand,
     })
 }

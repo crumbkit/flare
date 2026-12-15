@@ -13,6 +13,7 @@ mod index;
 mod mine;
 mod oidc;
 mod read;
+mod usage;
 
 pub(crate) use access::ACCESS_CSS;
 pub(crate) use api::ApiRoute;
@@ -21,6 +22,7 @@ pub(crate) use edit::read_limited;
 pub(crate) use mine::CSS as MINE_CSS;
 mod view;
 
+use crate::app::slot::Slot;
 use crate::app::{Kind, Shared};
 use crate::appearance;
 use crate::auth::Admitted;
@@ -53,6 +55,7 @@ pub(crate) fn store_problem(error: &PageStoreError, not_found: Code) -> Problem 
 /// Answers one request, and names the route pattern for the log.
 pub(crate) async fn handle<P, R, S, K, H>(
     shared: &Shared<P, R, S, K, H>,
+    slot: &Slot<'_>,
     kind: Kind,
     peer: IpAddr,
     request: Request<Incoming>,
@@ -67,6 +70,7 @@ where
     let (parts, body) = request.into_parts();
     let ctx = Ctx {
         shared,
+        slot,
         headers: &parts.headers,
         uri: &parts.uri,
         now: shared.clock.now(),
@@ -151,7 +155,8 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers) {
+    let usage = ctx.shared.usage.is_some();
+    match hosted::check(origin, session, method, ctx.uri.path(), ctx.headers, usage) {
         Ok(credential) => routed(ctx, method, credential, body, SiteKind::Hosted).await,
         Err(code) => (Err(code.into()), "-"),
     }
@@ -176,7 +181,8 @@ where
     if let Err(code) = checks::cross_site(ctx.headers, credential.is_some()) {
         return (Err(code.into()), "-");
     }
-    let (route, name) = match routes::find(method, ctx.uri.path(), site) {
+    let usage = ctx.shared.usage.is_some();
+    let (route, name) = match routes::find_served(method, ctx.uri.path(), site, usage) {
         Found::Route(route, name) => (route, name),
         Found::MethodNotAllowed => return (Err(Code::MethodNotAllowed.into()), "-"),
         Found::Nothing => return (Err(Code::NotFound.into()), "-"),
@@ -202,7 +208,7 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    if matches!(need, Need::Nothing | Need::Token | Need::TokenOrCookie) {
+    if need.left_to_handler(credential) {
         return Ok(None);
     }
     let credential = credential.ok_or_else(|| ctx.sign_in_needed())?;
@@ -241,6 +247,7 @@ where
         Handler::Api(api_route) => {
             return api::handle(ctx, api_route, name, credential, body).await;
         }
+        Handler::Usage => return usage::page(ctx, admitted, credential.as_ref()).await,
         _ => {}
     }
     let signed_in = admitted.map(|admitted| (admitted, credential));

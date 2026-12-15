@@ -6,7 +6,7 @@
 
 use crate::handlers::ApiRoute;
 use crate::site::SiteKind;
-use flare_core::Access;
+use flare_core::{Access, Credential};
 use http::Method;
 
 /// The sites that serve a route.
@@ -48,6 +48,21 @@ pub(crate) enum Need {
     /// request has no Authorization header, the session cookie of a page
     /// of this site.
     TokenOrCookie,
+    /// A session, or, for a request whose `Accept` header names JSON, a
+    /// bearer token that the share API checks as it checks its own.
+    CookieOrJsonToken,
+}
+
+impl Need {
+    /// Whether the route's handler checks `credential` itself, or needs
+    /// none, so the site's sign-in does not read it first.
+    pub(crate) fn left_to_handler(self, credential: Option<&Credential>) -> bool {
+        matches!(
+            (self, credential),
+            (Self::Nothing | Self::Token | Self::TokenOrCookie, _)
+                | (Self::CookieOrJsonToken, Some(Credential::Bearer(_)))
+        )
+    }
 }
 
 /// What a route does.
@@ -67,6 +82,7 @@ pub(crate) enum Handler {
     Index,
     Inbox,
     Mine,
+    Usage,
     Page,
     Binding,
     Edit,
@@ -127,7 +143,9 @@ mod table;
 
 pub(crate) use table::ROUTES;
 
-pub(crate) use find::{Found, find, listed};
+#[cfg(test)]
+pub(crate) use find::find;
+pub(crate) use find::{Found, find_served, listed};
 
 #[cfg(test)]
 mod tests;

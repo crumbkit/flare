@@ -24,6 +24,7 @@ use flare_core::{
 use flare_core::{PageStore, RecordStore};
 use hyper::body::Incoming;
 use hyper::{Request, Response};
+use slot::Slot;
 use std::fmt;
 use std::net::IpAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -32,6 +33,8 @@ use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
 mod housekeeping;
+pub(crate) mod slot;
+mod usage;
 
 /// The reply body type every route answers with.
 pub(crate) mod bytes_alias {
@@ -83,6 +86,7 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) forms: Forms,
     pub(crate) handover: Handover,
     pub(crate) sharing: Option<Arc<dyn Api>>,
+    pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
     pub(crate) content: Option<ContentHost>,
     pub(crate) metrics: Metrics,
     pub(crate) brand: Branding,
@@ -91,6 +95,9 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     /// Callbacks that hold or wait for a slot of `token_calls`: at most
     /// [`Limits::token_calls`] plus [`Limits::token_waiters`].
     token_queue: Semaphore,
+    /// Usage page requests that wait for a first count: at most
+    /// [`Limits::usage_waiters`].
+    pub(crate) usage_waiters: Semaphore,
     oidc_origin: OnceLock<String>,
     last_request: Mutex<Instant>,
     next_request: AtomicU64,
@@ -123,7 +130,9 @@ where
                     .saturating_add(limits.token_waiters)
                     .min(Semaphore::MAX_PERMITS),
             ),
+            usage_waiters: Semaphore::new(limits.usage_waiters.min(Semaphore::MAX_PERMITS)),
             sharing: None,
+            usage: None,
             content: None,
             metrics: Metrics::default(),
             brand: Branding::default(),
@@ -276,14 +285,14 @@ where
         } else {
             Some(None)
         };
-        let held = budget.and_then(|budget| Some((budget, shared.in_work.try_acquire().ok()?)));
+        let held = budget.and_then(|budget| Some((budget, Slot::take(&shared.in_work)?)));
         let (reply, route) = match held {
             None => (
                 Problem::from(Code::ServerBusy).reply(&headers, &shared.brand),
                 "-",
             ),
-            Some(_held) => {
-                let work = tasks::caught(handlers::handle(shared, kind, peer, request));
+            Some((_budget, slot)) => {
+                let work = tasks::caught(handlers::handle(shared, &slot, kind, peer, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {

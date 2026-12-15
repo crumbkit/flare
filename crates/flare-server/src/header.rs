@@ -1,8 +1,8 @@
 //! The header of the hosted site's pages (the reading page, the Inbox,
-//! Shared by me, the no-access page and the compare page), as artboards 23
-//! to 27 of the signed branding mockup draw it: the brand, with the logo
-//! 24px high beside the name, then the deployment's site links, then
-//! flare's own links, and the reader's initials at the far end.
+//! Shared by me, the no-access page, the compare page and the usage page),
+//! as artboards 23 to 27 of the signed branding mockup draw it: the brand,
+//! with the logo 24px high beside the name, then the deployment's site
+//! links, then flare's own links, and the reader's initials at the far end.
 //!
 //! Below 640px the site links move into a Links menu. The initials open a
 //! menu that names the reader and offers System, Light and Dark, each a

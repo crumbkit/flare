@@ -53,8 +53,8 @@ pub(crate) fn sharing_entry() -> Option<&'static str> {
 
 /// The file name of the entry script of the header's menus, which every
 /// page with the header loads when the build embedded the bundle: the
-/// reading page, the Inbox, Shared by me, the no-access page and the
-/// compare page. The last two load no other script.
+/// reading page, the Inbox, Shared by me, the no-access page, the
+/// compare page and the usage page. The last three load no other script.
 pub(crate) fn menus_entry() -> Option<&'static str> {
     embedded::MENUS
 }

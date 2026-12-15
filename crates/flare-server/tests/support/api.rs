@@ -12,13 +12,13 @@ use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
 use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
-    MemorySealingKeys, MemorySequence, MemoryTeamStore,
+    MemorySealingKeys, MemorySequence, MemoryTeamStore, MemoryUsage,
 };
 use flare_core::{
     CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId,
     ShareTitle, Shares, Teams, Timestamp,
 };
-use flare_server::{ContentHost, GetFlare, PublicOrigin, Sharing};
+use flare_server::{ContentHost, GetFlare, PublicOrigin, Sharing, UsagePage, UsageReaders};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -37,6 +37,9 @@ pub struct Api {
     pub faults: Faults,
     /// The share store the API keeps its shares in.
     pub shares: FaultyShares,
+    /// The usage counts over the API's share, grant, comment and response
+    /// stores, and a team store of its own.
+    pub usage: MemoryUsage,
 }
 
 impl Api {
@@ -80,6 +83,7 @@ impl Api {
             None,
             (false, false),
             teams,
+            None,
             |app, _| extra(app),
         )
         .await
@@ -107,7 +111,50 @@ impl Api {
     pub async fn start_with_teams(teams: impl Teams + 'static) -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
-        Self::launch_with(admit, None, (false, false), teams, |app, _| app).await
+        Self::launch_with(admit, None, (false, false), teams, None, |app, _| app).await
+    }
+
+    /// The server of [`Api::start_with_domain`] with the usage page on,
+    /// open to `readers`.
+    pub async fn start_with_usage(readers: UsageReaders) -> Self {
+        Self::start_with_usage_and(readers, |app| app).await
+    }
+
+    /// The server of [`Api::start_with_usage`], whose app `extra` finishes
+    /// after the share API is added, such as by turning metrics on.
+    pub async fn start_with_usage_and(
+        readers: UsageReaders,
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
+        Self::usage_behind(Front::Plain, readers, extra).await
+    }
+
+    /// The server of [`Api::start_with_usage`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_with_usage_behind_tls(readers: UsageReaders) -> Self {
+        Self::usage_behind(Front::Tls, readers, |app| app).await
+    }
+
+    async fn usage_behind(
+        front: Front,
+        readers: UsageReaders,
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let domain = WorkspaceDomain::try_from("example.com").unwrap();
+        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let switches = (false, false);
+        Self::launch_behind(
+            front,
+            admit,
+            None,
+            switches,
+            teams,
+            Some(readers),
+            |app, _| extra(app),
+        )
+        .await
     }
 
     /// The server of [`Api::start`] with `hosted.everyone_signed_in` on, so
@@ -135,7 +182,8 @@ impl Api {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
         let teams = FlareTeams::new(MemoryTeamStore::new());
-        Self::launch_behind(Front::Tls, admit, None, (false, false), teams, |app, _| app).await
+        let switches = (false, false);
+        Self::launch_behind(Front::Tls, admit, None, switches, teams, None, |app, _| app).await
     }
 
     /// The server of [`Api::start`] with the share API's admit rule `admit`,
@@ -189,6 +237,7 @@ impl Api {
             None,
             (false, true),
             teams,
+            None,
             |app, _| extra(app),
         )
         .await
@@ -203,7 +252,7 @@ impl Api {
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
-        Self::launch_with(admit, get_flare, switches, teams, extra).await
+        Self::launch_with(admit, get_flare, switches, teams, None, extra).await
     }
 
     async fn launch_with(
@@ -211,9 +260,11 @@ impl Api {
         get_flare: Option<GetFlare>,
         switches: (bool, bool),
         teams: impl Teams + 'static,
+        readers: Option<UsageReaders>,
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
-        Self::launch_behind(Front::Plain, admit, get_flare, switches, teams, extra).await
+        let front = Front::Plain;
+        Self::launch_behind(front, admit, get_flare, switches, teams, readers, extra).await
     }
 
     async fn launch_behind(
@@ -222,6 +273,7 @@ impl Api {
         get_flare: Option<GetFlare>,
         (everyone_signed_in, ask_owner): (bool, bool),
         teams: impl Teams + 'static,
+        readers: Option<UsageReaders>,
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
         let faults = Faults::default();
@@ -232,6 +284,18 @@ impl Api {
             ..FaultyShares::default()
         };
         let store = shares.clone();
+        let sequence = MemorySequence::new();
+        let grants = MemoryGrantStore::new();
+        let responses = MemoryResponseStore::with_sequence(sequence.clone());
+        let comments = MemoryCommentStore::with_sequence(sequence);
+        let usage = MemoryUsage::new(
+            &shares.inner,
+            &grants,
+            &comments,
+            &responses,
+            &MemoryTeamStore::new(),
+        );
+        let counter = usage.clone();
         let hosted = Hosted::start_behind(front, Admits::Domain, None, move |app, port| {
             let admit = admit.clone();
             let creators = FaultyCreators {
@@ -247,17 +311,16 @@ impl Api {
                         .collect(),
                 ),
             };
-            let sequence = MemorySequence::new();
             let flares = Flares::new(
                 store,
-                MemoryGrantStore::new(),
+                grants,
                 FaultyResponses {
                     fail: switches.responses.clone(),
-                    inner: MemoryResponseStore::with_sequence(sequence.clone()),
+                    inner: responses,
                     fail_index: switches.index.clone(),
                     calls: switches.calls.clone(),
                 },
-                MemoryCommentStore::with_sequence(sequence),
+                comments,
                 MemoryCursorStore::new(),
                 creators,
             )
@@ -292,6 +355,10 @@ impl Api {
             } else {
                 app.with_sharing(sharing)
             };
+            let app = match readers {
+                Some(readers) => app.with_usage(UsagePage::new(counter, readers)),
+                None => app,
+            };
             extra(app, port)
         })
         .await;
@@ -299,6 +366,7 @@ impl Api {
             hosted,
             faults,
             shares,
+            usage,
         }
     }
 

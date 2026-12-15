@@ -3,18 +3,22 @@
 use super::locked;
 use crate::grant::{MAX_GRANTS, Role};
 use crate::store::{GrantStore, GrantStoreError};
+use crate::teams::Group;
+use crate::usage::{Tally, UsageError};
 use crate::{Grant, GrantRevoke, GrantWrite, ListKey, Listing, PrincipalId, ShareId};
 use std::collections::BTreeMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// The grants of each share, by grantee.
 type Grants = BTreeMap<ShareId, BTreeMap<PrincipalId, Grant>>;
 
 /// A [`GrantStore`] that keeps its grants in memory. Every operation is one
 /// step under one lock, so the item a write checks is the item it changes.
-#[derive(Default)]
+/// A clone reads and writes the same state, so a test can hand one clone
+/// to the API and count usage from another.
+#[derive(Default, Clone)]
 pub struct MemoryGrantStore {
-    state: Mutex<Grants>,
+    state: Arc<Mutex<Grants>>,
 }
 
 impl std::fmt::Debug for MemoryGrantStore {
@@ -47,6 +51,22 @@ fn check_admin(
         Ok(())
     } else {
         Err(GrantStoreError::StaleAuthority)
+    }
+}
+
+impl MemoryGrantStore {
+    /// Adds each share with a grant to everyone to `tally`, reading one
+    /// item per grant.
+    pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
+        let everyone = Group::Everyone.principal_id();
+        let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
+        for grants in state.values() {
+            tally.read(u64::try_from(grants.len()).unwrap_or(u64::MAX))?;
+            if grants.contains_key(&everyone) {
+                tally.everyone();
+            }
+        }
+        Ok(())
     }
 }
 

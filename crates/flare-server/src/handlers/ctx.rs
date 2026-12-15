@@ -4,6 +4,7 @@
 //! site's decision on an access and the sign-in problem.
 
 use crate::app::Shared;
+use crate::app::slot::Slot;
 use crate::appearance::Look;
 use crate::auth::Admitted;
 use crate::checks;
@@ -19,6 +20,8 @@ use std::time::Instant;
 /// What one request carries into its handler.
 pub(crate) struct Ctx<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) shared: &'a Shared<P, R, S, K, H>,
+    /// The request's in-work slot, which a handler that only waits lets go.
+    pub(crate) slot: &'a Slot<'a>,
     pub(crate) headers: &'a HeaderMap,
     pub(crate) uri: &'a Uri,
     pub(crate) now: Instant,

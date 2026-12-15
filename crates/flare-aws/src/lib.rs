@@ -37,7 +37,7 @@ pub use connect::{EndpointUrl, Endpoints, Fault};
 pub use dynamodb::{
     DynamoAccessRequests, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
     DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
-    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, IdentityError,
-    TeamsKind, TeamsKindError,
+    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, DynamoUsageCounts,
+    IdentityError, TeamsKind, TeamsKindError,
 };
 pub use s3::{S3FileStore, S3TeamsDocument, TeamsKeyError, TeamsObjectKey};

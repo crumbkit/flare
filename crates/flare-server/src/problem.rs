@@ -59,6 +59,10 @@ pub(crate) enum Code {
     BindingNotFound,
     ShareNotFound,
     SharesUnavailable,
+    UsageAdminsOnly,
+    UsageUnavailable,
+    UsageDeadline,
+    UsageTooManyItems,
     CannotRender,
     BoardUnavailable,
     LaunchRefused,
@@ -125,6 +129,10 @@ impl Code {
             Self::BindingNotFound => (S::NOT_FOUND, "bindings::not_found"),
             Self::ShareNotFound => (S::NOT_FOUND, "shares::not_found"),
             Self::SharesUnavailable => (S::SERVICE_UNAVAILABLE, "shares::unavailable"),
+            Self::UsageAdminsOnly => (S::FORBIDDEN, "usage::admins_only"),
+            Self::UsageUnavailable | Self::UsageDeadline | Self::UsageTooManyItems => {
+                (S::SERVICE_UNAVAILABLE, "usage::unavailable")
+            }
             Self::CannotRender => (S::INTERNAL_SERVER_ERROR, "pages::cannot_render"),
             Self::BoardUnavailable => (S::SERVICE_UNAVAILABLE, "board::unavailable"),
             Self::LaunchRefused => (S::FORBIDDEN, "launch::code_refused"),
@@ -199,6 +207,16 @@ impl Code {
                 "No share here is open to you. Ask its owner to share it with your address."
             }
             Self::SharesUnavailable => "The share store did not answer. Try again.",
+            Self::UsageAdminsOnly => "Only this site's admins can see the usage page.",
+            Self::UsageUnavailable => {
+                "The usage counts could not be read, because a store did not answer. Try again later."
+            }
+            Self::UsageDeadline => {
+                "The usage counts could not be read, because counting took longer than 20 seconds. Try again later."
+            }
+            Self::UsageTooManyItems => {
+                "The usage counts could not be read, because the stores hold more than 500,000 items, the most one count reads. Try again later."
+            }
             Self::CannotRender => "The page could not be rendered.",
             Self::BoardUnavailable => "The board did not answer. Try again.",
             Self::LaunchRefused => {

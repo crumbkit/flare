@@ -85,6 +85,10 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   [metrics.md](metrics.md) lists the metrics.
 - A hosted config takes exactly one of the `oidc` section and a `proxy`
   section. [sign-in.md](sign-in.md) describes the `proxy` section.
+- `hosted.usage` turns on the usage page at `/flare/usage`, for everyone
+  signed in or only for the people `hosted.admins` lists. It needs
+  `hosted.stores`, and under an admit rule of `anyone` it must be the
+  admins. [usage.md](usage.md) describes both keys.
 - A config error exits with `flare::config::invalid` and names the key.
 
 ## The share API
@@ -472,9 +476,10 @@ forwards plain HTTP to `hosted.listen`.
 - The proxy must pass the Host header through unchanged. flare refuses a
   request whose Host is not the origin's host with 403
   `request::host`.
-- The proxy must pass the Authorization header of `/api/` requests through
-  unchanged and must not add one to any request. flare refuses an
-  Authorization header outside `/api/` with 401 `auth::bad_credential`.
+- The proxy must pass the Authorization header of `/api/` requests, and of
+  `/flare/usage` requests that ask for JSON, through unchanged and must not
+  add one to any request. flare refuses an Authorization header anywhere
+  else with 401 `auth::bad_credential`.
 - flare reads no `X-Forwarded-*` or `Forwarded` header, and it does not
   use the peer address.
 - Only the proxy may reach `hosted.listen`. Bind it to a loopback or
@@ -589,8 +594,8 @@ is the only limit on sign-in requests:
 - A page that loads flare's own scripts carries the script policy, which
   adds `script-src 'self'` to the hosted policy, so the page runs only
   scripts this site serves. The reading page, the Inbox and Shared by me
-  load them; the no-access page and the compare page load only the header
-  menus' script. Both policies have `connect-src 'self'`, which limits
+  load them; the no-access page, the compare page and the usage page load
+  only the header menus' script. Both policies have `connect-src 'self'`, which limits
   the requests a page makes to this site's origin. A share's image file
   carries `default-src 'none'; sandbox`, and an SVG logo carries
   `default-src 'none'; style-src 'unsafe-inline'; sandbox`, so neither

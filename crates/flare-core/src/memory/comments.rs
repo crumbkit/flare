@@ -10,8 +10,9 @@ use crate::response::Position;
 use crate::share::ShareId;
 use crate::store::{Added, CommentStore, CommentStoreError, CursorStore};
 use crate::time::Timestamp;
+use crate::usage::{Tally, UsageError};
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 #[derive(Default)]
 struct State {
@@ -22,8 +23,11 @@ struct State {
 
 /// A [`CommentStore`] that keeps its comments in memory. Every operation is
 /// one step under one lock, and a position is taken in that step.
+/// A clone reads and writes the same state, so a test can hand one clone
+/// to the API and count usage from another.
+#[derive(Clone)]
 pub struct MemoryCommentStore {
-    state: Mutex<State>,
+    state: Arc<Mutex<State>>,
     sequence: MemorySequence,
     limit: usize,
 }
@@ -55,7 +59,7 @@ impl MemoryCommentStore {
     #[must_use]
     pub fn with_sequence(sequence: MemorySequence) -> Self {
         Self {
-            state: Mutex::default(),
+            state: Arc::default(),
             sequence,
             limit: MAX_COMMENTS_PER_FLARE,
         }
@@ -71,6 +75,19 @@ impl MemoryCommentStore {
 
     fn position(&self) -> Result<Position, CommentStoreError> {
         self.sequence.next().ok_or(CommentStoreError::Unavailable)
+    }
+
+    /// Adds each comment and reply that is not deleted to `tally`, reading
+    /// one item per comment.
+    pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
+        let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
+        for comment in &state.comments {
+            tally.read(1)?;
+            if !comment.is_deleted() {
+                tally.comment();
+            }
+        }
+        Ok(())
     }
 }
 

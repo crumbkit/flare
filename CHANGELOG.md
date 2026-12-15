@@ -8,6 +8,32 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A hosted site can turn on `/flare/usage`, a page of counts read from its
+  table: documents, versions published, people who have shared, documents
+  shared with everyone signed in, comments, responses and active teams,
+  with a chart and table of the documents shared and the people who shared
+  in each of the last 12 complete weeks, under the hosted site's header
+  and its appearance menu. No count names a person or a document. `hosted.usage` opens the page to everyone signed in or only to
+  the people `hosted.admins` lists, and a site whose admit rule is
+  `anyone` must use the admins; left out, the path answers
+  exactly as an unknown path does. The page also answers JSON as a `UsageReport`, which an
+  agent reads with its `flare login` token as a bearer token; the token is
+  checked and refused as on the `/api/` routes, and a refused token
+  counts the metric `TokensRefused` as it does there. A count
+  scans the table once, at most 500,000 items within 20 seconds, and each
+  process keeps its outcome, counts or a failure, for one hour before it
+  counts again. A process runs one count at a time. While a recount runs,
+  every view gets the earlier counts at once; only a view with no earlier
+  counts waits, and it gives back its request slot while it waits. At most
+  16 views wait at once (`Limits::usage_waiters`); the next answers 503
+  `server::busy` at once, so waiting views never hold every
+  connection. A count finishes and keeps its outcome even when the view
+  that started it is closed, and a server that stops ends a running count
+  before it exits. A failed count says which limit it hit, on the page, in
+  the JSON and in one log line. The new failure codes are `usage::admins_only` and
+  `usage::unavailable`. flare-core gains `UsageCounts` with a
+  contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
+  describes it.
 - A hosted deployment brands its site with an optional `hosted.brand`
   section: a `name` that replaces "flare" in each page's header, band and
   title, a `logo` and an optional `logo_dark` shown 24 px high beside it,
