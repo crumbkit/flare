@@ -6,6 +6,12 @@ This file records the notable changes to flare. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
+  hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
+  adoption map and index name crumbkit 0.6.10.
+
 ### Added
 
 - A hosted site can turn on `/flare/usage`, a page of counts read from its
