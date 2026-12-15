@@ -3,7 +3,9 @@
 //! the flares the owner shared, newest first by the time each was first
 //! shared, 50 to a page. `?after=<cursor>` shows the page after a share
 //! cursor of the owner's own list, the cursor `GET /api/shares?scope=mine`
-//! also issues. The server draws the whole page, and it loads no script.
+//! also issues. The server draws the whole page, and its one script is the
+//! menus entry, which closes the header's menus with Escape and when focus
+//! leaves them.
 //!
 //! A query other than one `after` value, or a cursor that is malformed or
 //! was issued for the shared-with-me list, gets the out-of-date page with a
@@ -13,10 +15,13 @@
 //! not-found page. A site without the share API has no Shared by me page.
 
 use super::Ctx;
+use crate::appearance::Look;
+use crate::assets;
 use crate::auth::Admitted;
 use crate::docs::escape;
+use crate::header::header;
 use crate::problem::{Code, Help, Problem};
-use crate::reading::{date, header};
+use crate::reading::{date, script_tags};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{Owned, OwnedRefusal, OwnedRow};
@@ -24,6 +29,36 @@ use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
+
+/// The rules for Shared by me, which docs.rs appends to the stylesheet.
+pub(crate) const CSS: &str = r#"
+/* Shared by me (Flare page mockups, artboards 01 to 07) */
+body.mine { background: var(--app); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; }
+.mine *, .mine *::before, .mine *::after { box-sizing: border-box; }
+.mine :is(h1, p, pre) { margin: 0; }
+.mine .narrow { max-width: 900px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.mine .page-head { display: flex; flex-direction: column; gap: 4px; }
+.mine .page-head h1 { font-size: 22px; line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.mine .muted { color: var(--muted); }
+.mine .list { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); display: flex; flex-direction: column; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.mine .item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: start; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); }
+.mine .item:last-child { border-bottom: 0; }
+.mine .item-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+body.mine .item-title { font-size: 15px; font-weight: 500; color: var(--fg); overflow-wrap: anywhere; text-decoration: none; }
+body.mine .item-title:hover { text-decoration: underline; }
+.mine .item-meta { font-size: 13px; color: var(--muted); display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; }
+.mine .item-side { font-size: 12px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; padding-top: 2px; }
+.mine .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); border-radius: var(--radius); padding: 2px 8px; font-size: 12px; background: var(--card); white-space: nowrap; color: var(--fg); }
+body.mine .ghost { background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0 12px; min-height: 32px; font: 13px var(--font-body); color: var(--fg); white-space: nowrap; display: inline-flex; align-items: center; text-decoration: none; }
+body.mine .ghost:hover { border-color: var(--accent); }
+.mine .more { align-self: flex-start; }
+.mine pre.cmd { background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 10px 12px; font: 13px/1.5 var(--font-mono); overflow-x: auto; white-space: pre; }
+.mine a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 640px) {
+  .mine .item { grid-template-columns: minmax(0, 1fr); }
+  .mine .item-side { padding-top: 0; }
+}
+"#;
 
 /// The header's links on this page, with Shared by me marked as the
 /// current page.
@@ -72,11 +107,22 @@ fn body(owned: &Owned) -> String {
     )
 }
 
-/// The Shared by me page for `reader`.
-fn document(reader: &str, owned: &Owned) -> String {
+/// The Shared by me page for `reader`, drawn with `look`, whose appearance
+/// menu returns to `back`, loading the menus entry script `menus` when the
+/// build embedded one.
+fn document(
+    look: &Look<'_>,
+    reader: &str,
+    owned: &Owned,
+    (back, menus): (&str, Option<&str>),
+) -> String {
+    let files: Vec<&str> = menus.into_iter().collect();
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Shared by me - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n</head>\n<body class=\"flare mine\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
-        header = header(reader, NAV),
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare mine\">\n{header}<main class=\"screen\">\n<div class=\"narrow\">{body}</div>\n</main>\n</body>\n</html>\n",
+        html = look.theme.html(),
+        head = look.head("Shared by me"),
+        script = script_tags(&files),
+        header = header(look, reader, NAV, back),
         body = body(owned),
     )
 }
@@ -125,13 +171,9 @@ where
         Err(OwnedRefusal::BadCursor) => return Err(stale()),
         Err(OwnedRefusal::NotFound) => return Err(Code::NotFound.into()),
         Err(OwnedRefusal::Unavailable) => {
-            let again = ctx
-                .uri
-                .path_and_query()
-                .map_or_else(|| ctx.uri.path().to_owned(), ToString::to_string);
             return Err(Problem::with_help(
                 Code::SharesUnavailable,
-                Help::Retry(again),
+                Help::Retry(ctx.back()),
             ));
         }
     };
@@ -139,7 +181,17 @@ where
         || admitted.principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),
     );
-    Ok(Reply::html(StatusCode::OK, document(&reader, &owned)))
+    let back = ctx.back();
+    let menus = assets::menus_entry();
+    let reply = Reply::html(
+        StatusCode::OK,
+        document(&ctx.look(), &reader, &owned, (&back, menus)),
+    );
+    Ok(if menus.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    })
 }
 
 #[cfg(test)]

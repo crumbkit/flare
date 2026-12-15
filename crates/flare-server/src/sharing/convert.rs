@@ -153,6 +153,7 @@ pub(super) fn flare_error(error: FlareError) -> Refusal {
         FlareError::CursorNotFound => ApiCode::CursorNotFound.into(),
         FlareError::TooManyCursors => ApiCode::TooManyCursors.into(),
         FlareError::CommentsUnavailable => ApiCode::CommentsUnavailable.into(),
+        FlareError::PastRecipientsUnavailable => ApiCode::PastRecipientsUnavailable.into(),
         _ => ApiCode::ActivityUnavailable.into(),
     }
 }

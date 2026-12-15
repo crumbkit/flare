@@ -154,6 +154,8 @@ codes! {
         |_| Recovery::Retry),
     SeenUnavailable => ("flare::markers::unavailable", 503, "The seen store did not answer, so the flare may still show as new.",
         |_| Recovery::Retry),
+    PastRecipientsUnavailable => ("flare::suggestions::unavailable", 503, "Your list of past recipients did not answer.",
+        |_| Recovery::Retry),
     CommentNotFound => ("flare::comments::not_found", 404, "No comment with this id is visible to you.",
         |_| hint("check the comment id; a comment on a flare you cannot open is not visible")),
     NotCommentAuthor => ("flare::comments::not_author", 403, "Only a comment's author edits or deletes it.",

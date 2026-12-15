@@ -58,6 +58,11 @@ pub(crate) mod attr {
     pub(crate) const HTML_SIZE: &str = "html_size";
     /// When a seen marker was last moved, in seconds since 1970.
     pub(crate) const MARKED: &str = "marked";
+    /// When a granter last shared with a past recipient, in seconds since
+    /// 1970.
+    pub(crate) const LAST_SHARED: &str = "last_shared";
+    /// How many times a granter has shared with a past recipient.
+    pub(crate) const SHARES: &str = "shares";
 }
 
 /// The kinds of item, which a log line names in place of the item's key.
@@ -90,6 +95,7 @@ pub(crate) enum ItemKind {
     Identity,
     TeamsMarker,
     Seen,
+    Recipient,
     AccessRequest,
 }
 
@@ -124,6 +130,7 @@ impl ItemKind {
             Self::Identity => "identity marker",
             Self::TeamsMarker => "teams marker",
             Self::Seen => "seen marker",
+            Self::Recipient => "past recipient",
             Self::AccessRequest => "access request",
         }
     }

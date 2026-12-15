@@ -1,15 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { signInOverHttp } from "./session";
+import { signIn } from "./session.ts";
 
 // A signed-in admin and a signed-in person who is not an admin, in a real
 // browser against flare-server with memory stores, as
 // crates/flare-server/tests/server/usage.rs starts it. That test turns the
 // usage page on for one admin, has alice share 3 flares, and passes the
 // server's origin, the admin's session cookie and the other person's. The
-// admin sees the tiles, the chart and the table of 12 weeks; the other
-// person sees the refusal and no counts. The page loads no script, so the
-// journey also checks that none runs.
+// admin sees the header, the tiles, the chart and the table of 12 weeks;
+// the other person sees the refusal and no counts. The server reaches the
+// browser through a TLS front, so the session cookie goes in the
+// browser's jar. The admin also picks Dark from the appearance menu under
+// their initials and returns to the usage page, and closes that menu with
+// Escape. The page's only script is the header menus' script.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -53,6 +56,14 @@ async function checkLabels(page: Page, where: string): Promise<void> {
   }
 }
 
+/** Checks that `page` loads the header menus' script and no other script. */
+async function expectOnlyMenus(page: Page) {
+  const sources = await page
+    .locator("script")
+    .evaluateAll((scripts) => scripts.map((script) => script.getAttribute("src")));
+  expect(sources).toEqual([expect.stringMatching(/^\/flare\/assets\/menus-[\w-]+\.js$/)]);
+}
+
 function watch(page: Page): string[] {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
@@ -66,10 +77,11 @@ test("an admin sees the counts, the weekly chart and its table of 12 weeks", asy
   page,
   context,
 }, info) => {
-  await signInOverHttp(context, origin, adminCookie);
+  await signIn(context, origin, adminCookie);
   const errors = watch(page);
 
   await page.goto(`${origin}/flare/usage`);
+  await expect(page.locator("header.bar summary.who")).toBeVisible();
   await expect(page.getByRole("heading", { level: 1, name: "Usage" })).toBeVisible();
   await expect(page.getByText(/^Counted at \d\d:\d\d UTC on /)).toBeVisible();
   const nav = page.getByRole("navigation", { name: "Flare" });
@@ -108,7 +120,7 @@ test("an admin sees the counts, the weekly chart and its table of 12 weeks", asy
     await expect(page.getByText(secret)).toHaveCount(0);
   }
   expect(await axe(page)).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  await expectOnlyMenus(page);
   expect(errors).toEqual([]);
   await page.screenshot({
     path: info.outputPath(`usage-admin-${info.project.name}.png`),
@@ -120,7 +132,7 @@ test("a signed-in person who is not an admin sees the refusal and no counts", as
   page,
   context,
 }, info) => {
-  await signInOverHttp(context, origin, otherCookie);
+  await signIn(context, origin, otherCookie);
 
   const response = await page.goto(`${origin}/flare/usage`);
   expect(response?.status()).toBe(403);
@@ -139,4 +151,48 @@ test("a signed-in person who is not an admin sees the refusal and no counts", as
     path: info.outputPath(`usage-refused-${info.project.name}.png`),
     fullPage: true,
   });
+});
+
+test("an admin picks Dark from the appearance menu and returns to the usage page in dark", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, origin, adminCookie);
+  const errors = watch(page);
+  await page.goto(`${origin}/flare/usage`);
+  await page.locator("summary.who").click();
+  const menu = page.locator("details.appearance .menu");
+  await expect(menu).toBeVisible();
+  const posted = page.waitForResponse(
+    (response) =>
+      response.url() === `${origin}/flare/appearance` && response.request().method() === "POST",
+  );
+  const loaded = page.waitForEvent("load");
+  await menu.getByRole("button", { name: "Dark" }).click();
+  expect((await posted).status()).toBe(303);
+  await loaded;
+  await page.waitForURL(`${origin}/flare/usage`);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+  await expect(page.getByRole("heading", { level: 1, name: "Usage" })).toBeVisible();
+  await page.locator("summary.who").click();
+  await expect(page.getByRole("button", { name: /Dark/ })).toHaveAttribute("aria-pressed", "true");
+  expect(await axe(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("Escape closes the appearance menu on the usage page and returns focus to the initials", async ({
+  page,
+  context,
+}) => {
+  await signIn(context, origin, adminCookie);
+  await page.goto(`${origin}/flare/usage`);
+  const details = page.locator("details.appearance");
+  const trigger = details.locator("summary");
+  const open = () => details.evaluate((element: HTMLDetailsElement) => element.open);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  expect(await open()).toBe(true);
+  await page.keyboard.press("Escape");
+  expect(await open()).toBe(false);
+  await expect(trigger).toBeFocused();
 });

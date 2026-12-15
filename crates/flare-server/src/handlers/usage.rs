@@ -4,7 +4,10 @@
 //! while the page is off, before it reads any credential, so the page's
 //! existence is not revealed. A person who is not signed in is sent to sign
 //! in, as on every other page. Under `"admins"` a signed-in person who is
-//! not one of the site's admins gets 403 `usage::admins_only`.
+//! not one of the site's admins gets 403 `usage::admins_only`. The page
+//! carries the hosted site's header and loads only the header menus'
+//! script, when the build embedded it, under the policy that lets flare's
+//! own scripts run.
 //!
 //! A request whose `Accept` header names JSON gets the counts as a
 //! [`UsageReport`](flare_contract::UsageReport). Such a request may carry
@@ -18,18 +21,16 @@
 
 use super::Ctx;
 use super::api::token_holder;
+use crate::assets;
 use crate::auth::Admitted;
 use crate::problem::{Code, Help, Problem, wants_json};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
-use crate::usage::page;
+use crate::usage::page::{self, PATH};
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{Credential, PageStore, RecordStore, UsageError};
 use http::StatusCode;
-
-/// The page's path, which its Retry link names.
-const PATH: &str = "/flare/usage";
 
 /// The usage page for the signed-in `admitted`, or, when the site's
 /// sign-in left the request to this handler, for the holder of the bearer
@@ -73,10 +74,16 @@ where
         || principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),
     );
-    Ok(Reply::html(
+    let menus = assets::menus_entry();
+    let reply = Reply::html(
         StatusCode::OK,
-        page::html(&reader, &counted, teams),
-    ))
+        page::html(&ctx.look(), &reader, &counted, teams, menus),
+    );
+    Ok(if menus.is_some() {
+        reply.with_scripts()
+    } else {
+        reply
+    })
 }
 
 /// The failure page for a count that failed with `error`, whose words name

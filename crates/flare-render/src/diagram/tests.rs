@@ -243,7 +243,7 @@ fn schemes() -> [(&'static str, &'static str); 2] {
         .unwrap();
     [
         ("light", block(css, ":root {")),
-        ("dark", block(dark, ":root {")),
+        ("dark", block(dark, ":root:not([data-theme=\"light\"]) {")),
     ]
 }
 

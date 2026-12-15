@@ -28,6 +28,7 @@ mod executor;
 pub mod file_store;
 pub mod grant_store;
 pub mod page_store;
+pub mod recipient_store;
 pub mod record_store;
 pub mod response_store;
 pub mod sealing_keys;
@@ -225,6 +226,12 @@ clauses! {
     EmptyStoresCountZero => "empty stores count zero everywhere and give twelve empty weeks",
     ACountPastItsBudgetFails => "a count past its deadline or its item cap fails and returns no number",
     ACountReadsEveryPage => "a count reads every share of a store larger than one page of a paginated read",
+    ARecordReadsBack => "a granter with no records has an empty list, and a record reads back shared with once at its time",
+    ARepeatAddsAShare => "a second record of one person adds a share and moves its last shared time to the later time, and an earlier time keeps it",
+    AListIsMostRecentFirst => "a granter's list answers most recently shared first, then most shared, then by identifier",
+    AFullListDropsTheLeastRecent => "a record of a new person into a full list of 200 removes the least recently shared and keeps 200, and a repeat removes no one",
+    AForgetRemovesOnePerson => "a forget removes one person and answers true, a second forget answers false, and the rest of the list stays",
+    RecipientListsAreKeptApart => "one granter's records never show in another granter's list",
     AnAskReadsBack => "an ask stores the request, which reads back by its flare and requester, in its flare's list and in its owner's list",
     ARepeatAskWritesNothing => "a second ask of one person on one flare while the first lives writes nothing and answers the first",
     AnExpiredRequestIsGone => "a request is gone from every read at its expiry, and an ask from then on stores a new request that each list holds once",

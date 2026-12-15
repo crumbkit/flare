@@ -296,8 +296,18 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
     };
     let call = || Call::ListGrants(id.as_str().to_owned());
     let (_, by_admin) = api.run(&bob, call(), NOW).await.unwrap();
+    let everyone = |answer: &Option<String>| -> serde_json::Value {
+        let list: serde_json::Value = serde_json::from_str(answer.as_deref().unwrap()).unwrap();
+        list["everyone"].clone()
+    };
+    // Only the owner learns whether everyone signed in can be chosen.
+    assert_eq!(everyone(&by_admin), serde_json::Value::Null);
     assert_eq!(grantees(by_admin), vec!["team:*".to_owned()]);
     let (_, by_owner) = api.run(&ana, call(), NOW).await.unwrap();
+    assert_eq!(
+        everyone(&by_owner),
+        serde_json::json!({"available": true, "audience": "admitted", "refusal": null})
+    );
     assert_eq!(grantees(by_owner), vec!["team:design".to_owned()]);
     let read_by_admin = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
     assert_eq!(

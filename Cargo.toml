@@ -116,6 +116,9 @@ tracing = { version = "0.1.44", default-features = false, features = ["std"] }
 tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
 # Decodes a form post's body; url and reqwest already bring it in.
 form_urlencoded = "1.2.2"
+# Encodes and decodes the person in the path of
+# DELETE /api/recipients/{person}; url and form_urlencoded already bring it in.
+percent-encoding = "2.3.2"
 # flare-server proves that each uploaded image is a PNG, JPEG, GIF or WebP
 # by decoding it under pixel and allocation limits, and strips its metadata
 # without touching the compressed pixels. Evaluated in
@@ -150,7 +153,10 @@ proptest = "1.12.0"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 # Test-only: flare-cli's hosted_stores test makes a CA and a leaf certificate
 # for `localhost` on each run and serves its fake OpenID provider over TLS,
-# because the shipped `flare serve` accepts only an https issuer. Neither
+# because the shipped `flare serve` accepts only an https issuer.
+# flare-server's branding journey puts a TLS front with such a certificate
+# before its test server, because WebKit keeps a Secure cookie only from an
+# https origin. Neither
 # crate is in the flare command's normal or build tree. Evaluated in
 # /evals/hangar-rcgen-test-certificates and
 # /evals/hangar-tokio-rustls-test-provider.

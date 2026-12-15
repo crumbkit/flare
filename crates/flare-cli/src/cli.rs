@@ -3,6 +3,7 @@
 mod board;
 pub(crate) mod comments;
 mod files;
+mod recipients;
 mod requests;
 mod schemas;
 mod search;
@@ -15,6 +16,7 @@ pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
 pub(crate) use files::{FilesVerb, SweepArgs};
+pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
 pub(crate) use requests::RequestsArgs;
 pub(crate) use schemas::SchemasCommand;
 pub(crate) use search::SearchArgs;
@@ -96,6 +98,12 @@ pub(crate) enum Verb {
         /// What to do with teams.
         #[command(subcommand)]
         command: TeamsVerb,
+    },
+    /// List or forget the people you shared with before
+    Recipients {
+        /// What to do with your past recipients.
+        #[command(subcommand)]
+        command: RecipientsVerb,
     },
     /// List your shares or those granted to you
     ///
@@ -285,6 +293,8 @@ pub const TOOL: Tool = Tool::new()
     teams::SHOW_LEAF,
     teams::TRANSFER_LEAF,
     teams::DELETE_LEAF,
+    recipients::LIST_LEAF,
+    recipients::FORGET_LEAF,
     sharing::SHARES_LEAF,
     sharing::ACTIVITY_LEAF,
     comments::COMMENTS_LEAF,

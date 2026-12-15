@@ -15,7 +15,9 @@
 //! recipient, and writes the response links and their activity index
 //! entries. A write that fails after the share exists answers
 //! [`FlareError::PartlyShared`], which names the share, so the owner
-//! finishes with [`Flares::grant`].
+//! finishes with [`Flares::grant`]. Each person granted is recorded in
+//! the caller's list of past recipients right after their grant; a failed
+//! record leaves the grant and is counted in [`Flared::unrecorded`].
 //!
 //! A response is always shared with the owner of each flare it responds
 //! to: before the links are written, the owner of each `--re` flare is
@@ -23,6 +25,7 @@
 //! it. The responder never has to name them with `--with`.
 
 mod activity;
+mod build;
 mod comments;
 mod error;
 mod groups;
@@ -30,6 +33,7 @@ mod inbox;
 mod index;
 mod owners;
 mod people;
+mod recipients;
 mod responses;
 mod search;
 mod team_life;
@@ -49,12 +53,14 @@ pub use team_life::{MAX_SWEPT, TeamDeletion};
 
 use crate::auth::Principal;
 use crate::file::VersionImages;
-use crate::person::{IdentityKind, Person};
+use crate::person::Person;
 use crate::response::NewLink;
 use crate::share::{Share, ShareContent, ShareId, ShareTitle};
 use crate::sharing::{ShareError, Shares};
-use crate::store::{CommentStore, CursorStore, GrantStore, ResponseStore, ShareStore};
-use crate::teams::{Admission, Group, NoTeams, Teams};
+use crate::store::{
+    CommentStore, CursorStore, GrantStore, NoRecipients, RecipientStore, ResponseStore, ShareStore,
+};
+use crate::teams::{Group, NoTeams, Teams};
 use crate::time::Timestamp;
 use crate::{PrincipalId, Role, ShareVersion};
 use index::Unfinished;
@@ -126,6 +132,10 @@ pub struct Flared {
     pub groups: Vec<Group>,
     /// The flares it responds to.
     pub responds_to: Vec<ShareId>,
+    /// How many of the people granted the caller's list of past
+    /// recipients could not record. The grants stand; the caller logs the
+    /// count without naming anyone.
+    pub unrecorded: usize,
 }
 
 /// A flare a share responds to, as the caller opened it.
@@ -136,14 +146,16 @@ struct Responded {
 }
 
 /// The service: [`Shares`] with the creators rule and the response store.
-/// `T` reads and manages teams, and `K` is the app's [`Creators`] rule.
+/// `T` reads and manages teams, `K` is the app's [`Creators`] rule, and
+/// `P` keeps each granter's past recipients.
 #[derive(Debug)]
-pub struct Flares<S, G, R, C, U, T = NoTeams, K = AllAdmitted> {
+pub struct Flares<S, G, R, C, U, T = NoTeams, K = AllAdmitted, P = NoRecipients> {
     shares: Shares<S, G, T>,
     responses: R,
     comments: C,
     cursors: U,
     creators: K,
+    recipients: P,
 }
 
 /// `items` in their first order, each once.
@@ -166,61 +178,16 @@ fn flare_refused(error: ShareError) -> FlareError {
     }
 }
 
-impl<S, G, R, C, U, K> Flares<S, G, R, C, U, NoTeams, K> {
-    /// A service over the five stores, whose `creators` rule says who may
-    /// create, with no teams. The response and comment stores share one
-    /// position sequence.
-    #[must_use]
-    pub fn new(shares: S, grants: G, responses: R, comments: C, cursors: U, creators: K) -> Self {
-        Self {
-            shares: Shares::new(shares, grants),
-            responses,
-            comments,
-            cursors,
-            creators,
-        }
-    }
-}
-
-impl<S, G, R, C, U, T, K> Flares<S, G, R, C, U, T, K> {
-    /// The same service, reading and managing teams through `teams`.
-    #[must_use]
-    pub fn with_teams<V>(self, teams: V) -> Flares<S, G, R, C, U, V, K> {
-        Flares {
-            shares: self.shares.with_teams(teams),
-            responses: self.responses,
-            comments: self.comments,
-            cursors: self.cursors,
-            creators: self.creators,
-        }
-    }
-
-    /// The same service under the deployment's admit rule and its
-    /// `everyone_signed_in` setting, as [`Shares::admitting`] takes them.
-    #[must_use]
-    pub fn admitting(mut self, admission: Admission, everyone_signed_in: bool) -> Self {
-        self.shares = self.shares.admitting(admission, everyone_signed_in);
-        self
-    }
-
-    /// The same service naming people by `kind`.
-    #[must_use]
-    pub fn with_identity(mut self, kind: IdentityKind) -> Self {
-        self.shares = self.shares.with_identity(kind);
-        self
-    }
-
-    /// The share service, for reads and lists. A grant or a revoke made
-    /// through it writes no activity index entry; use [`Flares::grant`]
-    /// and [`Flares::revoke`].
-    #[must_use]
-    pub fn shares(&self) -> &Shares<S, G, T> {
-        &self.shares
-    }
-}
-
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// The response store, for tests that read the index. It is not built
     /// into a server, so no caller there can write the index around
@@ -292,7 +259,8 @@ impl<
     U: CursorStore,
     T: Teams,
     K: Creators,
-> Flares<S, G, R, C, U, T, K>
+    P: RecipientStore,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// Checks that `who` has a person of the deployment's kind and is a
     /// creator.
@@ -359,7 +327,9 @@ impl<
             granted,
             cause,
         };
+        let granter = self.person_id(who)?;
         let mut granted = Vec::with_capacity(flare.with.len());
+        let mut unrecorded = 0;
         for person in flare.with {
             if who.person() == Some(&person) {
                 continue;
@@ -369,7 +339,10 @@ impl<
                 .grant(who, share.id(), &person, Role::Reader, at)
                 .await
             {
-                Ok(_) => granted.push(person),
+                Ok(_) => {
+                    unrecorded += usize::from(!self.remember(&granter, &person, at).await);
+                    granted.push(person);
+                }
                 Err(cause) => return Err(partly(granted.len(), cause)),
             }
         }
@@ -390,6 +363,7 @@ impl<
             granted,
             groups: flare.groups,
             responds_to: flare.re,
+            unrecorded,
         })
     }
 }

@@ -88,8 +88,16 @@ fn comment_refused(error: CommentStoreError) -> FlareError {
     }
 }
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// Checks that `who` can open `flare` and answers who they are.
     async fn readable(&self, who: &Principal, flare: &ShareId) -> Result<PrincipalId, FlareError> {

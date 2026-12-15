@@ -14,14 +14,14 @@ use crate::log;
 use flare_auth_oidc::{Admit, OidcAuthenticator, ProxyAuthenticator, ProxyConfig};
 use flare_aws::{
     DynamoAccessRequests, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
-    DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore, IdentityError,
-    S3FileStore, Stores, TeamsKindError,
+    DynamoRecipientStore, DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore,
+    IdentityError, S3FileStore, Stores, TeamsKindError,
 };
 use flare_board::BoardStore;
 use flare_core::{Flares, IdentityKind, NamedRecipients};
 use flare_server::{
-    App, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests, PublicOrigin,
-    Sharing, Site, UsagePage,
+    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests,
+    PublicOrigin, Sharing, Site, UsagePage,
 };
 use std::net::SocketAddr;
 use std::path::Path;
@@ -40,6 +40,7 @@ pub(super) async fn hosted(
         sign_in,
         sharing,
         usage,
+        brand,
     } = hosted;
     let admit = sign_in.admit().clone();
     let kind = sign_in.identity().kind();
@@ -99,6 +100,7 @@ pub(super) async fn hosted(
         sharing,
         content,
         usage: usage_page,
+        brand,
     };
     match sign_in {
         Connected::Oidc(oidc) => start.serve(oidc).await,
@@ -178,6 +180,7 @@ struct Start<'a> {
     sharing: Option<HostedApi>,
     content: Option<ContentHost>,
     usage: Option<UsagePage>,
+    brand: Box<Brand>,
 }
 
 impl Start<'_> {
@@ -199,7 +202,8 @@ impl Start<'_> {
         let store = self.store;
         let app: App<_, _, _, _, H> =
             App::new(store.clone(), store.clone(), store, site, Limits::default())
-                .with_metrics(self.metrics);
+                .with_metrics(self.metrics)
+                .with_brand(*self.brand);
         let app = match self.sharing {
             Some(HostedApi::NotFound(sharing)) => app.with_sharing(sharing),
             Some(HostedApi::AskOwner(sharing)) => app.with_sharing(sharing),
@@ -231,6 +235,7 @@ type HostedSharing<A = NoAccessRequests> = Sharing<
     HostedCreators,
     S3FileStore,
     DynamoSeenStore,
+    DynamoRecipientStore,
     A,
 >;
 
@@ -245,9 +250,9 @@ enum HostedApi {
 
 /// The share API on the checked table and bucket, naming people of
 /// `kind`, reading its teams from `teams`, keeping images in the bucket and
-/// each reader's seen markers and, when `hosted.no_access` is
-/// `"ask_owner"`, access requests in the table, and accepting a token only
-/// while `admit` admits its owner.
+/// each reader's seen markers, each granter's past recipients and, when
+/// `hosted.no_access` is `"ask_owner"`, access requests in the table, and
+/// accepting a token only while `admit` admits its owner.
 fn share_api(
     config: SharingConfig,
     stores: Stores,
@@ -264,7 +269,8 @@ fn share_api(
         config.creators,
     )
     .with_teams(teams)
-    .with_identity(kind);
+    .with_identity(kind)
+    .with_recipients(stores.recipients);
     let api = Sharing::new(flares, stores.tokens, config.recipients, admit)
         .with_everyone_signed_in(config.everyone_signed_in)
         .with_files(stores.files)

@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { signInOverHttp } from "./session";
 
 // A signed-in reader in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/compare.rs starts it. That
@@ -9,7 +8,8 @@ import { signInOverHttp } from "./session";
 // the flare's id. The reader opens version 1, sees the banner, opens the
 // version picker, follows "Compare with the latest", sees removed and
 // added words, and picks another pair with the compare form. The compare
-// page loads no script, so the journey also checks that none runs there.
+// page loads the header menus' script and no other, which the journey
+// checks.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -51,7 +51,10 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   page,
   context,
 }, info) => {
-  await signInOverHttp(context, origin, readerCookie);
+  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
+  // for an http origin, so every request carries the session cookie as a
+  // header instead.
+  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
@@ -95,7 +98,10 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   expect(marked.filter((text) => /^\s|\s$/.test(text))).toEqual([]);
   await expect(page.locator(".counts")).toContainText("words added");
   expect(await axe(page)).toEqual([]);
-  expect(await page.locator("script").count()).toBe(0);
+  const sources = await page
+    .locator("script")
+    .evaluateAll((scripts) => scripts.map((script) => script.getAttribute("src")));
+  expect(sources).toEqual([expect.stringMatching(/^\/flare\/assets\/menus-[\w-]+\.js$/)]);
   await page.screenshot({
     path: info.outputPath(`versions-compare-${info.project.name}.png`),
     fullPage: true,
@@ -140,7 +146,7 @@ test("a reader picks from fifteen versions and compares the first with the lates
   page,
   context,
 }, info) => {
-  await signInOverHttp(context, origin, readerCookie);
+  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 

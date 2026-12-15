@@ -97,8 +97,16 @@ pub struct Inbox {
     pub more: bool,
 }
 
-impl<S: ShareStore, G: GrantStore, R: ResponseStore, C: CommentStore, U: CursorStore, T: Teams, K>
-    Flares<S, G, R, C, U, T, K>
+impl<
+    S: ShareStore,
+    G: GrantStore,
+    R: ResponseStore,
+    C: CommentStore,
+    U: CursorStore,
+    T: Teams,
+    K,
+    P,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// The head of the activity sequence: every response link, index entry
     /// and comment event at or below it is visible to a read.

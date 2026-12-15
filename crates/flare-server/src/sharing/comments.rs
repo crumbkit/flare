@@ -12,8 +12,8 @@ use flare_contract::{
 use flare_core::{
     Anchor, Comment, CommentAction, CommentActivity, CommentBody, CommentDraft, CommentId,
     CommentKey, CommentStore, CommentThread, Creators, CursorName, CursorStore, FlareError,
-    GrantStore, Position, Principal, Quote, QuoteContext, Recipients, ResponseStore, ShareId,
-    ShareStore, ShareVersion, Teams, Timestamp, TokenStore,
+    GrantStore, Position, Principal, Quote, QuoteContext, RecipientStore, Recipients,
+    ResponseStore, ShareId, ShareStore, ShareVersion, Teams, Timestamp, TokenStore,
 };
 use serde::Serialize;
 
@@ -182,7 +182,7 @@ fn item_of(item: &CommentActivity) -> WireItem {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -193,6 +193,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// `GET /api/comments?flare=`.
     pub(super) async fn thread(&self, who: &Principal, flare: &str) -> Answer {
@@ -309,7 +310,7 @@ fn named(position: Position) -> NamedCursor {
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -318,6 +319,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
 {
     /// How many comments and replies of `flare` their authors have not
     /// deleted.

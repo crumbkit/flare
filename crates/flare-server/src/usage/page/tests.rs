@@ -1,4 +1,5 @@
 use super::{grouped, html, json, stamp, week_label};
+use crate::appearance::{Look, Theme, plain};
 use crate::usage::Counted;
 use flare_contract::UsageReport;
 use flare_core::{Budget, PrincipalId, Tally, Timestamp, Weeks};
@@ -42,7 +43,7 @@ fn counts_group_their_digits_in_threes() {
 
 #[test]
 fn the_page_shows_seven_counts_the_chart_the_table_and_the_foot() {
-    let page = html("robin@example.org", &counted(), true);
+    let page = html(&plain(), "robin@example.org", &counted(), true, None);
     assert!(page.contains("<title>Usage - flare</title>"));
     assert!(page.contains("<h1>Usage</h1>"));
     assert!(page.contains("Counted at 21:05 UTC on 13 December 2026."));
@@ -59,7 +60,7 @@ fn the_page_shows_seven_counts_the_chart_the_table_and_the_foot() {
 
 #[test]
 fn a_page_without_teams_leaves_the_teams_tile_and_json_value_out() {
-    let page = html("robin@example.org", &counted(), false);
+    let page = html(&plain(), "robin@example.org", &counted(), false, None);
     assert_eq!(page.matches("class=\"stat\"").count(), 6);
     assert!(!page.contains("<span>Teams</span>"));
     let report: UsageReport = serde_json::from_str(&json(&counted(), false)).unwrap();
@@ -82,9 +83,60 @@ fn the_json_carries_the_same_numbers_as_the_page() {
 
 #[test]
 fn neither_the_page_nor_the_json_names_an_owner() {
-    let page = html("robin@example.org", &counted(), true);
+    let page = html(&plain(), "robin@example.org", &counted(), true, None);
     let report = json(&counted(), true);
     assert!(!page.contains("sam@example.org"));
     assert!(!report.contains("sam@example.org"));
     assert!(!report.contains("robin"));
+}
+
+#[test]
+fn the_page_carries_the_header_with_flares_links_and_an_appearance_menu_that_returns_to_it() {
+    let page = html(&plain(), "robin@example.org", &counted(), true, None);
+    assert!(page.contains("<header class=\"bar\">"), "{page}");
+    assert!(
+        page.contains(
+            "<nav aria-label=\"Flare\"><a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a></nav>"
+        ),
+        "{page}"
+    );
+    assert!(page.contains("<details class=\"appearance\">"), "{page}");
+    assert!(
+        page.contains("<input type=\"hidden\" name=\"back\" value=\"/flare/usage\">"),
+        "{page}"
+    );
+    assert!(page.contains("<html lang=\"en\">"), "{page}");
+}
+
+#[test]
+fn a_chosen_theme_marks_the_pages_root() {
+    let dark = Look {
+        theme: Theme::Dark,
+        ..plain()
+    };
+    let page = html(&dark, "robin@example.org", &counted(), true, None);
+    assert!(
+        page.contains("<html lang=\"en\" data-theme=\"dark\">"),
+        "{page}"
+    );
+    let pressed = "value=\"dark\" aria-pressed=\"true\"";
+    assert!(page.contains(pressed), "{page}");
+}
+
+#[test]
+fn the_page_loads_the_menus_script_and_no_other_when_the_build_embedded_it() {
+    let page = html(
+        &plain(),
+        "robin@example.org",
+        &counted(),
+        true,
+        Some("menus-ab12.js"),
+    );
+    assert_eq!(page.matches("<script").count(), 1, "{page}");
+    assert!(
+        page.contains("<script type=\"module\" src=\"/flare/assets/menus-ab12.js\"></script>"),
+        "{page}"
+    );
+    let without = html(&plain(), "robin@example.org", &counted(), true, None);
+    assert!(!without.contains("<script"), "{without}");
 }

@@ -73,7 +73,19 @@ async fn with_ask_owner_a_person_without_access_sees_the_no_access_page_with_no_
     assert!(page.body.contains(&format!("action=\"/s/{id}/access\"")));
     assert!(!page.body.contains(TITLE));
     assert!(!page.body.contains("alice"));
-    assert!(!page.body.contains("<script"));
+    // The page loads the header menus' script and no other; a build with
+    // no bundle loads none, and the policy allows scripts only with it.
+    let menus = page
+        .body
+        .contains("<script type=\"module\" src=\"/flare/assets/menus-");
+    assert_eq!(
+        page.body.matches("<script").count(),
+        usize::from(menus),
+        "{}",
+        page.body
+    );
+    let policy = page.header("content-security-policy").unwrap_or_default();
+    assert_eq!(policy.contains("script-src 'self'"), menus, "{policy}");
     // A reader still reads the flare.
     let bob = api.session("bob").await;
     assert_eq!(read(&api, &bob, &format!("/s/{id}")).await.status, 200);
@@ -108,7 +120,11 @@ async fn pressing_the_button_stores_one_request_and_the_page_then_shows_its_date
         "{}",
         page.body
     );
-    assert!(!page.body.contains("<form"), "{}", page.body);
+    assert!(
+        !page.body.contains("Ask the owner for access"),
+        "{}",
+        page.body
+    );
     let list = requests(&api, &alice).await;
     let asked = list["items"][0]["asked"].clone();
     api.hosted

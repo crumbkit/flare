@@ -5,9 +5,9 @@ use super::convert::grant_entry;
 use super::{FIRST_PAGE, ResponseCount, Sharing};
 use flare_contract::Cursor;
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, GrantStore, Principal, ResponseStore,
-    ShareContent, ShareError, ShareId, ShareStore, ShareVersion, SharedVersion, Standing, Teams,
-    Timestamp,
+    AccessRequests, CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore,
+    ResponseStore, ShareContent, ShareError, ShareId, ShareStore, ShareVersion, SharedVersion,
+    Standing, Teams, Timestamp,
 };
 use flare_render::ImageSources;
 use std::fmt;
@@ -116,6 +116,9 @@ pub(crate) struct Reading {
     /// which the page's seen marker stores, or `None` when the response
     /// store did not answer, so the page stores no marker.
     pub(crate) head: Option<String>,
+    /// How the deployment names people, `email` or `username`, which the
+    /// sharing dialog's words follow.
+    pub(crate) identity: &'static str,
 }
 
 /// Why the reading page cannot show a share.
@@ -133,7 +136,7 @@ pub(crate) enum ReadRefusal {
     Unavailable,
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A> {
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The share API of `self`, whose reading pages link a reader who has
     /// never shared a flare to `address`.
     #[must_use]
@@ -143,7 +146,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E
     }
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -152,6 +155,7 @@ where
     U: CursorStore,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     A: AccessRequests,
 {
     /// The get flare address for `who`, reading a share whose standing is
@@ -249,6 +253,7 @@ where
                 self.response_count(who, &id).await
             },
             head,
+            identity: shares.identity().as_str(),
         })
     }
 

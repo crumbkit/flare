@@ -139,7 +139,46 @@ async fn a_browser_with_no_session_is_asked_to_sign_in_and_a_signed_in_one_sees_
     let page = usage(&api, &bob).await;
     assert_eq!(page.status, 200, "{}", page.body);
     assert!(page.body.contains("<h1>Usage</h1>"));
-    assert!(!page.body.contains("<script"));
+    // The page loads the header menus' script and no other; a build with
+    // no bundle loads none, and the policy allows scripts only with it.
+    let menus = page
+        .body
+        .contains("<script type=\"module\" src=\"/flare/assets/menus-");
+    assert_eq!(page.body.matches("<script").count(), usize::from(menus));
+    let policy = page.header("content-security-policy").unwrap_or_default();
+    assert_eq!(policy.contains("script-src 'self'"), menus, "{policy}");
+}
+
+#[tokio::test]
+async fn the_page_carries_the_header_in_the_theme_the_appearance_cookie_chooses() {
+    let api = Api::start_with_usage(UsageReaders::SignedIn).await;
+    let bob = api.session("bob").await;
+    let system = usage(&api, &bob).await;
+    assert!(
+        system.body.contains("<html lang=\"en\">"),
+        "{}",
+        system.body
+    );
+    assert!(
+        system
+            .body
+            .contains("<summary class=\"who\" title=\"bob@example.com\">"),
+        "{}",
+        system.body
+    );
+    let dark = usage(&api, &format!("{bob}; __Host-flare_appearance=dark")).await;
+    assert_eq!(dark.status, 200, "{}", dark.body);
+    assert!(
+        dark.body.contains("<html lang=\"en\" data-theme=\"dark\">"),
+        "{}",
+        dark.body
+    );
+    assert!(
+        dark.body
+            .contains("<input type=\"hidden\" name=\"back\" value=\"/flare/usage\">"),
+        "{}",
+        dark.body
+    );
 }
 
 #[tokio::test]
@@ -477,15 +516,15 @@ async fn stopping_the_server_during_a_count_ends_the_count_before_serve_returns(
     assert_eq!(stalls.calls.load(Ordering::SeqCst), 2);
 }
 
-/// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run
-/// against this server and its memory stores in the journeys' Chromium and
-/// WebKit projects. carol is the one admin, alice has shared 3 flares, and
+/// The usage journey of `ui/flare/tests/acceptance/usage.spec.ts`, run in
+/// Chromium and WebKit against this server and its memory stores, which
+/// the browser reaches through a TLS front. carol is the one admin, alice has shared 3 flares, and
 /// bob is signed in but no admin; their session cookies stand for their
 /// sign-ins in the browser. `FLARE_USAGE_JOURNEY` names the `ui/flare`
 /// directory; with it unset the test only checks the two answers.
 #[tokio::test(flavor = "multi_thread")]
 async fn an_admin_sees_the_usage_page_and_another_person_the_refusal_in_a_browser() {
-    let api = Api::start_with_usage(admins(&["carol"])).await;
+    let api = Api::start_with_usage_behind_tls(admins(&["carol"])).await;
     api.own("alice", 3).await;
     let carol = api.session("carol").await;
     let bob = api.session("bob").await;

@@ -2,6 +2,8 @@
 //! client that asks for JSON gets an RFC 9457 problem document, and a
 //! browser gets a small flare document with the same code.
 
+use crate::appearance::Look;
+use crate::brand::Branding;
 use crate::docs::{self, Band, Doc};
 use crate::reply::Reply;
 use http::StatusCode;
@@ -298,8 +300,9 @@ impl Problem {
     }
 
     /// The reply: a problem document when the request's `Accept` names
-    /// JSON, and a flare document otherwise.
-    pub(crate) fn reply(&self, headers: &HeaderMap) -> Reply {
+    /// JSON, and a flare document drawn with the deployment's `brand`
+    /// otherwise.
+    pub(crate) fn reply(&self, headers: &HeaderMap, brand: &Branding) -> Reply {
         let (status, code, title) = self.code.facts();
         if wants_json(headers) {
             let document = serde_json::json!({
@@ -365,7 +368,10 @@ impl Problem {
         main.push_str(&format!("<span class=\"mono\">{code}</span></div>"));
         Reply::html(
             status,
-            Doc::new(title, Band::Flare).code(code).main(main).finish(),
+            Doc::new(title, Band::Flare)
+                .code(code)
+                .main(main)
+                .finish(&Look::new(brand, headers)),
         )
     }
 }

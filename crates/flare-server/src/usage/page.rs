@@ -2,12 +2,17 @@
 //! Flare page mockups draw them: the time of the count, one tile per
 //! count, a two-series line chart of the last 12 complete weeks labelled
 //! at the line ends, the same numbers in a table under it, and a foot that
-//! says what the page leaves out. The server draws the whole page, and it
-//! loads no script.
+//! says what the page leaves out. The server draws the whole page under
+//! the hosted site's header, in the deployment's brand and the reader's
+//! theme. It loads only the header menus' script, when the build embedded
+//! it, so its menus close on Escape and when focus leaves them; without
+//! the script they still open and close as `<details>` elements.
 
 use super::Counted;
+use crate::appearance::Look;
 use crate::docs::escape;
-use crate::reading::header;
+use crate::header::header;
+use crate::reading::script_tags;
 use flare_contract::{UsageReport, UsageWeek, utc};
 use flare_core::WeekCount;
 use std::fmt::Write as _;
@@ -122,12 +127,25 @@ fn table(weeks: &[WeekCount]) -> String {
     out
 }
 
-/// The usage page for the signed-in `reader`.
-pub(crate) fn html(reader: &str, counted: &Counted, teams: bool) -> String {
+/// The page's path, to which its appearance menu returns.
+pub(crate) const PATH: &str = "/flare/usage";
+
+/// The usage page for the signed-in `reader`, drawn with `look`, loading
+/// the menus entry script `menus` when the build embedded one.
+pub(crate) fn html(
+    look: &Look<'_>,
+    reader: &str,
+    counted: &Counted,
+    teams: bool,
+    menus: Option<&str>,
+) -> String {
     let weeks = &counted.usage.weeks;
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Usage - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n</head>\n<body class=\"flare usage\">\n{header}<main class=\"screen\">\n<div class=\"narrow\"><div class=\"page-head\"><h1>Usage</h1><span class=\"stamp\">{stamp}</span></div>{tiles}<section class=\"panel\" aria-labelledby=\"weekly\"><h2 id=\"weekly\">Each week, the last {count} complete weeks</h2><p class=\"muted\">{WEEKS_NOTE}</p>{chart}{table}</section><p class=\"foot-note\">{FOOT}</p></div>\n</main>\n</body>\n</html>\n",
-        header = header(reader, NAV),
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare usage\">\n{header}<main class=\"screen\">\n<div class=\"narrow\"><div class=\"page-head\"><h1>Usage</h1><span class=\"stamp\">{stamp}</span></div>{tiles}<section class=\"panel\" aria-labelledby=\"weekly\"><h2 id=\"weekly\">Each week, the last {count} complete weeks</h2><p class=\"muted\">{WEEKS_NOTE}</p>{chart}{table}</section><p class=\"foot-note\">{FOOT}</p></div>\n</main>\n</body>\n</html>\n",
+        html = look.theme.html(),
+        head = look.head("Usage"),
+        script = script_tags(&menus.into_iter().collect::<Vec<_>>()),
+        header = header(look, reader, NAV, PATH),
         stamp = escape(&stamp(counted.at.as_secs())),
         tiles = tiles(counted, teams),
         count = weeks.len(),
@@ -168,7 +186,8 @@ pub(crate) fn json(counted: &Counted, teams: bool) -> String {
 pub(crate) const CSS: &str = r#"
 /* flare-server: the usage page (Flare page mockups, artboards 28 to 33) */
 body.usage { background: var(--app); color: var(--fg); font-family: var(--font-body); font-size: 14px; line-height: 1.45; --series-1: oklch(46% .15 230); --series-2: oklch(42% .11 150); }
-@media (prefers-color-scheme: dark) { body.usage { --series-1: oklch(78% .11 230); --series-2: oklch(80% .13 150); } }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) body.usage { --series-1: oklch(78% .11 230); --series-2: oklch(80% .13 150); } }
+:root[data-theme="dark"] body.usage { --series-1: oklch(78% .11 230); --series-2: oklch(80% .13 150); }
 .usage *, .usage *::before, .usage *::after { box-sizing: border-box; }
 .usage :is(h1, h2, p) { margin: 0; }
 .usage .narrow { max-width: 900px; width: 100%; margin-inline: auto; display: flex; flex-direction: column; gap: 16px; min-width: 0; }

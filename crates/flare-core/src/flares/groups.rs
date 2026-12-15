@@ -7,7 +7,9 @@ use crate::grant::Role;
 use crate::person::Person;
 use crate::share::ShareId;
 use crate::sharing::{ShareError, Standing};
-use crate::store::{CommentStore, CursorStore, GrantStore, ResponseStore, ShareStore};
+use crate::store::{
+    CommentStore, CursorStore, GrantStore, RecipientStore, ResponseStore, ShareStore,
+};
 use crate::teams::{Group, Teams};
 use crate::time::Timestamp;
 
@@ -44,7 +46,8 @@ impl<
     U: CursorStore,
     T: Teams,
     K: Creators,
-> Flares<S, G, R, C, U, T, K>
+    P: RecipientStore,
+> Flares<S, G, R, C, U, T, K, P>
 {
     /// Grants Reader on an existing share to each person in `with` who
     /// holds no grant yet, and, for the share's owner, records each flare
@@ -67,7 +70,9 @@ impl<
 
     /// Grants Reader on an existing share to each person in `with` and each
     /// group in `groups` that holds no grant yet, and, for the share's
-    /// owner, records each flare in `re` as one it responds to.
+    /// owner, records each flare in `re` as one it responds to. Each person
+    /// granted is recorded in the caller's list of past recipients, as
+    /// [`Flares::share`] records them.
     ///
     /// # Errors
     ///
@@ -104,6 +109,7 @@ impl<
         };
         let mut granted = Vec::new();
         let mut granted_groups = Vec::new();
+        let mut unrecorded = 0;
         let named = once_each(with.to_vec());
         if !named.is_empty() || !groups.is_empty() {
             let current = self
@@ -119,7 +125,11 @@ impl<
                     continue;
                 }
                 match self.shares.grant(who, id, person, Role::Reader, at).await {
-                    Ok(_) => granted.push(person.clone()),
+                    Ok(_) => {
+                        let granter = self.person_id(who)?;
+                        unrecorded += usize::from(!self.remember(&granter, person, at).await);
+                        granted.push(person.clone());
+                    }
                     Err(cause) => return Err(failed(id, granted.len(), cause)),
                 }
             }
@@ -166,6 +176,7 @@ impl<
             granted,
             groups: granted_groups,
             responds_to: re,
+            unrecorded,
         })
     }
 

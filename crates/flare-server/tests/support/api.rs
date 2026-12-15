@@ -4,8 +4,8 @@
 //! does: a browser session, `/cli/login`, then the code exchange.
 
 use crate::faulty::{
-    Faults, FaultyAccess, FaultyCreators, FaultyRecipients, FaultyResponses, FaultySeen,
-    FaultyShares, FaultyTokens,
+    Faults, FaultyAccess, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses,
+    FaultySeen, FaultyShares, FaultyTokens,
 };
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
@@ -66,6 +66,29 @@ impl Api {
         .await
     }
 
+    /// The server of [`Api::start`], which a browser reaches through a TLS
+    /// front, as [`Api::start_behind_tls_with`] says.
+    pub async fn start_behind_tls() -> Self {
+        Self::start_behind_tls_with(|app| app).await
+    }
+
+    /// The server of [`Api::start_with`], which a browser reaches through
+    /// a TLS front at `https://localhost:<front port>`, so it keeps the
+    /// `Secure` cookies the server sets.
+    pub async fn start_behind_tls_with(extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        Self::launch_behind(
+            Front::Tls,
+            Admit::Anyone(Reach::Everything),
+            None,
+            (false, false),
+            teams,
+            None,
+            |app, _| extra(app),
+        )
+        .await
+    }
+
     /// The server of [`Api::start`] with a content host named
     /// `content.localhost` on its port, and an HTML-capable share API.
     pub async fn start_with_content_host() -> Self {
@@ -103,13 +126,30 @@ impl Api {
         readers: UsageReaders,
         extra: impl FnOnce(HostedApp) -> HostedApp,
     ) -> Self {
+        Self::usage_behind(Front::Plain, readers, extra).await
+    }
+
+    /// The server of [`Api::start_with_usage`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_with_usage_behind_tls(readers: UsageReaders) -> Self {
+        Self::usage_behind(Front::Tls, readers, |app| app).await
+    }
+
+    async fn usage_behind(
+        front: Front,
+        readers: UsageReaders,
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
-        Self::launch_with(
+        let switches = (false, false);
+        Self::launch_behind(
+            front,
             admit,
             None,
-            (false, false),
+            switches,
             teams,
             Some(readers),
             |app, _| extra(app),
@@ -133,6 +173,17 @@ impl Api {
     pub async fn start_with_domain() -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         Self::start_admitting(Admit::Domain(DomainRule::new(domain, Reach::Everything))).await
+    }
+
+    /// The server of [`Api::start_with_domain`], which a browser reaches
+    /// through a TLS front at `https://localhost:<front port>`, so it keeps
+    /// the `Secure` cookies the server sets.
+    pub async fn start_with_domain_behind_tls() -> Self {
+        let domain = WorkspaceDomain::try_from("example.com").unwrap();
+        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let switches = (false, false);
+        Self::launch_behind(Front::Tls, admit, None, switches, teams, None, |app, _| app).await
     }
 
     /// The server of [`Api::start`] with the share API's admit rule `admit`,
@@ -170,6 +221,15 @@ impl Api {
     /// through a TLS front at `https://localhost:<front port>`, so it keeps
     /// the `Secure` cookies the server sets.
     pub async fn start_asking_owner_behind_tls() -> Self {
+        Self::start_asking_owner_behind_tls_with(|app| app).await
+    }
+
+    /// The server of [`Api::start_asking_owner_behind_tls`], whose app
+    /// `extra` finishes after the share API is added, such as by giving
+    /// it a brand.
+    pub async fn start_asking_owner_behind_tls_with(
+        extra: impl FnOnce(HostedApp) -> HostedApp,
+    ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         Self::launch_behind(
             Front::Tls,
@@ -178,7 +238,7 @@ impl Api {
             (false, true),
             teams,
             None,
-            |app, _| app,
+            |app, _| extra(app),
         )
         .await
     }
@@ -264,7 +324,11 @@ impl Api {
                 MemoryCursorStore::new(),
                 creators,
             )
-            .with_teams(teams);
+            .with_teams(teams)
+            .with_recipients(FaultyPastRecipients {
+                fail: switches.past_recipients.clone(),
+                ..FaultyPastRecipients::default()
+            });
             let tokens = FaultyTokens {
                 fail: switches.tokens.clone(),
                 ..FaultyTokens::default()

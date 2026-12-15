@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { signInOverHttp } from "./session";
+import { signIn } from "./session.ts";
 
 // Two signed-in people in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/inbox.rs starts it. That test
@@ -58,8 +58,8 @@ async function axe(page: Page): Promise<string[]> {
 
 /** The sharer comments on `share` from its reading page, in their own browser context. */
 async function comment(browser: Browser, share: string, text: string) {
-  const context = await browser.newContext();
-  await signInOverHttp(context, origin, sharerCookie);
+  const context = await browser.newContext({ ignoreHTTPSErrors: true });
+  await signIn(context, origin, sharerCookie);
   const page = await context.newPage();
   await page.goto(`${origin}/s/${share}`);
   const section = page.getByRole("region", { name: "Comments" });
@@ -77,7 +77,7 @@ test("a reader sees a new share, opens it, sees it cleared and then sees one new
   const share = shares.get(info.project.name);
   if (share === undefined) throw new Error(`no flare for ${info.project.name}`);
   const title = `${baseTitle} (${info.project.name})`;
-  await signInOverHttp(context, origin, readerCookie);
+  await signIn(context, origin, readerCookie);
   const { violations, errors } = await watch(page);
 
   await page.goto(`${origin}/inbox`);

@@ -72,7 +72,7 @@ where
 {
     let Some(api) = ctx.shared.sharing.as_deref() else {
         return Err(Box::new(
-            Problem::from(Code::BadCredential).reply(ctx.headers),
+            Problem::from(Code::BadCredential).reply(ctx.headers, &ctx.shared.brand),
         ));
     };
     let origin = ctx

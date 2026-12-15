@@ -49,7 +49,10 @@ cookie or bearer token.
   UTC: the documents first shared that week and the people who shared
   them.
 
-No count names a person, a document or a team. The page loads no script.
+No count names a person, a document or a team. The page carries the
+hosted site's header, with the deployment's brand and the appearance menu
+under the reader's initials, as [reading.md](reading.md#appearance)
+describes. It loads only the small menus script.
 
 `Accept: application/json` answers the same counts as a `UsageReport`,
 which `schema/flare-api.schema.json` describes. Its `teams` value is null

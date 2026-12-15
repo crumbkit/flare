@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
-import { signInOverHttp } from "./session";
+import { signIn } from "./session.ts";
 
 // A signed-in reader opens a shared page that two shares respond to and
 // sees both, newest first, between the article and the comments, in a real
@@ -53,7 +53,7 @@ test("a reader sees the two shares that respond to a page, newest first, above i
   context,
 }, info) => {
   if (older === undefined || newer === undefined) throw new Error("two responses are named");
-  await signInOverHttp(context, origin, cookie);
+  await signIn(context, origin, cookie);
   const { violations, errors } = await watch(page);
 
   await page.goto(`${origin}/s/${share}`);

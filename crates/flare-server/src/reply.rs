@@ -1,9 +1,9 @@
 //! [`Reply`]: every answer the server gives, and the one function that
 //! turns it into a response with the threat model's policy and its six
-//! other headers, so no handler can leave one out. Every hosted reply adds
-//! `connect-src 'self'`. A reading page that loads a script carries the
-//! script policy, which also adds `script-src 'self'`, so its comments
-//! section can call the comment routes. An embedded asset, whose name holds
+//! other headers, so no handler can leave one out. Every hosted page of
+//! flare's own adds `connect-src 'self'`. A page that loads flare's own scripts carries the
+//! script policy, which also adds `script-src 'self'`, so a reading page's
+//! comments section can call the comment routes. An embedded asset, whose name holds
 //! its content's hash, is cached for a year. A share's image file carries
 //! [`FILE_POLICY`], which runs nothing and sandboxes the file when it is
 //! opened as a page, is shown inline, and is kept by no shared cache.
@@ -25,8 +25,8 @@ pub(crate) const POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-in
 /// connections to their own origin, which the comment routes need.
 pub(crate) const HOSTED_POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-/// The policy of a reading page that loads a script: the hosted policy with
-/// the page's own scripts allowed. /evals/flare-reading-scripts-under-csp
+/// The policy of a page that loads flare's own scripts: the hosted policy
+/// with the page's own scripts allowed. /evals/flare-reading-scripts-under-csp
 /// found that Shiki runs under it with no violation, and needs no
 /// `'unsafe-eval'`, worker or `blob:` source. Its `connect-src 'self'` lets
 /// the comments section read and write comments on the page's own origin.
@@ -35,6 +35,11 @@ pub(crate) const SCRIPT_POLICY: &str = "default-src 'none'; style-src 'self' 'un
 /// The policy of a share's image file: it loads nothing and runs nothing,
 /// and a browser that opens it as a page sandboxes it.
 pub(crate) const FILE_POLICY: &str = "default-src 'none'; sandbox";
+
+/// The policy of a deployment's SVG logo: it loads nothing, runs nothing,
+/// and a browser that opens it as a page sandboxes it. Its own styles
+/// apply.
+pub(crate) const LOGO_POLICY: &str = "default-src 'none'; style-src 'unsafe-inline'; sandbox";
 
 /// The cache rule of a share's image file: only the reader's browser keeps
 /// it, and only while the page shows it.
@@ -74,6 +79,7 @@ pub(crate) struct Reply {
     scripts: bool,
     immutable: bool,
     file: bool,
+    logo: bool,
     /// The whole policy of a reply from the content host.
     view: Option<String>,
     /// The origin that a reading page may frame, which adds `frame-src`.
@@ -92,6 +98,7 @@ impl Reply {
             scripts: false,
             immutable: false,
             file: false,
+            logo: false,
             view: None,
             frame_src: None,
         }
@@ -162,6 +169,13 @@ impl Reply {
         self
     }
 
+    /// Marks the reply as a deployment's SVG logo: its policy becomes
+    /// [`LOGO_POLICY`].
+    pub(crate) fn logo_svg(mut self) -> Self {
+        self.logo = true;
+        self
+    }
+
     /// Marks the reply as an embedded asset that never changes under its
     /// name, so browsers cache it for a year.
     pub(crate) fn immutable(mut self) -> Self {
@@ -210,6 +224,8 @@ impl Reply {
         let headers = response.headers_mut();
         let policy = if self.file {
             FILE_POLICY
+        } else if self.logo {
+            LOGO_POLICY
         } else if self.scripts {
             SCRIPT_POLICY
         } else if site == SiteKind::Hosted {

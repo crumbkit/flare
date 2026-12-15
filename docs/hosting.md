@@ -386,6 +386,75 @@ it:
   this command, for example hourly with a cron job, a systemd timer or a
   scheduled task: `flare files sweep --config /etc/flare/config.json --yes`.
 
+## The brand
+
+A deployment gives its site a name, a logo, header links and an accent
+colour with an optional `brand` key in the `hosted` section. It needs no
+`stores`. Without it, every page looks as it always has: "flare" in the
+header, the band and every title, and flare's blue.
+
+```json
+"hosted": {
+  "origin": "https://flare.example.com",
+  "listen": "127.0.0.1:8080",
+  "brand": {
+    "name": "Acme Research",
+    "logo": "/etc/flare/acme.svg",
+    "logo_dark": "/etc/flare/acme-dark.svg",
+    "accent": "#2b7a63",
+    "links": [
+      { "label": "Handbook", "href": "https://handbook.example.com/" },
+      { "label": "Status", "href": "https://status.example.com/", "new_tab": true }
+    ]
+  }
+}
+```
+
+- `name` replaces "flare" in the header of the hosted pages, in the band
+  of flare's other pages and in every `<title>`. It is 1 to 40 characters
+  with no control character. The foot still says "Shared with Flare", and
+  the Get Flare link is unchanged.
+- `logo` is the absolute path of a PNG, WebP or SVG file of at most
+  64 KiB, typed from its first bytes. `flare serve` reads it once when it
+  starts and holds it in memory; flare copies it nowhere. The header shows
+  it 24 px high beside the name. `logo_dark`, which needs `logo`, is the
+  logo the dark theme shows; without it the dark theme shows `logo`. Each
+  file is served at `/flare/assets/brand-logo-<hash>.<type>`, where the
+  hash is of its bytes, and is cached for a year, so a changed file
+  reaches readers when `flare serve` restarts. An SVG logo is served with
+  `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline';
+  sandbox`, so a script in it never runs, and every logo carries
+  `X-Content-Type-Options: nosniff`. A hosted image must ship the logo
+  files beside the config.
+- `accent` is `#` and six hex digits. flare keeps the colour's hue and,
+  up to the chroma of its own blue, its chroma, and sets the lightness of
+  `--accent`, `--accent-tint` and `--accent-ink` to the levels of flare's
+  own tokens in each theme, so links, buttons and focus rings keep at least
+  4.5:1 contrast in light and dark. A colour that falls outside sRGB at a
+  token's lightness has its chroma lowered until it fits.
+- `links` holds up to 6 links, each a `label` of 1 to 24 characters and an
+  `href` that is an `https` URL with a host and no user name or password.
+  `new_tab: true` opens the link in a new tab with
+  `rel="noopener noreferrer"`, and marks it with an arrow and the words
+  "opens in a new tab" for screen readers. The links sit in the header
+  after the name, before Inbox and Shared by me. On a screen 640 px wide or
+  narrower they move into a Links menu, which opens without a script.
+- The brand's rules are appended to `/flare/style.css` when `flare serve`
+  starts, and the pages link the stylesheet as
+  `/flare/style.css?brand=<hash>`, where the hash is of those rules, so a
+  changed brand reaches a browser that cached the old stylesheet. A brand
+  with only a name, links or one logo adds no rule, and the address stays
+  `/flare/style.css`.
+- A missing, unreadable, oversized or wrongly typed logo, a bad name,
+  accent or link, more than 6 links, `logo_dark` without `logo`, or an
+  unknown key in `brand` or in a link stops `flare serve` with
+  `flare::config::invalid` naming the key, such as
+  `hosted.brand.links[2].href`, before it listens. The message never
+  repeats the refused value.
+- The reader chooses light, dark or system appearance from the menu under
+  their initials ([reading.md](reading.md#appearance)), on a branded site
+  and on an unbranded one.
+
 ## The client secret file
 
 - `flare serve` reads the file once, at start.
@@ -521,10 +590,16 @@ is the only limit on sign-in requests:
 - Serve flare on a name whose parent domain has no untrusted subdomains.
   A sibling host can set many cookies on the parent domain and push every
   request past the header size limit.
-- A reading page with code or a diagram carries the script policy, whose
-  `Content-Security-Policy` has `script-src 'self'` and no `connect-src`,
-  so its scripts can make no request. Every other hosted reply's policy
-  has `connect-src 'self'`, which limits the requests a page makes to this
-  site's origin, and those pages run no script.
+- A page that loads flare's own scripts carries the script policy, which
+  adds `script-src 'self'` to the hosted policy, so the page runs only
+  scripts this site serves. The reading page, the Inbox and Shared by me
+  load them; the no-access page, the compare page and the usage page load
+  only the header menus' script. Both policies have `connect-src 'self'`, which limits
+  the requests a page makes to this site's origin. A share's image file
+  carries `default-src 'none'; sandbox`, and an SVG logo carries
+  `default-src 'none'; style-src 'unsafe-inline'; sandbox`, so neither
+  loads or runs anything. The content host's replies carry their own
+  policies: an uploaded page may run its inline scripts but has
+  `connect-src 'none'`, and a refusal loads nothing.
 - Every reply carries `Strict-Transport-Security: max-age=63072000`, so a
   browser that has visited uses HTTPS for two years.

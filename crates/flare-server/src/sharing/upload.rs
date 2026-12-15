@@ -36,8 +36,9 @@ use crate::clock::Clock;
 use flare_contract::{ApiCode, Role as WireRole, ShareRequest, VersionRequest};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileBytes, FileId, FileStore, FileStoreError, FlareError,
-    GrantStore, MediaType, NewFile, NewFlare, Principal, Recipients, ResponseStore, ShareContent,
-    ShareError, ShareId, ShareStore, Teams, Timestamp, TokenStore, VersionImage, VersionImages,
+    GrantStore, MediaType, NewFile, NewFlare, Principal, RecipientStore, Recipients, ResponseStore,
+    ShareContent, ShareError, ShareId, ShareStore, Teams, Timestamp, TokenStore, VersionImage,
+    VersionImages,
 };
 use hyper::body::Bytes;
 use std::fmt;
@@ -119,7 +120,7 @@ pub(super) fn late(clock: &dyn Clock, started: Instant) -> bool {
     clock.now().saturating_duration_since(started) >= COMMIT_WINDOW
 }
 
-impl<S, G, R, C, U, T, X, M, K, F, E, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, A>
+impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
     G: GrantStore,
@@ -130,6 +131,7 @@ where
     X: Recipients,
     M: Teams,
     K: Creators,
+    P: RecipientStore,
     F: FileStore,
 {
     /// Runs one upload of `who`, which started when `clock` first reads.

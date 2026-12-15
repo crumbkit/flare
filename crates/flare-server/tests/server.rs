@@ -81,6 +81,8 @@ mod anchors;
 mod api_routes;
 #[path = "server/authenticators.rs"]
 mod authenticators;
+#[path = "server/brand.rs"]
+mod brand;
 #[path = "server/comments.rs"]
 mod comments;
 #[path = "server/compare.rs"]
@@ -125,6 +127,8 @@ mod reading;
 mod responses;
 #[path = "server/search.rs"]
 mod search;
+#[path = "server/sharing_dialog.rs"]
+mod sharing_dialog;
 #[path = "server/teams.rs"]
 mod teams;
 #[path = "server/teams_directory.rs"]

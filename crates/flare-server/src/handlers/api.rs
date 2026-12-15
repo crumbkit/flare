@@ -2,13 +2,15 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes, `/api/activity`, a flare's responses, the Inbox and the
-//! seen marker also take the session cookie when
-//! the request has no Authorization header, after `hosted::check` has
-//! required the headers that a page of this site sends. No other `/api/`
-//! path reads a cookie, so a page on another site cannot make a browser act
-//! through them. A token that is not a flare token goes to the
-//! deployment's authenticator, which may accept bearer tokens of its own.
+//! comment routes, `/api/activity`, a flare's responses, the Inbox, the
+//! seen marker and the sharing dialog's routes (the grant routes,
+//! `GET /api/teams` and the past recipient routes) also take the session
+//! cookie when the request has no Authorization header, after
+//! `hosted::check` has required the headers that a page of this site
+//! sends. No other `/api/` path reads a cookie, so a page on another site
+//! cannot make a browser act through them. A token that is not a flare
+//! token goes to the deployment's authenticator, which may accept bearer
+//! tokens of its own.
 //! Every refusal is an RFC 9457 problem document with a
 //! `flare::<area>::<kind>` code.
 
@@ -18,7 +20,7 @@ use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
-use crate::sharing::{Api, Call, FIRST_PAGE, Refusal, Scope, list_after, search_call};
+use crate::sharing::{Api, Call, Refusal, search_call};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
@@ -33,6 +35,7 @@ mod file;
 mod login;
 mod multipart;
 mod query;
+mod reads;
 mod upload;
 
 use caller::caller;
@@ -104,6 +107,10 @@ pub(crate) enum ApiRoute {
     Inbox,
     /// `PUT /api/seen/{id}`.
     Seen,
+    /// `GET /api/recipients`, with `q` and `limit`.
+    Recipients,
+    /// `DELETE /api/recipients/{person}`.
+    ForgetRecipient,
     /// `GET /api/access-requests`.
     AccessRequests,
 }
@@ -178,7 +185,7 @@ where
     };
     let reply = answer(ctx, api, route, name, credential, body)
         .await
-        .unwrap_or_else(|problem| problem.reply(ctx.headers));
+        .unwrap_or_else(|problem| problem.reply(ctx.headers, &ctx.shared.brand));
     if let Some(event) = token_event(route, reply.status()) {
         ctx.shared.count(event);
     }
@@ -309,51 +316,9 @@ where
             .map(|request| Call::TransferTeam(name.to_owned(), request)),
         ApiRoute::OpenShare => version(ctx).map(|number| Call::Open(name.to_owned(), number)),
         ApiRoute::RevokeToken => Ok(Call::Revoke(name.to_owned())),
-        ApiRoute::ListShares => {
-            let scope = match ctx.query("scope").as_deref() {
-                Some("mine") => Ok(Scope::Mine),
-                Some("with-me") => Ok(Scope::WithMe),
-                _ => Err(ApiCode::BadQuery.into()),
-            };
-            let everyone = flag(ctx, "everyone");
-            scope.and_then(|scope| {
-                let everyone = everyone?;
-                let after = list_after(every(ctx.uri, "cursor"), scope)?;
-                number(ctx, MAX_LIST, DEFAULT_LIST).map(|limit| Call::List {
-                    scope,
-                    after,
-                    limit,
-                    everyone,
-                })
-            })
-        }
-        ApiRoute::Activity => {
-            let flares = every(ctx.uri, "flare");
-            let since = every(ctx.uri, "since");
-            let since_last = every(ctx.uri, "since_last");
-            if flares.is_empty() || since.len() > 1 || since_last.len() > 1 {
-                Err(ApiCode::BadQuery.into())
-            } else {
-                number(ctx, flare_core::MAX_PAGE, DEFAULT_LIST).map(|limit| Call::Activity {
-                    flares,
-                    since: since.into_iter().next(),
-                    since_last: since_last.into_iter().next(),
-                    limit,
-                })
-            }
-        }
-        ApiRoute::Responses => {
-            let before = every(ctx.uri, "before");
-            if before.len() > 1 {
-                Err(ApiCode::BadQuery.into())
-            } else {
-                number(ctx, flare_core::MAX_PAGE, FIRST_PAGE).map(|limit| Call::Responses {
-                    flare: name.to_owned(),
-                    before: before.into_iter().next(),
-                    limit,
-                })
-            }
-        }
+        ApiRoute::ListShares => reads::list(ctx),
+        ApiRoute::Activity => reads::activity(ctx),
+        ApiRoute::Responses => reads::responses(ctx, name),
         ApiRoute::Comments => ctx
             .query("flare")
             .map(Call::Comments)
@@ -377,6 +342,8 @@ where
         ApiRoute::Seen => body_of(ctx, body)
             .await?
             .map(|marker| Call::Seen(name.to_owned(), marker)),
+        ApiRoute::Recipients => reads::recipients(ctx),
+        ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
         ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile => {
             Err(ApiCode::BadQuery.into())
         }

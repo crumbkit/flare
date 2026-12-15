@@ -12,8 +12,8 @@ This file records the notable changes to flare. The format follows
   table: documents, versions published, people who have shared, documents
   shared with everyone signed in, comments, responses and active teams,
   with a chart and table of the documents shared and the people who shared
-  in each of the last 12 complete weeks. No count names a person or a
-  document. `hosted.usage` opens the page to everyone signed in or only to
+  in each of the last 12 complete weeks, under the hosted site's header
+  and its appearance menu. No count names a person or a document. `hosted.usage` opens the page to everyone signed in or only to
   the people `hosted.admins` lists; left out, the path answers
   exactly as an unknown path does. The page also answers JSON as a `UsageReport`, which an
   agent reads with its `flare login` token as a bearer token; the token is
@@ -30,8 +30,34 @@ This file records the notable changes to flare. The format follows
   `flare::usage::unavailable`. flare-core gains `UsageCounts` with a
   contract suite, and flare-aws gains `DynamoUsageCounts`. docs/usage.md
   describes it.
-- Every browser journey on plain http except the comments journey runs in
-  WebKit as well as Chromium.
+- A hosted deployment brands its site with an optional `hosted.brand`
+  section: a `name` that replaces "flare" in each page's header, band and
+  title, a `logo` and an optional `logo_dark` shown 24 px high beside it,
+  up to 6 header `links`, which move into a Links menu on a phone, and an
+  `accent` colour whose hue and chroma flare keeps at its own tokens'
+  lightness, so contrast holds in both themes. A bad value stops
+  `flare serve` with `flare::config::invalid` naming the key. An SVG logo
+  is served sandboxed. docs/hosting.md describes it.
+- A reader picks System, Light or Dark from a menu under their initials in
+  the header. `POST /flare/appearance` keeps the choice in the cookie
+  `__Host-flare_appearance` for a year, and every page, a board page's frame
+  included, marks its root `data-theme` from it. docs/reading.md
+  describes it.
+- The owner and the admins of a flare share it from the reading page. The
+  Share button in the header opens a dialog that adds people, teams the
+  caller belongs to and, for the owner, everyone signed in, and lists the
+  flare's grants with a Remove that asks in its row. The dialog suggests
+  the people the caller shared with before: `flare share`, `flare grant`
+  and the dialog record each person granted in the granter's own list of
+  at most 200 past recipients. `GET /api/recipients` reads that list and
+  `DELETE /api/recipients/<person>` forgets one person without changing a
+  grant; `flare recipients list` and `flare recipients forget` do the same.
+  `GET /api/grants/<id>` gains `everyone` for the owner, which names the
+  audience an everyone grant would record or the refusal it would get. The
+  grant routes, `GET /api/teams` and the recipient routes take a same-site
+  page's session cookie. flare-core gains `RecipientStore` with a contract
+  suite, and flare-aws gains `DynamoRecipientStore`. docs/sharing.md
+  describes it.
 - A hosted site whose config sets `hosted.no_access` to `"ask_owner"`
   lets a signed-in person who opens a flare they cannot read ask its owner
   for access. The page says a flare is at the link without its title or

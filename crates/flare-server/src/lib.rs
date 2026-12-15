@@ -238,8 +238,10 @@
 //!     leaves the process only in the exchange's answer.
 
 mod app;
+mod appearance;
 mod assets;
 mod auth;
+mod brand;
 mod checks;
 mod clock;
 mod content;
@@ -249,6 +251,7 @@ mod forms;
 mod frame;
 mod handlers;
 mod handover;
+mod header;
 mod hosted;
 mod images;
 mod launch;
@@ -276,6 +279,10 @@ pub fn routes() -> impl Iterator<Item = (http::Method, &'static str)> {
 
 pub use app::App;
 pub use auth::{Admitted, Gate, Side};
+pub use brand::{
+    Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal, MAX_LINKS, MAX_LOGO_BYTES,
+    NotAccent, NotBrandName, TooManyLinks,
+};
 pub use clock::{Clock, SystemClock};
 pub use content::ContentHost;
 pub use limits::Limits;

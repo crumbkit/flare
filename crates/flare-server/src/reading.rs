@@ -27,12 +27,19 @@
 //! response the reader can open has no responses section and no response
 //! count; an HTML page has neither yet.
 //!
+//! For the share's owner and its admins, the header also holds a Share
+//! placeholder naming the share, and the page loads the sharing entry
+//! script, which draws the Share button there and opens the sharing
+//! dialog. A reader gets neither.
+//!
 //! Below the article, the foot says the page was shared with Flare. For a
 //! reader who has never shared a flare on a site that sets a get flare
 //! address, the foot also holds the Get Flare link of the signed badge
 //! mockup (option a), which opens that address in a new tab.
 
+use crate::appearance::Look;
 use crate::docs::escape;
+use crate::header::header_with;
 use crate::sharing::{Count, Reading, ResponseCount};
 use flare_render::Article;
 
@@ -233,18 +240,37 @@ pub(crate) struct Entries<'a> {
     pub(crate) comments: Option<&'a str>,
     /// The script that stores the reader's seen marker.
     pub(crate) seen: Option<&'a str>,
+    /// The script that draws the Share button and the sharing dialog.
+    pub(crate) sharing: Option<&'a str>,
+    /// The script that closes the header's menus with Escape and when
+    /// focus leaves them.
+    pub(crate) menus: Option<&'a str>,
 }
 
-/// The entry scripts the page loads: the comments entry always, the seen
-/// entry when the page names a marker, and the reading entry only when
-/// the article has code, so a page without code never fetches Shiki. The
+/// The entry scripts the page loads: the comments and menus entries
+/// always, the seen entry when the page names a marker, the sharing entry
+/// when the page holds the Share placeholder, and the reading entry only
+/// when the article has code, so a page without code never fetches Shiki. The
 /// server draws diagrams, so they need no script.
 fn scripts<'a>(reading: &Reading, article: &Article, entries: Entries<'a>) -> Vec<&'a str> {
     let code = entries.reading.filter(|_| article.needs_script());
-    let seen = entries.seen.filter(|_| reading.head.is_some());
     code.into_iter()
-        .chain(entries.comments)
+        .chain(page_scripts(reading, entries))
+        .collect()
+}
+
+/// The entry scripts that every kind of reading page loads: the comments
+/// entry, the seen entry when the page names a marker, the sharing entry
+/// when the page holds the Share placeholder, and the menus entry.
+fn page_scripts<'a>(reading: &Reading, entries: Entries<'a>) -> Vec<&'a str> {
+    let seen = entries.seen.filter(|_| reading.head.is_some());
+    let sharing = entries.sharing.filter(|_| reading.with.is_some());
+    entries
+        .comments
+        .into_iter()
         .chain(seen)
+        .chain(sharing)
+        .chain(entries.menus)
         .collect()
 }
 
@@ -256,13 +282,13 @@ pub(crate) fn loads_script(reading: &Reading, article: &Article, entries: Entrie
 /// The whole reading page for `reader`, loading the scripts of `entries`
 /// that it needs.
 pub(crate) fn document(
-    reading: &Reading,
+    (look, reading): (&Look<'_>, &Reading),
     reader: &str,
     article: &Article,
     entries: Entries<'_>,
 ) -> String {
     page(
-        reading,
+        (look, reading),
         reader,
         article.html().as_str(),
         &scripts(reading, article, entries),
@@ -272,14 +298,17 @@ pub(crate) fn document(
 /// The whole reading page of an uploaded HTML share: `frame` takes the
 /// article's place, and the reading entry does not load.
 pub(crate) fn framed_document(
-    reading: &Reading,
+    (look, reading): (&Look<'_>, &Reading),
     reader: &str,
     frame: &str,
     entries: Entries<'_>,
 ) -> String {
-    let seen = entries.seen.filter(|_| reading.head.is_some());
-    let scripts: Vec<&str> = entries.comments.into_iter().chain(seen).collect();
-    page(reading, reader, frame, &scripts)
+    page(
+        (look, reading),
+        reader,
+        frame,
+        &page_scripts(reading, entries),
+    )
 }
 
 /// The module script tags of the entry scripts in `files`.
@@ -295,13 +324,20 @@ pub(crate) fn script_tags(files: &[&str]) -> String {
         .collect()
 }
 
-/// The header of a hosted Flare page for `reader`, with the links of
-/// `nav` after the flare name.
-pub(crate) fn header(reader: &str, nav: &str) -> String {
+/// The Share placeholder for the owner and the admins of the share, where
+/// the sharing entry script draws the Share button, or nothing for a
+/// reader. It names the share, its title, whether the reader owns it and
+/// the deployment's identifier kind, `email` or `username`.
+fn share_slot(reading: &Reading) -> String {
+    if reading.with.is_none() {
+        return String::new();
+    }
     format!(
-        "<header class=\"bar\"><div class=\"row\"><span class=\"brand\">flare</span><nav aria-label=\"Flare\">{nav}</nav></div><span class=\"who\" title=\"{reader}\"><span class=\"visually-hidden\">Signed in as {reader}: </span>{reader_initials}</span></header>\n",
-        reader = escape(reader),
-        reader_initials = escape(&initials(reader)),
+        "<span class=\"share-slot\" data-share-flare=\"{id}\" data-share-title=\"{title}\" data-share-own=\"{own}\" data-share-identity=\"{identity}\"></span>",
+        id = escape(&reading.id),
+        title = escape(&reading.title),
+        own = reading.own,
+        identity = escape(reading.identity),
     )
 }
 
@@ -318,16 +354,37 @@ fn seen_data(reading: &Reading) -> String {
     })
 }
 
-/// The page around `body`, loading the entry scripts in `files`.
-fn page(reading: &Reading, reader: &str, body: &str, files: &[&str]) -> String {
+/// The path of the version shown, which the appearance menu returns to:
+/// the share's own path for the latest.
+fn back(reading: &Reading) -> String {
+    if reading.version >= reading.latest {
+        format!("/s/{}", reading.id)
+    } else {
+        format!("/s/{}?version={}", reading.id, reading.version)
+    }
+}
+
+/// The page around `body`, drawn with `look`, loading the entry scripts in
+/// `files`. Its appearance menu returns to the version of the share shown.
+fn page(
+    (look, reading): (&Look<'_>, &Reading),
+    reader: &str,
+    body: &str,
+    files: &[&str],
+) -> String {
     format!(
-        "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>{title} - flare</title>\n<link rel=\"stylesheet\" href=\"/flare/style.css\">\n{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{banner}{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare reading\"{seen}>\n{header}<main class=\"screen\">\n<article class=\"doc\">\n{banner}{meta}<h1>{title}</h1>\n{body}</article>\n{responses}{comments}</main>\n{foot}</body>\n</html>\n",
+        html = look.theme.html(),
+        head = look.head(&reading.title),
         title = escape(&reading.title),
         script = script_tags(files),
         seen = seen_data(reading),
-        header = header(
+        header = header_with(
+            look,
             reader,
             "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>",
+            &back(reading),
+            &share_slot(reading),
         ),
         banner = versions::banner(reading),
         meta = meta_line(reading),
