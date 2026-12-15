@@ -44,6 +44,10 @@ impl SeenStore for NoSeen {
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The same share API keeping each reader's seen markers in `seen`.
     #[must_use]
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
     pub fn with_seen<V: SeenStore>(
         self,
         seen: V,

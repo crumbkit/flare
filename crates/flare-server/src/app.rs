@@ -152,6 +152,10 @@ where
     /// site. Call it before cloning the app; on a cloned app it changes
     /// nothing.
     #[must_use]
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
     pub fn with_sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>(
         mut self,
         sharing: Sharing<SS, G, RS, CS, US, T, X, M, W, FS, SE, PR, AR>,

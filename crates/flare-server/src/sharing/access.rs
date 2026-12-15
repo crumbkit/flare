@@ -80,6 +80,10 @@ impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F
     /// sees the no-access page and can ask its owner for access, in place
     /// of the not-found page.
     #[must_use]
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
     pub fn with_access_requests<B: AccessRequests>(
         self,
         access: B,

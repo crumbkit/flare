@@ -40,6 +40,10 @@ impl FileStore for NoFiles {
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A> {
     /// The same share API keeping the images of shares in `files`.
     #[must_use]
+    #[expect(
+        clippy::type_complexity,
+        reason = "Sharing takes one type parameter for each store it holds, thirteen in all"
+    )]
     pub fn with_files<V: FileStore>(
         self,
         files: V,
