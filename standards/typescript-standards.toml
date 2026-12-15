@@ -1,0 +1,91 @@
+# Written by crumbkit/trew's scripts/write-index from crumbkit/typescript-standards at
+# `commit`, with crumbkit/standards at `groups_commit`. Each rule id
+# of the standard's profiles names its concern group and its profile,
+# [groups] gives each group's title, and each [[pin]] is read from the
+# standard's profiles/pins.toml. Do not edit; run the script.
+schema = "trew/index/v3"
+standard = "typescript-standards"
+source = "crumbkit/typescript-standards"
+commit = "3d453b84667e6ddb6590341b9d329a3f4f153bb0"
+groups_commit = "177cb9c6615183ea607c649c181918b8943abf2e"
+
+[groups]
+"build" = "Build and lints"
+"concurrency" = "Concurrency and deadlines"
+"dependencies" = "Dependencies and pins"
+"design" = "Design and documentation"
+"effects" = "Effects and configuration"
+"errors" = "Errors and failures"
+"language-version" = "Language version"
+"size" = "Size limits"
+"testing" = "Tests"
+"types" = "Types and states"
+"ui" = "User interface and accessibility"
+
+[rules]
+"APP-1" = { group = "ui", profile = "app" }
+"APP-2" = { group = "ui", profile = "app" }
+"APP-3" = { group = "size", profile = "app" }
+"APP-4" = { group = "ui", profile = "app" }
+"APP-5" = { group = "ui", profile = "app" }
+"APP-6" = { group = "testing", profile = "app" }
+"APP-7" = { group = "testing", profile = "app" }
+"APP-8" = { group = "ui", profile = "app" }
+"APP-9" = { group = "ui", profile = "app" }
+"APP-10" = { group = "effects", profile = "app" }
+"APP-11" = { group = "effects", profile = "app" }
+"APP-12" = { group = "effects", profile = "app" }
+"APP-13" = { group = "ui", profile = "app" }
+"APP-14" = { group = "errors", profile = "app" }
+"APP-15" = { group = "ui", profile = "app" }
+"APP-16" = { group = "ui", profile = "app" }
+"APP-17" = { group = "ui", profile = "app" }
+"APP-18" = { group = "ui", profile = "app" }
+"APP-19" = { group = "ui", profile = "app" }
+"BASE-1" = { group = "build", profile = "base" }
+"BASE-2" = { group = "build", profile = "base" }
+"BASE-3" = { group = "types", profile = "base" }
+"BASE-4" = { group = "types", profile = "base" }
+"BASE-5" = { group = "concurrency", profile = "base" }
+"BASE-6" = { group = "types", profile = "base" }
+"BASE-7" = { group = "effects", profile = "base" }
+"BASE-8" = { group = "build", profile = "base" }
+"BASE-9" = { group = "build", profile = "base" }
+"BASE-10" = { group = "build", profile = "base" }
+"BASE-11" = { group = "build", profile = "base" }
+"BASE-12" = { group = "testing", profile = "base" }
+"BASE-13" = { group = "dependencies", profile = "base" }
+"BASE-14" = { group = "dependencies", profile = "base" }
+"BASE-15" = { group = "size", profile = "base" }
+"BASE-16" = { group = "build", profile = "base" }
+"BASE-35" = { group = "language-version", profile = "base" }
+"BASE-17" = { group = "dependencies", profile = "base" }
+"BASE-18" = { group = "testing", profile = "base" }
+"BASE-19" = { group = "design", profile = "base" }
+"BASE-20" = { group = "types", profile = "base" }
+"BASE-21" = { group = "types", profile = "base" }
+"BASE-22" = { group = "types", profile = "base" }
+"BASE-23" = { group = "errors", profile = "base" }
+"BASE-24" = { group = "testing", profile = "base" }
+"BASE-25" = { group = "concurrency", profile = "base" }
+"BASE-26" = { group = "concurrency", profile = "base" }
+"BASE-27" = { group = "dependencies", profile = "base" }
+"BASE-28" = { group = "design", profile = "base" }
+"BASE-29" = { group = "design", profile = "base" }
+"BASE-30" = { group = "design", profile = "base" }
+"BASE-31" = { group = "build", profile = "base" }
+"BASE-32" = { group = "design", profile = "base" }
+"BASE-33" = { group = "design", profile = "base" }
+"BASE-34" = { group = "size", profile = "base" }
+"EMB-1" = { group = "build", profile = "embedded" }
+"EMB-2" = { group = "build", profile = "embedded" }
+"EMB-3" = { group = "build", profile = "embedded" }
+"EMB-4" = { group = "build", profile = "embedded" }
+"EMB-5" = { group = "build", profile = "embedded" }
+"EMB-6" = { group = "ui", profile = "embedded" }
+
+[[pin]]
+rule = "BASE-35"
+file = ".node-version"
+line = "first"
+release = "[v]x.y.z"

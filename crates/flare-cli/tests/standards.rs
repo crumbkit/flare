@@ -139,9 +139,9 @@ fn reviewed_rules() -> BTreeSet<String> {
 }
 
 #[test]
-fn standards_toml_adopts_the_rust_standards_and_crumbkits_standard_with_their_indexes() {
+fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_indexes() {
     let standards = table("standards.toml");
-    assert_eq!(string(&standards, "schema"), "trew/standards/v1");
+    assert_eq!(string(&standards, "schema"), "trew/standards/v2");
     assert_eq!(string(&standards, "repository"), "crumbkit/flare");
     let adopted: Vec<(&str, &str)> = tables(&standards, "adopt")
         .into_iter()
@@ -152,9 +152,20 @@ fn standards_toml_adopts_the_rust_standards_and_crumbkits_standard_with_their_in
         [
             ("rust-standards.toml", "standards/rust-standards.toml"),
             ("crumbkit-standards.toml", "standards/crumbkit.toml"),
+            (
+                "ui/typescript-standards.toml",
+                "standards/typescript-standards.toml"
+            ),
             ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
+    for (_, index) in &adopted {
+        assert_eq!(
+            string(&table(index), "schema"),
+            "trew/index/v3",
+            "{index} is a trew/index/v3 index, which names each rule's profile"
+        );
+    }
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
@@ -389,8 +400,8 @@ fn every_index_names_the_same_commit_of_crumbkit_standards() {
 }
 
 #[test]
-fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_v0_4_0() {
-    let call = "uses: crumbkit/trew/.github/workflows/compliance.yml@cd60456f7be7be10003c1bc1c2ecb1e9f4304a57";
+fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_v0_5_0() {
+    let call = "uses: crumbkit/trew/.github/workflows/compliance.yml@725528da81a527b19b0bca7a61ceaf28d1b570da";
     let standards = ci_job("standards");
     assert!(
         standards.contains("    if: github.event_name == 'pull_request'"),
@@ -398,7 +409,7 @@ fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_
     );
     assert!(
         standards.contains(call),
-        "the `standards` job calls trew's compliance.yml at v0.4.0: {standards}"
+        "the `standards` job calls trew's compliance.yml at v0.5.0: {standards}"
     );
     assert!(
         standards.contains("      gate: true"),
@@ -407,7 +418,7 @@ fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_
     let compliance = ci_job("compliance");
     assert!(
         compliance.contains(call),
-        "the `compliance` job calls trew's compliance.yml at v0.4.0: {compliance}"
+        "the `compliance` job calls trew's compliance.yml at v0.5.0: {compliance}"
     );
 }
 
