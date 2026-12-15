@@ -40,7 +40,7 @@ pub(crate) mod page;
 
 /// How long the outcome of a count, its result or its failure, stands
 /// before a request starts a new count.
-pub const RECOUNT: Duration = Duration::from_secs(15 * 60);
+pub const RECOUNT: Duration = Duration::from_secs(60 * 60);
 
 /// How long one count may run. A count still running then fails.
 pub const DEADLINE: Duration = Duration::from_secs(20);

@@ -1858,7 +1858,7 @@
           "type": "integer"
         },
         "counted_at": {
-          "description": "When the stores were counted, in UTC, such as\n`2026-12-13T21:05:00Z`. A count is kept for 15 minutes per server.",
+          "description": "When the stores were counted, in UTC, such as\n`2026-12-13T21:05:00Z`. A count is kept for one hour per server.",
           "type": "string"
         },
         "documents": {

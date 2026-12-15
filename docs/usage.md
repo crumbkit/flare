@@ -85,9 +85,9 @@ curl -H "Authorization: Bearer $FLARE_TOKEN" \
   request per 1 MB of the table. It reads at most 500,000 items and stops
   after 20 seconds. Past either limit the count fails.
 - Each server process keeps the outcome of its last count, the counts or
-  a failure, for 15 minutes. A page view or a Retry within those 15
-  minutes reads nothing from the table.
-- When the kept outcome is older than 15 minutes, the next view starts a
+  a failure, for one hour. A page view or a Retry within that hour reads
+  nothing from the table.
+- When the kept outcome is older than one hour, the next view starts a
   new count. A process runs one count at a time. While it runs, the view
   that started it and every view or Retry click that arrives after it get
   the kept counts at once, and start no second count. The first view after

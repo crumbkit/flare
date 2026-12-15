@@ -485,3 +485,8 @@ fn under_signed_in_everyone_signed_in_is_admitted() {
     let usage = page(&Scripted::default());
     assert!(usage.admits(&signed_in("jo@example.org")));
 }
+
+#[test]
+fn a_count_stands_for_one_hour() {
+    assert_eq!(RECOUNT, Duration::from_secs(60 * 60));
+}

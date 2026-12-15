@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct UsageReport {
     /// When the stores were counted, in UTC, such as
-    /// `2026-12-13T21:05:00Z`. A count is kept for 15 minutes per server.
+    /// `2026-12-13T21:05:00Z`. A count is kept for one hour per server.
     pub counted_at: String,
     /// Shares that exist, whatever their version.
     pub documents: u64,

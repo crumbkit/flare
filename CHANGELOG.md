@@ -20,7 +20,7 @@ This file records the notable changes to flare. The format follows
   checked and refused as on the `/api/` routes, and a refused token
   counts the metric `TokensRefused` as it does there. A count
   scans the table once, at most 500,000 items within 20 seconds, and each
-  process keeps its outcome, counts or a failure, for 15 minutes before it
+  process keeps its outcome, counts or a failure, for one hour before it
   counts again. A process runs one count at a time. While a recount runs,
   every view gets the earlier counts at once; only a view with no earlier
   counts waits. A count finishes and keeps its outcome even when the view
