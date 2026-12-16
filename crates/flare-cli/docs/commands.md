@@ -677,7 +677,7 @@ List or forget the people you shared with before
 
 List the people you shared with before, which the sharing dialog suggests
 
-The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first.
+The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first. It does not say whether it keeps more than it lists, so when it lists 20, the total is left out and the list counts as cut short.
 
 ### Arguments
 

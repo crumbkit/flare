@@ -24,6 +24,11 @@ const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
 /// Runs `flare recipients list`. The server answers at most 20 people,
 /// the most one call returns, most recently shared first.
 ///
+/// The command always asks for 20 and cuts the rows to the limit itself.
+/// Fewer than 20 are everyone the server keeps, so their number is the
+/// total. The server does not say whether it keeps more than the 20 it
+/// answers, so 20 are a lower bound, and the listing gives no total.
+///
 /// # Errors
 ///
 /// Returns the failure that stopped it.
@@ -36,15 +41,10 @@ pub(crate) async fn list(
     if let Some(like) = &args.like {
         pairs.append_pair("q", like);
     }
-    let limit = args
-        .page
-        .limit()
-        .unwrap_or(MAX_SUGGESTED)
-        .min(MAX_SUGGESTED);
-    pairs.append_pair("limit", &limit.to_string());
+    pairs.append_pair("limit", &MAX_SUGGESTED.to_string());
     let target = format!("/api/recipients?{}", pairs.finish());
     let answer: Option<RecipientList> = api.send(Method::GET, &target, None::<&()>).await?;
-    let rows = body(&api, answer)?
+    let rows: Vec<RecipientRow> = body(&api, answer)?
         .items
         .into_iter()
         .map(|entry| RecipientRow {
@@ -53,7 +53,12 @@ pub(crate) async fn list(
             shares: entry.shares,
         })
         .collect();
-    Ok(Listing::from_all(rows, args.page.limit()).described("past recipients"))
+    let capped = rows.len() >= MAX_SUGGESTED;
+    Ok(args
+        .page
+        .first_of(rows)
+        .capped(capped)
+        .described("past recipients"))
 }
 
 /// Runs `flare recipients forget`.

@@ -20,6 +20,9 @@ This file records the notable changes to flare. The format follows
   spelling of the name is refused too. Before, the HTML replaced the file.
   Any other file at that path is still replaced. A dry run that wrote its
   file no longer says that nothing changed.
+- `flare recipients list` leaves out `total` and says `"truncated": true`
+  when the server lists 20 people, the most it answers. Before, it gave the
+  number of rows it printed as the total, also when the server kept more.
 
 ### Added
 
