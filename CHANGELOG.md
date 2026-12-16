@@ -77,9 +77,9 @@ This file records the notable changes to flare. The format follows
   owner, and its button posts a same-origin form to `POST /s/<id>/access`.
   A request lives 30 days, and a second press writes nothing. The owner
   sees who asked on the flare's reading page, and `flare requests` lists
-  the live requests on their flares with the `flare grant` command that
-  answers each, from `GET /api/access-requests`, with each value quoted
-  for a POSIX shell. Without the setting a
+  the live requests on their flares from `GET /api/access-requests` and
+  builds the `flare grant` command that answers each, with each value
+  quoted for a POSIX shell. Without the setting a
   person without access still gets the not-found page. flare-core gains
   `AccessRequests` with a contract suite, flare-aws gains
   `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
@@ -266,9 +266,9 @@ This file records the notable changes to flare. The format follows
 - A team in `GET /api/teams`, `GET /api/teams/<name>` and the team
   replies gains `managed_by`, `flare` or `directory`, and a directory team
   leaves out `owner` and `created`, so a client that reads `owner` must
-  handle its absence. A summary without `managed_by` reads as a flare
-  team. `flare teams list --json` and the other team documents print
-  `managed_by`, and `owner` and `created` are null for a directory team.
+  handle its absence. `flare teams list --json` and the other team
+  documents print `managed_by`, and `owner` and `created` are null for a
+  directory team.
 - `Teams::list` and `Teams::show` in flare-core return `TeamView`, whose
   `owner` and `created` are `None` for a directory team, in place of
   `Team`.
