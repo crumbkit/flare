@@ -62,19 +62,13 @@ impl Api {
     }
 
     /// A bad answer with `status`, which flare could not read as the share
-    /// API's answer. After a success status, or a 502, 503 or 504 that a
-    /// proxy in front of the server may send after the server did the
-    /// work, the server may have done what the request asked, which the
-    /// command that sent it weighs with [`Failed::after_a_write`]. Any other
-    /// status says the request did not succeed.
+    /// API's answer. After a success status, or any 5xx that the server or a
+    /// proxy in front of it may send after the server did the work, the
+    /// server may have done what the request asked, which the command that
+    /// sent it weighs with [`Failed::after_a_write`]. Any other status says
+    /// the request did not succeed.
     fn bad(&self, status: StatusCode, problem: impl Into<String>) -> Failed {
-        let maybe_done = status.is_success()
-            || matches!(
-                status,
-                StatusCode::BAD_GATEWAY
-                    | StatusCode::SERVICE_UNAVAILABLE
-                    | StatusCode::GATEWAY_TIMEOUT
-            );
+        let maybe_done = status.is_success() || status.is_server_error();
         SharingFailed::BadAnswer {
             server: self.origin.clone(),
             problem: problem.into(),
@@ -195,7 +189,7 @@ impl Api {
                 .with_errors(problem.errors)
                 .with_helper(self.helper.as_deref())
                 .into()),
-            None => Err(self.bad(StatusCode::BAD_REQUEST, format!(
+            None => Err(self.bad(status, format!(
                 "it answered {status} with the code {}, which this flare does not know; a newer flare may",
                 problem.code
             ))),

@@ -57,6 +57,12 @@ This file records the notable changes to flare. The format follows
   command that ran. A file that uploads too slowly fails with
   `flare::requests::slow_body`, which says that the body took longer than
   10 seconds, in place of `flare::network::bad_answer`.
+- A 5xx answer that the command cannot read, or whose code it does not know,
+  counts as a write that may have happened. After `flare share` the recovery
+  checks `flare shares` before the command runs again, and after `flare
+  comment` or `flare reply` it repeats the command with the key it sent.
+- The server and the `flare` commands that use it are upgraded together,
+  because a command of an earlier build does not know the new codes.
 
 ### Removed
 

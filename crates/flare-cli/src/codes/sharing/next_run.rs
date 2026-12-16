@@ -13,8 +13,8 @@ pub enum NextRun {
     /// flare could not connect and sent nothing. The next run starts clean.
     Clean,
     /// The server may have done what the request asked: it answered with a
-    /// success status that flare cannot read, or it did not answer after
-    /// the request was sent. A command whose next run ends in the same
+    /// success status or a 5xx that flare cannot read, or it did not answer
+    /// after the request was sent. A command whose next run ends in the same
     /// state, such as a read or `flare grant`, keeps this, and a command
     /// that writes a share or a version turns it into
     /// [`NextRun::CheckShares`] with `Failed::after_a_write`, and a

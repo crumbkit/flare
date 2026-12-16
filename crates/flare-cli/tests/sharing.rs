@@ -1541,11 +1541,11 @@ fn a_listing_whose_token_store_is_unavailable_keeps_retry() {
 }
 
 #[test]
-fn a_share_or_a_new_version_a_gateway_answers_without_a_problem_document_tells_the_caller_to_check_flare_shares_first()
+fn a_share_or_a_new_version_a_5xx_answers_without_a_problem_document_tells_the_caller_to_check_flare_shares_first()
  {
     let api = FakeApi::start();
     let (home, file) = with_file(&api);
-    for status in [502, 503, 504] {
+    for status in [500, 502, 503, 504] {
         api.route("POST", "/api/shares", status, &json!("lost"));
         let ran = home.sharing(&["share", &file, "--json"]);
         let printed = failure(&ran, "flare::network::bad_answer");
@@ -1613,7 +1613,7 @@ fn a_listing_whose_stores_did_not_answer_keeps_retry() {
 fn a_share_refused_with_a_client_error_and_no_problem_document_keeps_the_server_check_and_retry() {
     let api = FakeApi::start();
     let (home, file) = with_file(&api);
-    for status in [400, 404, 500] {
+    for status in [400, 404] {
         api.route("POST", "/api/shares", status, &json!("lost"));
         let ran = home.sharing(&["share", &file, "--json"]);
         let printed = failure(&ran, "flare::network::bad_answer");
@@ -2054,9 +2054,9 @@ fn a_share_or_a_new_version_the_server_failed_or_stopped_tells_the_caller_to_che
 }
 
 #[test]
-fn a_listing_the_server_failed_retries_and_a_code_flare_does_not_know_keeps_bad_answer() {
+fn a_listing_the_server_failed_retries() {
     let api = FakeApi::start();
-    let (home, file) = with_file(&api);
+    let home = logged_in(&api);
     api.route(
         "GET",
         "/api/shares",
@@ -2071,21 +2071,32 @@ fn a_listing_the_server_failed_retries_and_a_code_flare_does_not_know_keeps_bad_
         "{}",
         ran.all()
     );
+}
 
-    api.route(
-        "POST",
-        "/api/shares",
-        500,
-        &json!({
-            "type": "about:blank",
-            "title": "Something new.",
-            "status": 500,
-            "code": "flare::future::thing",
-        }),
-    );
-    let ran = home.sharing(&["share", &file, "--json"]);
-    let printed = failure(&ran, "flare::network::bad_answer");
-    assert_eq!(printed["recovery"], server_check(), "{}", ran.all());
+#[test]
+fn a_share_refused_with_a_code_flare_does_not_know_checks_flare_shares_first_after_a_5xx_alone() {
+    let api = FakeApi::start();
+    let (home, file) = with_file(&api);
+    for (status, recovery) in [
+        (500, check_shares()),
+        (503, check_shares()),
+        (400, server_check()),
+    ] {
+        api.route(
+            "POST",
+            "/api/shares",
+            status,
+            &json!({
+                "type": "about:blank",
+                "title": "Something new.",
+                "status": status,
+                "code": "flare::future::thing",
+            }),
+        );
+        let ran = home.sharing(&["share", &file, "--json"]);
+        let printed = failure(&ran, "flare::network::bad_answer");
+        assert_eq!(printed["recovery"], recovery, "{status}: {}", ran.all());
+    }
 }
 
 #[test]
