@@ -27,12 +27,12 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
     ("crumbkit/KIT-DUR-1", &["lane"]),
     ("crumbkit/KIT-DUR-2", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
-    ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("rust-standards/DUR-1", &["lane"]),
     ("rust-standards/DUR-4", &["lane"]),
-    ("rust-standards/PROC-1", &["lane", "flare"]),
     ("rust-standards/SVC-1", &["lane"]),
     ("rust-standards/SVC-12", &["lane"]),
+    ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("rust-standards/PROC-1", &["lane", "flare"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
