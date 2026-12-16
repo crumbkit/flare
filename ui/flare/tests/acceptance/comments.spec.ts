@@ -367,3 +367,142 @@ test("a reader who selects text before the comments load gets the card once they
   expect(violations).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+/** Drags the mouse over the first `length` characters of the first run of `text` in the article. */
+async function drag(page: Page, text: string, length: number): Promise<void> {
+  const { start, end } = await page.evaluate(
+    ({ wanted, count }) => {
+      const article = document.querySelector("main article.doc");
+      if (article === null) throw new Error("the page has no article");
+      const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+        const at = node.textContent?.indexOf(wanted) ?? -1;
+        if (at < 0) continue;
+        node.parentElement?.scrollIntoView({ block: "center" });
+        const edge = (from: number) => {
+          const range = document.createRange();
+          range.setStart(node, from);
+          range.setEnd(node, from + 1);
+          return range.getBoundingClientRect();
+        };
+        const first = edge(at);
+        const last = edge(at + count - 1);
+        return {
+          start: { x: first.left + 0.5, y: first.top + first.height / 2 },
+          end: { x: last.right - 0.5, y: last.top + last.height / 2 },
+        };
+      }
+      throw new Error(`the article has no "${wanted}"`);
+    },
+    { wanted: text, count: length },
+  );
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(end.x, end.y, { steps: 5 });
+  await page.mouse.up();
+}
+
+const selectedText = (page: Page) => page.evaluate(() => document.getSelection()?.toString() ?? "");
+
+/** The ways a reader selects text, each with real input, so the browser reports the selection itself. */
+const ways = {
+  "mouse drag": (page: Page, text: string) => drag(page, text, text.length),
+  // Outside caret browsing a browser moves the end of a selection by key
+  // only when some text is selected, so the first character is dragged over.
+  async keyboard(page: Page, text: string) {
+    await drag(page, text, 1);
+    for (let at = 1; at < text.length; at += 1) await page.keyboard.press("Shift+ArrowRight");
+  },
+};
+
+for (const [way, selectText] of Object.entries(ways)) {
+  test(`a card opened by a ${way} selection shows once the comments load, stays open while empty, and stays closed once cancelled`, async ({
+    page,
+    context,
+  }) => {
+    await signIn(context, origin, cookie);
+    const { violations, errors } = await watch(page);
+    const quote = "A held sailing";
+    const elsewhere = "A cancelled sailing";
+    const field = page.getByRole("textbox", { name: "Your comment on this text" });
+
+    // Another person's comments are added to the server's answer, so the
+    // other projects, which share the flare, do not see them.
+    const arrived: { id: string; quote: string }[] = [];
+    const held = Promise.withResolvers<void>();
+    await page.route("**/api/comments?*", async (route) => {
+      await held.promise;
+      // Chromium adds this header after the route, and the server requires it.
+      const response = await route.fetch({
+        headers: { ...route.request().headers(), "Sec-Fetch-Site": "same-origin" },
+      });
+      const thread: { comments: unknown[] } = await response.json();
+      const added = arrived.map((each) => ({
+        id: each.id,
+        flare: share,
+        author: "mei.tanaka@example.com",
+        at: "2026-11-22T09:14:00Z",
+        deleted: false,
+        body: `Comment ${each.id}`,
+        anchor: { quote: each.quote, prefix: "", suffix: "", version: 1 },
+        replies: [],
+      }));
+      await route.fulfill({
+        response,
+        json: { ...thread, comments: [...thread.comments, ...added] },
+      });
+    });
+    let now = Date.now();
+    /** Brings another person's comment on `text`, as a reader gets it who comes back to the page. */
+    const arrive = async (id: string, text: string) => {
+      arrived.push({ id, quote: text });
+      // The page reads the comments again when they are over 30 seconds old.
+      now += 60_000;
+      await page.clock.setSystemTime(now);
+      await page.evaluate(() =>
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true })),
+      );
+      await expect(page.locator("aside.margin").getByText(`Comment ${id}`)).toBeVisible();
+      // The browser reports a selection that the page made again in a later
+      // task, and the page draws the card after that.
+      await page.evaluate(
+        () =>
+          new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve))),
+          ),
+      );
+    };
+
+    await page.goto(`${origin}/s/${share}`);
+    await expect(page.getByText("Loading comments")).toBeVisible();
+    await selectText(page, quote);
+    expect(await selectedText(page)).toBe(quote);
+    await expect(field).toHaveCount(0);
+    held.resolve();
+    await expect(field).toBeVisible();
+
+    await arrive("m1", quote);
+    await expect(field).toBeVisible();
+    expect(await selectedText(page)).toBe(quote);
+
+    await page.getByRole("button", { name: "Cancel" }).click();
+    await expect(field).toHaveCount(0);
+    expect(await selectedText(page)).toBe(quote);
+    await arrive("m2", elsewhere);
+    expect(await field.count()).toBe(0);
+    await arrive("m3", quote);
+    expect(await field.count()).toBe(0);
+
+    // A press on selected text starts dragging that text in Chromium, so the
+    // reader clears the selection with a click before selecting it again.
+    await page.locator("main article.doc h1").click();
+    expect(await selectedText(page)).toBe("");
+    await expect(field).toHaveCount(0);
+    await selectText(page, quote);
+    await expect(field).toBeVisible();
+    await expect(field).toHaveValue("");
+
+    expect(violations).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}

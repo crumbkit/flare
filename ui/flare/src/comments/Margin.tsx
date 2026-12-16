@@ -108,6 +108,9 @@ export function usePlacement(
   };
 }
 
+/** The start and end of some page text. */
+type Span = readonly [number, number];
+
 /** The open card on selected text, and whether the reader's selection still shows it. */
 interface Open {
   readonly anchor: Anchor;
@@ -116,31 +119,45 @@ interface Open {
   readonly live: boolean;
 }
 
+/** The text in the article that the reader has selected, when a comment may quote it. */
+function selectedPassage(page: ReadingHost) {
+  const selection = document.getSelection();
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
+  if (!range || range.collapsed || !page.article.contains(range.commonAncestorContainer)) {
+    return undefined;
+  }
+  const read = readPage(page.article);
+  const start = pointAt(read, range.startContainer, range.startOffset);
+  const end = pointAt(read, range.endContainer, range.endOffset);
+  if (!start || !end) return undefined;
+  const made = selectAnchor(read.text, read.pieces, start, end, page.version);
+  return made.outcome === "anchor" ? made : undefined;
+}
+
 /** Tracks the reader's selection in the article and the card it opens. */
 function usePassage(page: ReadingHost) {
   const [open, setOpen] = useState<Open | undefined>(undefined);
   const text = useRef("");
+  // The text that was still selected when the reader cancelled the card. The
+  // browser reports that selection again when the page makes its marks, so
+  // it opens no card until the reader's selection changes.
+  const cancelled = useRef<Span | undefined>(undefined);
   const card = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const changed = () => {
-      const selection = document.getSelection();
-      const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
-      if (range && !range.collapsed && page.article.contains(range.commonAncestorContainer)) {
+      const made = selectedPassage(page);
+      if (made) {
         if (text.current !== "") return;
-        const read = readPage(page.article);
-        const start = pointAt(read, range.startContainer, range.startOffset);
-        const end = pointAt(read, range.endContainer, range.endOffset);
-        const made =
-          start && end ? selectAnchor(read.text, read.pieces, start, end, page.version) : undefined;
-        if (made?.outcome === "anchor") {
-          setOpen((now) =>
-            now?.start === made.start && now.end === made.end
-              ? now
-              : { anchor: made.anchor, start: made.start, end: made.end, live: true },
-          );
-          return;
-        }
+        if (cancelled.current?.[0] === made.start && cancelled.current[1] === made.end) return;
+        cancelled.current = undefined;
+        setOpen((now) =>
+          now?.start === made.start && now.end === made.end
+            ? now
+            : { anchor: made.anchor, start: made.start, end: made.end, live: true },
+        );
+        return;
       }
+      cancelled.current = undefined;
       const focused = card.current?.contains(document.activeElement) ?? false;
       if (closesPassage("selection-cleared", text.current, focused)) setOpen(undefined);
       else setOpen((now) => (now === undefined || !now.live ? now : { ...now, live: false }));
@@ -155,6 +172,11 @@ function usePassage(page: ReadingHost) {
     text.current = "";
     setOpen(undefined);
   }, []);
+  const cancel = useCallback(() => {
+    const made = selectedPassage(page);
+    cancelled.current = made && [made.start, made.end];
+    close();
+  }, [page, close]);
   const onText = useCallback((now: string) => {
     text.current = now;
   }, []);
@@ -162,7 +184,7 @@ function usePassage(page: ReadingHost) {
     () => setOpen((now) => (now === undefined || !now.live ? now : { ...now, live: false })),
     [],
   );
-  return { open, close, onText, onFocus, card };
+  return { open, close, cancel, onText, onFocus, card };
 }
 
 /** The article's child that holds `element`, which a phone's cards follow. */
@@ -197,9 +219,6 @@ function Slot({
   useLayoutEffect(() => aside.setAttribute("aria-label", label), [aside, label]);
   return createPortal(children, aside);
 }
-
-/** The start and end of some page text. */
-type Span = readonly [number, number];
 
 export interface MarginProps {
   readonly page: ReadingHost;
@@ -261,7 +280,7 @@ export function Margin({ page, placement, flare, owner, clock, onAdd }: MarginPr
         anchor={open.anchor}
         onText={passage.onText}
         onFocus={passage.onFocus}
-        onClose={passage.close}
+        onClose={passage.cancel}
         onSent={sent}
       />
     </div>
