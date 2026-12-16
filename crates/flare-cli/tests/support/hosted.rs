@@ -6,13 +6,16 @@
 //! at 127.0.0.1 and its config names an `https://localhost:<port>` origin,
 //! so the browser here sends `Host: localhost:<port>`, which is all the
 //! server's Host check compares, and replays the `__Host-` cookies by hand
-//! because the server sets them `Secure`.
+//! because the server sets them `Secure`. A real browser needs an https
+//! origin, so [`Rig::behind_tls`] puts a TLS front before the server and
+//! names the front's port in the origin.
 
 use crate::api::Fakes as _;
 use crate::run::{Home, Ran, write};
 use crate::stand_in::{
     ACCESS_KEY_ID, SECRET_ACCESS_KEY, create_bucket, create_table, random_name, stand_in_url,
 };
+use crate::tls_front::TlsFront;
 use crate::tls_provider::{CLIENT_ID, CLIENT_SECRET, Provider};
 use reqwest::header::{COOKIE, HOST, LOCATION, SET_COOKIE};
 use reqwest::{Client, Response, Url, redirect};
@@ -112,6 +115,9 @@ pub struct Rig {
     pub provider: Provider,
     /// The port that `flare serve` listens on.
     pub port: u16,
+    /// The port of the public origin: the TLS front's, or [`Rig::port`]
+    /// without one.
+    public: u16,
     /// The table the config names.
     pub table: String,
     /// The bucket the config names.
@@ -126,7 +132,13 @@ impl Rig {
     /// file and the config. The table and bucket are created as `made`
     /// says.
     pub fn new(made: Made) -> Self {
-        Self::configured(made, "", ALLOW_LIST)
+        Self::configured(made, "", ALLOW_LIST, None)
+    }
+
+    /// The rig of [`Rig::new`] with both stores, whose public origin is a
+    /// TLS front that a real browser and the commands can reach.
+    pub fn behind_tls() -> Self {
+        Self::configured(Made::Both, "", ALLOW_LIST, Some(TlsFront::bind()))
     }
 
     /// The rig of [`Rig::new`] with both stores, whose config admits every
@@ -136,6 +148,7 @@ impl Rig {
             Made::Both,
             r#","creators":"anyone admitted""#,
             r#"{"anyone":true,"reach":"everything"}"#,
+            None,
         )
     }
 
@@ -143,17 +156,19 @@ impl Rig {
     /// `hosted.no_access` to `"ask_owner"` and also admits
     /// [`ASKER`], who signs in with the provider's `login_hint`.
     pub fn asking_owner() -> Self {
-        Self::configured(Made::Both, r#","no_access":"ask_owner""#, ALLOW_LIST)
+        Self::configured(Made::Both, r#","no_access":"ask_owner""#, ALLOW_LIST, None)
     }
 
     /// The rig of [`Rig::new`], whose `hosted` object ends with `extra` and
-    /// whose `oidc.admit` is `admit`.
-    fn configured(made: Made, extra: &str, admit: &str) -> Self {
+    /// whose `oidc.admit` is `admit`. Its public origin is `front`, when
+    /// there is one.
+    fn configured(made: Made, extra: &str, admit: &str, front: Option<TlsFront>) -> Self {
         let runtime = Runtime::new().unwrap();
         let provider = runtime.block_on(Provider::start());
         let home = Home::new();
         let ca = home.path().join("ca.pem");
-        write(&ca, &provider.ca_pem);
+        let front_pem = front.as_ref().map_or("", |front| &front.certificate_pem);
+        write(&ca, &format!("{}{front_pem}", provider.ca_pem));
         let board = home.path().join("board-root");
         std::fs::create_dir_all(board.join(".board")).unwrap();
         write(&board.join(".board/board.json"), "{}");
@@ -170,6 +185,11 @@ exit 1
         write(&secret, CLIENT_SECRET);
         std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
         let port = free_port();
+        let public = front.map_or(port, |front| {
+            let public = front.port;
+            runtime.block_on(async { front.forward_to(port) });
+            public
+        });
         let table = random_name("flare-e2e");
         let bucket = random_name("flare-e2e");
         runtime.block_on(async {
@@ -181,7 +201,7 @@ exit 1
             }
         });
         home.write_config(&format!(
-            r#"{{"hosted":{{"origin":"https://localhost:{port}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
+            r#"{{"hosted":{{"origin":"https://localhost:{public}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
             issuer = provider.issuer,
             secret = secret.display(),
         ));
@@ -190,6 +210,7 @@ exit 1
             home,
             provider,
             port,
+            public,
             table,
             bucket,
             ca,
@@ -200,7 +221,16 @@ exit 1
 
     /// The origin that `flare login` and the commands use.
     pub fn origin(&self) -> String {
-        format!("http://localhost:{}", self.port)
+        if self.public == self.port {
+            format!("http://localhost:{}", self.port)
+        } else {
+            self.public_origin()
+        }
+    }
+
+    /// The origin that the config names and a browser uses.
+    pub fn public_origin(&self) -> String {
+        format!("https://localhost:{}", self.public)
     }
 
     /// `args` with the generated CA as the only roots the process trusts
@@ -284,7 +314,7 @@ exit 1
     ) -> Result<Response, reqwest::Error> {
         let mut request = client
             .get(format!("http://127.0.0.1:{}{target}", self.port))
-            .header(HOST, format!("localhost:{}", self.port));
+            .header(HOST, format!("localhost:{}", self.public));
         if let Some((name, value)) = extra {
             request = request.header(name, value);
         }
@@ -305,8 +335,8 @@ exit 1
     ) -> Result<Response, reqwest::Error> {
         client
             .post(format!("http://127.0.0.1:{}{target}", self.port))
-            .header(HOST, format!("localhost:{}", self.port))
-            .header("origin", format!("https://localhost:{}", self.port))
+            .header(HOST, format!("localhost:{}", self.public))
+            .header("origin", self.public_origin())
             .header("sec-fetch-site", "same-origin")
             .header(COOKIE, session)
             .header("content-type", "application/x-www-form-urlencoded")
@@ -406,6 +436,16 @@ exit 1
             delivered.status().is_success(),
             "the CLI's listener: {delivered:?}"
         );
+    }
+
+    /// Runs a sharing command, such as `share`, to its end with the fake
+    /// Keychain. It trusts the TLS front, as [`Rig::login`] does.
+    pub fn sharing(&self, args: &[&str]) -> Ran {
+        let mut command = self.command(args);
+        command.env("FLARE_KEYCHAIN", self.home.keychain());
+        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+        let output = command.output().unwrap();
+        Ran::from(output)
     }
 
     /// Runs `flare login` against the server, plays the browser when the

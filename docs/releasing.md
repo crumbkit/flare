@@ -74,7 +74,7 @@ raises the version and tag that version.
 | --- | --- | --- |
 | A job was cancelled because no runner picked it up, or a download or the GitHub API failed for a moment | Yes | Re-run the failed jobs |
 | The `version` job refuses the tag: it differs from Cargo.toml, the version has a `-`, or the tagged commit is not on main | Yes | Retag |
-| The `advisories` job finds an advisory. Update the dependency, or record an ignore with a review date in deny.toml | Yes | Retag |
+| The `advisories` job finds an advisory. Update the dependency. When no fixed version exists and the advisory does not affect flare, record an ignore with the reason and a review date: in deny.toml for a Rust crate, and under `auditConfig.ignoreGhsas` in ui/pnpm-workspace.yaml for an npm package | Yes | Retag |
 | A `build` job fails to build, or the binary does not print `flare <version>` | Yes | Retag |
 | The `formula` job fails because the tap's `scripts/formula` refuses the archive names | Yes | Retag, after the archive names in release.yml are fixed |
 | The `release` job fails | See below | Re-run the failed jobs |

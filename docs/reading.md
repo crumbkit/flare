@@ -290,8 +290,9 @@ Cargo builds flare without Node. When `ui/flare/dist` holds no bundle, the
 build script warns, pages show plain, uncoloured code, and the comments
 section never loads. Diagrams are still drawn. To build
 the bundle, run `pnpm install` and `pnpm run build` in `ui/`. With
-`FLARE_REQUIRE_UI=1`, a missing bundle fails the build. CI's reading job
-sets it. The repository has no release workflow yet, so a build that will
+`FLARE_REQUIRE_UI=1`, a missing bundle fails the build, and so does a
+bundle that lacks a file or holds an empty one.
+CI's reading job and the Release workflow set it. Any other build that will
 serve readers, such as one for a hosted deployment, must set it itself;
 without it, Cargo only warns and the reading pages load no script.
 

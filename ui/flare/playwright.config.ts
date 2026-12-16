@@ -23,6 +23,9 @@ import { defineConfig, devices } from "@playwright/test";
 // dark and at 390 px wide, because readers and owners of a hosted flare use
 // Safari and iPhones. The HTML journey runs in Chromium and WebKit once
 // each, because a frame's sandbox and policy are the browser's to enforce.
+// The program journey runs in light in Chromium, against the program of a
+// release archive, which flare-cli's hosted_stores test starts with stand-in
+// stores for the Release workflow.
 const webkitJourneys = [
   "comments.spec.ts",
   "responses.spec.ts",
@@ -34,7 +37,9 @@ const webkitJourneys = [
   "access.spec.ts",
   "usage.spec.ts",
 ];
-const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN ? [] : [...webkitJourneys, "html.spec.ts"];
+const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
+  ? []
+  : [...webkitJourneys, "html.spec.ts", "program.spec.ts"];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 const phone = { width: 390, height: 844 };
 export default defineConfig({
