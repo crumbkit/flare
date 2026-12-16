@@ -147,7 +147,7 @@ again.
 - A request with the session cookie needs `Sec-Fetch-Site: same-origin`.
   One that is not `GET` also needs an `Origin` header equal to the
   site's origin and a JSON `Content-Type`. Any other request fails with
-  `request::origin` (403).
+  `flare::requests::wrong_origin` (403).
 - A request with an `Authorization` header is a token request, whatever
   cookies it holds.
 - A reading page with code or a diagram carries the script policy, which

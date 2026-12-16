@@ -41,9 +41,6 @@ pub const LOGIN_TOKEN_COMMAND_OUTPUT: Code<'static> =
 pub const KEYCHAIN_UNAVAILABLE: Code<'static> = Code::from_spelling("flare::keychain::unavailable");
 /// The server did not answer.
 pub const NETWORK_UNREACHABLE: Code<'static> = Code::from_spelling("flare::network::unreachable");
-/// The server answered that it was too busy for the request, or failed or
-/// stopped while it ran.
-pub const NETWORK_SERVER_ERROR: Code<'static> = Code::from_spelling("flare::network::server_error");
 /// The server answered with something that is not the share API's answer.
 pub const NETWORK_BAD_ANSWER: Code<'static> = Code::from_spelling("flare::network::bad_answer");
 /// The file to share could not be read.
@@ -190,26 +187,6 @@ pub enum SharingFailed {
         /// What went wrong.
         problem: String,
         /// What the silence means for running the command again.
-        next: NextRun,
-    },
-    /// The server was too busy for the request, or failed or stopped while
-    /// it ran.
-    #[error("{server} could not finish the request: {title}")]
-    #[failure(
-        code = NETWORK_SERVER_ERROR,
-        recovery = retry(next),
-        field(server = server),
-        field(answer = *answer)
-    )]
-    ServerError {
-        /// The server.
-        server: String,
-        /// The server's code: `server::busy`, `server::deadline` or
-        /// `server::fault`.
-        answer: &'static str,
-        /// The server's title.
-        title: String,
-        /// What the answer means for running the command again.
         next: NextRun,
     },
     /// The server's answer is not the share API's answer.

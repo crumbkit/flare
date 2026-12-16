@@ -352,7 +352,7 @@ async fn a_cookie_request_without_the_headers_a_page_sends_is_refused_before_rou
     let write =
         |call: crate::harness::Call| call.body("application/json", body.clone().into_bytes());
     let refused = |reply: &crate::harness::Reply| (reply.status, reply.code());
-    let origin = Some("request::origin".to_owned());
+    let origin = Some("flare::requests::wrong_origin".to_owned());
     let hosted = &api.hosted;
     // No Sec-Fetch-Site.
     let reply = write(

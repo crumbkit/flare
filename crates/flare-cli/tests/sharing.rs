@@ -29,6 +29,7 @@ pub mod loopback_scratch;
 pub mod run;
 
 use api::{CODE, FLARE, FakeApi, Fakes as _, TOKEN, TOKEN_ID, problem};
+use flare_contract::{ApiCode, ProblemDocument};
 use run::{Home, write};
 use serde_json::{Value, json};
 
@@ -235,7 +236,10 @@ fn a_login_with_no_keychain_program_opens_no_browser_and_makes_no_exchange_and_n
         json!([{"kind": "hint", "text": "name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login"}]),
         "{printed}"
     );
-    assert!(!home.path().join("opened.txt").exists(), "the browser opened");
+    assert!(
+        !home.path().join("opened.txt").exists(),
+        "the browser opened"
+    );
     assert!(api.requests().is_empty(), "{:?}", api.requests());
     // Every command logs its run, so the usage log and the files beside it
     // are the only ones there.
@@ -1962,40 +1966,26 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
     home.sharing(&["login", &api.origin, "--json"]).assert_ok();
 }
 
-/// The problem document that a flare server sends with `code`, one of its
-/// own failures, `status` and `title`, as flare-server's problem.rs writes
-/// it.
-fn server_problem(code: &str, status: u16, title: &str) -> Value {
-    json!({
-        "type": "about:blank",
-        "title": title,
-        "status": status,
-        "code": code,
-    })
+/// The problem document that a flare server sends with `code`.
+fn server_problem(api: &FakeApi, code: ApiCode) -> Value {
+    serde_json::to_value(ProblemDocument::new(code, &api.origin)).unwrap()
 }
 
-/// The server's title of `server::busy`.
-const BUSY: &str = "The server is busy. Try again.";
-/// The server's title of `server::fault`.
-const FAULT: &str = "The server failed while answering. The failure is logged.";
-/// The server's title of `server::deadline`.
-const DEADLINE: &str = "The request took longer than 30 seconds, and the server stopped it. Reload to see whether a save landed.";
-
 #[test]
-fn a_share_the_server_is_too_busy_to_take_fails_with_server_error_and_retries() {
+fn a_share_the_server_is_too_busy_to_take_keeps_the_servers_code_and_retries() {
     let api = FakeApi::start();
     let (home, file) = with_file(&api);
     api.route(
         "POST",
         "/api/shares",
         503,
-        &server_problem("server::busy", 503, BUSY),
+        &server_problem(&api, ApiCode::ServerBusy),
     );
     let ran = home.sharing(&["share", &file, "--json"]);
-    let printed = failure(&ran, "flare::network::server_error");
+    let printed = failure(&ran, "flare::server::busy");
     assert_eq!(
         printed["fields"],
-        json!({"server": api.origin, "answer": "server::busy"}),
+        json!({"server": api.origin}),
         "{}",
         ran.all()
     );
@@ -2007,7 +1997,7 @@ fn a_share_the_server_is_too_busy_to_take_fails_with_server_error_and_retries() 
     );
     assert_eq!(
         printed["message"],
-        format!("{} could not finish the request: {BUSY}", api.origin),
+        ApiCode::ServerBusy.title(),
         "{}",
         ran.all()
     );
@@ -2034,13 +2024,13 @@ fn a_share_or_a_new_version_the_server_failed_or_stopped_tells_the_caller_to_che
         "POST",
         "/api/shares",
         500,
-        &server_problem("server::fault", 500, FAULT),
+        &server_problem(&api, ApiCode::ServerFault),
     );
     let ran = home.sharing(&["share", &file, "--json"]);
-    let printed = failure(&ran, "flare::network::server_error");
+    let printed = failure(&ran, "flare::server::fault");
     assert_eq!(
         printed["fields"],
-        json!({"server": api.origin, "answer": "server::fault"}),
+        json!({"server": api.origin}),
         "{}",
         ran.all()
     );
@@ -2050,13 +2040,13 @@ fn a_share_or_a_new_version_the_server_failed_or_stopped_tells_the_caller_to_che
         "POST",
         &format!("/api/shares/{PARTLY}/versions"),
         503,
-        &server_problem("server::deadline", 503, DEADLINE),
+        &server_problem(&api, ApiCode::ServerDeadline),
     );
     let ran = home.sharing(&["share", &file, "--update", PARTLY, "--json"]);
-    let printed = failure(&ran, "flare::network::server_error");
+    let printed = failure(&ran, "flare::server::deadline");
     assert_eq!(
         printed["fields"],
-        json!({"server": api.origin, "answer": "server::deadline"}),
+        json!({"server": api.origin}),
         "{}",
         ran.all()
     );
@@ -2071,10 +2061,10 @@ fn a_listing_the_server_failed_retries_and_a_code_flare_does_not_know_keeps_bad_
         "GET",
         "/api/shares",
         500,
-        &server_problem("server::fault", 500, FAULT),
+        &server_problem(&api, ApiCode::ServerFault),
     );
     let ran = home.sharing(&["shares", "--json"]);
-    let printed = failure(&ran, "flare::network::server_error");
+    let printed = failure(&ran, "flare::server::fault");
     assert_eq!(
         printed["recovery"],
         json!({"kind": "retry"}),
@@ -2086,9 +2076,66 @@ fn a_listing_the_server_failed_retries_and_a_code_flare_does_not_know_keeps_bad_
         "POST",
         "/api/shares",
         500,
-        &server_problem("flare::future::thing", 500, "Something new."),
+        &json!({
+            "type": "about:blank",
+            "title": "Something new.",
+            "status": 500,
+            "code": "flare::future::thing",
+        }),
     );
     let ran = home.sharing(&["share", &file, "--json"]);
     let printed = failure(&ran, "flare::network::bad_answer");
     assert_eq!(printed["recovery"], server_check(), "{}", ran.all());
+}
+
+#[test]
+fn the_command_prints_each_code_of_the_share_api_with_the_servers_title_and_a_recovery() {
+    let api = FakeApi::start();
+    let (home, _) = with_file(&api);
+    for code in ApiCode::ALL.iter().copied() {
+        api.route(
+            "GET",
+            "/api/shares",
+            code.status(),
+            &server_problem(&api, code),
+        );
+        let ran = home.sharing(&["shares", "--json"]);
+        // A search that does not parse is the caller's usage error.
+        let exit = if code == ApiCode::SearchInvalid { 2 } else { 1 };
+        assert_eq!(ran.code, Some(exit), "{}", ran.all());
+        let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+        assert_eq!(printed["code"], code.text(), "{}", ran.all());
+        assert_eq!(printed["message"], code.title(), "{}", ran.all());
+        assert!(printed["recovery"]["kind"].is_string(), "{}", ran.all());
+    }
+}
+
+#[test]
+fn a_share_whose_body_arrives_too_slowly_says_so_and_asks_for_a_faster_connection() {
+    let api = FakeApi::start();
+    let (home, file) = with_file(&api);
+    api.route(
+        "POST",
+        "/api/shares",
+        408,
+        &server_problem(&api, ApiCode::SlowBody),
+    );
+    let ran = home.sharing(&["share", &file, "--json"]);
+    let printed = failure(&ran, "flare::requests::slow_body");
+    assert_eq!(
+        printed["message"],
+        "The request's body took longer than 10 seconds to arrive.",
+        "{}",
+        ran.all()
+    );
+    assert_eq!(
+        printed["recovery"],
+        json!({
+            "kind": "after",
+            "repair": "use a faster connection, or make the file or its images smaller",
+            "then": {"kind": "retry"},
+        }),
+        "{}",
+        ran.all()
+    );
 }

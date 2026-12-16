@@ -26,18 +26,20 @@ pub struct Refused {
     /// granted to the caller, which a `shares::bad_cursor` recovery names.
     pub(super) with_me: bool,
     /// Whether the refused request was a write of a share or a version
-    /// whose outcome the server does not know, which `shares::unavailable`
-    /// says after a write, so the recovery checks `flare shares` first.
+    /// whose outcome the server's code leaves open, as
+    /// `shares::unavailable`, `server::deadline` and `server::fault` do, so
+    /// the recovery checks `flare shares` first.
     pub(super) maybe_written: bool,
     /// The same command with the key it sent, when the refused request was
-    /// a keyed write, such as a comment, that `comments::unavailable` says
-    /// may have happened.
+    /// a keyed write, such as a comment, whose outcome the server's code
+    /// leaves open, as `comments::unavailable`, `server::deadline` and
+    /// `server::fault` do.
     pub(super) again: Option<Box<Call>>,
     /// The query and errors of a search that did not run.
     pub(in crate::codes) searched: Box<Searched>,
     /// The token command that gave the refused token, when the config's
-    /// `client` section names one, which a `sign_in_needed` recovery names
-    /// in place of `flare login`.
+    /// `client` section names one, which the recoveries of `sign_in_needed`
+    /// and `bad_credential` name in place of `flare login`.
     pub(super) helper: Option<Box<str>>,
 }
 
@@ -115,18 +117,19 @@ impl Failure for Refused {
         self.searched.causes()
     }
 
-    /// The recovery for the code. A `shares::unavailable` refusal of a
-    /// write checks `flare shares` first, and a `comments::unavailable`
-    /// refusal of a keyed write repeats the command with its key. `partly_shared` and `bad_cursor`
-    /// and the codes whose API hints say to share again take the typed
-    /// recovery that `Refused::typed_call` builds. A `sign_in_needed`
-    /// refusal of a token command's token signs in that command's way and
-    /// runs the same command again. `not_found`
-    /// takes the first of the API hint's two repairs, and
-    /// `Refused::alternatives` gives the second. Every other
-    /// code takes the API's recovery, where a `run` recovery, which the API
-    /// uses only for `flare login`, becomes the `terminal` sign-in that
-    /// `sign_in` builds, because only a person can finish it.
+    /// The recovery for the code. A write whose outcome the code leaves open
+    /// checks `flare shares` first, and a keyed one repeats the command with
+    /// its key. `partly_shared` and `bad_cursor` and the codes whose API
+    /// hints speak of a request, where a person ran a command, take the typed
+    /// recovery that `Refused::typed_call` builds. A `sign_in_needed` or
+    /// `bad_credential` refusal of a token command's token signs in that
+    /// command's way and runs the same command again, and of a saved token
+    /// hands `flare login` to a person. `shares::not_found` takes the first
+    /// of the API hint's two repairs, and `Refused::alternatives` gives the
+    /// second. Every other code takes the API's recovery, where a `run`
+    /// recovery, which the API uses only for `flare login`, becomes the
+    /// `terminal` sign-in that `sign_in` builds, because only a person can
+    /// finish it.
     fn recovery(&self) -> Recovery {
         if self.maybe_written {
             return check_shares();
@@ -140,13 +143,18 @@ impl Failure for Refused {
         if self.code == ApiCode::ShareNotFound {
             return Recovery::hint("check the flare id");
         }
-        if let (ApiCode::SignInNeeded, Some(helper)) = (self.code, &self.helper) {
+        if let (ApiCode::SignInNeeded | ApiCode::BadCredential, Some(helper)) =
+            (self.code, &self.helper)
+        {
             return Recovery::after(
                 format!(
                     "sign in the way the token command {helper} expects; client.token_command in flare's config file names it"
                 ),
                 Then::Retry,
             );
+        }
+        if self.code == ApiCode::BadCredential {
+            return sign_in(Some(&self.server));
         }
         match self.code.recovery(&self.server) {
             ApiRecovery::Run { .. } => sign_in(Some(&self.server)),

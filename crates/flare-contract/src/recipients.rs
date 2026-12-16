@@ -2,6 +2,7 @@
 //! caller's own list of people they shared with, and
 //! `DELETE /api/recipients/{person}`, which forgets one of them.
 
+use crate::problem::SentCode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -49,5 +50,6 @@ pub struct EveryoneChoice {
     pub audience: Option<String>,
     /// The code of the refusal an everyone grant would get, such as
     /// `flare::grants::everyone_unbounded`, or null when it is available.
+    #[schemars(with = "Option<SentCode>")]
     pub refusal: Option<String>,
 }

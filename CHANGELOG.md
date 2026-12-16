@@ -29,6 +29,43 @@ This file records the notable changes to flare. The format follows
   token, and the recovery names `FLARE_KEYCHAIN` and the token command of
   flare's config file in place of a retry. The failure document gives the
   program in `program`.
+- Every refusal under `/api/` has a code that `ApiCode` in
+  `schema/flare-api.schema.json` lists, with its title, and is a problem
+  document with a recovery whatever the request's `Accept` header says. The
+  schema also accepts a code that it does not list, because a later release
+  may add one. The codes below replace the codes of flare's pages on those
+  paths; a page keeps its own.
+
+  | Earlier code under `/api/` | Code |
+  | --- | --- |
+  | `request::not_found` | `flare::requests::not_found` |
+  | `request::method_not_allowed` | `flare::requests::method_not_allowed` |
+  | `request::host` | `flare::requests::wrong_host` |
+  | `request::peer` | `flare::requests::not_this_machine` |
+  | `request::origin`, `request::cross_site`, `request::framed` | `flare::requests::wrong_origin` |
+  | `request::headers_too_large` | `flare::requests::headers_too_large` |
+  | `request::body_too_large` of a JSON body, over 1 MiB | `flare::requests::body_too_large` |
+  | `request::body_too_large` of an upload, over 4 MiB | `flare::requests::upload_too_large` |
+  | `request::slow` | `flare::requests::slow_body` |
+  | `request::bad_body` | `flare::requests::unreadable_body` |
+  | `auth::bad_credential` | `flare::tokens::bad_credential` |
+  | `server::busy` | `flare::server::busy` |
+  | `server::deadline` | `flare::server::deadline` |
+  | `server::fault` | `flare::server::fault` |
+
+- The `flare` command prints those codes too, each with a recovery for the
+  command that ran. A file that uploads too slowly fails with
+  `flare::requests::slow_body`, which says that the body took longer than
+  10 seconds, in place of `flare::network::bad_answer`.
+
+### Removed
+
+- `flare::network::server_error`. A busy, stopped or failed server gives
+  `flare::server::busy`, `flare::server::deadline` or
+  `flare::server::fault`, and the failure document has no `answer` field.
+- `flare::shares::kind_not_served`, which no server sent.
+- flare-server's constants `SERVER_BUSY`, `SERVER_DEADLINE` and
+  `SERVER_FAULT`; flare-contract's `ApiCode` holds the codes.
 
 ### Added
 

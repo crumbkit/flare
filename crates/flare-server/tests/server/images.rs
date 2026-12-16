@@ -140,7 +140,10 @@ async fn a_form_over_4_mib_is_refused_as_too_large_naming_4_mib_and_one_under_it
     padded.resize(flare_core::MAX_UPLOAD_BYTES, 0);
     let reply = upload(&api, &token, form(DOC, &[("img/chart.png", &padded)])).await;
     assert_eq!(reply.status, 413, "{}", reply.body);
-    assert_eq!(reply.code().as_deref(), Some("request::body_too_large"));
+    assert_eq!(
+        reply.code().as_deref(),
+        Some("flare::requests::upload_too_large")
+    );
     let limit = format!("larger than {} MiB", flare_core::MAX_UPLOAD_BYTES >> 20);
     assert!(reply.body.contains(&limit), "{}", reply.body);
     assert!(!reply.body.contains("1 MiB"), "{}", reply.body);

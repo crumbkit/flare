@@ -112,7 +112,8 @@ of these reads on DynamoDB or Lambda.
 Both routes take the session cookie only under the comment routes' headers:
 `Sec-Fetch-Site: same-origin` on every request, and for the `PUT` the exact
 Origin and `Content-Type: application/json`. Any other cookie request is
-refused with 403 `request::origin` (crates/flare-server/src/hosted.rs). The
+refused with 403 `flare::requests::wrong_origin`
+(crates/flare-server/src/hosted.rs). The
 contract types live in crates/flare-contract/src/inbox.rs.
 
 A seen write for a flare the caller cannot open answers 404

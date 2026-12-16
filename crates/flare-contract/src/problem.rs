@@ -3,8 +3,9 @@
 //! that the `flare` command prints, in crumbkit's JSON shape.
 
 use crate::search::SearchError;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// Defines [`ApiCode`] with its spelling, status, title and recovery.
 macro_rules! codes {
@@ -41,11 +42,9 @@ macro_rules! codes {
             /// What the caller does next. `server` is the deployment's
             /// origin, which `flare login` names.
             ///
-            /// The hints of `PartlyShared`, `BadCursor` and
-            /// `SharesBadCursor` stay as wire text for API callers. The
-            /// `flare` command prints typed calls of `flare grant`, `flare
-            /// activity` and `flare shares` in their place, so it never
-            /// prints those three hints.
+            /// The text is for a caller of the API. The `flare` command
+            /// knows which command it ran, so for some codes it prints a
+            /// typed call or a repair of its own in place of this text.
             #[must_use]
             pub fn recovery(self, server: &str) -> Recovery {
                 let make: fn(&str) -> Recovery = match self { $(Self::$variant => $recovery,)* };
@@ -72,8 +71,6 @@ codes! {
         |_| hint("check the flare id, or ask its owner to share it with you")),
     NotACreator => ("flare::shares::not_a_creator", 403, "Only the deployment's creators may share.",
         |_| hint("ask the operator of this flare deployment to add your address to its creators list")),
-    KindNotServed => ("flare::shares::kind_not_served", 415, "This flare does not serve this kind of share.",
-        |_| hint("share a .md or .html file")),
     ShareInvalid => ("flare::shares::invalid", 400, "The share's title or content is not valid.",
         |_| hint("fix the title or the file as the detail says")),
     ShareTooLarge => ("flare::shares::too_large", 413, "A Markdown share holds at most 256 KiB.",
@@ -208,10 +205,87 @@ codes! {
         |_| hint("send the body that schema/flare-api.schema.json describes")),
     BadQuery => ("flare::requests::bad_query", 400, "The request's query is missing a value or holds a malformed one.",
         |_| hint("send the query that docs/hosting.md describes")),
+    NotFound => ("flare::requests::not_found", 404, "This server has no API at this path.",
+        |_| hint("check the server's address and the path; a server that runs an older flare lacks newer paths, and a server without the share API has none")),
+    MethodNotAllowed => ("flare::requests::method_not_allowed", 405, "This API path does not take that method.",
+        |_| hint("check the method; a server that runs an older flare lacks newer methods")),
+    WrongHost => ("flare::requests::wrong_host", 403, "The request's Host header is not this server's address.",
+        |_| hint("send the request to the address that the operator of this server gives; a proxy in front of the server passes the Host header unchanged")),
+    NotThisMachine => ("flare::requests::not_this_machine", 403, "The request did not come from this machine.",
+        |_| hint("send the request from the machine that runs the server")),
+    WrongOrigin => ("flare::requests::wrong_origin", 403, "The request's Origin, Sec-Fetch or Content-Type headers do not show that a page of this site sent it.",
+        |_| hint("send a bearer token from a program; a page of the site sends its session cookie with Sec-Fetch-Site: same-origin, and with a write also its own Origin and Content-Type: application/json")),
+    HeadersTooLarge => ("flare::requests::headers_too_large", 431, "The request's headers are larger than 32 KiB.",
+        |_| hint("send fewer or shorter headers, such as a shorter token or fewer cookies")),
+    BodyTooLarge => ("flare::requests::body_too_large", 413, "The request's body is larger than 1 MiB.",
+        |_| hint("send a smaller body; a Markdown share holds at most 256 KiB")),
+    UploadTooLarge => ("flare::requests::upload_too_large", 413, "The request's body, a document with its images or an HTML file, is larger than 4 MiB.",
+        |_| hint("make the images or the HTML file smaller, such as by saving screenshots as JPEG")),
+    SlowBody => ("flare::requests::slow_body", 408, "The request's body took longer than 10 seconds to arrive.",
+        |_| hint("send the request over a faster connection, or send a smaller body")),
+    UnreadableBody => ("flare::requests::unreadable_body", 400, "The request's body could not be read to its end.",
+        |_| Recovery::Retry),
+    BadCredential => ("flare::tokens::bad_credential", 401, "The request's credential is malformed or repeated.",
+        |_| hint("send the credential once, as one Authorization: Bearer <token> header or one session cookie")),
+    ServerBusy => ("flare::server::busy", 503, "The server is busy, so it did not start the request.",
+        |_| Recovery::Retry),
+    ServerDeadline => ("flare::server::deadline", 503, "The request took longer than 30 seconds, and the server stopped it.",
+        |_| hint("send a read again; before you send a write again, check whether the first one was made")),
+    ServerFault => ("flare::server::fault", 500, "The server failed while answering. The failure is in its log.",
+        |_| hint("send a read again; before you send a write again, check whether the first one was made")),
     SearchInvalid => ("flare::search::invalid", 422, "The search has an error, so it did not run.",
         |_| hint("fix each part that an error names, as its message says; docs/search.md shows the syntax")),
     UnknownPerson => ("flare::search::unknown_person", 422, "The search names a person this server does not know.",
         |_| hint("name the person with from:me, an email address or a name this server knows")),
+}
+
+/// The schema lists every code's spelling with its title, so a caller reads
+/// from the published schema which codes a refusal may hold.
+impl JsonSchema for ApiCode {
+    fn schema_name() -> Cow<'static, str> {
+        "ApiCode".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        let codes: Vec<Schema> = Self::ALL
+            .iter()
+            .map(|code| {
+                json_schema!({
+                    "type": "string",
+                    "const": code.text(),
+                    "description": code.title(),
+                })
+            })
+            .collect();
+        json_schema!({
+            "description": "The codes of the JSON API's refusals.",
+            "oneOf": codes,
+        })
+    }
+}
+
+/// The schema of a field that holds an [`ApiCode`]: each known code, or any
+/// other text, so a later release can add a code and its answers still match
+/// this release's schema.
+pub(crate) enum SentCode {}
+
+impl JsonSchema for SentCode {
+    fn inline_schema() -> bool {
+        true
+    }
+
+    fn schema_name() -> Cow<'static, str> {
+        "SentCode".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "anyOf": [
+                generator.subschema_for::<ApiCode>(),
+                {"type": "string", "description": "A code that a newer server added."},
+            ],
+        })
+    }
 }
 
 /// What the caller does next, in the shape of crumbkit's JSON failure
@@ -244,7 +318,9 @@ pub struct ProblemDocument {
     pub title: String,
     /// The HTTP status.
     pub status: u16,
-    /// The stable code, `flare::<area>::<kind>`.
+    /// The stable code, `flare::<area>::<kind>`. A newer server may send a
+    /// code that this list does not hold.
+    #[schemars(with = "SentCode")]
     pub code: String,
     /// What the caller does next.
     #[serde(default, skip_serializing_if = "Option::is_none")]
