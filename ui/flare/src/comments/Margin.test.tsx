@@ -81,9 +81,17 @@ interface Shown {
   readonly narrow?: boolean;
   readonly thread?: WireComment[];
   readonly pages?: Record<number, string>;
+  /** Holds the answer to the first read of the comments until `release`. */
+  readonly hold?: boolean;
 }
 
-function show({ version = 2, narrow = false, thread = comments(), pages }: Shown = {}) {
+function show({
+  version = 2,
+  narrow = false,
+  thread = comments(),
+  pages,
+  hold = false,
+}: Shown = {}) {
   document.body.innerHTML = readingPage(version === 2 ? version2 : version3, version);
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: narrow,
@@ -92,6 +100,7 @@ function show({ version = 2, narrow = false, thread = comments(), pages }: Shown
     removeEventListener: () => undefined,
   }));
   const server = testServer(thread, NOW, pages ?? { 2: readingPage(version2, 2) });
+  if (hold) server.next.read.push("hold");
   vi.stubGlobal("fetch", server.fetch);
   const host = readingHost(document);
   if (host === undefined) throw new Error("the page has no article");
@@ -108,7 +117,7 @@ function show({ version = 2, narrow = false, thread = comments(), pages }: Shown
     </QueryClientProvider>,
     { container: host.section },
   );
-  return Object.assign(server, { host });
+  return Object.assign(server, { host, client });
 }
 
 const margin = (name: string) => screen.getByRole("complementary", { name });
@@ -287,6 +296,68 @@ describe("artboard 09: phone, composing on highlighted text", () => {
     });
     await userEvent.click(field);
     await waitFor(() => expect(marks("sel")).toBe(knots));
+  });
+});
+
+describe("text selected before the comments are on the page", () => {
+  const field = () => screen.findByRole("textbox", { name: "Your comment on this text" });
+  /** Tells the page that the selection changed, as a browser does after the page's text nodes change. */
+  const settle = () => act(() => document.dispatchEvent(new Event("selectionchange")));
+
+  it.each([
+    { where: "no comment is on", quote: "forecast arrives every hour" },
+    { where: "a comment is on", quote: held },
+    { where: "a comment is on part of", quote: `every hour. ${held} and passengers` },
+  ])("opens the card once the comments load, on text $where", async ({ quote }) => {
+    const server = show({ hold: true });
+    select(quote);
+    expect(screen.queryByRole("textbox", { name: "Your comment on this text" })).toBeNull();
+    server.release();
+    await field();
+    await waitFor(() => expect(marks("anchor")).toBe(`${held}${knots}`));
+    expect(window.getSelection()?.toString()).toBe(quote);
+    settle();
+    expect(await field()).toHaveValue("");
+    expect(within(margin("Comment on this passage")).getAllByText(`"${quote}"`)[0]).toHaveClass(
+      "quote",
+    );
+  });
+
+  it("opens the card under its paragraph on a phone once the comments load", async () => {
+    const server = show({ hold: true, narrow: true });
+    select(knots);
+    server.release();
+    await field();
+    settle();
+    expect((await field()).closest("aside")).toHaveAttribute(
+      "aria-label",
+      "Comment on this passage",
+    );
+  });
+
+  it("opens no card when the reader selected nothing", async () => {
+    const server = show({ hold: true });
+    window.getSelection()?.removeAllRanges();
+    server.release();
+    await screen.findByText("priya.nair@example.com");
+    expect(screen.queryByRole("textbox", { name: "Your comment on this text" })).toBeNull();
+  });
+
+  it("keeps the empty card and the selection when another person's comment on the same text arrives", async () => {
+    const thread = comments().filter((comment) => comment.id !== "c1");
+    const { client } = show({ thread });
+    await screen.findByText("priya.nair@example.com");
+    select(held);
+    await field();
+    const mei = comments().find((comment) => comment.id === "c1");
+    if (mei === undefined) throw new Error("no comment c1");
+    thread.unshift(mei);
+    await act(() => client.invalidateQueries());
+    await screen.findByText("mei.tanaka@example.com");
+    expect(marks("anchor")).toBe(`${held}${knots}`);
+    expect(window.getSelection()?.toString()).toBe(held);
+    settle();
+    expect(await field()).toHaveValue("");
   });
 });
 

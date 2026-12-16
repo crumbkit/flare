@@ -1,15 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, expect, type Page, test } from "@playwright/test";
 import { signIn } from "./session.ts";
+import { openAndSettle } from "./settle.ts";
 
 // Two signed-in people in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/inbox.rs starts it. That test
 // shares one flare from the sharer to the reader for each project (light,
-// dark, phone and webkit), so the projects never read each other's markers, and
-// gives the server's origin, both session cookies, the flares' ids by
-// project and the title they share. The reader sees the flare as a new
-// share, opens it, sees the row clear, and sees "1 new comment" after the
-// sharer comments.
+// dark and phone, in Chromium and in WebKit), so the projects never read
+// each other's markers, and gives the server's origin, both session
+// cookies, the flares' ids by project and the title they share. The reader
+// sees the flare as a new share, opens it, sees the row clear, and sees
+// "1 new comment" after the sharer comments.
 function setting(name: string): string {
   const value = process.env[name];
   if (value === undefined || value === "") throw new Error(`${name} is not set`);
@@ -94,13 +95,9 @@ test("a reader sees a new share, opens it, sees it cleared and then sees one new
   await expect(page.getByText(/flares? (is|are) shared with you\./)).toBeVisible();
   expect(await axe(page)).toEqual([]);
 
-  const stored = page.waitForResponse(
-    (response) =>
-      response.url().endsWith(`/api/seen/${share}`) && response.request().method() === "PUT",
-  );
-  await row.getByRole("link", { name: title }).click();
+  // The row clears because opening the page stores the reader's marker.
+  await openAndSettle(page, () => row.getByRole("link", { name: title }).click());
   await expect(page.getByRole("heading", { level: 1, name: title }).first()).toBeVisible();
-  expect((await stored).status()).toBe(200);
   await expect(
     page.getByRole("navigation", { name: "Flare" }).getByRole("link", { name: "Inbox" }),
   ).toHaveAttribute("href", "/inbox");

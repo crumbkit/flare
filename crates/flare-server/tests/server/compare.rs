@@ -21,7 +21,11 @@ const VERSIONS: [&str; 4] = [
 /// A server where alice shared four versions with bob, bob's session and
 /// the share's id.
 async fn four_versions() -> (Api, String, String) {
-    let api = Api::start().await;
+    four_versions_on(Api::start().await).await
+}
+
+/// [`four_versions`] on the server `api`.
+async fn four_versions_on(api: Api) -> (Api, String, String) {
     let token = api.token_for("alice").await;
     let id = api
         .share_markdown(&token, TITLE, VERSIONS[0], &["bob@example.com"])
@@ -264,15 +268,16 @@ async fn a_browser_with_no_session_is_asked_to_sign_in_before_a_comparison() {
 }
 
 /// The versions journey of `ui/flare/tests/acceptance/versions.spec.ts`,
-/// run in Chromium against this server and its memory stores, in the
-/// journey's light, dark and phone projects. alice shared four versions
-/// with bob, and bob's session cookie stands for his sign-in in the
-/// browser. `FLARE_VERSIONS_JOURNEY` names the `ui/flare` directory; with
-/// it unset the test only checks that version 1 carries the banner.
+/// run in Chromium and WebKit against this server and its memory stores,
+/// which the browser reaches through a TLS front, in the journey's light,
+/// dark and phone projects. alice shared four versions with bob, and bob's
+/// session cookie stands for his sign-in in the browser.
+/// `FLARE_VERSIONS_JOURNEY` names the `ui/flare` directory; with it unset
+/// the test only checks that version 1 carries the banner.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_reader_picks_an_older_version_sees_the_banner_and_compares_it_with_the_latest_in_a_browser()
  {
-    let (api, bob, id) = four_versions().await;
+    let (api, bob, id) = four_versions_on(Api::start_behind_tls().await).await;
     let long = fifteen_versions(&api).await;
     let page = get(&api, &bob, &format!("/s/{id}?version=1")).await;
     assert!(page.body.contains("class=\"older\""), "{}", page.body);

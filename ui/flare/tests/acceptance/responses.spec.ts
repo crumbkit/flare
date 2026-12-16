@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { signIn } from "./session.ts";
+import { openAndSettle } from "./settle.ts";
 
 // A signed-in reader opens a shared page that two shares respond to and
 // sees both, newest first, between the article and the comments, in a real
@@ -56,7 +57,7 @@ test("a reader sees the two shares that respond to a page, newest first, above i
   await signIn(context, origin, cookie);
   const { violations, errors } = await watch(page);
 
-  await page.goto(`${origin}/s/${share}`);
+  await openAndSettle(page, () => page.goto(`${origin}/s/${share}`));
   await expect(page.getByRole("link", { name: "2 responses" })).toHaveAttribute(
     "href",
     "#responses",
@@ -93,7 +94,7 @@ test("a reader sees the two shares that respond to a page, newest first, above i
   });
   expect(order).toBe(true);
 
-  await list.getByRole("link", { name: newer }).click();
+  await openAndSettle(page, () => list.getByRole("link", { name: newer }).click());
   // The response's page shows its title, and its Markdown starts with it too.
   await expect(page.getByRole("heading", { level: 1, name: newer }).first()).toBeVisible();
   await page.goBack();
