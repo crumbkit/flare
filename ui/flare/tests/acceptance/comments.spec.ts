@@ -319,3 +319,51 @@ test("a reader comments on selected text, sees the card beside it or under its p
     fullPage: true,
   });
 });
+
+test("a reader who selects text before the comments load gets the card once they load", async ({
+  page,
+  context,
+}, info) => {
+  await signIn(context, origin, cookie);
+  const { violations, errors } = await watch(page);
+  // The comment that this test leaves first puts a mark on the text that
+  // it then selects, so the marks are made around the selection. The text
+  // comes after the text of the journey above, whose first card stays first.
+  const quote = "A cancelled sailing offers a seat on the next sailing with space";
+  const earlier = `Is the seat on the same route? (${info.project.name})`;
+  const named = { name: "Your comment on this text" };
+  const field = page.getByRole("textbox", named);
+  await page.goto(`${origin}/s/${share}`);
+  await expect(page.getByRole("textbox", { name: "Comment on the whole page" })).toBeVisible();
+  await selectInArticle(page, quote);
+  await field.fill(earlier);
+  await field.press("Control+Enter");
+  const card = page.locator("aside.margin article.card").filter({ hasText: earlier });
+  await expect(card).toBeVisible();
+
+  // The server's answer is held until the text is selected, so the order
+  // is the same in every run.
+  const held = Promise.withResolvers<void>();
+  await page.route("**/api/comments?*", async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+  await page.reload();
+  await expect(page.getByText("Loading comments")).toBeVisible();
+  await selectInArticle(page, quote);
+  await expect(field).toHaveCount(0);
+  held.resolve();
+
+  await expect(card).toBeVisible();
+  await expect(
+    page.locator("main article.doc mark.anchor").filter({ hasText: quote }).first(),
+  ).toBeVisible();
+  await expect(field).toBeVisible();
+  await expect(field).not.toBeFocused();
+  expect(await page.evaluate(() => document.getSelection()?.toString())).toBe(quote);
+  await field.fill("Is that so?");
+  await expect(field).toHaveValue("Is that so?");
+
+  expect(violations).toEqual([]);
+  expect(errors).toEqual([]);
+});

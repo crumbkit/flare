@@ -1,7 +1,7 @@
 // The reading page's text as the headless core reads it, from the article
 // the server writes.
 import { describe, expect, it } from "vitest";
-import { clearMarks, markRange, pointAt, readPage } from "./pageDom.ts";
+import { clearMarks, keepSelection, markRange, pointAt, readPage } from "./pageDom.ts";
 
 function article(body: string): HTMLElement {
   document.body.innerHTML = `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>Ana</b> · version 3</div></div><h1>Sailings</h1>\n${body}</article></main>`;
@@ -64,5 +64,69 @@ describe("marking text", () => {
     expect(doc.querySelector("p")?.innerHTML).toBe(
       "If its peak <strong>gust</strong> is above the limit",
     );
+  });
+});
+
+describe("keeping the reader's selection while the page's nodes change", () => {
+  const paragraph = "<p>If its peak <strong>gust</strong> is above the limit</p><p>Next</p>";
+  function nodes(doc: Element) {
+    const [first, second] = doc.querySelectorAll("p");
+    const start = first?.firstChild;
+    const end = first?.lastChild;
+    const next = second?.firstChild;
+    if (!start || !end || !next) throw new Error("no text");
+    return { start, end, next };
+  }
+  function selection(): Selection {
+    const found = document.getSelection();
+    if (found === null) throw new Error("no selection");
+    return found;
+  }
+  const mark = (doc: Element) => {
+    const page = readPage(doc);
+    const at = page.text.text.indexOf("peak");
+    markRange(page, at, page.text.text.indexOf(" the limit"), "anchor");
+  };
+
+  it("keeps the selected text and its direction while marks are made and cleared", () => {
+    const doc = article(paragraph);
+    const { start, end } = nodes(doc);
+    // Dragged from the end back to the start, so the focus comes first.
+    selection().setBaseAndExtent(end, " is above".length, start, "If its ".length);
+    for (const change of [() => mark(doc), () => clearMarks(doc)]) {
+      keepSelection(doc, change);
+      const now = selection();
+      expect(now.toString()).toBe("peak gust is above");
+      const { anchorNode, anchorOffset, focusNode, focusOffset } = now;
+      if (anchorNode === null || focusNode === null) throw new Error("nothing is selected");
+      const anchor = document.createRange();
+      anchor.setStart(anchorNode, anchorOffset);
+      expect(anchor.comparePoint(focusNode, focusOffset)).toBe(-1);
+    }
+  });
+
+  it("keeps the end of a selection that runs past the article", () => {
+    const doc = article(paragraph);
+    const after = document.createElement("p");
+    after.textContent = "After the article";
+    doc.after(after);
+    const { start } = nodes(doc);
+    selection().setBaseAndExtent(start, "If its ".length, after.firstChild ?? after, 5);
+    const before = selection().toString();
+    keepSelection(doc, () => mark(doc));
+    expect(selection().toString()).toBe(before);
+  });
+
+  it("leaves a selection outside the article and an empty selection alone", () => {
+    const doc = article(paragraph);
+    const name = document.createElement("p");
+    name.textContent = "Outside";
+    doc.after(name);
+    selection().setBaseAndExtent(name.firstChild ?? name, 0, name.firstChild ?? name, 3);
+    keepSelection(doc, () => mark(doc));
+    expect(selection().toString()).toBe("Out");
+    selection().removeAllRanges();
+    keepSelection(doc, () => clearMarks(doc));
+    expect(selection().rangeCount).toBe(0);
   });
 });
