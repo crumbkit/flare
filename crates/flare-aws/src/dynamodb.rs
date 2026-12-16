@@ -170,7 +170,10 @@ impl Table {
 /// How a `TransactWriteItems` call failed.
 ///
 /// Any 5xx status is a server error, whatever its code, because DynamoDB
-/// may have applied a write that it answers with one.
+/// may have applied a write that it answers with one. A failure with no
+/// answer is told apart by the SDK's error types and never by their text:
+/// [`Failure::Disconnected`] needs a type that names a broken connection,
+/// and every other type is [`Failure::Lost`].
 fn failure(error: &SdkError<TransactWriteItemsError>) -> Failure {
     if error
         .raw_response()
@@ -181,6 +184,14 @@ fn failure(error: &SdkError<TransactWriteItemsError>) -> Failure {
     let SdkError::ServiceError(context) = error else {
         return match error {
             SdkError::ConstructionFailure(_) => Failure::Refused("ConstructionFailure".to_owned()),
+            SdkError::ResponseError(_) => Failure::Disconnected,
+            // The connector gives a kind to a connection that closed before
+            // its answer, and none to an error that it does not know.
+            SdkError::DispatchFailure(dispatch)
+                if dispatch.is_io() || dispatch.as_other().is_some() =>
+            {
+                Failure::Disconnected
+            }
             _ => Failure::Lost,
         };
     };
@@ -240,3 +251,5 @@ pub(crate) fn random_hex() -> Option<String> {
 
 #[cfg(test)]
 mod testing;
+#[cfg(test)]
+mod tests;

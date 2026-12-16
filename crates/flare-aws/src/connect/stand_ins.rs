@@ -6,7 +6,7 @@
 //! An endpoint is never a key of [`HostedConfig`], so a config file cannot
 //! send signed requests to another host.
 
-use super::Stores;
+use super::{Stores, timeouts};
 use crate::config::{ConfigError, HostedConfig};
 use crate::dynamodb::retry::Policy;
 use crate::dynamodb::{DynamoClient, Faults};
@@ -126,6 +126,7 @@ fn clients(config: &HostedConfig, endpoints: &Endpoints) -> (DynamoClient, S3Cli
     let region = config.region().as_str().to_owned();
     let dynamodb = aws_sdk_dynamodb::Config::builder()
         .behavior_version(aws_sdk_dynamodb::config::BehaviorVersion::latest())
+        .timeout_config(timeouts())
         .region(aws_sdk_dynamodb::config::Region::new(region.clone()))
         .endpoint_url(&endpoints.dynamodb.0)
         .credentials_provider(aws_sdk_dynamodb::config::Credentials::new(
@@ -138,6 +139,7 @@ fn clients(config: &HostedConfig, endpoints: &Endpoints) -> (DynamoClient, S3Cli
         .build();
     let s3 = aws_sdk_s3::Config::builder()
         .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
+        .timeout_config(timeouts())
         .region(aws_sdk_s3::config::Region::new(region))
         .endpoint_url(&endpoints.s3.0)
         .force_path_style(true)

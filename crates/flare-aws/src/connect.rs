@@ -12,11 +12,21 @@ use crate::dynamodb::{
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
+use aws_config::timeout::TimeoutConfig;
 use aws_sdk_dynamodb::types::{KeyType, ScalarAttributeType};
 use std::time::Duration;
 
 /// How long one attempt of one call may take before the SDK gives up on it.
 const ATTEMPT_TIMEOUT: Duration = Duration::from_secs(6);
+
+/// The timeouts of every call: [`ATTEMPT_TIMEOUT`] for one attempt, and the
+/// deadline of a store call for all attempts of it.
+fn timeouts() -> TimeoutConfig {
+    TimeoutConfig::builder()
+        .operation_attempt_timeout(ATTEMPT_TIMEOUT)
+        .operation_timeout(Policy::STORE.deadline)
+        .build()
+}
 
 /// The stores of a hosted flare.
 #[derive(Debug, Clone)]
@@ -88,13 +98,9 @@ impl Stores {
         reason = "connect.rs builds the DynamoDB and S3 clients (SVC-12)"
     )]
     pub async fn connect(config: &HostedConfig) -> Self {
-        let timeouts = aws_config::timeout::TimeoutConfig::builder()
-            .operation_attempt_timeout(ATTEMPT_TIMEOUT)
-            .operation_timeout(Policy::STORE.deadline)
-            .build();
         let shared = aws_config::defaults(aws_config::BehaviorVersion::latest())
             .region(aws_config::Region::new(config.region().as_str().to_owned()))
-            .timeout_config(timeouts)
+            .timeout_config(timeouts())
             .load()
             .await;
         Self::from_clients(

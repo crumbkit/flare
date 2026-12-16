@@ -685,6 +685,54 @@ async fn a_share_whose_save_meets_up_to_four_server_errors_is_saved_without_the_
     assert!(took < Duration::from_secs(6), "{took:?}");
 }
 
+/// Saves a document and an HTML share on tables whose writes follow
+/// `script` and then all do `then`, and checks that neither save waits the 6
+/// seconds that follow a timeout.
+async fn saves_both_kinds_without_the_6_second_wait(script: &[Write], then: Write) {
+    for upload in [create(&TWO), create_html()] {
+        let started = Instant::now();
+        saves_one_share_with_its_files(upload, script, then).await;
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_secs(6),
+            "{script:?} then {then:?}: {took:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_share_whose_save_meets_up_to_four_closed_connections_is_saved_once_without_a_6_second_wait()
+ {
+    for closed in [Write::Close, Write::CloseAfter, Write::CutAnswer] {
+        for count in 1..=4 {
+            saves_both_kinds_without_the_6_second_wait(&vec![closed; count], Write::Answer).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_share_whose_saves_connection_closes_before_throttles_is_saved_once_and_keeps_its_files()
+{
+    saves_both_kinds_without_the_6_second_wait(&[Write::CloseAfter], Write::Throttle).await;
+}
+
+#[tokio::test]
+async fn a_share_whose_save_is_still_in_progress_twice_is_saved_once_without_a_6_second_wait() {
+    use Write::{Answer, CloseAfter, InProgress};
+    saves_both_kinds_without_the_6_second_wait(&[InProgress, InProgress], Answer).await;
+    saves_both_kinds_without_the_6_second_wait(&[CloseAfter, InProgress, InProgress], Answer).await;
+}
+
+#[tokio::test]
+async fn a_share_whose_save_runs_into_its_timeout_is_sent_again_after_6_more_seconds() {
+    let started = Instant::now();
+    saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer).await;
+    let took = started.elapsed();
+    let (timeout, gap) = (Duration::from_secs(6), Duration::from_secs(6));
+    assert!(took >= timeout + gap, "{took:?}");
+    assert!(took < Duration::from_secs(20), "{took:?}");
+}
+
 /// Creates a share with `first`, sends `upload` as its version 100, the
 /// last one a share may have, loses the answer before three throttles, and
 /// checks that the version is published once and that its files stay.

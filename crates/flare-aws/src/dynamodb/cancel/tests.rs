@@ -115,8 +115,9 @@ fn a_conflict_or_a_throttle_is_busy_and_a_throttle_comes_before_a_conflict() {
 #[test]
 fn a_transaction_in_progress_a_lost_answer_or_a_server_error_is_an_unknown_outcome() {
     for (failure, resend) in [
-        (Failure::InProgress, Resend::AfterGap),
+        (Failure::InProgress, Resend::Soon),
         (Failure::Lost, Resend::AfterGap),
+        (Failure::Disconnected, Resend::Soon),
         (Failure::ServerError, Resend::Soon),
     ] {
         assert_eq!(classify(&GRANT_ROLES, failure), Classified::Unknown(resend));

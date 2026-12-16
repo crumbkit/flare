@@ -195,24 +195,25 @@ upload and flare-core's sweep use the store:
 - A crash before a transaction commits leaves the old state. After it
   commits, the share, grant, count and entries are all new, because
   DynamoDB applies a transaction whole.
-- A transaction can commit and lose its answer. The SDK's own retries are
-  off for a transaction, so the store sees the answer of every send. The
-  store resends with one token while the parameters are identical. After a
-  5xx answer it waits at most 25 milliseconds before the first resend and
-  twice as long before each later one. After no answer it waits 6 seconds
-  and then 12, because DynamoDB finishes a transaction that stalled when a
-  resend comes more than 5 seconds after the first send. After a throttle
-  it waits at most 1 second and then twice as long each time, for at most 5
-  tries. Every call stops at a 20-second deadline, and DynamoDB keeps a
-  token for 10 minutes. Once the outcome of a send is unknown, a throttle
-  of a resend does not mean that nothing was written: the store keeps the
-  token and reads whether the write is there. At the end of the tries it
-  settles an unknown outcome by a consistent read, and answers
-  `Unavailable` only when it cannot tell. `Unavailable` from a write
-  therefore means the outcome is unknown, and a late commit within the
-  token's 10 minutes is possible. A caller that retries `create` and gets
-  `IdTaken` draws a new id, so one unused share can stay in the owner's
-  list.
+- A transaction can commit and lose its answer. The SDK's own retries are off
+  for a transaction, so the store sees the answer of every send. The store
+  resends with one token while the parameters are identical. After a 5xx
+  answer, a connection that closed or could not be made, or the answer that
+  the token is still in progress, it waits at most 25 milliseconds before the
+  first resend and twice as long before each later one. After a send that ran
+  into its 6-second timeout, or that failed in a way the SDK does not name, it
+  waits 6 seconds and then 12, because DynamoDB finishes a transaction that
+  stalled when a resend comes more than 5 seconds after the first send. After
+  a throttle it waits at most 1 second and then twice as long each time, for
+  at most 5 tries. Every call stops at a 20-second deadline, and DynamoDB
+  keeps a token for 10 minutes. Once the outcome of a send is unknown, a
+  throttle of a resend does not mean that nothing was written: the store keeps
+  the token and reads whether the write is there. At the end of the tries it
+  settles an unknown outcome by a consistent read, and answers `Unavailable`
+  only when it cannot tell. `Unavailable` from a write therefore means the
+  outcome is unknown, and a late commit within the token's 10 minutes is
+  possible. A caller that retries `create` and gets `IdTaken` draws a new id,
+  so one unused share can stay in the owner's list.
 - `use_code` commits before the token is written. A crash between the two
   spends the code with no token, and the person runs `flare login` again.
 - A link commits after the response share exists. A crash between the two
@@ -282,6 +283,7 @@ FLARE_TEST_DYNAMODB=http://127.0.0.1:8000 FLARE_TEST_S3=http://127.0.0.1:8333 \
 | `src/dynamodb/grants/tests.rs` | An admin's grant or revoke built before the admin is revoked is refused when sent, because the admin's check and the write are one transaction. |
 | `src/dynamodb/transact/tests.rs` | Each grant and revoke transaction holds the admin's condition beside the write. |
 | `tests/outcome_unknown.rs` | A write whose answers are all lost is resent with one token and settled by a read; a put that the SDK resends after S3 stored it answers success, and onto another object answers `IdTaken`; a lost revoke by an admin whose Admin role ends meanwhile answers `Unavailable`; lost and dropped code, token and link writes answer success and `Unavailable`. |
+| `src/dynamodb/tests.rs` | Each failure with no answer is read as an unknown outcome: a timeout and a failure that the SDK does not name wait the 6-second gap, and a connection that failed or was refused is resent soon. |
 | `src/dynamodb/retry/tests.rs` | A refusal of a resend is returned without a settling read, a server error is resent with its token and without the 6-second wait, a throttle after an unknown outcome keeps the token and never reads as nothing written, throttles alone wait longer each time for five attempts, and a send that never answers is resent a few times with growing waits until the deadline. |
 | `tests/template.rs` | The template's table, bucket, bucket policy and IAM actions. |
 | `tests/log.rs` | No email, title, text or id appears in the crate's logs. |
