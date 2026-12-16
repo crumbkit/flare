@@ -11,6 +11,18 @@ This file records the notable changes to flare. The format follows
 - flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
   hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
   adoption map and index name crumbkit 0.6.10.
+- `login.json`, `labels.json` and `cursors.json` in `<state home>/flare`
+  hold `version`, which is 1. `labels.json` keeps its labels under `labels`,
+  and `cursors.json` its cursors under `cursors`. flare refuses a file that
+  has no version with `flare::state::unusable`, and the recovery names the
+  one step that repairs the file. A computer whose files an earlier build
+  wrote deletes `labels.json` and `cursors.json` and then runs `flare login
+  <server>` again. The earlier login's token stays valid until it expires;
+  `flare logout --yes` with the earlier build revokes it first. A file with
+  a later version is refused with the words "<path> has version <n>, which
+  this flare cannot read; upgrade flare". The recovery of a file whose
+  content flare cannot read is the same step in place of the hint to fix or
+  remove the file.
 
 ### Added
 

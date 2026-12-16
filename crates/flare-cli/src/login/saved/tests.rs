@@ -3,7 +3,7 @@ use super::{
 };
 use crate::codes::Failed;
 use crate::env::Snapshot;
-use crumbkit::{Failure as _, Field};
+use crumbkit::{Failure as _, Field, Recovery, Then};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -32,6 +32,11 @@ fn state(scratch: &Scratch) -> (Snapshot, PathBuf) {
 fn put(file: &std::path::Path, bytes: &[u8]) {
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     scratch::write(file, bytes);
+}
+
+/// The content of `labels.json` with `labels`.
+fn labels_of(labels: BTreeMap<String, String>) -> Vec<u8> {
+    serde_json::to_vec_pretty(&serde_json::json!({"version": 1, "labels": labels})).unwrap()
 }
 
 /// A saved login, for the tests that store one.
@@ -144,14 +149,11 @@ fn a_label_that_would_take_the_labels_file_past_64_kib_is_refused_with_its_path_
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);
     let file = flare.join("labels.json");
-    let empty = serde_json::to_vec_pretty(&BTreeMap::from([("a", "")]))
-        .unwrap()
-        .len();
-    let full = BTreeMap::from([(
+    let empty = labels_of(BTreeMap::from([("a".to_owned(), String::new())])).len();
+    let bytes = labels_of(BTreeMap::from([(
         "a".to_owned(),
         "x".repeat(usize::try_from(MAX_LABEL_BYTES).unwrap() - empty),
-    )]);
-    let bytes = serde_json::to_vec_pretty(&full).unwrap();
+    )]));
     assert_eq!(u64::try_from(bytes.len()).unwrap(), MAX_LABEL_BYTES);
     put(&file, &bytes);
     let name = file.display().to_string();
@@ -184,4 +186,111 @@ fn a_state_directory_that_cannot_be_created_is_named_at_the_start_of_the_message
     store(&env, &saved()).unwrap();
     assert_eq!(mode(&flare.join("login.json")), 0o600);
     assert_eq!(load(&env).unwrap(), Some(saved()));
+}
+
+/// Reads `file` from `env`, as the command that needs it does.
+fn read(file: StateFile, env: &Snapshot) -> Result<bool, Failed> {
+    const SERVER: &str = "https://flare.example";
+    match file {
+        StateFile::Login => load(env).map(|login| login == Some(saved())),
+        StateFile::Labels => label(env, SERVER).map(|label| label.as_deref() == Some("label")),
+        StateFile::Cursors => crate::cursors::read(env, SERVER, "inbox")
+            .map(|cursor| cursor.is_some_and(|cursor| cursor.to_string() == "fc1.AAAAAAAAAAE")),
+    }
+}
+
+/// Each state file with its name, what a message calls it and its content.
+fn files() -> [(StateFile, &'static str, &'static str, serde_json::Value); 3] {
+    [
+        (
+            StateFile::Login,
+            "login.json",
+            "the saved login",
+            serde_json::to_value(saved()).unwrap(),
+        ),
+        (
+            StateFile::Labels,
+            "labels.json",
+            "the login labels file",
+            serde_json::json!({"labels": {"https://flare.example": "label"}}),
+        ),
+        (
+            StateFile::Cursors,
+            "cursors.json",
+            "the activity cursors file",
+            serde_json::json!({"cursors": {"https://flare.example": {"inbox": "fc1.AAAAAAAAAAE"}}}),
+        ),
+    ]
+}
+
+#[test]
+fn each_state_file_is_read_with_version_1_and_refused_with_version_2_or_with_no_version() {
+    for (file, name, called, content) in files() {
+        let scratch = Scratch::new();
+        let (env, flare) = state(&scratch);
+        let path = flare.join(name);
+        let shown_path = path.display().to_string();
+        let with = |version: serde_json::Value| {
+            let mut content = content.clone();
+            content["version"] = version;
+            content.to_string()
+        };
+        put(&path, with(1.into()).as_bytes());
+        assert!(read(file, &env).unwrap(), "{name}");
+
+        put(&path, with(2.into()).as_bytes());
+        let newer = read(file, &env).unwrap_err();
+        assert_eq!(
+            shown(&newer),
+            (
+                format!("{shown_path} has version 2, which this flare cannot read; upgrade flare"),
+                vec![Field::new("path", shown_path.as_str())]
+            )
+        );
+        assert_eq!(newer.code().as_str(), "flare::state::unusable");
+        assert_eq!(
+            newer.recovery(),
+            Recovery::hint("upgrade flare to the version that wrote the file")
+        );
+
+        for none in [content.to_string(), with(0.into()), with("1".into())] {
+            put(&path, none.as_bytes());
+            let refused = read(file, &env).unwrap_err();
+            assert_eq!(
+                refused.to_string(),
+                format!(
+                    "{called} {shown_path} could not be used: it has no version that flare reads"
+                )
+            );
+            assert_eq!(refused.code().as_str(), "flare::state::unusable");
+            let repair = match file {
+                StateFile::Login => {
+                    crate::codes::sign_in::sign_in_or_built_in(None, crate::built_in::BUILT_IN)
+                }
+                StateFile::Labels | StateFile::Cursors => {
+                    Recovery::after(format!("delete {shown_path}"), Then::Retry)
+                }
+            };
+            assert_eq!(refused.recovery(), repair, "{name}");
+            assert!(refused.alternatives().is_empty(), "{name}");
+        }
+    }
+}
+
+#[test]
+fn each_state_file_is_written_with_version_1_first() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    store(&env, &saved()).unwrap();
+    remember_label(&env, "https://flare.example", "label").unwrap();
+    let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();
+    crate::cursors::save(&env, "https://flare.example", "inbox", cursor).unwrap();
+    for (file, name, _, mut content) in files() {
+        assert!(read(file, &env).unwrap(), "{name}");
+        let text = std::fs::read_to_string(flare.join(name)).unwrap();
+        assert!(text.starts_with("{\n  \"version\": 1,"), "{name}: {text}");
+        content["version"] = 1.into();
+        let written: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert_eq!(written, content, "{name}");
+    }
 }

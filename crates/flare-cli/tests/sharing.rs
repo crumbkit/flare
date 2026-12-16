@@ -1836,21 +1836,26 @@ fn a_saved_login_that_is_not_json_is_refused_naming_login_json_in_the_path_field
         ran.all()
     );
     assert!(
-        help_line(&ran).contains("fix the state file or directory that the problem names"),
+        help_line(&ran).contains("a person runs flare login with their flare server's address"),
         "{}",
         ran.all()
     );
     let printed = failure(&home.sharing(&args), "flare::state::unusable");
     assert_eq!(
         printed["recovery"],
-        json!({"kind": "hint", "text": "fix the state file or directory that the problem names"}),
+        json!({"kind": "hint", "text": "a person runs flare login with their flare server's address, such as https://flare.example.org, in a terminal"}),
         "{printed}"
     );
-    assert_eq!(
-        printed["alternatives"],
-        json!([{"kind": "hint", "text": "remove the state file or directory that the problem names"}]),
-        "{printed}"
+    assert!(printed["alternatives"].is_null(), "{printed}");
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+    api.route(
+        "GET",
+        "/api/shares",
+        200,
+        &json!({"items": [summary(FLARE, "Plans")], "more": false}),
     );
+    home.sharing(&args).assert_ok();
 }
 
 #[test]
@@ -1876,6 +1881,15 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
             "the login labels file {} could not be used: expected ident at line 1 column 2",
             labels.display()
         ),
+        "{printed}"
+    );
+    assert_eq!(
+        printed["recovery"],
+        json!({
+            "kind": "after",
+            "repair": format!("delete {}", labels.display()),
+            "then": {"kind": "retry"},
+        }),
         "{printed}"
     );
     std::fs::remove_file(&labels).unwrap();

@@ -131,10 +131,11 @@ again.
   cursor the server saved under the name. It saves the last cursor of the
   run in the file and then on the server. A cursor only moves forward in
   both places.
-- The file maps each server's origin to its names and holds at most
-  64 KiB. A file that cannot be read or written fails the command with
-  `flare::state::unusable` before it prints, and deleting the file clears
-  it.
+- The file holds `version`, which is 1, and `cursors`, which maps each
+  server's origin to its names. It holds at most 64 KiB. A file that cannot
+  be read or written, or that has no version or a later one, fails the
+  command with `flare::state::unusable` before it prints. The failure names
+  the step that repairs the file, as [tokens.md](tokens.md) lists.
 - A refusal of the server's save leaves a note on standard error and the
   exit code 0, because the file on this computer has the cursor.
 

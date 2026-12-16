@@ -35,6 +35,25 @@ command its token from that program instead, and saves nothing;
 - The token is written to the Keychain program's standard input, never on
   a command line.
 
+## The files on this computer
+
+`login.json`, `labels.json` and the `cursors.json` of
+[comments.md](comments.md) are JSON objects in `<state home>/flare` whose
+`version` is 1. A command that needs a file it cannot use fails with
+`flare::state::unusable`, and the failure names the step that repairs it:
+
+| The file | The step |
+| --- | --- |
+| Any of the three has a version above 1 | Upgrade flare |
+| `login.json` has no version, is not JSON, is longer than 4 KiB or holds other fields | Sign in again with `flare login <server>` |
+| `labels.json` or `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
+
+- A login after `labels.json` is deleted gets a new label, so the server
+  does not revoke the token of the login before it. That token stays valid
+  until it expires or `DELETE /api/tokens/{id}` revokes it.
+- `flare activity --since-last` after `cursors.json` is deleted starts from
+  the cursor that the server keeps under the same name.
+
 ## Login code
 
 | State | Entered when | Leaves to | Stored |
