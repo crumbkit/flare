@@ -53,10 +53,21 @@ Only the owner cuts a release.
 
 A re-run of a job builds the same tagged commit with the release.yml that the
 tag holds. A re-run therefore fixes only a failure that a second attempt can
-pass, and a fix on main reaches a release only through a new tag. Each
-failure below takes one of two recoveries.
+pass, and a fix on main reaches a release only through a new tag. Only the
+`release` job publishes, and it starts after every other job has passed. A
+failure in another job therefore publishes nothing, and the same version can
+be released later. Each failure below takes one of three recoveries.
 
-- **Re-run the failed jobs** from the run's page in the Actions tab.
+- **Re-run the failed jobs** from the run's page in the Actions tab. GitHub
+  allows this for 30 days after the run first started. The jobs that passed
+  do not run again, and the re-run takes the files that they made.
+- **Start a new run for the same tag**. It builds every file of the tagged
+  commit again, with main's release.yml:
+
+  ```sh
+  gh workflow run release.yml -R crumbkit/flare -f tag=v<version>
+  ```
+
 - **Retag**: delete the tag, merge the fix to main, and tag the new merge
   commit as in step 3. Delete the tag on GitHub and in your clone:
 
@@ -75,11 +86,38 @@ raises the version and tag that version.
 | A job was cancelled because no runner picked it up, or a download or the GitHub API failed for a moment | Yes | Re-run the failed jobs |
 | The `version` job refuses the tag: it differs from Cargo.toml, the version has a `-`, or the tagged commit is not on main | Yes | Retag |
 | The `advisories` job finds an advisory. Update the dependency. When no fixed version exists and the advisory does not affect flare, record an ignore with the reason and a review date: in deny.toml for a Rust crate, and under `auditConfig.ignoreGhsas` in ui/pnpm-workspace.yaml for an npm package | Yes | Retag |
-| A `build` job fails to build, or the binary does not print `flare <version>` | Yes | Retag |
+| The `scripts` job fails because `pnpm install` refuses the lockfile or `pnpm run build` fails | Yes | Retag |
+| A `build` job fails to build, the binary does not print `flare <version>`, or the archived program lacks a browser script | Yes | Retag |
+| A `build` job reports that the browser scripts differ from the ones that the `scripts` job built | Yes | Find out what changed them, as described below, then start a new run |
+| The `browser` job fails before its test starts, because a package, a browser or a container image could not be downloaded | Yes | Re-run the failed jobs |
+| The `browser` job's test fails | Yes | Find the cause in the job's log, as described below. Retag when flare or the test is at fault |
+| The `browser` job reports that an archive's checksum did not match, or the `formula` or `release` job that the archives differ from the ones that the `build` jobs made | Yes | Find out what changed them, as described below, then start a new run |
 | The `formula` job fails because the tap's `scripts/formula` refuses the archive names | Yes | Retag, after the archive names in release.yml are fixed |
-| The `release` job fails | See below | Re-run the failed jobs |
+| The `release` job fails for a reason that no other row names | See below | Re-run the failed jobs |
 | The `release` job refuses the tag because its release is already published | No, the release is published | Raise the version and tag it |
 | The `release` job cannot read whether the tag has a release, because the token, a rate limit, the network or GitHub failed | Unchanged: the job writes nothing | Re-run the failed jobs once GitHub answers |
+
+An npm fix can be younger than 7 days. `minimumReleaseAge` in
+ui/pnpm-workspace.yaml makes pnpm refuse such a version, both when you add it
+and when CI installs it from the lockfile, and pnpm's error gives the time of
+its publication. Wait until the version is 7 days old, then update to it and
+retag. Do not shorten the wait or list the version as an exception, because
+the wait keeps out a release that is withdrawn soon after its publication.
+
+When the `browser` job's test fails, its log holds the failed step, the log of
+`flare serve`, and the parts of the two stand-in stores' logs that are safe to
+publish. When they show a fault in flare or in the test, fix it on main and
+retag. When they show that a stand-in store failed, re-run the failed jobs.
+When they show no cause, open an issue that links to the run before you re-run
+the failed jobs, so that the evidence is not lost.
+
+The `scripts` and `build` jobs record the checksum of each file they make, and
+each later job compares the files it downloads. A difference means that
+something replaced or damaged a file during the run, so nothing is published.
+Look in the run's jobs for the one that uploaded a file of the same name. A
+re-run of the failed job can download the same changed file and fail again,
+while a new run makes every file again. When a new run fails in the same way,
+fix the workflow on main and retag.
 
 The `version` job's ancestry check catches a tag placed on a commit that is
 not on main, such as a branch commit tagged by mistake. The check runs from

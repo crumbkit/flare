@@ -382,7 +382,6 @@ jobs:
               sleep 2
             done
             echo "$1 did not answer $2" >&2
-            docker logs dynamodb >&2; docker logs s3 >&2
             return 1
           }
           ready "$FLARE_TEST_DYNAMODB" 400
@@ -395,6 +394,26 @@ jobs:
         env:
           FLARE_TEST_PROGRAM: ${{ runner.temp }}/packed/flare
           FLARE_PROGRAM_JOURNEY: ${{ github.workspace }}/ui/flare
+      # The stand-ins' logs are public here, and they can name an access key
+      # or quote a request. This step therefore prints only the parts that it
+      # names: the time, the source line that wrote each line of SeaweedFS's
+      # log, a few fixed error texts, DynamoDB Local's settings, and the
+      # classes and stack frames of its exceptions. The source lines are those
+      # of the versions that the digests above pin. The test prints the log of
+      # `flare serve` itself when it fails.
+      - name: the stand-ins' logs after a failure
+        if: failure()
+        run: |
+          at='^[0-9T:.-]+Z +'
+          source="${at}[IWEF][0-9]{4} [0-9:.]+ +[A-Za-z0-9_]+\.go:[0-9]+"
+          errors='panic:|fatal error:|no space left on device|too many open files|connection refused|connection reset by peer|broken pipe|i/o timeout|context deadline exceeded|context canceled'
+          settings="${at}(Port|InMemory|Version|SharedDb|shouldDelayTransientStatuses):[[:space:]]+(true|false|[0-9.]+)"
+          class='([a-z][a-z0-9]*\.)+[A-Z][A-Za-z0-9]*(Exception|Error)'
+          frame='at [A-Za-z0-9_$./]+\([A-Za-z0-9_]+\.java:[0-9]+\)'
+          for name in dynamodb s3; do
+            docker inspect --format "$name is {{.State.Status}}, exit code {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}" "$name" || continue
+            docker logs --timestamps "$name" 2>&1 | grep -oE "$source|$errors|$settings|$class|$frame" || echo "its log holds no line that this step prints"
+          done
 
   # The tap's scripts/generate writes Formula/flare.rb from the latest
   # release through scripts/formula. This job runs that script, from the tap

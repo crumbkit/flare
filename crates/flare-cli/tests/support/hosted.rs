@@ -9,6 +9,10 @@
 //! because the server sets them `Secure`. A real browser needs an https
 //! origin, so [`Rig::behind_tls`] puts a TLS front before the server and
 //! names the front's port in the origin.
+//!
+//! CI's logs are public, so a failure here never prints a login code, a
+//! sign-in state, a cookie or a token. [`told`] describes a reply by its
+//! status and path, and a failed request is reported without its URL.
 
 use crate::api::Fakes as _;
 use crate::run::{Home, Ran, write};
@@ -75,6 +79,28 @@ impl Drop for Guard {
         if let Some(child) = &mut self.0 {
             let _ = child.kill();
             let _ = child.wait();
+        }
+    }
+}
+
+/// A running `flare serve`, which is killed when it drops. When the test is
+/// failing, the drop prints the server's log, which holds the reason of a
+/// refused sign-in or a failed store call. The log names routes, statuses,
+/// refusals and error codes, and never a code, a cookie, a token or a key.
+#[derive(Debug)]
+pub struct Server {
+    guard: Guard,
+    log: PathBuf,
+}
+
+impl Drop for Server {
+    fn drop(&mut self) {
+        if std::thread::panicking() {
+            let log = std::fs::read_to_string(&self.log);
+            eprintln!(
+                "the log of flare serve:\n{}",
+                log.unwrap_or_else(|error| format!("it could not be read: {error}"))
+            );
         }
     }
 }
@@ -272,32 +298,30 @@ exit 1
     }
 
     /// Starts `flare serve` and waits until it answers `/up`.
-    pub fn serve(&self) -> Guard {
+    pub fn serve(&self) -> Server {
         let args = self.serve_args();
         let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        let log = self.home.path().join("serve.log");
         #[expect(
             clippy::disallowed_methods,
             reason = "the test writes the server's log to a scratch file"
         )]
-        let log = std::fs::File::create(self.home.path().join("serve.log")).unwrap();
+        let file = std::fs::File::create(&log).unwrap();
         let mut command = self.command(&args);
-        command.stdout(Stdio::null()).stderr(Stdio::from(log));
+        command.stdout(Stdio::null()).stderr(Stdio::from(file));
         #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
-        let mut guard = Guard::new(command.spawn().unwrap());
+        let guard = Guard::new(command.spawn().unwrap());
+        let mut server = Server { guard, log };
         let client = Client::new();
         wait_for("flare serve to answer /up", || {
-            if let Some(status) = guard.child().try_wait().unwrap() {
-                let log = std::fs::read_to_string(self.home.path().join("serve.log"));
-                panic!(
-                    "flare serve ended with {status}: {}",
-                    log.unwrap_or_default()
-                );
+            if let Some(status) = server.guard.child().try_wait().unwrap() {
+                panic!("flare serve ended with {status}");
             }
             self.runtime
                 .block_on(self.get(&client, "/up", None))
                 .is_ok_and(|response| response.status().is_success())
         });
-        guard
+        server
     }
 
     /// A GET to the server as the proxy would send it: to 127.0.0.1 with
@@ -318,7 +342,7 @@ exit 1
         if let Some((name, value)) = extra {
             request = request.header(name, value);
         }
-        request.send().await
+        request.send().await.map_err(reqwest::Error::without_url)
     }
 
     /// A POST of a same-origin form with no fields, as the person's browser
@@ -343,6 +367,7 @@ exit 1
             .body("")
             .send()
             .await
+            .map_err(reqwest::Error::without_url)
     }
 
     /// Signs `email` in through the provider in a browser that does not
@@ -350,7 +375,7 @@ exit 1
     /// cookie's `name=value` pair.
     pub async fn sign_in(&self, email: &str, back: &str) -> String {
         let signed = self.sign_in_reply(email, back).await;
-        assert_eq!(signed.status(), 303, "callback: {signed:?}");
+        assert_eq!(signed.status(), 303, "callback: {}", told(&signed));
         cookies(&signed, "__Host-flare_session")
     }
 
@@ -368,12 +393,12 @@ exit 1
                 .finish()
         );
         let started = self.get(&plain, &start, None).await.unwrap();
-        assert_eq!(started.status(), 303, "start: {started:?}");
+        assert_eq!(started.status(), 303, "start: {}", told(&started));
         let kept = cookies(&started, "__Host-flare_oidc_state");
         let mut authorize = Url::parse(&location(&started)).unwrap();
         authorize.query_pairs_mut().append_pair("login_hint", email);
-        let approved = self.provider_client().get(authorize).send().await.unwrap();
-        assert_eq!(approved.status(), 302, "authorize: {approved:?}");
+        let approved = sent(self.provider_client().get(authorize)).await;
+        assert_eq!(approved.status(), 302, "authorize: {}", told(&approved));
         let callback = Url::parse(&location(&approved)).unwrap();
         let target = format!("{}?{}", callback.path(), callback.query().unwrap());
         self.get(&plain, &target, Some((COOKIE.as_str(), &kept)))
@@ -413,28 +438,29 @@ exit 1
                 .finish()
         );
         let started = self.get(&plain, &start, None).await.unwrap();
-        assert_eq!(started.status(), 303, "start: {started:?}");
+        assert_eq!(started.status(), 303, "start: {}", told(&started));
         let kept = cookies(&started, "__Host-flare_oidc_state");
         let authorize = location(&started);
-        let approved = tls.get(authorize).send().await.unwrap();
-        assert_eq!(approved.status(), 302, "authorize: {approved:?}");
+        let approved = sent(tls.get(authorize)).await;
+        assert_eq!(approved.status(), 302, "authorize: {}", told(&approved));
         let callback = Url::parse(&location(&approved)).unwrap();
         let target = format!("{}?{}", callback.path(), callback.query().unwrap());
         let signed = self
             .get(&plain, &target, Some((COOKIE.as_str(), &kept)))
             .await
             .unwrap();
-        assert_eq!(signed.status(), 303, "callback: {signed:?}");
+        assert_eq!(signed.status(), 303, "callback: {}", told(&signed));
         let session = cookies(&signed, "__Host-flare_session");
         let handed = self
             .get(&plain, &back, Some((COOKIE.as_str(), &session)))
             .await
             .unwrap();
-        assert_eq!(handed.status(), 303, "cli login: {handed:?}");
-        let delivered = plain.get(location(&handed)).send().await.unwrap();
+        assert_eq!(handed.status(), 303, "cli login: {}", told(&handed));
+        let delivered = sent(plain.get(location(&handed))).await;
         assert!(
             delivered.status().is_success(),
-            "the CLI's listener: {delivered:?}"
+            "the CLI's listener: {}",
+            told(&delivered)
         );
     }
 
@@ -469,6 +495,23 @@ exit 1
     }
 }
 
+/// The status and path of `response`, for a failure message. The query and
+/// the headers are left out, because they can hold a login code, a sign-in
+/// state or a cookie.
+fn told(response: &Response) -> String {
+    format!("{} from {}", response.status(), response.url().path())
+}
+
+/// The reply to `request`. A failure leaves out the URL, whose query can
+/// hold a login code or a sign-in state.
+async fn sent(request: reqwest::RequestBuilder) -> Response {
+    request
+        .send()
+        .await
+        .map_err(reqwest::Error::without_url)
+        .unwrap()
+}
+
 /// The `Location` header.
 fn location(response: &Response) -> String {
     response
@@ -489,5 +532,5 @@ fn cookies(response: &Response, name: &str) -> String {
         .find(|value| value.starts_with(&format!("{name}=")) && !value.contains("Max-Age=0"))
         .and_then(|value| value.split(';').next())
         .map(str::to_owned)
-        .unwrap_or_else(|| panic!("the response sets no {name} cookie: {response:?}"))
+        .unwrap_or_else(|| panic!("the response sets no {name} cookie: {}", told(response)))
 }
