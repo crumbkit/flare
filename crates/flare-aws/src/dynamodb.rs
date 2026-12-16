@@ -45,8 +45,9 @@ pub use tokens::DynamoTokenStore;
 pub use usage::DynamoUsageCounts;
 
 use crate::dynamodb::cancel::{Classified, Failure, Reason, classify};
-use crate::dynamodb::retry::{Policy, Token};
+use crate::dynamodb::retry::{Policy, Resend, Token};
 use crate::dynamodb::transact::Transaction;
+use aws_sdk_dynamodb::config::retry::RetryConfig;
 use aws_sdk_dynamodb::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_dynamodb::operation::RequestId;
 use aws_sdk_dynamodb::operation::transact_write_items::TransactWriteItemsError;
@@ -120,6 +121,10 @@ impl Table {
 
     /// Sends `transaction` with `token`, as the store operation
     /// `operation`, and classifies a failure.
+    ///
+    /// The SDK sends it once. A retry inside the SDK would hide the first
+    /// answer: a throttle that follows a lost answer would read as a write
+    /// that was never applied. The loop in [`retry`] sends it again.
     pub(crate) async fn transact(
         &self,
         transaction: &Transaction,
@@ -127,17 +132,23 @@ impl Table {
         operation: &'static str,
     ) -> Result<(), Classified> {
         if self.0.faults == Faults::DropRequests {
-            return Err(Classified::Unknown);
+            return Err(Classified::Unknown(Resend::AfterGap));
         }
         let sent = self
             .client()
             .transact_write_items()
             .set_transact_items(Some(transaction.items.clone()))
             .client_request_token(token.as_str())
+            .customize()
+            .config_override(
+                aws_sdk_dynamodb::config::Builder::new().retry_config(RetryConfig::disabled()),
+            )
             .send()
             .await;
         match sent {
-            Ok(_) if self.0.faults == Faults::LoseAnswers => Err(Classified::Unknown),
+            Ok(_) if self.0.faults == Faults::LoseAnswers => {
+                Err(Classified::Unknown(Resend::AfterGap))
+            }
             Ok(_) => Ok(()),
             Err(error) => {
                 let classified = classify(&transaction.roles, failure(&error));
@@ -157,7 +168,16 @@ impl Table {
 }
 
 /// How a `TransactWriteItems` call failed.
-fn failure<R>(error: &SdkError<TransactWriteItemsError, R>) -> Failure {
+///
+/// Any 5xx status is a server error, whatever its code, because DynamoDB
+/// may have applied a write that it answers with one.
+fn failure(error: &SdkError<TransactWriteItemsError>) -> Failure {
+    if error
+        .raw_response()
+        .is_some_and(|answer| answer.status().is_server_error())
+    {
+        return Failure::ServerError;
+    }
     let SdkError::ServiceError(context) = error else {
         return match error {
             SdkError::ConstructionFailure(_) => Failure::Refused("ConstructionFailure".to_owned()),
@@ -179,7 +199,7 @@ fn failure<R>(error: &SdkError<TransactWriteItemsError, R>) -> Failure {
         TransactWriteItemsError::ProvisionedThroughputExceededException(_)
         | TransactWriteItemsError::ThrottlingException(_)
         | TransactWriteItemsError::RequestLimitExceeded(_) => Failure::Throttled,
-        TransactWriteItemsError::InternalServerError(_) => Failure::Lost,
+        TransactWriteItemsError::InternalServerError(_) => Failure::ServerError,
         other => Failure::Refused(other.code().unwrap_or("Unknown").to_owned()),
     }
 }

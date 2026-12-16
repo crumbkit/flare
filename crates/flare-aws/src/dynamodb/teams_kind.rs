@@ -245,14 +245,12 @@ impl Attempt for MarkOp<'_> {
         {
             Ok(()) => Sent::Done(built.kind),
             // Another start changed the marker first, so the call reads it.
-            Err(
-                Classified::Conflict {
-                    role: ItemRole::TeamsMarker,
-                    ..
-                }
-                | Classified::Retry,
-            ) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict {
+                role: ItemRole::TeamsMarker,
+                ..
+            }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(_) => Sent::Unavailable,
         }
     }

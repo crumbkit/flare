@@ -77,10 +77,10 @@ fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError>
         Classified::Conflict {
             role: ItemRole::TeamItem | ItemRole::MemberItem,
             ..
-        }
-        | Classified::Retry => Sent::Again,
+        } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
         Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Unknown => Sent::Unknown,
+        Classified::Unknown(resend) => Sent::Unknown(resend),
     }
 }
 

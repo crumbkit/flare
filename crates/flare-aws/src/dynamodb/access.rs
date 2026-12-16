@@ -173,8 +173,9 @@ impl Attempt for AskOp<'_> {
             Ok(()) => Sent::Done(Asked::Sent(self.request.clone())),
             // Another ask stored a live request since the read; a fresh
             // read answers it.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }

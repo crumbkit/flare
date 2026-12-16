@@ -64,10 +64,10 @@ pub(super) fn refusal<T>(classified: Classified) -> Sent<T, SessionStoreError> {
                 | ItemRole::SessionLink
                 | ItemRole::SessionItem,
             ..
-        }
-        | Classified::Retry => Sent::Again,
+        } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
         Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Unknown => Sent::Unknown,
+        Classified::Unknown(resend) => Sent::Unknown(resend),
     }
 }
 
@@ -299,7 +299,7 @@ impl SessionStore for DynamoSessionStore {
                 .table
                 .transact(&transaction, &token, "extend session")
                 .await;
-            if matches!(sent, Err(Classified::Conflict { .. } | Classified::Retry)) {
+            if matches!(sent, Err(Classified::Conflict { .. } | Classified::Busy(_))) {
                 // Another call changed the session: an extension that ran
                 // first leaves it live, and a removal leaves nothing.
                 let again = read_session(&self.table, digest)

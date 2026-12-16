@@ -1080,6 +1080,13 @@ This file records the notable changes to flare. The format follows
 - A comment on text that did not change no longer says on a later version
   that the text has moved. Before this fix, the words of the banner that an
   older version shows above its text counted as part of that version's text.
+- An upload to a hosted site keeps the files of a share or a version that
+  DynamoDB saved without answering. Before this fix flare could read a
+  throttle of the next try as "nothing was written" and delete the files of
+  the share it had just saved. flare now sends each DynamoDB write itself,
+  without the AWS library's own retries. A write that a server error
+  answered is sent again within milliseconds, and a write that got no answer
+  is sent again after 6 seconds.
 - A reader who selects text in a page before its comments have loaded gets
   the comment card once they load. The card did not open, and the selection
   was lost when a comment was already on the same text. An open, empty card

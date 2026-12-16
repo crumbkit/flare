@@ -1,4 +1,4 @@
-use super::{Attempt, Final, Policy, Sent, Settled, Token, run};
+use super::{Attempt, Busy, Final, Policy, Resend, Sent, Settled, Token, run};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -11,6 +11,7 @@ fn quick(deadline_ms: u64) -> Policy {
         resend_gap: Duration::from_millis(40),
         cancellations: 5,
         backoff: Duration::from_millis(1),
+        throttle: Duration::from_millis(2),
     }
 }
 
@@ -76,7 +77,11 @@ async fn an_answered_send_is_returned_without_a_resend() {
 
 #[tokio::test]
 async fn a_resend_after_an_unknown_outcome_reuses_its_token() {
-    let attempt = Scripted::new(vec![Sent::Unknown, Sent::Unknown, Sent::Done(3)]);
+    let attempt = Scripted::new(vec![
+        Sent::Unknown(Resend::AfterGap),
+        Sent::Unknown(Resend::AfterGap),
+        Sent::Done(3),
+    ]);
     assert_eq!(run(&quick(2_000), &attempt).await, Final::Done(3));
     let tokens = attempt.tokens();
     assert_eq!(tokens.len(), 3);
@@ -89,7 +94,7 @@ async fn a_resend_after_an_unknown_outcome_reuses_its_token() {
 
 #[tokio::test]
 async fn a_resend_waits_the_gap_after_the_first_send_of_its_token() {
-    let attempt = Scripted::new(vec![Sent::Unknown, Sent::Done(3)]);
+    let attempt = Scripted::new(vec![Sent::Unknown(Resend::AfterGap), Sent::Done(3)]);
     let policy = quick(2_000);
     run(&policy, &attempt).await;
     let tokens = attempt.tokens();
@@ -124,7 +129,7 @@ async fn a_refusal_is_returned_and_nothing_is_settled() {
 #[tokio::test]
 async fn a_send_that_commits_and_loses_every_answer_is_settled_as_done_at_the_deadline() {
     let mut attempt = Scripted::new(Vec::new());
-    attempt.then = Some(Sent::Unknown);
+    attempt.then = Some(Sent::Unknown(Resend::AfterGap));
     attempt.settle = Some(Settled::Matches(9));
     let started = Instant::now();
     assert_eq!(run(&quick(300), &attempt).await, Final::Done(9));
@@ -138,14 +143,17 @@ async fn a_send_that_commits_and_loses_every_answer_is_settled_as_done_at_the_de
 #[tokio::test]
 async fn an_unknown_outcome_whose_read_finds_no_match_is_unavailable() {
     let mut attempt = Scripted::new(Vec::new());
-    attempt.then = Some(Sent::Unknown);
+    attempt.then = Some(Sent::Unknown(Resend::AfterGap));
     attempt.settle = Some(Settled::Differs);
     assert_eq!(run(&quick(300), &attempt).await, Final::Unavailable);
 }
 
 #[tokio::test]
 async fn a_refusal_of_a_resend_after_an_unknown_outcome_is_returned_and_nothing_is_settled() {
-    let mut attempt = Scripted::new(vec![Sent::Unknown, Sent::Refused("stale")]);
+    let mut attempt = Scripted::new(vec![
+        Sent::Unknown(Resend::AfterGap),
+        Sent::Refused("stale"),
+    ]);
     attempt.settle = Some(Settled::Matches(5));
     assert_eq!(run(&quick(2_000), &attempt).await, Final::Refused("stale"));
     assert_eq!(*attempt.settled.lock().unwrap(), 0);
@@ -154,7 +162,7 @@ async fn a_refusal_of_a_resend_after_an_unknown_outcome_is_returned_and_nothing_
 #[tokio::test]
 async fn a_send_that_never_answers_is_resent_a_few_times_with_growing_waits_until_the_deadline() {
     let mut attempt = Scripted::new(Vec::new());
-    attempt.then = Some(Sent::Unknown);
+    attempt.then = Some(Sent::Unknown(Resend::AfterGap));
     attempt.settle = Some(Settled::Differs);
     let policy = quick(600);
     assert_eq!(run(&policy, &attempt).await, Final::Unavailable);
@@ -177,6 +185,88 @@ async fn a_send_that_never_answers_is_resent_a_few_times_with_growing_waits_unti
         waits.windows(2).all(|pair| pair[1] + slack >= pair[0]),
         "{waits:?}"
     );
+}
+
+#[tokio::test]
+async fn a_server_error_is_resent_with_its_token_and_does_not_wait_the_gap() {
+    let mut sends = vec![Sent::Unknown(Resend::Soon); 4];
+    sends.push(Sent::Done(3));
+    let attempt = Scripted::new(sends);
+    let policy = Policy {
+        resend_gap: Duration::from_secs(10),
+        ..quick(20_000)
+    };
+    let started = Instant::now();
+    assert_eq!(run(&policy, &attempt).await, Final::Done(3));
+    assert!(started.elapsed() < policy.resend_gap);
+    let tokens = attempt.tokens();
+    assert_eq!(tokens.len(), 5);
+    assert!(tokens.iter().all(|(_, token, _)| *token == tokens[0].1));
+}
+
+#[tokio::test]
+async fn a_throttle_after_an_unknown_outcome_keeps_the_token_until_an_answer_settles_it() {
+    for busy in [Busy::Throttled, Busy::Conflict] {
+        let mut attempt = Scripted::new(vec![
+            Sent::Unknown(Resend::Soon),
+            Sent::Busy(busy),
+            Sent::Busy(busy),
+            Sent::Done(6),
+        ]);
+        attempt.settle = Some(Settled::Differs);
+        assert_eq!(run(&quick(2_000), &attempt).await, Final::Done(6));
+        let tokens = attempt.tokens();
+        assert_eq!(tokens.len(), 4);
+        assert!(
+            tokens
+                .iter()
+                .all(|(built, token, _)| *built == 1 && *token == tokens[0].1)
+        );
+    }
+}
+
+#[tokio::test]
+async fn throttles_after_an_unknown_outcome_never_read_as_nothing_written() {
+    for settled in [Settled::Differs, Settled::Unavailable] {
+        let mut attempt = Scripted::new(vec![Sent::Unknown(Resend::Soon)]);
+        attempt.then = Some(Sent::Busy(Busy::Throttled));
+        attempt.settle = Some(settled);
+        assert_eq!(run(&quick(2_000), &attempt).await, Final::Unavailable);
+        assert_eq!(*attempt.builds.lock().unwrap(), 1);
+        assert_eq!(attempt.tokens().len(), 6);
+    }
+}
+
+#[tokio::test]
+async fn a_throttle_after_an_applied_write_is_done_as_soon_as_the_read_finds_the_write() {
+    let mut attempt = Scripted::new(vec![Sent::Unknown(Resend::Soon)]);
+    attempt.then = Some(Sent::Busy(Busy::Throttled));
+    attempt.settle = Some(Settled::Matches(8));
+    assert_eq!(run(&quick(2_000), &attempt).await, Final::Done(8));
+    assert_eq!(attempt.tokens().len(), 2);
+}
+
+#[tokio::test]
+async fn throttles_alone_rebuild_with_new_tokens_and_wait_longer_each_time_for_five_attempts() {
+    let mut attempt = Scripted::new(Vec::new());
+    attempt.then = Some(Sent::Busy(Busy::Throttled));
+    let policy = Policy {
+        throttle: Duration::from_millis(40),
+        ..quick(5_000)
+    };
+    assert_eq!(run(&policy, &attempt).await, Final::Unavailable);
+    assert_eq!(*attempt.builds.lock().unwrap(), 5);
+    let tokens = attempt.tokens();
+    for (number, pair) in tokens.windows(2).enumerate() {
+        assert_ne!(pair[0].1, pair[1].1);
+        let least = policy.throttle / 2 * (1 << number);
+        assert!(pair[1].2.duration_since(pair[0].2) >= least);
+    }
+}
+
+#[test]
+fn a_call_ends_long_before_the_10_minutes_that_dynamodb_keeps_a_token() {
+    assert!(Policy::STORE.deadline <= Duration::from_secs(60));
 }
 
 #[tokio::test]
