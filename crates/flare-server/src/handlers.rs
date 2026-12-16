@@ -213,9 +213,7 @@ where
     }
     let credential = credential.ok_or_else(|| ctx.sign_in_needed())?;
     let admitted = ctx
-        .shared
-        .site
-        .sign_in(credential)
+        .signed_in(credential)
         .await
         .map_err(|refusal| ctx.refused(refusal))?;
     match (need, credential) {

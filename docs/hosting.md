@@ -577,9 +577,12 @@ is the only limit on sign-in requests:
   after sign-in. A person keeps at most 8 sessions; a ninth sign-in ends the
   one that expires first. Without `hosted.stores` the process holds at most
   1,024 sessions.
-- A person removed from the `admit` rule keeps a live session until it
-  expires, except on the comment and activity routes, which check the
-  share API's admit rule for a cookie as they do for a token. With `hosted.stores`, ending every session of one person means
+- With `hosted.stores`, flare checks the `admit` rule on each request that
+  acts for a person. Under an `emails` rule, a person whom the list does not
+  name gets 403 `auth::not_admitted` on a page and on `/cli/login`, and 401
+  `flare::tokens::sign_in_needed` on an `/api/` route, and a login code of
+  theirs buys no token.
+- With `hosted.stores`, ending every session of one person means
   deleting the items under `SESSOF#<person id>` and the sessions they
   name; without it, restarting the process ends every session.
 

@@ -4,18 +4,19 @@
 //! admit rule is the fake's allow-list, which admits `ada@example.com`.
 
 use crate::fake_proxy::{COOKIE, FakeProxy, HOME, allow_list};
-use crate::faulty::{FaultyRecipients, FaultyShares, FaultyTokens};
+use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
 use crate::harness::{
     Call, FixedSchemas, Pages, Records, cookie_pair, schemas, seed_page_in, stores,
 };
 use flare_auth_oidc::{Admit, ProxyAuthenticator, ProxyConfig, ProxyLink, TestClock};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryTokenStore,
 };
 use flare_core::{CreatorList, Email, Flares};
 use flare_server::{App, Limits, Listeners, PublicOrigin, ServeError, Sharing, Site, Stopped};
 use serde_json::json;
 use std::net::{Ipv4Addr, SocketAddr};
+use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
 use url::Url;
@@ -41,6 +42,8 @@ pub struct Proxied {
     pub origin: String,
     /// The fake proxy issuer.
     pub fake: FakeProxy,
+    /// The store the API keeps its login codes and tokens in.
+    pub tokens: Arc<MemoryTokenStore>,
     port: u16,
     _shutdown: oneshot::Sender<()>,
     _task: JoinHandle<Result<Stopped, ServeError>>,
@@ -59,6 +62,12 @@ impl Proxied {
 
     /// A server whose proxy config `edit` finishes.
     pub async fn start_with(edit: impl FnOnce(ProxyConfig) -> ProxyConfig) -> Self {
+        Self::launch(edit, Admit::Emails(allow_list())).await
+    }
+
+    /// The server of [`Proxied::start_with`], whose share API has the admit
+    /// rule `admit` in place of the proxy sign-in's own.
+    pub async fn launch(edit: impl FnOnce(ProxyConfig) -> ProxyConfig, admit: Admit) -> Self {
         let fake = FakeProxy::start().await;
         let (proxy, _clock) = fake
             .connect_config(edit(fake.config(Admit::Emails(allow_list()))))
@@ -75,7 +84,8 @@ impl Proxied {
             sign_in: proxy,
         };
         let app: ProxiedApp = App::new(pages, records, schemas(), site, Limits::default());
-        let app = app.with_sharing(share_api());
+        let tokens = Arc::new(MemoryTokenStore::default());
+        let app = app.with_sharing(share_api(admit, Arc::clone(&tokens)));
         let (sender, receiver) = oneshot::channel::<()>();
         #[expect(
             clippy::disallowed_methods,
@@ -88,6 +98,7 @@ impl Proxied {
             authority,
             origin,
             fake,
+            tokens,
             port,
             _shutdown: sender,
             _task: task,
@@ -161,9 +172,12 @@ impl Proxied {
     }
 }
 
-/// The share API on memory stores, under the fake's allow-list, whose one
-/// person may share.
-fn share_api() -> Sharing<
+/// The share API on memory stores, under the admit rule `admit`, where the
+/// one person of the fake's allow-list may share.
+fn share_api(
+    admit: Admit,
+    tokens: Arc<MemoryTokenStore>,
+) -> Sharing<
     FaultyShares,
     MemoryGrantStore,
     MemoryResponseStore,
@@ -174,6 +188,7 @@ fn share_api() -> Sharing<
     flare_core::NoTeams,
     CreatorList,
     flare_server::NoFiles,
+    FaultySeen,
 > {
     let creators = CreatorList::only(vec![
         Email::try_from(crate::fake_proxy::EMAIL).unwrap().into(),
@@ -188,10 +203,14 @@ fn share_api() -> Sharing<
     );
     Sharing::new(
         flares,
-        FaultyTokens::default(),
+        FaultyTokens {
+            inner: tokens,
+            ..FaultyTokens::default()
+        },
         FaultyRecipients::default(),
-        Admit::Emails(allow_list()),
+        admit,
     )
+    .with_seen(FaultySeen::default())
 }
 
 /// The cookie pair `name` that `reply` sets, if any.
