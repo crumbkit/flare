@@ -5,9 +5,10 @@
 //!
 //! With no bundle, which is the case when Node has not run, the build warns
 //! and embeds nothing, so pages show plain, uncoloured code. With
-//! `FLARE_REQUIRE_UI=1` a missing bundle fails the build. CI's reading job
-//! sets it; the repository has no release workflow yet, so a build that will
-//! serve readers must set it itself.
+//! `FLARE_REQUIRE_UI=1` a missing bundle fails the build, and so does a
+//! bundle in which a file that the manifest names is missing or empty.
+//! CI's reading job and the Release workflow set it. Any other build that
+//! will serve readers must set it itself.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -34,11 +35,24 @@ const MENUS_SOURCE: &str = "src/menus.ts";
 
 /// Why the bundle could not be embedded.
 #[derive(Debug)]
-enum Missing {
+pub(crate) enum Missing {
     /// The manifest is absent: Vite has not built the bundle.
     NotBuilt(PathBuf),
     /// The manifest or a file could not be read or understood.
     Broken(String),
+}
+
+impl std::fmt::Display for Missing {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NotBuilt(path) => write!(
+                formatter,
+                "the reading page's script is not built ({} is missing); run `pnpm install && pnpm run build` in ui/",
+                path.display()
+            ),
+            Self::Broken(reason) => formatter.write_str(reason),
+        }
+    }
 }
 
 #[expect(
@@ -73,19 +87,12 @@ fn main() {
         Ok(source) => source,
         Err(missing) => {
             let required = variable("FLARE_REQUIRE_UI").as_deref() == Some("1");
-            let reason = match missing {
-                Missing::NotBuilt(path) => format!(
-                    "the reading page's script is not built ({} is missing); run `pnpm install && pnpm run build` in ui/",
-                    path.display()
-                ),
-                Missing::Broken(reason) => reason,
-            };
             if required {
-                tell(&format!("error=FLARE_REQUIRE_UI=1 and {reason}"));
+                tell(&format!("error=FLARE_REQUIRE_UI=1 and {missing}"));
                 return;
             }
             tell(&format!(
-                "warning={reason}; pages will show plain, uncoloured code"
+                "warning={missing}; pages will show plain, uncoloured code"
             ));
             String::from(
                 "pub(crate) const ENTRY: Option<&str> = None;\npub(crate) const COMMENTS: Option<&str> = None;\npub(crate) const INBOX: Option<&str> = None;\npub(crate) const SEEN: Option<&str> = None;\npub(crate) const SHARING: Option<&str> = None;\npub(crate) const MENUS: Option<&str> = None;\npub(crate) static FILES: &[(&str, &[u8])] = &[];\n",
@@ -126,7 +133,7 @@ fn entry_file<'a>(
 }
 
 /// The generated source that embeds the bundle in `dist`.
-fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
+pub(crate) fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
     let text = match std::fs::read_to_string(manifest) {
         Ok(text) => text,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -161,6 +168,15 @@ fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
             continue;
         };
         if path.is_file() {
+            let length = path
+                .metadata()
+                .map_err(|error| {
+                    Missing::Broken(format!("could not read {}: {error}", path.display()))
+                })?
+                .len();
+            if length == 0 {
+                return Err(Missing::Broken(format!("{} is empty", path.display())));
+            }
             let absolute = path.canonicalize().map_err(|error| {
                 Missing::Broken(format!("could not resolve {}: {error}", path.display()))
             })?;
@@ -168,11 +184,19 @@ fn embedded(dist: &Path, manifest: &Path) -> Result<String, Missing> {
         }
     }
     files.sort();
-    for file in [entry, comments, inbox, seen, sharing, menus] {
+    // The manifest names the entry files and every file that they import,
+    // and a page whose import is missing runs none of the script.
+    for file in parsed
+        .as_object()
+        .into_iter()
+        .flat_map(serde_json::Map::values)
+        .filter_map(|module| module.get("file")?.as_str()?.strip_prefix("assets/"))
+    {
         if !files.iter().any(|(name, _)| name == file) {
             return Err(Missing::Broken(format!(
-                "the entry file {file} is not in {}",
-                assets.display()
+                "{} is missing, and {} names it",
+                assets.join(file).display(),
+                manifest.display()
             )));
         }
     }

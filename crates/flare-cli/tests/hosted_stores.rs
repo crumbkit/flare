@@ -19,6 +19,10 @@
 //! `hosted_stores/access.rs` runs a request for access through the
 //! no-access page on a config with `hosted.no_access = "ask_owner"`.
 //!
+//! `hosted_stores/scripts.rs` shows that the program holds the pages'
+//! browser scripts, in Chromium when `FLARE_PROGRAM_JOURNEY` names
+//! `ui/flare`.
+//!
 //! The tests need `FLARE_TEST_DYNAMODB` and `FLARE_TEST_S3`, as flare-aws's
 //! tests do, and fail naming the one that is unset.
 #![cfg(test)]
@@ -63,6 +67,14 @@ pub mod run;
 )]
 pub mod stand_in;
 #[cfg(target_os = "linux")]
+#[path = "../../flare-server/tests/support/tls_front.rs"]
+#[expect(
+    clippy::missing_panics_doc,
+    clippy::must_use_candidate,
+    reason = "the TLS front is flare-server's test support, and it panics on a broken fixture"
+)]
+pub mod tls_front;
+#[cfg(target_os = "linux")]
 #[path = "support/tls_provider.rs"]
 #[expect(
     clippy::missing_panics_doc,
@@ -75,6 +87,9 @@ pub mod tls_provider;
 mod access;
 #[path = "hosted_stores/files.rs"]
 mod files;
+#[cfg(target_os = "linux")]
+#[path = "hosted_stores/scripts.rs"]
+mod scripts;
 #[path = "hosted_stores/teams.rs"]
 mod teams;
 

@@ -3,16 +3,27 @@
 //! Each [`Home`] is a scratch directory with its own `HOME`, state and
 //! config directories, so no test reads or writes the developer's flare
 //! state, usage log or config. The board program comes from
-//! `FLARE_TEST_BOARD`, as flare-board's tests take it.
+//! `FLARE_TEST_BOARD`, as flare-board's tests take it. With
+//! `FLARE_TEST_PROGRAM` set, the tests run the `flare` at that path in place
+//! of the one Cargo built, as the Release workflow does with the program it
+//! unpacks from a release archive.
 
 use crate::loopback_scratch::Scratch;
+use std::ffi::OsString;
 use std::io::Write as _;
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
-/// The built binary.
-pub const FLARE: &str = env!("CARGO_BIN_EXE_flare");
+/// The program that the tests run: the one that `FLARE_TEST_PROGRAM` names,
+/// or the binary that Cargo built.
+pub fn program() -> OsString {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test reads its own settings from the environment"
+    )]
+    std::env::var_os("FLARE_TEST_PROGRAM").unwrap_or_else(|| env!("CARGO_BIN_EXE_flare").into())
+}
 
 /// A scratch `HOME` with a state directory and a config directory.
 #[derive(Debug)]
@@ -69,7 +80,7 @@ impl Home {
     /// given, so no test starts a browser.
     pub fn command(&self, args: &[&str]) -> Command {
         #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
-        let mut command = Command::new(FLARE);
+        let mut command = Command::new(program());
         command
             .args(args)
             .env_clear()
@@ -122,7 +133,7 @@ impl Home {
 }
 
 /// The `PATH` the binary gets, which must find `git` for the board.
-pub fn search_path() -> std::ffi::OsString {
+pub fn search_path() -> OsString {
     #[expect(
         clippy::disallowed_methods,
         reason = "a test passes its own PATH on to the binary"
