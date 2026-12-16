@@ -28,6 +28,7 @@ pub(crate) use sharing::{
 };
 pub(crate) use teams::{ListTeamsArgs, TeamsVerb};
 
+use crate::built_in;
 use crate::documents::{BIND, LOGIN, LOGOUT, METRICS, OPEN, PUBLISH, SERVE, SHOW};
 use clap::{Args, Parser, Subcommand};
 use crumbkit::commands::{COMMANDS_LIST, CommandsList};
@@ -41,7 +42,7 @@ use std::path::PathBuf;
 /// browser, publish pages and save bindings, and share files through a
 /// flare server.
 #[derive(Debug, Parser)]
-#[command(name = "flare", version)]
+#[command(name = "flare", version = built_in::VERSION.as_str())]
 pub struct Cli {
     /// The command.
     #[command(subcommand)]

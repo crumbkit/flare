@@ -7,7 +7,8 @@
 //! the last login to that server, else a new `flare-cli-<8 hex>`, and it is
 //! recorded before the exchange, so a second login on this computer makes
 //! the server revoke the first login's token, even one the first login
-//! never received. `flare
+//! never received. A build with a default server signs in to that server
+//! when the command names none (built_in.rs). `flare
 //! logout` revokes the token on the server and forgets it here.
 
 mod callback;
@@ -15,6 +16,7 @@ pub(crate) mod saved;
 #[cfg(test)]
 mod tests;
 
+use crate::built_in::{BUILT_IN, login_server};
 use crate::cli::LoginArgs;
 use crate::client::Api;
 use crate::codes::{Failed, NextRun, SharingFailed};
@@ -76,7 +78,7 @@ fn random_hex(env_problem: &str) -> Result<String, Failed> {
 ///
 /// Returns the failure that stopped it.
 pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
-    let origin = origin(&args.server)?;
+    let origin = login_server(args.server.as_deref(), BUILT_IN)?;
     let label = match (&args.label, saved::label(env, &origin)?) {
         (Some(label), _) => label.clone(),
         (None, Some(earlier)) => earlier,

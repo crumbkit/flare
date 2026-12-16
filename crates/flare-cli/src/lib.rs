@@ -20,6 +20,7 @@
 mod activity;
 mod bind;
 mod board;
+mod built_in;
 mod cli;
 mod client;
 pub mod codes;
