@@ -448,6 +448,26 @@ describe("artboard 10: moved, on a later version", () => {
   });
 });
 
+describe("unchanged text, on a later version", () => {
+  it("shows no moved note when version 1 now has the banner of an older version", async () => {
+    const banner =
+      '<div class="older" role="note"><span>You are reading version 1. The latest is version 2.</span><span class="row"><a href="/s/f1">Read the latest</a><a href="/s/f1/compare?from=1&amp;to=2">Compare with the latest</a></span></div>';
+    const older = readingPage(version2, 1).replace(
+      '<article class="doc">',
+      `<article class="doc">\n${banner}\n`,
+    );
+    const thread = comments()
+      .slice(0, 1)
+      .map((comment) => ({ ...comment, anchor: anchorIn(version2, held, 1) }));
+    show({ version: 2, thread, pages: { 1: older } });
+    const aside = await waitFor(() => margin("Comments on this page's text"));
+    // The mark shows once version 1's text has loaded and placed the comment.
+    await waitFor(() => expect(marks("anchor")).toBe(held));
+    expect(aside).toHaveTextContent("mei.tanaka@example.com");
+    expect(within(aside).queryByText(/The text has moved/)).toBeNull();
+  });
+});
+
 describe("artboard 11: outdated, on a later version", () => {
   it("keeps the quote under a line saying the text changed on this version, marks nothing, and follows the anchored cards", async () => {
     show({ version: 3 });
