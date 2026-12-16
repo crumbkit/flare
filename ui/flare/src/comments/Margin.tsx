@@ -29,7 +29,7 @@ import { type Clock, CommentCard } from "./cards.tsx";
 import type { ReadingHost } from "./host.ts";
 import { PLACE, useLevelCards } from "./level.ts";
 import { useNarrow } from "./narrow.ts";
-import { blockAt, clearMarks, markRange, pointAt, readPage } from "./pageDom.ts";
+import { blockAt, clearMarks, keepSelection, markRange, pointAt, readPage } from "./pageDom.ts";
 import { PassageCard } from "./passage.tsx";
 
 /**
@@ -146,6 +146,9 @@ function usePassage(page: ReadingHost) {
       else setOpen((now) => (now === undefined || !now.live ? now : { ...now, live: false }));
     };
     document.addEventListener("selectionchange", changed);
+    // The margin is drawn once the comments have loaded, so the reader may
+    // have selected text before this listener was there.
+    changed();
     return () => document.removeEventListener("selectionchange", changed);
   }, [page]);
   const close = useCallback(() => {
@@ -222,10 +225,18 @@ export function Margin({ page, placement, flare, owner, clock, onAdd }: MarginPr
   // biome-ignore lint/correctness/useExhaustiveDependencies: the key says when the ranges changed.
   useLayoutEffect(() => {
     const now = ranges.current;
-    clearMarks(page.article);
-    for (const [start, end] of now.marked) markRange(readPage(page.article), start, end, "anchor");
-    if (now.selected) markRange(readPage(page.article), now.selected[0], now.selected[1], "sel");
-    return () => clearMarks(page.article);
+    // Marks on the comments' text leave the reader's selection as it was,
+    // except that mark.sel takes its place once the card has focus.
+    const change = (marks: () => void) =>
+      ranges.current.selected ? marks() : keepSelection(page.article, marks);
+    change(() => {
+      clearMarks(page.article);
+      for (const [start, end] of now.marked) {
+        markRange(readPage(page.article), start, end, "anchor");
+      }
+      if (now.selected) markRange(readPage(page.article), now.selected[0], now.selected[1], "sel");
+    });
+    return () => change(() => clearMarks(page.article));
   }, [page, markKey]);
 
   // While the card is empty the selection stays the reader's, so copying

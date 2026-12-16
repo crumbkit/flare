@@ -3,6 +3,8 @@
 // article and the section; the margin is added here, so a page whose script
 // does not run keeps the server's layout.
 
+import { keepSelection } from "./pageDom.ts";
+
 export interface ReadingHost {
   /** The article that holds the share's Markdown. */
   readonly article: HTMLElement;
@@ -28,10 +30,14 @@ export function readingHost(document: Document): ReadingHost | undefined {
   }
   let box = article.parentElement;
   if (!box?.classList.contains("with-margin")) {
-    box = document.createElement("div");
-    box.className = "with-margin";
-    article.replaceWith(box);
-    box.append(article);
+    const made = document.createElement("div");
+    made.className = "with-margin";
+    // The reader may have selected text before this script ran.
+    keepSelection(article, () => {
+      article.replaceWith(made);
+      made.append(article);
+    });
+    box = made;
   }
   let margin = box.querySelector<HTMLElement>(":scope > aside.margin");
   if (margin === null) {

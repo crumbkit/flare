@@ -705,6 +705,10 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- A reader who selects text in a page before its comments have loaded gets
+  the comment card once they load. The card did not open, and the selection
+  was lost when a comment was already on the same text. An open, empty card
+  also stays when another person's comment on the same text arrives.
 - The managed policy in `infra/flare-stores.template.json` grants
   `dynamodb:BatchGetItem` and `dynamodb:Scan` on the table. Without them a
   grant to a person who holds responses did not finish its index writes,

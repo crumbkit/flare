@@ -119,6 +119,60 @@ export function clearMarks(root: Element, kind?: string): void {
   }
 }
 
+/** One end of the reader's selection: a place in the article's text, or a node outside it. */
+type End =
+  | { readonly within: true; readonly at: number }
+  | { readonly within: false; readonly node: Node; readonly offset: number };
+
+function endOf(article: Element, node: Node, offset: number): End {
+  if (!article.contains(node)) return { within: false, node, offset };
+  const before = article.ownerDocument.createRange();
+  before.setStart(article, 0);
+  before.setEnd(node, offset);
+  return { within: true, at: before.toString().length };
+}
+
+/**
+ * The boundary point of `end`. Where two text nodes meet, the point is the
+ * start of the later one when text follows it (`opens`), and the end of the
+ * earlier one when the selection ends there.
+ */
+function pointOf(article: Element, end: End, opens: boolean): readonly [Node, number] {
+  if (!end.within) return [end.node, end.offset];
+  const walker = article.ownerDocument.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+  let left = end.at;
+  for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
+    const length = node.textContent?.length ?? 0;
+    if (opens ? left < length : left <= length) return [node, left];
+    left -= length;
+  }
+  return [article, article.childNodes.length];
+}
+
+/**
+ * Runs `change`, which may move or split the nodes of `article` but leaves
+ * its text as it was, and selects the same text again in the same
+ * direction. Without this, a browser collapses the selection when its nodes
+ * are wrapped in a mark or moved, and the card on the selected text closes.
+ */
+export function keepSelection(article: Element, change: () => void): void {
+  const selection = article.ownerDocument.getSelection();
+  const range = selection && selection.rangeCount > 0 ? selection.getRangeAt(0) : undefined;
+  if (!selection || !range || range.collapsed || !range.intersectsNode(article)) {
+    change();
+    return;
+  }
+  const { anchorNode, anchorOffset } = selection;
+  const backward = anchorNode !== range.startContainer || anchorOffset !== range.startOffset;
+  const start = endOf(article, range.startContainer, range.startOffset);
+  const end = endOf(article, range.endContainer, range.endOffset);
+  change();
+  const from = pointOf(article, start, true);
+  const to = pointOf(article, end, false);
+  const [anchor, focus] = backward ? [to, from] : [from, to];
+  selection.setBaseAndExtent(...anchor, ...focus);
+}
+
 /**
  * The top of the line that holds the page text's offset `at`, in the
  * viewport, or undefined when the browser does not lay the page out.
