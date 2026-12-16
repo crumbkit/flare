@@ -14,6 +14,9 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server
+  when `flare login` is run without a server argument, and shows that server
+  in `--version`.
 - A hosted site can turn on `/flare/usage`, a page of counts read from its
   table: documents, versions published, people who have shared, documents
   shared with everyone signed in, comments, responses and active teams,

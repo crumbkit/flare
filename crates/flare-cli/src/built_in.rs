@@ -1,0 +1,91 @@
+//! The server that a build of flare signs in to when none is named, for a
+//! team that publishes its own flare command (docs/custom-cli.md).
+//!
+//! The compiler reads `FLARE_BUILD_DEFAULT_SERVER` once. The functions take
+//! the value as a parameter, so the unit tests cover a stock build and a
+//! custom build in one binary.
+
+#[cfg(test)]
+mod tests;
+
+use crate::codes::{Failed, SharingFailed};
+use crate::login::{checked_origin, origin};
+use clap::Arg;
+use std::sync::LazyLock;
+
+/// The default server of this build, as `FLARE_BUILD_DEFAULT_SERVER` gave
+/// it to the compiler, or `None` in a stock build. [`server`] checks it.
+pub(crate) const BUILT_IN: Option<&str> = given(option_env!("FLARE_BUILD_DEFAULT_SERVER"));
+
+/// What `flare --version` prints after the command's name.
+pub(crate) static VERSION: LazyLock<String> = LazyLock::new(|| version_line(BUILT_IN));
+
+/// The variable's value, where an empty value counts as unset, as flare
+/// reads its other variables.
+const fn given(value: Option<&'static str>) -> Option<&'static str> {
+    match value {
+        Some(value) if !value.is_empty() => Some(value),
+        _ => None,
+    }
+}
+
+/// The origin of the server in `built_in`, when there is one and it passes
+/// the check that a server a person names passes.
+pub(crate) fn server(built_in: Option<&str>) -> Option<String> {
+    built_in.and_then(|value| checked_origin(value).ok())
+}
+
+/// `value` as flare prints it: the origin that a login contacts, or a value
+/// that is no origin with its control characters escaped, because clap
+/// prints help and the version as they are.
+fn shown(value: &str) -> String {
+    server(Some(value)).unwrap_or_else(|| value.escape_debug().to_string())
+}
+
+/// The crate's version, and the default server of a custom build.
+fn version_line(built_in: Option<&str>) -> String {
+    let version = env!("CARGO_PKG_VERSION");
+    built_in.map_or_else(
+        || version.to_owned(),
+        |value| format!("{version}, built with default server {}", shown(value)),
+    )
+}
+
+/// An argument of `flare login` as a build with `built_in` has it: a custom
+/// build makes SERVER optional, and its help names the server that a login
+/// without one uses.
+pub(crate) fn login_arg(arg: Arg, built_in: Option<&str>) -> Arg {
+    match built_in {
+        Some(value) if arg.get_id() == "server" => arg.required(false).help(format!(
+            "The flare server, such as https://flare.example.org. Without one, flare uses {}, the server this flare was built with.",
+            shown(value)
+        )),
+        _ => arg,
+    }
+}
+
+/// The origin that `flare login` signs in to: the `named` server, else the
+/// built-in one.
+///
+/// # Errors
+///
+/// Returns [`SharingFailed::InvalidServer`] for a server that is not an
+/// origin, and [`SharingFailed::LoginNeeded`] with neither server, which
+/// the parser refuses first in a stock build.
+pub(crate) fn login_server(named: Option<&str>, built_in: Option<&str>) -> Result<String, Failed> {
+    if let Some(named) = named {
+        return origin(named);
+    }
+    let Some(value) = built_in else {
+        return Err(SharingFailed::LoginNeeded { server: None }.into());
+    };
+    checked_origin(value).map_err(|reason| {
+        SharingFailed::InvalidServer {
+            server: shown(value),
+            problem: format!(
+                "{reason}; this address was built into flare with FLARE_BUILD_DEFAULT_SERVER, so name a server yourself: flare login <SERVER>"
+            ),
+        }
+        .into()
+    })
+}

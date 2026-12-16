@@ -1,6 +1,7 @@
 //! The arguments and help of `flare login`, `logout`, `share`, `show`,
 //! `grant`, `revoke`, `grants`, `shares` and `activity`.
 
+use crate::built_in;
 use crate::documents::{ACTIVITY, GRANT, GRANTS, REVOKE, SHARE, SHARES};
 use clap::Args;
 use crumbkit::help::{Effects, Example, Leaf};
@@ -13,10 +14,13 @@ const MAX_FLARES: usize = 16;
 
 /// The arguments of `flare login`.
 #[derive(Debug, Args)]
+#[command(mut_args(|arg| built_in::login_arg(arg, built_in::BUILT_IN)))]
 pub(crate) struct LoginArgs {
     /// The flare server, such as https://flare.example.org
-    #[arg(value_name = "SERVER")]
-    pub(crate) server: String,
+    // A stock build requires it, and built_in.rs makes it optional in a
+    // build with a default server.
+    #[arg(value_name = "SERVER", required = true)]
+    pub(crate) server: Option<String>,
     /// The token's label; without it, the label of this computer's earlier login to the server, else a new flare-cli-<hex>
     #[arg(long, value_name = "LABEL")]
     pub(crate) label: Option<String>,
