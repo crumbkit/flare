@@ -3,12 +3,13 @@
 //! command that answers it.
 
 use crate::cli::Cli;
-use crate::codes::Failed;
+use crate::codes::{Failed, NextRun, SharingFailed};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
 use clap::CommandFactory as _;
 use crumbkit::{Call, Document, Listing, RenderCall as _, Row};
 use flare_contract::{AccessRequestList, AccessRequestRow};
+use flare_core::{Person, ShareId};
 use reqwest::Method;
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -38,14 +39,12 @@ pub(crate) struct RequestRow {
     pub(crate) asked: String,
     /// The `flare grant` command that grants them the flare, which flare
     /// builds from the share and the requester with each value quoted for a
-    /// POSIX shell. It is null for a requester whose identifier holds a
-    /// comma, because `--with` splits its value on commas; sign-in refuses
-    /// such an address, so only a request stored before that holds one.
+    /// POSIX shell.
     #[row(children(
         lines = grant_line,
         help = "Each request is followed by the flare grant command that answers it."
     ))]
-    pub(crate) grant: Option<String>,
+    pub(crate) grant: String,
 }
 
 /// The line above the requests.
@@ -101,11 +100,11 @@ pub(crate) async fn requests(
         .await?;
     let list = body(&api, answer)?;
     let mut flare = Cli::command();
-    let rows: Vec<RequestRow> = list
+    let rows = list
         .items
         .into_iter()
-        .map(|item| row(item, &mut flare))
-        .collect();
+        .map(|item| row(item, api.origin(), &mut flare))
+        .collect::<Result<Vec<RequestRow>, Failed>>()?;
     let summary = RequestsSummary {
         count: rows.len(),
         more: list.more,
@@ -115,44 +114,67 @@ pub(crate) async fn requests(
         .summary(summary))
 }
 
-/// The line under a request: its grant command, or why it has none.
+/// The line under a request: its grant command.
 fn grant_line(row: &RequestRow) -> Vec<String> {
-    vec![row.grant.clone().unwrap_or_else(|| NO_GRANT.to_owned())]
+    vec![row.grant.clone()]
 }
 
-/// The line under a request whose requester holds a comma.
-const NO_GRANT: &str =
-    "No grant command: flare grant --with splits on commas, so it cannot name this address.";
-
-/// The row of `item`. Its grant line is built here from the share and the
-/// requester, and the line the server sent is never printed, so a server
-/// cannot put a command of its own choosing in front of the owner.
-fn row(item: AccessRequestRow, flare: &mut clap::Command) -> RequestRow {
-    RequestRow {
+/// The row of `item`, which the server at `origin` sent. The owner is asked
+/// to run its grant command, so the command is built only from a share id
+/// and one person's identifier. Any other value could name more grantees
+/// than that person or add an option: `--with` splits its value on commas
+/// and reads `everyone` and `team:<name>` as groups.
+///
+/// # Errors
+///
+/// Returns [`SharingFailed::BadAnswer`] when the share is not a share id or
+/// the requester is neither an email address nor a username.
+fn row(
+    item: AccessRequestRow,
+    origin: &str,
+    flare: &mut clap::Command,
+) -> Result<RequestRow, Failed> {
+    let bad = |problem: String| SharingFailed::BadAnswer {
+        server: origin.to_owned(),
+        problem,
+        next: NextRun::MaybeDone,
+    };
+    let share = ShareId::try_from(item.share.as_str()).map_err(|_| {
+        bad(format!(
+            "an access request names the flare {:?}, which is not a flare's id",
+            item.share
+        ))
+    })?;
+    let requester = Person::try_from(item.requester.as_str()).map_err(|_| {
+        bad(format!(
+            "an access request comes from {:?}, which is neither an email address nor a username",
+            item.requester
+        ))
+    })?;
+    Ok(RequestRow {
         day: format!("asked {}", day(&item.asked)),
-        grant: (!item.requester.contains(','))
-            .then(|| grant_call(&item.share, &item.requester, flare)),
-        requester: item.requester,
+        grant: grant_call(&share, &requester, flare),
+        requester: requester.as_str().to_owned(),
         title: item.title,
-        share: item.share,
+        share: share.to_string(),
         asked: item.asked,
-    }
+    })
 }
 
 /// `flare grant <share> --with <requester>`, rendered by crumbkit against
 /// flare's own commands, which quotes each value as a POSIX shell reads it
 /// back as one word.
-fn grant_call(share: &str, requester: &str, flare: &mut clap::Command) -> String {
+fn grant_call(share: &ShareId, requester: &Person, flare: &mut clap::Command) -> String {
     let call = Call::new(&["grant"])
-        .value("id", share)
-        .value("with", requester);
+        .value("id", share.as_str())
+        .value("with", requester.as_str());
     // The render fails only when flare renames `grant`, its id or `--with`,
     // which the unit tests catch; the words are then quoted one by one.
     call.render(flare).unwrap_or_else(|_| {
         format!(
-            "flare grant {} --with {}",
-            crumbkit::help::quote(share),
-            crumbkit::help::quote(requester)
+            "flare grant {} --with={}",
+            crumbkit::help::quote(share.as_str()),
+            crumbkit::help::quote(requester.as_str())
         )
     })
 }
