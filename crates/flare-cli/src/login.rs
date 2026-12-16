@@ -7,7 +7,8 @@
 //! the last login to that server, else a new `flare-cli-<8 hex>`, and it is
 //! recorded before the exchange, so a second login on this computer makes
 //! the server revoke the first login's token, even one the first login
-//! never received. `flare
+//! never received. A build with a default server signs in to that server
+//! when the command names none (built_in.rs). `flare
 //! logout` revokes the token on the server and forgets it here.
 
 mod callback;
@@ -15,6 +16,7 @@ pub(crate) mod saved;
 #[cfg(test)]
 mod tests;
 
+use crate::built_in::{BUILT_IN, login_server};
 use crate::cli::LoginArgs;
 use crate::client::Api;
 use crate::codes::{Failed, NextRun, SharingFailed};
@@ -39,25 +41,33 @@ const LOGIN_WAIT: Duration = Duration::from_secs(300);
 ///
 /// Returns [`SharingFailed::InvalidServer`].
 pub(crate) fn origin(server: &str) -> Result<String, Failed> {
-    let invalid = |problem: &str| -> Failed {
+    checked_origin(server).map_err(|problem| {
         SharingFailed::InvalidServer {
             server: server.to_owned(),
             problem: problem.to_owned(),
         }
         .into()
-    };
-    let url = Url::parse(server).map_err(|_| invalid("it is not a URL"))?;
+    })
+}
+
+/// The origin of `server`, as [`origin`] gives it.
+///
+/// # Errors
+///
+/// Returns the reason that `server` is not an origin.
+pub(crate) fn checked_origin(server: &str) -> Result<String, &'static str> {
+    let url = Url::parse(server).map_err(|_| "it is not a URL")?;
     let loopback = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
     match url.scheme() {
         "https" => {}
         "http" if loopback => {}
-        _ => return Err(invalid("flare sends its token only over https")),
+        _ => return Err("flare sends its token only over https"),
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err(invalid("it holds a user name or password"));
+        return Err("it holds a user name or password");
     }
     if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-        return Err(invalid("it holds a path, a query or a fragment"));
+        return Err("it holds a path, a query or a fragment");
     }
     Ok(url.origin().ascii_serialization())
 }
@@ -76,7 +86,7 @@ fn random_hex(env_problem: &str) -> Result<String, Failed> {
 ///
 /// Returns the failure that stopped it.
 pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
-    let origin = origin(&args.server)?;
+    let origin = login_server(args.server.as_deref(), BUILT_IN)?;
     let label = match (&args.label, saved::label(env, &origin)?) {
         (Some(label), _) => label.clone(),
         (None, Some(earlier)) => earlier,

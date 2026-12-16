@@ -27,8 +27,9 @@ file with named people.
 [crates/flare-cli/docs/commands.md](crates/flare-cli/docs/commands.md) lists
 every command with its arguments and examples, as `flare <command> --help`
 does. Every failure prints a code, such as `flare::shares::not_a_creator`, and
-the next step. The board program comes from `--board-program`, else
-`FLARE_BOARD`, else the first `board` on `PATH`.
+the next step. [docs/custom-cli.md](docs/custom-cli.md) shows how to build a
+flare that signs in to your own server by default. The board program comes
+from `--board-program`, else `FLARE_BOARD`, else the first `board` on `PATH`.
 
 ### The config file
 
