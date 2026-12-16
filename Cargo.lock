@@ -1221,6 +1221,7 @@ dependencies = [
  "base64",
  "flare-auth-loopback",
  "flare-auth-oidc",
+ "flare-aws",
  "flare-board",
  "flare-contract",
  "flare-core",

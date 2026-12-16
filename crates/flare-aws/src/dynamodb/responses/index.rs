@@ -80,8 +80,9 @@ impl Attempt for IndexOp<'_> {
             // Another writer moved the counter or wrote one of these
             // markers since the read; a fresh read skips what it wrote and
             // takes the next positions.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }
@@ -118,8 +119,9 @@ impl Attempt for UnindexOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), ResponseStoreError> {
         match self.table.transact(built, token, "unindex").await {
             Ok(()) => Sent::Done(()),
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }
