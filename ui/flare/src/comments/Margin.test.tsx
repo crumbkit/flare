@@ -361,6 +361,71 @@ describe("text selected before the comments are on the page", () => {
   });
 });
 
+describe("a card that the reader cancelled", () => {
+  const name = "Your comment on this text";
+  const field = () => screen.queryByRole("textbox", { name });
+  /** Tells the page that the selection changed, as a browser does after the page selects text again. */
+  const settle = () => act(() => document.dispatchEvent(new Event("selectionchange")));
+  /** Presses Cancel as a browser does, which leaves the selection on the page. */
+  const cancel = () => act(() => screen.getByRole("button", { name: "Cancel" }).click());
+
+  /** A page that shows the comments but `late`, which `arrive` brings. */
+  async function without(late: string, narrow: boolean) {
+    const comment = comments().find((each) => each.id === late);
+    if (comment === undefined) throw new Error(`no comment ${late}`);
+    const thread = comments().filter((each) => each.id !== late);
+    const { client } = show({ thread, narrow });
+    await screen.findByText("This reads well.");
+    return async () => {
+      thread.unshift(comment);
+      await act(() => client.invalidateQueries());
+      await screen.findByText(comment.author);
+      settle();
+    };
+  }
+
+  it.each([
+    { page: "wide", narrow: false, where: "another paragraph", late: "c2" },
+    { page: "wide", narrow: false, where: "the same text", late: "c1" },
+    { page: "phone", narrow: true, where: "another paragraph", late: "c2" },
+    { page: "phone", narrow: true, where: "the same text", late: "c1" },
+  ])(
+    "stays closed on a $page page when another person's comment on $where arrives",
+    async ({ narrow, late }) => {
+      const arrive = await without(late, narrow);
+      select(held);
+      expect(field()).toHaveValue("");
+      cancel();
+      expect(field()).toBeNull();
+      await arrive();
+      expect(window.getSelection()?.toString()).toBe(held);
+      expect(field()).toBeNull();
+    },
+  );
+
+  it("opens again when the reader selects other text, and then the first text", async () => {
+    show({ thread: [] });
+    await screen.findByText("None yet");
+    select(held);
+    cancel();
+    select("forecast arrives every hour");
+    expect(field()).toHaveValue("");
+    select(held);
+    expect(field()).toHaveValue("");
+  });
+
+  it("opens again when the reader clears the selection and selects the same text", async () => {
+    show({ thread: [] });
+    await screen.findByText("None yet");
+    select(held);
+    cancel();
+    clearSelection();
+    expect(field()).toBeNull();
+    select(held);
+    expect(field()).toHaveValue("");
+  });
+});
+
 describe("artboard 10: moved, on a later version", () => {
   it("moves the mark and the card with the text and says the comment was made on version 2", async () => {
     show({ version: 3 });
