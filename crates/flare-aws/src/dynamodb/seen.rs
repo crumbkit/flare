@@ -133,8 +133,9 @@ impl Attempt for MarkOp<'_> {
             Ok(()) => Sent::Done(built.after),
             // Another mark moved the marker since the read; a fresh read
             // merges with what it wrote.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }

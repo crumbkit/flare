@@ -104,8 +104,9 @@ impl Attempt for LinkOp<'_> {
             Ok(()) => Sent::Done(built.link.clone()),
             // Another link moved the counter, or wrote this pair, since the
             // read; a fresh read takes the next position or finds the pair.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }

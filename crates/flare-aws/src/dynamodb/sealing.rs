@@ -155,14 +155,12 @@ impl Attempt for NewestOp<'_> {
         {
             Ok(()) => Sent::Done(built.key.clone()),
             // Another process wrote the key first, so the call reads again.
-            Err(
-                Classified::Conflict {
-                    role: ItemRole::SealingKeyItem | ItemRole::OldSealingKey,
-                    ..
-                }
-                | Classified::Retry,
-            ) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict {
+                role: ItemRole::SealingKeyItem | ItemRole::OldSealingKey,
+                ..
+            }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(_) => Sent::Unavailable,
         }
     }

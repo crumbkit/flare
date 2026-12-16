@@ -181,8 +181,9 @@ impl Attempt for RecordOp<'_> {
         {
             Ok(()) => Sent::Done(()),
             // Another record or a forget changed the list since the read.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }
@@ -226,8 +227,8 @@ impl Attempt for ForgetOp<'_> {
             Ok(()) => Sent::Done(true),
             // The item was not there, so the list did not hold the person.
             Err(Classified::Conflict { .. }) => Sent::Done(false),
-            Err(Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }

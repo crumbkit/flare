@@ -55,8 +55,8 @@ fn refusal<T>(
 ) -> Sent<T, TokenStoreError> {
     match classified {
         Classified::Conflict { role, .. } => conflict(role),
-        Classified::Retry => Sent::Again,
-        Classified::Unknown => Sent::Unknown,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
         Classified::Unavailable(_) => Sent::Unavailable,
     }
 }

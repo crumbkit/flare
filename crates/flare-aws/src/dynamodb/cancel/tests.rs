@@ -1,4 +1,5 @@
 use super::{Classified, Failure, Reason, classify};
+use crate::dynamodb::retry::{Busy, Resend};
 use crate::dynamodb::transact::ItemRole;
 use aws_sdk_dynamodb::types::AttributeValue;
 use std::collections::HashMap;
@@ -94,28 +95,32 @@ fn a_condition_failure_comes_before_a_transaction_conflict() {
 }
 
 #[test]
-fn conflicts_and_throttles_are_retried() {
-    for code in [
-        "TransactionConflict",
-        "ThrottlingError",
-        "ProvisionedThroughputExceeded",
+fn a_conflict_or_a_throttle_is_busy_and_a_throttle_comes_before_a_conflict() {
+    for (first, second, busy) in [
+        ("None", "TransactionConflict", Busy::Conflict),
+        ("None", "ThrottlingError", Busy::Throttled),
+        ("None", "ProvisionedThroughputExceeded", Busy::Throttled),
+        ("TransactionConflict", "ThrottlingError", Busy::Throttled),
+        ("ThrottlingError", "TransactionConflict", Busy::Throttled),
     ] {
-        let failure = cancelled(["None", code, "None", "None"]);
-        assert_eq!(classify(&GRANT_ROLES, failure), Classified::Retry);
+        let failure = cancelled([first, second, "None", "None"]);
+        assert_eq!(classify(&GRANT_ROLES, failure), Classified::Busy(busy));
     }
     assert_eq!(
         classify(&GRANT_ROLES, Failure::Throttled),
-        Classified::Retry
+        Classified::Busy(Busy::Throttled)
     );
 }
 
 #[test]
-fn a_transaction_in_progress_or_a_lost_answer_is_an_unknown_outcome() {
-    assert_eq!(
-        classify(&GRANT_ROLES, Failure::InProgress),
-        Classified::Unknown
-    );
-    assert_eq!(classify(&GRANT_ROLES, Failure::Lost), Classified::Unknown);
+fn a_transaction_in_progress_a_lost_answer_or_a_server_error_is_an_unknown_outcome() {
+    for (failure, resend) in [
+        (Failure::InProgress, Resend::AfterGap),
+        (Failure::Lost, Resend::AfterGap),
+        (Failure::ServerError, Resend::Soon),
+    ] {
+        assert_eq!(classify(&GRANT_ROLES, failure), Classified::Unknown(resend));
+    }
 }
 
 #[test]

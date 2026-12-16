@@ -52,6 +52,9 @@ testing = []
 [dev-dependencies]
 flare-server = { path = ".", features = ["testing"] }
 flare-auth-oidc = { workspace = true, features = ["testing"] }
+# The upload tests save shares through the DynamoDB store, on a fake table
+# server.
+flare-aws = { workspace = true, features = ["testing"] }
 flare-core = { workspace = true, features = ["testing"] }
 # The browser journeys reach the test server through a TLS front with a
 # certificate for localhost that each run makes, because WebKit keeps a

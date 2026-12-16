@@ -2,6 +2,7 @@
 //! clear it, and whether the write may have been applied.
 
 use crate::dynamodb::items::Item;
+use crate::dynamodb::retry::{Busy, Resend};
 use crate::dynamodb::transact::ItemRole;
 
 /// The reason DynamoDB gives for one item of a cancelled transaction, in
@@ -24,9 +25,12 @@ pub(crate) enum Failure {
     InProgress,
     /// DynamoDB refused the call for capacity, so nothing was written.
     Throttled,
-    /// The answer was lost after the request may have been sent: a timeout,
-    /// a connection error or a 5xx answer.
+    /// The answer was lost after the request may have been sent: a timeout
+    /// or a connection error.
     Lost,
+    /// DynamoDB answered with a 5xx status, which it may do for a write that
+    /// it applied.
+    ServerError,
     /// DynamoDB refused the call for another reason, named by its code.
     Refused(String),
 }
@@ -42,10 +46,12 @@ pub(crate) enum Classified {
         /// The item as it was, when the transaction asked for it.
         old: Option<Item>,
     },
-    /// Nothing was written and a fresh attempt may succeed.
-    Retry,
+    /// This send wrote nothing, because the table was throttled or another
+    /// transaction held an item. It says nothing about an earlier send of
+    /// the same token.
+    Busy(Busy),
     /// The write may have been applied.
-    Unknown,
+    Unknown(Resend),
     /// Nothing was written and a retry would fail the same way. The code
     /// names the reason for the log.
     Unavailable(String),
@@ -53,12 +59,10 @@ pub(crate) enum Classified {
 
 const CONDITION_FAILED: &str = "ConditionalCheckFailed";
 
-/// The reason codes that a fresh attempt may clear.
-const RETRIED: [&str; 3] = [
-    "TransactionConflict",
-    "ThrottlingError",
-    "ProvisionedThroughputExceeded",
-];
+const TRANSACTION_CONFLICT: &str = "TransactionConflict";
+
+/// The reason codes of a throttled item.
+const THROTTLED: [&str; 2] = ["ThrottlingError", "ProvisionedThroughputExceeded"];
 
 /// The rank of a failed condition: a lower rank is reported first. A failed
 /// admin check is stale authority, which comes before a changed grant, and
@@ -110,21 +114,25 @@ fn rank(role: ItemRole) -> u8 {
 /// Classifies a failure of a transaction whose items have `roles`.
 ///
 /// A failed condition is a conflict on the item of the lowest rank. A
-/// transaction conflict or a throttle, with no failed condition, is
-/// retried. Any other reason, and a list of reasons that does not match
-/// the items, is unavailable.
+/// transaction conflict or a throttle, with no failed condition, is busy,
+/// and a throttle is reported before a conflict. Any other reason, and a
+/// list of reasons that does not match the items, is unavailable.
 pub(crate) fn classify(roles: &[ItemRole], failure: Failure) -> Classified {
     let reasons = match failure {
         Failure::Cancelled(reasons) => reasons,
-        Failure::InProgress | Failure::Lost => return Classified::Unknown,
-        Failure::Throttled => return Classified::Retry,
+        // DynamoDB finishes a transaction that stalled when a resend comes
+        // more than 5 seconds after its first send, so a send in progress
+        // waits the gap as a lost answer does.
+        Failure::InProgress | Failure::Lost => return Classified::Unknown(Resend::AfterGap),
+        Failure::ServerError => return Classified::Unknown(Resend::Soon),
+        Failure::Throttled => return Classified::Busy(Busy::Throttled),
         Failure::Refused(code) => return Classified::Unavailable(code),
     };
     if reasons.len() != roles.len() {
         return Classified::Unavailable("CancellationReasonsDoNotMatchItems".to_owned());
     }
     let mut conflict: Option<(ItemRole, Option<Item>)> = None;
-    let mut retry = false;
+    let mut busy: Option<Busy> = None;
     let mut other: Option<String> = None;
     for (role, reason) in roles.iter().copied().zip(reasons) {
         match reason.code.as_deref() {
@@ -137,15 +145,16 @@ pub(crate) fn classify(roles: &[ItemRole], failure: Failure) -> Classified {
                     conflict = Some((role, reason.old));
                 }
             }
-            Some(code) if RETRIED.contains(&code) => retry = true,
+            Some(TRANSACTION_CONFLICT) => busy = busy.or(Some(Busy::Conflict)),
+            Some(code) if THROTTLED.contains(&code) => busy = Some(Busy::Throttled),
             Some(code) => other = Some(code.to_owned()),
         }
     }
-    match (conflict, other, retry) {
+    match (conflict, other, busy) {
         (Some((role, old)), _, _) => Classified::Conflict { role, old },
         (None, Some(code), _) => Classified::Unavailable(code),
-        (None, None, true) => Classified::Retry,
-        (None, None, false) => Classified::Unavailable("CancelledWithoutReason".to_owned()),
+        (None, None, Some(busy)) => Classified::Busy(busy),
+        (None, None, None) => Classified::Unavailable("CancelledWithoutReason".to_owned()),
     }
 }
 
