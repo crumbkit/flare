@@ -20,12 +20,11 @@ This file records the notable changes to flare. The format follows
   the server, deletes `labels.json` and `cursors.json`, and then runs `flare
   login <server> --label <label>`, which replaces `login.json`. The label
   makes the server revoke the earlier login's token; without it that token
-  stays valid until it expires. A file with
-  a later version is refused with the words "<path> has version <n>, which
-  this flare cannot read; upgrade flare", and `flare login` refuses a
-  `login.json` of a later version before it opens the browser. The recovery of a file whose
-  content flare cannot read is the same step in place of the hint to fix or
-  remove the file.
+  stays valid until it expires. A file with a later version is refused with
+  the words "<path> has version <n>, which this flare cannot read; upgrade
+  flare", and `flare login` refuses a `login.json` of a later version before
+  it opens the browser. The recovery of a file whose content flare cannot
+  read is the same step in place of the hint to fix or remove the file.
 - `flare login` checks that the Keychain program starts before it opens the
   browser. When it does not, as on Linux without `FLARE_KEYCHAIN`, the login
   fails at once with `flare::keychain::unavailable`, the server issues no
@@ -389,18 +388,6 @@ This file records the notable changes to flare. The format follows
   answers as signed out.
 - `OidcAuthenticator::start` and `sign_out` are `async`, and
   `OidcAuthenticator::connect_stored` takes the session and key stores.
-- A flare server's own busy, fault and deadline answers now fail every
-  sharing command with `flare::network::server_error`, in place of
-  `flare::network::bad_answer`, whose repair "check that the server runs
-  flare with the share API" named the wrong cause. The message reads
-  "<server> could not finish the request: <the server's title>", and the
-  fields give `server` and `answer` (`server::busy`, `server::deadline` or
-  `server::fault`). A busy answer recovers with a retry, because the server
-  did no work. A fault or a passed deadline after `flare share` or
-  `flare share --update` may follow a finished write, so it recovers by
-  checking `flare shares` before running again; after any other command it
-  recovers with a retry. Every other code that flare does not know keeps
-  `flare::network::bad_answer`.
 - More failures give their values in fields of the JSON failure document.
   `flare::login::needed` gives `server`, the saved login's server, which is
   null when no login is saved, and `flare::login::failed` gives `server`,
@@ -412,10 +399,13 @@ This file records the notable changes to flare. The format follows
 - `flare::shares::not_found` now recovers with the hint "check the flare
   id" and lists "ask the flare's owner to share it with you" as an
   alternative, in place of one hint that offered both repairs.
-- `flare::state::unusable` now recovers with the hint "fix the state file
-  or directory that the problem names" and lists "remove the state file or
-  directory that the problem names" as an alternative, in place of one
-  hint that offered both repairs.
+- `flare::state::unusable` for a file or directory that the operating
+  system does not let flare read, write or create now recovers with the
+  hint "fix the state file or directory that the problem names" and lists
+  "remove the state file or directory that the problem names" as an
+  alternative, in place of one hint that offered both repairs. A saved
+  login, labels or cursors file whose content flare refuses recovers with
+  the step for that file.
 - flare's convention tests now run each example that needs no board, flare
   server, browser or particular date, including the `flare metrics` and
   `flare share --dry-run` examples on fixture files, and compare its output
@@ -431,8 +421,7 @@ This file records the notable changes to flare. The format follows
   for either file reads "the state directory <path> could not be created:
   <reason>". A file past its size limit gives the reason "it is longer than
   4096 bytes" or "it is longer than 65536 bytes". The `path` field keeps
-  its value. The failure's help line now reads "fix or remove the state
-  file or directory that the problem names".
+  its value.
 - Three failures give the file they name in a field of the JSON failure
   document, so an agent no longer reads the path out of the message.
   `flare::board::program_unavailable` gives `program`, the board program
