@@ -37,6 +37,8 @@ fn the_schema_names_every_request_response_and_problem_type() {
         "ShareSummary",
         "ShareList",
         "OpenedShare",
+        "RenderedDocument",
+        "DocumentBody",
         "ActivityPage",
         "ActivityItem",
         "ExchangeRequest",

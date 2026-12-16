@@ -5,8 +5,8 @@ use super::convert::{flare_error, share_error, standing, summary};
 use super::tokens::random_id;
 use super::upload::{Upload, Uploaded};
 use super::{
-    Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
+    Answer, Api, AskRefusal, Asking, Boxed, Call, Opening, Owned, OwnedRefusal, ReadRefusal,
+    Reading, Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
 use flare_contract::{ApiCode, ExchangeRequest, ShareRequest, VersionRequest};
@@ -154,8 +154,7 @@ where
     A: AccessRequests,
 {
     fn admits(&self, who: &Principal) -> bool {
-        who.person()
-            .is_some_and(|person| self.admit.admits(person, who.email()))
+        self.admitted(who)
     }
 
     fn authenticate<'a>(
@@ -254,6 +253,15 @@ where
         now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>> {
         Box::pin(self.reading(who, id, version, now))
+    }
+
+    fn document<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        version: Option<ShareVersion>,
+    ) -> Boxed<'a, Result<Opening, Refusal>> {
+        Box::pin(self.opening(who, id, version))
     }
 
     fn ask<'a>(

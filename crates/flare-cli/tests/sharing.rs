@@ -1151,9 +1151,9 @@ fn a_dry_run_of_a_file_the_server_would_refuse_prints_the_refusal_and_writes_no_
 }
 
 #[test]
-fn a_dry_run_with_out_writes_the_html_that_flare_render_makes_for_the_same_text() {
+fn a_dry_run_with_out_writes_the_html_that_a_reader_of_the_share_sees() {
     let home = Home::new();
-    let text = "# Review\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n<script>x</script>\n";
+    let text = "# Review\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n<script>x</script>\n\n```mermaid\nflowchart LR\n  a --> b\n```\n";
     let file = home.path().join("review.md");
     write(&file, text);
     let out = home.path().join("preview.html");
@@ -1166,14 +1166,46 @@ fn a_dry_run_with_out_writes_the_html_that_flare_render_makes_for_the_same_text(
         "--json",
     ]);
     ran.assert_ok();
-    let page = flare_core::Page::new(
-        flare_core::PageName::try_from("share").unwrap(),
-        flare_core::PageContent::new(flare_core::ContentFormat::Markdown, text).unwrap(),
-        flare_core::Slots::new(Vec::new()).unwrap(),
-    );
-    let expected = flare_render::render_page(&page, &[]).unwrap();
-    assert_eq!(std::fs::read_to_string(&out).unwrap(), expected.as_str());
+    let article = flare_render::article(text, &flare_render::ImageSources::none()).unwrap();
+    let preview = std::fs::read_to_string(&out).unwrap();
+    let shown = article.html().as_str();
+    assert!(shown.contains("data-diagram=\"drawn\""), "{shown}");
+    assert!(preview.contains(shown), "{preview}");
+    assert!(preview.starts_with("<!DOCTYPE html>"), "{preview}");
     assert!(ran.stdout.contains("preview.html"), "{}", ran.all());
+}
+
+#[test]
+fn a_dry_run_shows_an_image_from_its_path_beside_the_file() {
+    let home = Home::new();
+    let file = home.path().join("review.md");
+    write(&file, "![The chart](chart.png)\n");
+    let png = b"\x89PNG\r\n\x1a\nrest";
+    std::fs::write(home.path().join("chart.png"), png).unwrap();
+    let out = home.path().join("preview.html");
+    home.sharing(&[
+        "share",
+        file.to_str().unwrap(),
+        "--title",
+        "Chart",
+        "--dry-run",
+        "--out",
+        out.to_str().unwrap(),
+    ])
+    .assert_ok();
+    let preview = std::fs::read_to_string(&out).unwrap();
+    assert!(preview.contains("<img src=\"chart.png\""), "{preview}");
+}
+
+#[test]
+fn a_dry_run_of_a_document_too_large_to_show_is_refused_as_the_server_refuses_it() {
+    let home = Home::new();
+    let file = home.path().join("wide.md");
+    let columns = 1_000;
+    let head = format!("{}|\n{}|\n", "|a".repeat(columns), "|:-:".repeat(columns));
+    write(&file, &format!("# Wide\n\n{head}{}", "|\n".repeat(200)));
+    home.sharing(&["share", file.to_str().unwrap(), "--dry-run"])
+        .assert_failed("flare::documents::too_large");
 }
 
 #[test]

@@ -32,12 +32,7 @@ where
         number: Option<ShareVersion>,
     ) -> Answer {
         let id = share_id(id)?;
-        let opened = self
-            .flares
-            .shares()
-            .open(who, &id, number)
-            .await
-            .map_err(share_error)?;
+        let opened = self.opened(who, &id, number).await.map_err(share_error)?;
         let content = match opened.version.content() {
             ShareContent::Document(text) => text.as_str().to_owned(),
             _ => String::new(),

@@ -4,10 +4,12 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 mod comments;
+mod document;
 
 pub use comments::{
     Anchor, Comment, CommentEdit, CommentOrReply, CommentThread, NewComment, Reply,
 };
+pub use document::{DocumentBody, RenderedDocument};
 
 /// The markup of a share's content.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]

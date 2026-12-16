@@ -89,6 +89,14 @@ impl Api {
         .await
     }
 
+    /// As [`Api::start_admitting`], with the usage page open to everyone
+    /// signed in.
+    pub async fn start_admitting_with_usage(admit: Admit) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let readers = Some(UsageReaders::SignedIn);
+        Self::launch_with(admit, None, (false, false), teams, readers, |app, _| app).await
+    }
+
     /// The server of [`Api::start`] with a content host named
     /// `content.localhost` on its port, and an HTML-capable share API.
     pub async fn start_with_content_host() -> Self {

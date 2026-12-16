@@ -1,11 +1,11 @@
 //! The compare page's read: two versions of a Markdown share, each opened
-//! through `Shares::open`, so the compare page has the reading page's
+//! through `Sharing::opened`, so the compare page has the reading page's
 //! access check and not-found answer.
 
 use super::{ReadRefusal, Sharing};
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Opened, Principal, ResponseStore,
-    ShareContent, ShareError, ShareId, ShareStore, ShareVersion, Teams,
+    ShareContent, ShareId, ShareStore, ShareVersion, Teams,
 };
 
 /// Two versions of a share, as the compare page shows them.
@@ -56,26 +56,15 @@ where
         older: u32,
         newer: u32,
     ) -> Result<Versions, ReadRefusal> {
-        let refused = |error: ShareError| match error {
-            ShareError::Unavailable => ReadRefusal::Unavailable,
-            _ => ReadRefusal::NotFound,
-        };
         let number =
             |number: u32| ShareVersion::try_from(number).map_err(|_| ReadRefusal::NotFound);
         let id = ShareId::try_from(id).map_err(|_| ReadRefusal::NotFound)?;
-        let shares = self.flares.shares();
-        let first = shares
-            .open(who, &id, Some(number(older)?))
-            .await
-            .map_err(refused)?;
+        let first = self.opened(who, &id, Some(number(older)?)).await?;
         let old = markdown(&first)?;
         let (texts, latest) = if older == newer {
             (None, first.share.latest().get())
         } else {
-            let second = shares
-                .open(who, &id, Some(number(newer)?))
-                .await
-                .map_err(refused)?;
+            let second = self.opened(who, &id, Some(number(newer)?)).await?;
             (Some((old, markdown(&second)?)), second.share.latest().get())
         };
         Ok(Versions {

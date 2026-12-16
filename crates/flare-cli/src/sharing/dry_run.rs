@@ -9,15 +9,13 @@ use crate::cli::ShareArgs;
 use crate::codes::{Failed, Refused, SharingFailed};
 use crate::documents::ShareOut;
 use crumbkit_durable::{Mode, write_atomically};
-use flare_core::{
-    ContentFormat, MAX_DOCUMENT, MAX_HTML, MAX_TITLE, Page, PageContent, PageName, ShareId, Slots,
-};
+use flare_core::{MAX_DOCUMENT, MAX_HTML, MAX_TITLE, ShareId};
+use flare_render::{ImageSources, article, article_document, image_paths};
 use flare_server::{BodyRefused, check_share, check_version};
 
-/// The page name that the rendered HTML's `<title>` shows. flare-render
-/// titles a document with its page's name, and a share has no page name,
-/// so every preview carries this one. The command prints the share's own
-/// title in its result.
+/// The title that every preview's `<title>` shows, because a new version
+/// names no title. The command prints the title of a new share in its
+/// result.
 const PREVIEW_NAME: &str = "share";
 
 /// Checks and renders what `args` would send, and writes the HTML to
@@ -120,18 +118,15 @@ fn refused(refused: BodyRefused) -> Failed {
     Refused::new(refused.code, refused.detail, "").into()
 }
 
-/// Renders `text` as a Markdown page with flare-render, the same function
-/// that renders a published Markdown page.
+/// Renders `text` as the server renders a share, with each image shown from
+/// the path that `text` names, beside the file.
 fn render(text: &str) -> Result<String, Failed> {
-    let invalid = |problem: String| Failed::PageInvalid { problem };
-    let name = PageName::try_from(PREVIEW_NAME).map_err(|error| invalid(error.to_string()))?;
-    let content = PageContent::new(ContentFormat::Markdown, text)
-        .map_err(|error| invalid(error.to_string()))?;
-    let slots = Slots::new(Vec::new()).map_err(|error| invalid(error.to_string()))?;
-    let page = Page::new(name, content, slots);
-    flare_render::render_page(&page, &[])
-        .map(flare_render::PageDocument::into_string)
-        .map_err(|error| invalid(error.to_string()))
+    let beside = image_paths(text)
+        .into_iter()
+        .map(|path| (path.clone(), path));
+    let article = article(text, &ImageSources::new(beside))
+        .map_err(|_| Refused::new(flare_contract::ApiCode::DocumentTooLarge, None, ""))?;
+    Ok(article_document(PREVIEW_NAME, &article).into_string())
 }
 
 /// The dry run of an HTML share: its file was checked as the server checks

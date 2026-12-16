@@ -6,6 +6,7 @@ use crate::appearance::Look;
 use crate::brand::Branding;
 use crate::docs::{self, Band, Doc};
 use crate::reply::Reply;
+use flare_contract::ApiCode;
 use http::StatusCode;
 use http::header::{ACCEPT, HeaderMap};
 
@@ -64,6 +65,7 @@ pub(crate) enum Code {
     UsageDeadline,
     UsageTooManyItems,
     CannotRender,
+    DocumentTooLarge,
     BoardUnavailable,
     LaunchRefused,
     NeedsBearer,
@@ -134,6 +136,7 @@ impl Code {
                 (S::SERVICE_UNAVAILABLE, "usage::unavailable")
             }
             Self::CannotRender => (S::INTERNAL_SERVER_ERROR, "pages::cannot_render"),
+            Self::DocumentTooLarge => (S::UNPROCESSABLE_ENTITY, "documents::too_large"),
             Self::BoardUnavailable => (S::SERVICE_UNAVAILABLE, "board::unavailable"),
             Self::LaunchRefused => (S::FORBIDDEN, "launch::code_refused"),
             Self::NeedsBearer => (S::FORBIDDEN, "launch::needs_bearer"),
@@ -218,6 +221,7 @@ impl Code {
                 "The usage counts could not be read, because the stores hold more than 500,000 items, the most one count reads. Try again later."
             }
             Self::CannotRender => "The page could not be rendered.",
+            Self::DocumentTooLarge => ApiCode::DocumentTooLarge.title(),
             Self::BoardUnavailable => "The board did not answer. Try again.",
             Self::LaunchRefused => {
                 "This launch link is unknown, used or expired. Run flare open again."

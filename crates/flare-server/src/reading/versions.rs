@@ -53,7 +53,7 @@ pub(super) fn banner(reading: &Reading) -> String {
     if reading.version >= reading.latest {
         return String::new();
     }
-    let compare = if reading.html {
+    let compare = if reading.framed() {
         String::new()
     } else {
         format!(

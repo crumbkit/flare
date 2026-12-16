@@ -1,5 +1,7 @@
-//! `GET /s/<id>` on the hosted site: the reading page of a Markdown share
-//! for a signed-in reader that `Shares::open` admits. `?version=<n>` shows
+//! `GET /s/<id>` on the hosted site: the reading page of a share for a
+//! signed-in reader that `Sharing::opened` admits. A Markdown version shows
+//! as its rendered document, and an uploaded HTML file in a frame whose
+//! address holds a view token that lasts ten minutes. `?version=<n>` shows
 //! an older version. A missing share, a refused share and a missing version
 //! give the same not-found page, except that a deployment that turns access
 //! requests on shows a person with no standing in a share that exists the
@@ -15,12 +17,11 @@ use crate::problem::{Code, Help, Problem};
 use crate::reading;
 use crate::reply::Reply;
 use crate::schemas::Schemas;
-use crate::sharing::{ReadRefusal, Reading};
+use crate::sharing::{ReadRefusal, Rendered, rendered};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
-use std::time::UNIX_EPOCH;
 
 /// The reading page of share `id`.
 pub(crate) async fn page<P, R, S, K, H>(
@@ -67,15 +68,16 @@ where
             ));
         }
     };
-    if reading.html {
-        return framed(ctx, admitted, &reading).await;
-    }
-    let article = flare_render::article(&reading.markdown, &reading.images)
-        .map_err(|_| Code::CannotRender)?;
-    let reader = admitted.principal.email().map_or_else(
-        || admitted.principal.id().as_str().to_owned(),
-        |email| email.as_str().to_owned(),
-    );
+    let claims = Claims {
+        share: reading.id.clone(),
+        version: reading.version,
+        viewer: admitted.principal.clone(),
+    };
+    let host = ctx.shared.content.as_ref();
+    let shown = rendered(&reading.source, &claims, host, now)
+        .await
+        .map_err(Code::from)?;
+    let reader = access::reader(admitted);
     let entries = reading::Entries {
         reading: assets::entry(),
         comments: assets::comments_entry(),
@@ -83,68 +85,28 @@ where
         sharing: assets::sharing_entry(),
         menus: assets::menus_entry(),
     };
-    let document = reading::document((&ctx.look(), &reading), &reader, &article, entries);
-    let reply = Reply::html(StatusCode::OK, document);
-    Ok(if reading::loads_script(&reading, &article, entries) {
-        reply.with_scripts()
-    } else {
-        reply
-    })
-}
-
-/// The reading page of an uploaded HTML share: a view link for the reader,
-/// minted for ten minutes, in a frame from the content host. Only this page
-/// may frame the content host's origin. A site with no content host answers
-/// a share that it should not hold with the not-found page.
-async fn framed<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-    admitted: &Admitted,
-    reading: &Reading,
-) -> Result<Reply, Problem>
-where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
-    K: OidcClock,
-    H: HostedSignIn<K>,
-{
-    let host = ctx.shared.content.as_ref().ok_or(Code::ShareNotFound)?;
-    let claims = Claims {
-        share: reading.id.clone(),
-        version: reading.version,
-        viewer: admitted.principal.clone(),
+    let look = ctx.look();
+    let (reply, scripts) = match &shown {
+        Rendered::Markdown(article) => (
+            Reply::html(
+                StatusCode::OK,
+                reading::document((&look, &reading), &reader, article, entries),
+            ),
+            reading::loads_script(&reading, article, entries),
+        ),
+        Rendered::Html { frame } => {
+            let (date, _) = reading::date(reading.published);
+            let caption = format!("Version {}, {date}", reading.version);
+            let frame = frame::uploaded(frame, &caption);
+            let page = reading::framed_document((&look, &reading), &reader, &frame, entries);
+            let reply = Reply::html(StatusCode::OK, page);
+            // Only this page may frame the content host's origin.
+            let reply = match host {
+                Some(host) => reply.with_frame_src(host.origin().as_str().to_owned()),
+                None => reply,
+            };
+            (reply, entries.comments.is_some())
+        }
     };
-    let now = ctx
-        .shared
-        .clock
-        .wall()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |elapsed| elapsed.as_secs());
-    let token = host
-        .mint(&claims, now)
-        .await
-        .map_err(|_| Code::SharesUnavailable)?;
-    let src = format!("{}/v/{token}", host.origin().as_str());
-    let (date, _) = reading::date(reading.published);
-    let caption = format!("Version {}, {date}", reading.version);
-    let frame = frame::uploaded(&src, &caption);
-    let reader = admitted.principal.email().map_or_else(
-        || admitted.principal.id().as_str().to_owned(),
-        |email| email.as_str().to_owned(),
-    );
-    let entries = reading::Entries {
-        reading: None,
-        comments: assets::comments_entry(),
-        seen: assets::seen_entry(),
-        sharing: assets::sharing_entry(),
-        menus: assets::menus_entry(),
-    };
-    let document = reading::framed_document((&ctx.look(), reading), &reader, &frame, entries);
-    let reply =
-        Reply::html(StatusCode::OK, document).with_frame_src(host.origin().as_str().to_owned());
-    Ok(if entries.comments.is_some() {
-        reply.with_scripts()
-    } else {
-        reply
-    })
+    Ok(if scripts { reply.with_scripts() } else { reply })
 }

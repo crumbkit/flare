@@ -3,7 +3,8 @@
 //! reader's initials, then the article with a line naming who shared it,
 //! with whom, the version and the date, the comment count linked to the
 //! comments, the response count linked to the responses, the title, and
-//! the rendered Markdown. The header links to the Inbox with no count;
+//! the rendered document, in HTML equal to what
+//! `GET /api/shares/{id}/document` answers. The header links to the Inbox with no count;
 //! the Inbox page alone shows what is new. Beside it is the Shared by me
 //! link. It has no Search link; the change that builds that page adds it.
 //!
@@ -124,7 +125,7 @@ fn response_count(count: ResponseCount) -> Option<String> {
 /// responses did not load, so its script tries again, or one whose first
 /// page holds a response or says more follow.
 fn lists_responses(reading: &Reading) -> bool {
-    !reading.html
+    !reading.framed()
         && reading
             .responses
             .is_none_or(|count| count.shown > 0 || count.more)
@@ -141,7 +142,7 @@ fn chips(reading: &Reading) -> String {
     });
     let responses = reading
         .responses
-        .filter(|_| !reading.html)
+        .filter(|_| !reading.framed())
         .and_then(response_count)
         .map(|text| format!("<a class=\"chip\" href=\"#responses\">{text}</a>"));
     let links: String = comments.into_iter().chain(responses).collect();
@@ -280,7 +281,8 @@ pub(crate) fn loads_script(reading: &Reading, article: &Article, entries: Entrie
 }
 
 /// The whole reading page for `reader`, loading the scripts of `entries`
-/// that it needs.
+/// that it needs. The rendered document is the whole content of one element,
+/// so a script reads the document's text with nothing of the page's in it.
 pub(crate) fn document(
     (look, reading): (&Look<'_>, &Reading),
     reader: &str,
@@ -290,7 +292,10 @@ pub(crate) fn document(
     page(
         (look, reading),
         reader,
-        article.html().as_str(),
+        &format!(
+            "<div class=\"rendered\">{}</div>\n",
+            article.html().as_str()
+        ),
         &scripts(reading, article, entries),
     )
 }

@@ -261,6 +261,41 @@ async fn a_token_stops_opening_once_the_viewer_loses_the_share() {
 }
 
 #[tokio::test]
+async fn the_document_of_an_html_share_is_a_frame_address_that_stops_opening_once_the_reader_loses_the_share()
+ {
+    let api = Api::start_with_content_host().await;
+    let (id, src) = shared(&api).await;
+    let bob = api.session("bob").await;
+    let document = format!("/api/shares/{id}/document");
+    let reply = api.browser("GET", &document, &bob).send().await;
+    assert_eq!(reply.status, 200, "{}", reply.body);
+    let answer: Value = serde_json::from_str(&reply.body).unwrap();
+    assert_eq!(answer["document"]["format"], "html");
+    assert_eq!(answer["document"]["html"], Value::Null);
+    let frame = answer["document"]["frame"].as_str().unwrap();
+    let host = |address: &str| address.split("/v/").next().unwrap().to_owned();
+    assert_eq!(host(frame), host(&src));
+    // No byte of the file travels in the answer.
+    assert!(!reply.body.contains("script"), "{}", reply.body);
+    let path = content_path(frame);
+    let shown = framed(&api, &path).send().await;
+    assert_eq!((shown.status, shown.body.as_str()), (200, PAGE));
+    let alice = api.token_for("alice").await;
+    let (status, revoked) = api
+        .json(
+            "DELETE",
+            &format!("/api/grants/{id}"),
+            Some(&alice),
+            json!({"with": ["bob@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 200, "{revoked}");
+    assert_eq!(framed(&api, &path).send().await.status, 404);
+    let reply = api.browser("GET", &document, &bob).send().await;
+    assert_eq!(reply.status, 404, "{}", reply.body);
+}
+
+#[tokio::test]
 async fn an_html_upload_without_a_content_host_is_refused_and_stores_nothing() {
     let api = Api::start().await;
     let token = api.token_for("alice").await;

@@ -32,7 +32,8 @@ where
 }
 
 /// The share version that `version` in the query names, or `None` when
-/// absent. A value that is not a number from 1 is a bad query.
+/// absent. A number that no version has, such as 0, answers as a version
+/// above the latest does, and a value that is not a number is a bad query.
 pub(super) fn version<P, R, S, K, H>(
     ctx: &Ctx<'_, P, R, S, K, H>,
 ) -> Result<Option<ShareVersion>, Refusal>
@@ -45,12 +46,16 @@ where
 {
     match ctx.query("version") {
         None => Ok(None),
-        Some(text) => text
-            .parse::<u32>()
-            .ok()
-            .and_then(|number| ShareVersion::try_from(number).ok())
-            .map(Some)
-            .ok_or_else(|| ApiCode::BadQuery.into()),
+        Some(text) => {
+            if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
+                return Err(ApiCode::BadQuery.into());
+            }
+            text.parse::<u32>()
+                .ok()
+                .and_then(|number| ShareVersion::try_from(number).ok())
+                .map(Some)
+                .ok_or_else(|| ApiCode::ShareNotFound.into())
+        }
     }
 }
 

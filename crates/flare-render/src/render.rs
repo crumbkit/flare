@@ -3,6 +3,7 @@
 mod data;
 mod walk;
 
+use crate::article::Article;
 use crate::check::{TemplateFlaws, template};
 use crate::html::{Html, stylesheet};
 use crate::markdown;
@@ -24,8 +25,8 @@ pub(crate) const MAX_OUTPUT_BYTES: usize = 4 * 1024 * 1024;
 /// milliseconds, and a 256-byte name looked up 100,000 times took about 45.
 pub(crate) const MAX_COPIED_BYTES: usize = 64 * 1024 * 1024;
 
-/// A whole HTML document for the sandboxed frame: the stylesheet in a
-/// `<style>` element, then the page.
+/// A whole HTML document: the stylesheet in a `<style>` element, then the
+/// page. The server shows one in a sandboxed frame.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PageDocument(String);
 
@@ -127,20 +128,37 @@ pub fn render_page(page: &Page, fills: &[(SlotName, Record)]) -> Result<PageDocu
                     max: MAX_OUTPUT_BYTES,
                 });
             }
-            format!("<article class=\"prose-board\">\n{html}</article>")
+            prose(&html)
         }
     };
+    Ok(whole(page.name().as_str(), &content))
+}
+
+/// The whole document that holds `article`, with `title` as its title, for
+/// a file that a person opens on their own machine.
+#[must_use]
+pub fn article_document(title: &str, article: &Article) -> PageDocument {
+    whole(title, &prose(article.html().as_str()))
+}
+
+/// The element that holds the HTML of a Markdown page.
+fn prose(html: &str) -> String {
+    format!("<article class=\"prose-board\">\n{html}</article>")
+}
+
+/// The whole document titled `title` around `content`, which is HTML.
+fn whole(title: &str, content: &str) -> PageDocument {
     let mut document = String::with_capacity(content.len() + stylesheet().len() + 256);
     document.push_str(
         "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<style>\n",
     );
     document.push_str(stylesheet());
     document.push_str("</style>\n<title>");
-    document.push_str(Html::text(page.name().as_str()).as_str());
+    document.push_str(Html::text(title).as_str());
     document.push_str("</title>\n</head>\n<body>\n");
-    document.push_str(&content);
+    document.push_str(content);
     document.push_str("\n</body>\n</html>\n");
-    Ok(PageDocument(document))
+    PageDocument(document)
 }
 
 /// Serves the page's template as the only source and refuses every partial,

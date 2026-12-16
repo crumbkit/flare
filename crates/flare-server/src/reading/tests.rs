@@ -6,6 +6,7 @@
 //! 15.
 
 use super::*;
+use crate::sharing::Source;
 
 fn reading() -> Reading {
     Reading {
@@ -22,9 +23,10 @@ fn reading() -> Reading {
         version: 3,
         latest: 3,
         published: 1_795_219_200,
-        markdown: String::from("A sailing is held.\n"),
-        html: false,
-        images: flare_render::ImageSources::none(),
+        source: Source::Markdown {
+            text: String::from("A sailing is held.\n"),
+            images: flare_render::ImageSources::none(),
+        },
         badge: None,
         responses: Some(ResponseCount {
             shown: 0,
@@ -375,8 +377,7 @@ fn the_get_flare_address_is_escaped_in_the_link() {
 fn an_html_share_page_holds_the_frame_in_place_of_the_article_and_loads_only_the_comments_and_menus_entries()
  {
     let mut html = reading();
-    html.html = true;
-    html.markdown = String::new();
+    html.source = Source::Html;
     let frame = "<iframe sandbox=\"allow-scripts\" src=\"https://content.example/v/t\"></iframe>";
     let entries = Entries {
         reading: Some("reading.js"),
@@ -498,7 +499,7 @@ fn a_page_whose_responses_did_not_load_keeps_the_section_for_its_script_to_try_a
 #[test]
 fn an_html_share_page_has_no_responses_section() {
     let mut html_share = with_responses(2, false);
-    html_share.html = true;
+    html_share.source = Source::Html;
     let page = framed_document(
         (&crate::appearance::plain(), &html_share),
         "bo@example.com",
@@ -650,7 +651,7 @@ fn an_older_version_carries_the_banner_above_the_line_and_the_latest_carries_non
 #[test]
 fn an_older_version_of_an_html_share_offers_the_latest_and_no_comparison() {
     let mut older = versioned(1, 2);
-    older.html = true;
+    older.source = Source::Html;
     let page = framed_document(
         (&crate::appearance::plain(), &older),
         "bo@example.com",

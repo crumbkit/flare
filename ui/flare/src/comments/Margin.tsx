@@ -24,12 +24,20 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import { versionTextQuery } from "../api/versions.ts";
+import { documentQuery } from "../api/document.ts";
 import { type Clock, CommentCard } from "./cards.tsx";
 import type { ReadingHost } from "./host.ts";
 import { PLACE, useLevelCards } from "./level.ts";
 import { useNarrow } from "./narrow.ts";
-import { blockAt, clearMarks, keepSelection, markRange, pointAt, readPage } from "./pageDom.ts";
+import {
+  blockAt,
+  clearMarks,
+  documentText,
+  keepSelection,
+  markRange,
+  pointAt,
+  readDocument,
+} from "./pageDom.ts";
 import { PassageCard } from "./passage.tsx";
 
 /**
@@ -77,7 +85,8 @@ export function usePlacement(
   ];
   const texts = useQueries({
     queries: versions.map((version) => ({
-      ...versionTextQuery(flare, version),
+      ...documentQuery(flare, version),
+      select: documentText,
       enabled: page !== undefined,
     })),
   });
@@ -85,7 +94,7 @@ export function usePlacement(
   // The page text does not change when marks wrap it, so it is read again
   // only when the reading script finishes.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the epoch says when the article's text nodes changed.
-  const text = useMemo(() => (page ? readPage(page.article).text.text : ""), [page, epoch]);
+  const text = useMemo(() => (page ? readDocument(page.rendered).text.text : ""), [page, epoch]);
   if (page === undefined || thread === undefined) {
     return { margin: [], bottom: thread ?? [], narrow, cards: new Map() };
   }
@@ -126,7 +135,7 @@ function selectedPassage(page: ReadingHost) {
   if (!range || range.collapsed || !page.article.contains(range.commonAncestorContainer)) {
     return undefined;
   }
-  const read = readPage(page.article);
+  const read = readDocument(page.rendered);
   const start = pointAt(read, range.startContainer, range.startOffset);
   const end = pointAt(read, range.endContainer, range.endOffset);
   if (!start || !end) return undefined;
@@ -187,10 +196,10 @@ function usePassage(page: ReadingHost) {
   return { open, close, cancel, onText, onFocus, card };
 }
 
-/** The article's child that holds `element`, which a phone's cards follow. */
-function topLevel(article: Element, element: Element | undefined): Element | undefined {
+/** The document's block that holds `element`, which a phone's cards follow. */
+function topLevel(rendered: Element, element: Element | undefined): Element | undefined {
   let at = element;
-  while (at !== undefined && at.parentElement !== article) at = at.parentElement ?? undefined;
+  while (at !== undefined && at.parentElement !== rendered) at = at.parentElement ?? undefined;
   return at;
 }
 
@@ -251,9 +260,10 @@ export function Margin({ page, placement, flare, owner, clock, onAdd }: MarginPr
     change(() => {
       clearMarks(page.article);
       for (const [start, end] of now.marked) {
-        markRange(readPage(page.article), start, end, "anchor");
+        markRange(readDocument(page.rendered), start, end, "anchor");
       }
-      if (now.selected) markRange(readPage(page.article), now.selected[0], now.selected[1], "sel");
+      if (now.selected)
+        markRange(readDocument(page.rendered), now.selected[0], now.selected[1], "sel");
     });
     return () => change(() => clearMarks(page.article));
   }, [page, markKey]);
@@ -322,9 +332,9 @@ export function Margin({ page, placement, flare, owner, clock, onAdd }: MarginPr
     );
   }
 
-  const read = readPage(page.article);
+  const read = readDocument(page.rendered);
   const hosts = new Map<Element, ReactNode[]>();
-  const hostOf = (at: number) => topLevel(page.article, blockAt(read, at));
+  const hostOf = (at: number) => topLevel(page.rendered, blockAt(read, at));
   const add = (host: Element | undefined, node: ReactNode) => {
     if (host === undefined) return;
     hosts.set(host, [...(hosts.get(host) ?? []), node]);
@@ -336,7 +346,7 @@ export function Margin({ page, placement, flare, owner, clock, onAdd }: MarginPr
     <>
       {[...hosts].map(([host, nodes]) => (
         <Slot
-          key={[...page.article.children].filter((child) => !child.matches("aside")).indexOf(host)}
+          key={[...page.rendered.children].filter((child) => !child.matches("aside")).indexOf(host)}
           after={host}
           label={marginLabel({ composing: host === composingHost, narrow: true })}
         >

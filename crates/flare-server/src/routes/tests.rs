@@ -196,8 +196,7 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
 }
 
 #[test]
-fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_the_sharing_dialogs_routes_take_the_session_cookie()
- {
+fn only_the_routes_a_page_of_this_site_calls_take_the_session_cookie() {
     let mut taking: Vec<(String, &str)> = ROUTES
         .iter()
         .filter(|route| route.credential == Need::TokenOrCookie)
@@ -215,6 +214,7 @@ fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_
             ("GET".to_owned(), "/api/grants/<name>"),
             ("GET".to_owned(), "/api/inbox"),
             ("GET".to_owned(), "/api/recipients"),
+            ("GET".to_owned(), "/api/shares/<name>/document"),
             ("GET".to_owned(), "/api/shares/<name>/responses"),
             (
                 "GET".to_owned(),
@@ -365,4 +365,35 @@ fn the_compare_page_is_a_hosted_get_below_a_share_and_the_reading_page_keeps_its
         find(&Method::GET, &format!("/s/{id}/compare"), SiteKind::Local),
         Found::Nothing
     ));
+}
+
+/// The test of the admit rule in `tests/server/document.rs` asks for each of
+/// these pages, so a page added here is added there.
+#[test]
+fn the_signed_in_pages_of_the_hosted_site_are_the_ones_the_admit_rule_is_tested_on() {
+    let pages: Vec<(String, &str)> = ROUTES
+        .iter()
+        .filter(|route| route.sites.serves(SiteKind::Hosted))
+        .filter(|route| {
+            !matches!(
+                route.credential,
+                Need::Nothing | Need::Token | Need::TokenOrCookie
+            )
+        })
+        .map(|route| (route.method.to_string(), route.pattern))
+        .collect();
+    assert_eq!(
+        pages,
+        [
+            ("GET".to_owned(), "/"),
+            ("POST".to_owned(), "/s/<name>/access"),
+            ("GET".to_owned(), "/s/<name>/compare"),
+            ("GET".to_owned(), "/s/<name>"),
+            ("GET".to_owned(), "/inbox"),
+            ("GET".to_owned(), "/mine"),
+            ("GET".to_owned(), "/flare/usage"),
+            ("GET".to_owned(), "/flare/"),
+            ("GET".to_owned(), "/pages/<name>"),
+        ]
+    );
 }

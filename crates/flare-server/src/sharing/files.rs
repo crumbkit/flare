@@ -4,7 +4,7 @@
 use super::{ReadRefusal, Sharing};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileCursor, FileId, FilePage, FileStore, FileStoreError,
-    GrantStore, NewFile, Principal, RecipientStore, ResponseStore, ShareError, ShareId, ShareStore,
+    GrantStore, NewFile, Principal, RecipientStore, ResponseStore, ShareId, ShareStore,
     ShareVersion, StoredFile, Teams,
 };
 
@@ -96,10 +96,7 @@ where
             .shares()
             .file(who, &self.files, &id, number, &file)
             .await
-            .map_err(|error| match error {
-                ShareError::Unavailable => ReadRefusal::Unavailable,
-                _ => ReadRefusal::NotFound,
-            })
+            .map_err(ReadRefusal::from)
     }
 
     /// The HTML file of version `version` of share `id`, for a viewer whom
@@ -110,10 +107,7 @@ where
         id: &str,
         version: u32,
     ) -> Result<StoredFile, ReadRefusal> {
-        let admitted = who
-            .person()
-            .is_some_and(|person| self.admit.admits(person, who.email()));
-        if !admitted {
+        if !self.admitted(who) {
             return Err(ReadRefusal::NotFound);
         }
         let id = ShareId::try_from(id).map_err(|_| ReadRefusal::NotFound)?;
@@ -122,9 +116,6 @@ where
             .shares()
             .html_file(who, &self.files, &id, number)
             .await
-            .map_err(|error| match error {
-                ShareError::Unavailable => ReadRefusal::Unavailable,
-                _ => ReadRefusal::NotFound,
-            })
+            .map_err(ReadRefusal::from)
     }
 }

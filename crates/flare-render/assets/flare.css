@@ -152,7 +152,9 @@ body {
   font-family: var(--font-body);
 }
 
-/* A Markdown page in the frame, and the article of the reading page. */
+/* A Markdown page in the frame, and the article of the reading page. The
+   rendered document sits in its own element inside the article, and that
+   element has no box, so each block is laid out as the article's child. */
 .prose-board { padding: 24px; }
 .prose-board,
 .doc {
@@ -165,12 +167,13 @@ body {
   flex-direction: column;
   gap: 16px;
 }
+.doc > .rendered { display: contents; }
 :is(.prose-board, .doc) :is(h1, h2, h3, h4, p, ul, ol, figure, blockquote, pre) { margin: 0; }
 :is(.prose-board, .doc) :is(h1, h2, h3, h4) { line-height: 1.25; font-weight: 600; text-wrap: balance; }
-:is(.prose-board, .doc) > h1 { font-size: 30px; letter-spacing: -.01em; }
-:is(.prose-board, .doc) > h2 { font-size: 20px; margin-top: 14px; }
-:is(.prose-board, .doc) > h3 { font-size: 17px; margin-top: 8px; }
-:is(.prose-board, .doc) > :is(p, ul, ol, blockquote) { max-width: 68ch; }
+:is(.prose-board, .doc, .rendered) > h1 { font-size: 30px; letter-spacing: -.01em; }
+:is(.prose-board, .rendered) > h2 { font-size: 20px; margin-top: 14px; }
+:is(.prose-board, .rendered) > h3 { font-size: 17px; margin-top: 8px; }
+:is(.prose-board, .rendered) > :is(p, ul, ol, blockquote) { max-width: 68ch; }
 :is(.prose-board, .doc) :is(ul, ol) { padding-left: 22px; display: flex; flex-direction: column; gap: 4px; }
 :is(.prose-board, .doc) a { color: var(--accent); text-underline-offset: 2px; }
 :is(.prose-board, .doc) :not(pre) > code { font-family: var(--font-mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); padding: 0 4px; font-size: .85em; }

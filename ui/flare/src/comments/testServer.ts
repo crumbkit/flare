@@ -1,7 +1,9 @@
 // A stand-in for flare-server's comment routes, given to the section as the
 // global `fetch`, so the tests pass the same JSON through the same schemas
 // as the server's answers. Only the tests import it.
+import { readFileSync } from "node:fs";
 import { expect, vi } from "vitest";
+import { type RenderedDocument, wireDocument } from "../api/document.ts";
 
 export interface WireReply {
   id: string;
@@ -67,6 +69,23 @@ export function mockupComments(): WireComment[] {
   ];
 }
 
+/**
+ * The answer of `GET /api/shares/f1/document?version=<version>` in
+ * tests/fixtures/document, which a test of flare-server checks against the
+ * server's own answer for the Markdown file beside it.
+ */
+export function exampleDocument(version: 2 | 3): RenderedDocument {
+  const text = readFileSync(`tests/fixtures/document/version-${version}.json`, "utf8");
+  return wireDocument.parse(JSON.parse(text));
+}
+
+/** The HTML of the example document of `version`. */
+export function exampleHtml(version: 2 | 3): string {
+  const { document } = exampleDocument(version);
+  if (document.format !== "markdown") throw new Error("the example is not Markdown");
+  return document.html;
+}
+
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
@@ -76,13 +95,13 @@ function json(status: number, body: unknown): Response {
 
 /**
  * The stand-in, its fetch, and the bodies of the writes it was sent.
- * `versions` holds the reading page's HTML of each version that
- * `/s/f1?version=<n>` answers; any other version answers 404.
+ * `versions` holds each version that `/api/shares/f1/document?version=<n>`
+ * answers; any other version answers 404.
  */
 export function testServer(
   comments: WireComment[],
   now: string,
-  versions: Record<number, string> = {},
+  versions: readonly RenderedDocument[] = [],
 ) {
   const posts: {
     flare: string;
@@ -93,10 +112,10 @@ export function testServer(
   }[] = [];
   const stored = new Map<string, WireComment | (WireReply & { kind: "reply" })>();
   const held: (() => void)[] = [];
-  const next: { read: Answer[]; write: Answer[]; page: Answer[] } = {
+  const next: { read: Answer[]; write: Answer[]; document: Answer[] } = {
     read: [],
     write: [],
-    page: [],
+    document: [],
   };
 
   function answerWrite(body: (typeof posts)[number]): Response {
@@ -138,13 +157,11 @@ export function testServer(
       posts.push(body);
       return answer(next.write.shift(), () => answerWrite(body));
     }
-    const version = /^\/s\/f1\?version=(\d+)$/.exec(url)?.[1];
+    const version = /^\/api\/shares\/f1\/document\?version=(\d+)$/.exec(url)?.[1];
     if (version !== undefined) {
-      const page = versions[Number(version)];
-      return answer(next.page.shift(), () =>
-        page === undefined
-          ? new Response("not found", { status: 404 })
-          : new Response(page, { status: 200, headers: { "Content-Type": "text/html" } }),
+      const found = versions.find((each) => each.version === Number(version));
+      return answer(next.document.shift(), () =>
+        found === undefined ? json(404, { code: "flare::shares::not_found" }) : json(200, found),
       );
     }
     expect(url).toBe("/api/comments?flare=f1");

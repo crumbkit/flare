@@ -20,7 +20,8 @@
 //! - [`conflict_view`] draws a conflict and the form that saves the edit
 //!   onto the newer record.
 //! - [`article`] renders a Markdown share for the reading page, with its
-//!   Mermaid diagrams drawn as SVG.
+//!   Mermaid diagrams drawn as SVG, and [`article_document`] puts one in a
+//!   whole HTML document.
 //! - [`compare`] marks what changed from one version of a Markdown share
 //!   to another, word by word, for the compare page.
 //! - [`first_heading`] finds the plain text of a Markdown document's first
@@ -56,6 +57,6 @@ pub use heading::first_heading;
 pub use html::{Html, stylesheet};
 pub use markdown::{ImageSources, image_paths, unsendable_image_paths};
 pub use post::{Edit, FormPost, PostError};
-pub use render::{PageDocument, RenderError, render_page};
+pub use render::{PageDocument, RenderError, article_document, render_page};
 pub use schema::{FieldKind, NumberRange, Schema, SchemaError};
 pub use token::FormToken;

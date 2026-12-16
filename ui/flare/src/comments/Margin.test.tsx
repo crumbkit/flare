@@ -8,32 +8,31 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { readingHost } from "./host.ts";
-import { readPage } from "./pageDom.ts";
+import { readDocument } from "./pageDom.ts";
 import { CommentsSection } from "./Section.tsx";
-import { owner, testServer, type WireAnchor, type WireComment } from "./testServer.ts";
+import {
+  exampleDocument,
+  exampleHtml,
+  owner,
+  testServer,
+  type WireAnchor,
+  type WireComment,
+} from "./testServer.ts";
 
 const NOW = "2026-11-23T12:00:00Z";
 const held = "If its peak gust for the crossing is above the limit, the sailing is held";
 const knots = "more than 5 knots above the limit cancels the sailing at once";
 
-const version2 = `<h2>When a sailing is held</h2>
-<p>Each vessel has a gust limit in knots, stored as <code>gust_limit_knots</code>. A new forecast arrives every hour. ${held} and passengers see a notice that says the sailing is under review.</p>
-<p>A gust that is ${knots}, with no review.</p>`;
-const version3 = `<h2>When a sailing is held</h2>
-<p>Forecasts come from the mid-channel buoy, which reports every ten minutes.</p>
-<p>Each vessel has a gust limit in knots, stored as <code>gust_limit_knots</code>. A new forecast arrives every hour. ${held} and passengers see a notice that says the sailing is under review.</p>
-<p>A gust that is more than 8 knots above the limit cancels the sailing at once, with no review.</p>`;
-
-/** The reading page the server writes around the Markdown `body` of `version`. */
-function readingPage(body: string, version: number): string {
-  return `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>${owner}</b> · version ${version}</div></div><h1>Sailings</h1>\n${body}</article><section id="comments" class="comments" data-flare="f1" data-version="${version}" data-owner="${owner}"></section></main>`;
+/** The reading page that the server writes around the example document of `version`. */
+function readingPage(version: 2 | 3): string {
+  return `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>${owner}</b> · version ${version}</div></div><h1>Sailings</h1>\n<div class="rendered">${exampleHtml(version)}</div>\n</article><section id="comments" class="comments" data-flare="f1" data-version="${version}" data-owner="${owner}"></section></main>`;
 }
 
-/** The anchor that selecting `quote` on `body` makes on `version`. */
-function anchorIn(body: string, quote: string, version: number): WireAnchor {
-  const scratch = document.createElement("article");
-  scratch.innerHTML = body;
-  const page = readPage(scratch);
+/** The anchor that selecting `quote` on the example document of `version` makes. */
+function anchorIn(version: 2 | 3, quote: string): WireAnchor {
+  const scratch = document.createElement("div");
+  scratch.innerHTML = exampleHtml(version);
+  const page = readDocument(scratch);
   const start = page.text.text.indexOf(quote);
   const placeOf = (at: number) => page.text.places[at] ?? { piece: 0, offset: 0 };
   const made = selectAnchor(
@@ -56,7 +55,7 @@ function comments(): WireComment[] {
       author: "mei.tanaka@example.com",
       at: "2026-11-22T09:14:00Z",
       body: "Which forecast point do we read for the crossing, the harbour mouth or mid-channel?",
-      anchor: anchorIn(version2, held, 2),
+      anchor: anchorIn(2, held),
     },
     {
       ...base,
@@ -64,7 +63,7 @@ function comments(): WireComment[] {
       author: "priya.nair@example.com",
       at: "2026-11-23T10:41:00Z",
       body: "Does the 5 knot margin apply to the Curlew too?",
-      anchor: anchorIn(version2, knots, 2),
+      anchor: anchorIn(2, knots),
     },
     {
       ...base,
@@ -77,10 +76,11 @@ function comments(): WireComment[] {
 }
 
 interface Shown {
-  readonly version?: number;
+  readonly version?: 2 | 3;
   readonly narrow?: boolean;
   readonly thread?: WireComment[];
-  readonly pages?: Record<number, string>;
+  /** Whether the server has the text of version 2. */
+  readonly earlier?: boolean;
   /** Holds the answer to the first read of the comments until `release`. */
   readonly hold?: boolean;
 }
@@ -89,17 +89,17 @@ function show({
   version = 2,
   narrow = false,
   thread = comments(),
-  pages,
+  earlier = true,
   hold = false,
 }: Shown = {}) {
-  document.body.innerHTML = readingPage(version === 2 ? version2 : version3, version);
+  document.body.innerHTML = readingPage(version);
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: narrow,
     media: query,
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-  const server = testServer(thread, NOW, pages ?? { 2: readingPage(version2, 2) });
+  const server = testServer(thread, NOW, earlier ? [exampleDocument(2)] : []);
   if (hold) server.next.read.push("hold");
   vi.stubGlobal("fetch", server.fetch);
   const host = readingHost(document);
@@ -252,7 +252,7 @@ describe("artboard 08: selecting, then composing on highlighted text", () => {
   it("opens no card for a selection across two paragraphs", async () => {
     show({ thread: [] });
     await screen.findByText("None yet");
-    const [first, second] = document.querySelectorAll("article.doc p");
+    const [first, second] = document.querySelectorAll(".rendered p");
     const range = document.createRange();
     range.setStart(first?.lastChild ?? document.body, 3);
     range.setEnd(second?.firstChild ?? document.body, 5);
@@ -274,7 +274,7 @@ describe("artboard 08: selecting, then composing on highlighted text", () => {
     );
     await userEvent.keyboard("{Control>}{Enter}{/Control}");
     await waitFor(() => expect(server.posts).toHaveLength(1));
-    expect(server.posts[0]?.anchor).toEqual(anchorIn(version2, knots, 2));
+    expect(server.posts[0]?.anchor).toEqual(anchorIn(2, knots));
     const aside = await waitFor(() => margin("Comments on this page's text"));
     expect(await within(aside).findByText("Does the 5 knot margin apply to the Curlew too?"));
     expect(screen.queryByRole("textbox", { name: "Your comment on this text" })).toBeNull();
@@ -287,7 +287,7 @@ describe("artboard 09: phone, composing on highlighted text", () => {
     show({ narrow: true, thread: [] });
     await screen.findByText("None yet");
     select(knots);
-    const paragraph = [...document.querySelectorAll("article.doc p")].at(-1);
+    const paragraph = [...document.querySelectorAll(".rendered p")].at(-1);
     const slot = paragraph?.nextElementSibling;
     expect(slot).toHaveAttribute("aria-label", "Comment on this passage");
     if (!(slot instanceof HTMLElement)) throw new Error("no slot after the paragraph");
@@ -441,10 +441,23 @@ describe("artboard 10: moved, on a later version", () => {
   });
 
   it("places the comment by the search alone when its own version's text does not load", async () => {
-    show({ version: 3, pages: {} });
+    show({ version: 3, earlier: false });
     const aside = await waitFor(() => margin("Comments on this page's text"));
     await within(aside).findByText("Made on version 2. The text has moved since then.");
     await waitFor(() => expect(marks("anchor")).toBe(held));
+  });
+});
+
+describe("text that a later version left where it was", () => {
+  it("marks the text and says nothing about a move", async () => {
+    const [comment] = comments();
+    if (comment === undefined) throw new Error("no comment");
+    show({ version: 3, thread: [{ ...comment, anchor: anchorIn(2, "Sailings") }] });
+    const aside = await waitFor(() => margin("Comments on this page's text"));
+    const card = (await within(aside).findByText("mei.tanaka@example.com")).closest(".card");
+    await waitFor(() => expect(marks("anchor")).toBe("Sailings"));
+    expect(document.querySelector(".rendered mark.anchor")?.closest("h1")).not.toBeNull();
+    expect(card).not.toHaveTextContent("Made on version 2");
   });
 });
 
@@ -479,7 +492,7 @@ describe("artboard 12: phone, moved", () => {
   it("puts the moved card under the paragraph that now holds its text", async () => {
     show({ version: 3, narrow: true });
     await screen.findByText("Made on version 2. The text has moved since then.");
-    const paragraph = [...document.querySelectorAll("article.doc p")].find((p) =>
+    const paragraph = [...document.querySelectorAll(".rendered p")].find((p) =>
       p.textContent?.includes(held),
     );
     const slot = paragraph?.nextElementSibling;

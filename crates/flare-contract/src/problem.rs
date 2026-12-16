@@ -204,6 +204,8 @@ codes! {
         |_| hint("save the file as UTF-8 and share again")),
     HtmlNeedsForm => ("flare::html::needs_form", 415, "An HTML share is uploaded as a multipart form with an html part.",
         |_| hint("send the HTML file as a multipart form with an html part")),
+    DocumentTooLarge => ("flare::documents::too_large", 422, "This document renders to more than 4 MiB of HTML, so flare cannot show it.",
+        |_| hint("split the document into smaller shares, or shorten its largest tables and diagrams")),
     BadBody => ("flare::requests::bad_body", 400, "The request's body is not the JSON this route takes.",
         |_| hint("send the body that schema/flare-api.schema.json describes")),
     BadQuery => ("flare::requests::bad_query", 400, "The request's query is missing a value or holds a malformed one.",

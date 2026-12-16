@@ -80,25 +80,6 @@ export async function request<T>(
 }
 
 /**
- * Reads the text at `path` on this origin, such as a reading page's HTML,
- * and throws an ApiError for every failure, as `request` does.
- */
-export async function requestText(path: string): Promise<string> {
-  let response: Response;
-  try {
-    response = await fetch(path, { credentials: "same-origin" });
-  } catch (cause) {
-    throw new ApiError("no-answer", undefined, { cause });
-  }
-  if (!response.ok) throw new ApiError(failureOf(response.status), response.status);
-  try {
-    return await response.text();
-  } catch (cause) {
-    throw new ApiError("malformed", response.status, { cause });
-  }
-}
-
-/**
  * Sends `init` to `path` on this origin with the session cookie, and
  * answers the response, or none when nothing answered. The sharing dialog
  * reads a refusal's problem document from it.

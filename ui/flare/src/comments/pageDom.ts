@@ -1,12 +1,13 @@
-// The reading page's article as the headless core's pieces, and the marks
-// that show a comment's text on it. The article holds the line under the
-// title and the title before the Markdown, a code block holds its
+// A rendered document as the headless core's pieces, and the marks that
+// show a comment's text on the reading page. A code block holds its
 // language and Copy button, and on a phone the cards on page text sit
-// between its paragraphs; none of them is the Markdown's text, so the
+// between the document's paragraphs; neither is the document's text, so the
 // pieces leave them out.
 import { type PageText, type Piece, type Point, pageText } from "@flare/headless/comments/anchor";
+import { ApiError } from "../api/client.ts";
+import type { RenderedDocument } from "../api/document.ts";
 
-/** The pieces of one article, the text nodes they came from, and their page text. */
+/** The pieces of one document, the text nodes they came from, and their page text. */
 export interface Page {
   readonly pieces: readonly Piece[];
   readonly nodes: readonly Text[];
@@ -17,33 +18,23 @@ export interface Page {
 const PROSE = "p, li, h1, h2, h3, h4, h5, h6, pre";
 /** The blocks whose text is on the page but may not be quoted. */
 const OTHER = "td, th, figure, caption";
-/** Elements whose text is not the Markdown's. */
-const SKIPPED = ".share-meta, .code-head, .margin, button, script, style, svg, .visually-hidden";
+/** Elements whose text is not the document's. */
+const SKIPPED = ".code-head, .margin, button, script, style, svg, .visually-hidden";
 
-function isTitle(element: Element, article: Element): boolean {
-  return (
-    element.parentElement === article &&
-    element.matches("h1") &&
-    article.querySelector(":scope > h1") === element
-  );
-}
-
-/** Reads the text of `article` in reading order. */
-export function readPage(article: Element): Page {
+/** Reads the text of `rendered`, the element that holds a rendered document, in reading order. */
+export function readDocument(rendered: Element): Page {
   const pieces: Piece[] = [];
   const nodes: Text[] = [];
   const blocks = new Map<Element, number>();
-  const walker = article.ownerDocument.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+  const walker = rendered.ownerDocument.createTreeWalker(rendered, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue;
     const parent = node.parentElement;
     if (parent === null || parent.closest(SKIPPED) !== null) continue;
-    const titled = parent.closest("h1");
-    if (titled !== null && isTitle(titled, article)) continue;
     const other = parent.closest(OTHER);
     const prose = other === null ? parent.closest(PROSE) : null;
     const block = other ?? prose;
-    if (block === null || !article.contains(block)) {
+    if (block === null || !rendered.contains(block)) {
       if (node.data.trim() === "") continue;
     }
     const key = block ?? parent;
@@ -56,6 +47,17 @@ export function readPage(article: Element): Page {
     nodes.push(node);
   }
   return { pieces, nodes, text: pageText(pieces) };
+}
+
+/**
+ * The page text of `answer`, equal to the text the reading page of its
+ * version holds. The HTML is parsed in a document with no window, so its
+ * images do not load. An uploaded HTML file has no text to read.
+ */
+export function documentText({ document }: RenderedDocument): string {
+  if (document.format !== "markdown") throw new ApiError("malformed");
+  const parsed = new DOMParser().parseFromString(document.html, "text/html");
+  return readDocument(parsed.body).text.text;
 }
 
 /**

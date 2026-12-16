@@ -6,7 +6,8 @@
 //! the app keeps its four type parameters and no handler names a store
 //! type. `run.rs` holds the generic implementation, `read.rs` the reading
 //! page's read and its get flare address, `owned.rs` the Shared by me
-//! page's read, `compare.rs` the compare page's read, `convert.rs` turns
+//! page's read, `compare.rs` the compare page's read, `document.rs` the access
+//! check and the rendering that every read shares, `convert.rs` turns
 //! flare-core's values and refusals into the contract's, and `tokens.rs`
 //! mints and reads tokens and login codes. `upload.rs` runs a share or a
 //! version sent with its images, and `files.rs` holds the file store a
@@ -29,6 +30,7 @@ mod checks;
 mod comments;
 mod compare;
 mod convert;
+mod document;
 mod files;
 mod grants;
 mod inbox;
@@ -52,6 +54,7 @@ pub use checks::{
     BodyRefused, check_html, check_html_share, check_html_version, check_share, check_version,
 };
 pub(crate) use compare::Versions;
+pub(crate) use document::{Opening, Rendered, Source, rendered};
 pub use files::NoFiles;
 pub use inbox::NoSeen;
 pub(crate) use list::list_after;
@@ -67,8 +70,8 @@ use crate::clock::Clock;
 use flare_auth_oidc::Admit;
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, StoredFile,
-    Timestamp,
+    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareVersion,
+    StoredFile, Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -247,6 +250,15 @@ pub(crate) trait Api: Send + Sync {
         now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>>;
 
+    /// Opens share `id` for the route that answers its rendered document, at
+    /// `version` or at the latest.
+    fn document<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a str,
+        version: Option<ShareVersion>,
+    ) -> Boxed<'a, Result<Opening, Refusal>>;
+
     /// Asks the owner of share `id` for access for `who` at `now`, from
     /// the no-access page's button.
     fn ask<'a>(
@@ -257,7 +269,7 @@ pub(crate) trait Api: Send + Sync {
     ) -> Boxed<'a, Result<Asking, AskRefusal>>;
 
     /// Opens versions `older` and `newer` of share `id` for the compare
-    /// page, each through `Shares::open`.
+    /// page, each through [`Sharing::opened`].
     fn versions<'a>(
         &'a self,
         who: &'a Principal,

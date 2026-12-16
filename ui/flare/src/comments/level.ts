@@ -6,7 +6,7 @@
 import { stack } from "@flare/headless/comments/margin";
 import { useLayoutEffect } from "react";
 import type { ReadingHost } from "./host.ts";
-import { readPage, textTop } from "./pageDom.ts";
+import { readDocument, textTop } from "./pageDom.ts";
 
 /** The class of the box around each card in the margin. */
 export const PLACE = "place";
@@ -22,7 +22,7 @@ function level(page: ReadingHost): void {
     (child): child is HTMLElement =>
       child instanceof HTMLElement && child.classList.contains(PLACE),
   );
-  const read = readPage(page.article);
+  const read = readDocument(page.rendered);
   const origin = page.margin.getBoundingClientRect().top;
   const gap = Number.parseFloat(getComputedStyle(page.margin).rowGap) || 0;
   const measured = places.map((place) => {

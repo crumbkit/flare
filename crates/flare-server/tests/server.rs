@@ -89,6 +89,8 @@ mod comments;
 mod compare;
 #[path = "server/crashes.rs"]
 mod crashes;
+#[path = "server/document.rs"]
+mod document;
 #[path = "server/edits.rs"]
 mod edits;
 #[path = "server/forms.rs"]

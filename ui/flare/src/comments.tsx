@@ -29,7 +29,7 @@ const client = new QueryClient({
   },
 });
 
-/** The reading page's article and margin, absent on a page with no Markdown article. */
+/** The reading page's article and margin, absent on a page with no rendered document. */
 function pageOf(document: Document) {
   const page = readingHost(document);
   return page === undefined ? {} : { page };

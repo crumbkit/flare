@@ -1,22 +1,23 @@
-// The reading page's text as the headless core reads it, from the article
-// the server writes.
+// A rendered document's text as the headless core reads it, from the
+// element that the reading page holds it in.
 import { describe, expect, it } from "vitest";
-import { clearMarks, keepSelection, markRange, pointAt, readPage } from "./pageDom.ts";
+import { clearMarks, keepSelection, markRange, pointAt, readDocument } from "./pageDom.ts";
 
+/** The element that holds the document `body` on a reading page. */
 function article(body: string): HTMLElement {
-  document.body.innerHTML = `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>Ana</b> · version 3</div></div><h1>Sailings</h1>\n${body}</article></main>`;
-  const found = document.querySelector<HTMLElement>("article.doc");
-  if (found === null) throw new Error("no article");
+  document.body.innerHTML = `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>Ana</b> · version 3</div></div><h1>Sailings</h1>\n<div class="rendered">${body}</div>\n</article></main>`;
+  const found = document.querySelector<HTMLElement>(".rendered");
+  if (found === null) throw new Error("no rendered document");
   return found;
 }
 
 describe("reading the page", () => {
-  it("reads the Markdown's text in order and leaves out the line under the title, the title and code chrome", () => {
+  it("reads the document's text in order, its own first heading included, and leaves out code chrome", () => {
     const doc = article(
-      '<h2>When a sailing is held</h2>\n<p>Each vessel has a <strong>gust</strong> limit.</p>\n<div class="code"><div class="code-head"><span>rust</span><button>Copy</button></div><pre><code>let x = 1;</code></pre></div>',
+      '<h1>Sailings</h1>\n<h2>When a sailing is held</h2>\n<p>Each vessel has a <strong>gust</strong> limit.</p>\n<div class="code"><div class="code-head"><span>rust</span><button>Copy</button></div><pre><code>let x = 1;</code></pre></div>',
     );
-    expect(readPage(doc).text.text).toBe(
-      "When a sailing is held Each vessel has a gust limit. let x = 1;",
+    expect(readDocument(doc).text.text).toBe(
+      "Sailings When a sailing is held Each vessel has a gust limit. let x = 1;",
     );
   });
 
@@ -24,7 +25,7 @@ describe("reading the page", () => {
     const doc = article(
       '<table><tbody><tr><td>Curlew</td></tr></tbody></table><figure class="dg"><svg><text>Gust</text></svg></figure><p>Prose</p>',
     );
-    const { pieces } = readPage(doc);
+    const { pieces } = readDocument(doc);
     expect(pieces.map((piece) => [piece.text, piece.kind])).toEqual([
       ["Curlew", "other"],
       ["Prose", "prose"],
@@ -33,14 +34,14 @@ describe("reading the page", () => {
 
   it("puts the pieces of one paragraph in one block and a list item in a block of its own", () => {
     const doc = article("<p>One <em>two</em></p><ul><li>three</li></ul>");
-    const blocks = readPage(doc).pieces.map((piece) => piece.block);
+    const blocks = readDocument(doc).pieces.map((piece) => piece.block);
     expect(blocks[0]).toBe(blocks[1]);
     expect(blocks[2]).not.toBe(blocks[1]);
   });
 
   it("turns a selection's boundary into a place in the pieces, also when it names an element", () => {
     const doc = article("<p>One <em>two</em> three</p>");
-    const page = readPage(doc);
+    const page = readDocument(doc);
     const em = doc.querySelector("em");
     const text = em?.firstChild;
     if (!(text instanceof Text) || em === null) throw new Error("no text");
@@ -52,13 +53,13 @@ describe("reading the page", () => {
 describe("marking text", () => {
   it("wraps a range across nodes in marks and clearing restores the text", () => {
     const doc = article("<p>If its peak <strong>gust</strong> is above the limit</p>");
-    const page = readPage(doc);
+    const page = readDocument(doc);
     const start = page.text.text.indexOf("peak");
     const end = page.text.text.indexOf("above") + "above".length;
     markRange(page, start, end, "anchor");
     const marks = [...doc.querySelectorAll("mark.anchor")].map((mark) => mark.textContent);
     expect(marks).toEqual(["peak ", "gust", " is above"]);
-    expect(readPage(doc).text.text).toBe(page.text.text);
+    expect(readDocument(doc).text.text).toBe(page.text.text);
     clearMarks(doc);
     expect(doc.querySelectorAll("mark")).toHaveLength(0);
     expect(doc.querySelector("p")?.innerHTML).toBe(
@@ -83,7 +84,7 @@ describe("keeping the reader's selection while the page's nodes change", () => {
     return found;
   }
   const mark = (doc: Element) => {
-    const page = readPage(doc);
+    const page = readDocument(doc);
     const at = page.text.text.indexOf("peak");
     markRange(page, at, page.text.text.indexOf(" the limit"), "anchor");
   };

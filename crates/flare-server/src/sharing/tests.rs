@@ -321,6 +321,45 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
     );
 }
 
+#[tokio::test]
+async fn no_read_opens_a_share_for_a_person_the_admit_rule_dropped_and_an_admin_opens_each() {
+    for (listed, opens) in [
+        (vec!["ana@example.org", "bob@example.org"], true),
+        (vec!["ana@example.org"], false),
+    ] {
+        let flares = Flares::new(
+            Counting::default(),
+            MemoryGrantStore::new(),
+            MemoryResponseStore::new(),
+            MemoryCommentStore::new(),
+            MemoryCursorStore::new(),
+            AllAdmitted,
+        );
+        let id = "0123456789abcdef0123456789abcdef";
+        let id = share_as(&flares, "ana@example.org", id, &[]).await;
+        let (ana, bob) = (person("ana@example.org"), person("bob@example.org"));
+        let admin = Person::from(email("bob@example.org"));
+        let shares = flares.shares();
+        let grant = shares.grant(&ana, &id, &admin, Role::Admin, NOW).await;
+        grant.unwrap();
+        let tokens = MemoryTokenStore::default();
+        let resolver = ByIdentity(IdentityKind::Email);
+        let api = Sharing::new(flares, tokens, resolver, listing(&listed));
+        let id = id.as_str();
+        let open = Call::Open(id.to_owned(), None);
+        let opened = [
+            api.read(&bob, id, None, NOW).await.map(drop).ok(),
+            api.versions(&bob, id, 1, 1).await.map(drop).ok(),
+            api.document(&bob, id, None).await.map(drop).ok(),
+            api.run(&bob, open, NOW).await.map(drop).ok(),
+        ];
+        assert_eq!(opened, [opens.then_some(()); 4], "{listed:?}");
+        let refused = api.document(&bob, id, None).await.err();
+        let code = refused.map(|refusal| refusal.code);
+        assert_eq!(code, (!opens).then_some(ApiCode::ShareNotFound));
+    }
+}
+
 /// A share store that counts `owned_by` reads, and fails them while
 /// `fail_owned` is set. Every other call passes through.
 #[derive(Debug, Default, Clone)]

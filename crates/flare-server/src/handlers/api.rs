@@ -2,8 +2,8 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes, `/api/activity`, a flare's responses, the Inbox, the
-//! seen marker and the sharing dialog's routes (the grant routes,
+//! comment routes, `/api/activity`, a flare's rendered document, images
+//! and responses, the Inbox, the seen marker and the sharing dialog's routes (the grant routes,
 //! `GET /api/teams` and the past recipient routes) also take the session
 //! cookie when the request has no Authorization header, after
 //! `hosted::check` has required the headers that a page of this site
@@ -31,6 +31,7 @@ use serde::de::DeserializeOwned;
 use std::time::UNIX_EPOCH;
 
 mod caller;
+mod document;
 mod file;
 mod login;
 mod multipart;
@@ -59,6 +60,9 @@ pub(crate) enum ApiRoute {
     ShareFile,
     /// `POST /api/grants/{id}`.
     Grant,
+    /// `GET /api/shares/{id}/document`, with `?version=n` for a version
+    /// other than the latest.
+    ShareDocument,
     /// `GET /api/grants/{id}`.
     ListGrants,
     /// `DELETE /api/grants/{id}`.
@@ -237,9 +241,10 @@ where
             Ok(request) => api.exchange(request, now).await,
             Err(refusal) => Err(refusal),
         },
-        ApiRoute::ShareFile => {
+        ApiRoute::ShareFile | ApiRoute::ShareDocument => {
             let served = match caller(ctx, api, credential.as_ref(), now).await {
-                Ok(who) => file::serve(api, &who, name).await,
+                Ok(who) if route == ApiRoute::ShareFile => file::serve(api, &who, name).await,
+                Ok(who) => document::serve(ctx, api, &who, name).await,
                 Err(refusal) => Err(refusal),
             };
             return Ok(served.unwrap_or_else(|refusal| refused(refusal, origin)));
@@ -344,7 +349,7 @@ where
             .map(|marker| Call::Seen(name.to_owned(), marker)),
         ApiRoute::Recipients => reads::recipients(ctx),
         ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
-        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile => {
+        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile | ApiRoute::ShareDocument => {
             Err(ApiCode::BadQuery.into())
         }
     })

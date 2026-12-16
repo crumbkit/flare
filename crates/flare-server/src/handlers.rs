@@ -34,7 +34,7 @@ use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::routes::{self, Found, Handler, Need, Route};
 use crate::schemas::Schemas;
-use crate::sign_in::HostedSignIn;
+use crate::sign_in::{HostedRefusal, HostedSignIn};
 use crate::site::{Site, SiteKind};
 use flare_auth_loopback::Nonce;
 use flare_auth_oidc::Clock as OidcClock;
@@ -195,7 +195,8 @@ where
 }
 
 /// Checks the credential a route needs, and returns the side that accepted
-/// it. Nothing keeps the answer past the request.
+/// it. On a site with the share API, the credential's person must still
+/// pass the site's admit rule, as the owner of a bearer token must. Nothing keeps the answer past the request.
 async fn admit<P, R, S, K, H>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     need: Need,
@@ -218,6 +219,12 @@ where
         .sign_in(credential)
         .await
         .map_err(|refusal| ctx.refused(refusal))?;
+    // The site's admit rule may have dropped the person since they signed in.
+    let who = &admitted.principal;
+    let sharing = ctx.shared.sharing.as_deref();
+    if who.person().is_some() && sharing.is_some_and(|api| !api.admits(who)) {
+        return Err(ctx.refused(HostedRefusal::NotAdmitted));
+    }
     match (need, credential) {
         (Need::Session, Credential::Bearer(_)) => Err(Code::NeedsSession.into()),
         (Need::Bearer, Credential::Session(_)) => Err(Code::NeedsBearer.into()),
