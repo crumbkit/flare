@@ -340,6 +340,9 @@ On the local site, where no route is under `/api/`, such a path answers
 from the same list, with 403 `flare::requests::not_this_machine` for a
 request from another machine.
 
+The content host serves no API, so a request with its name for a path under
+`/api/` gets a plain 404 without a code.
+
 ### Images
 
 A share or a version sent with images is a `multipart/form-data` body:
