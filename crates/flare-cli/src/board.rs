@@ -160,7 +160,8 @@ pub(crate) async fn check(store: &BoardStore, program: &Path) -> Result<(), Fail
         .await
         .map_err(|_| Failed::ProgramUnavailable {
             program: Some(program.display().to_string()),
-            problem: "did not answer `board log --at`".to_owned(),
+            problem: "did not answer `board log --at`, which board v0.1.0 and later answer"
+                .to_owned(),
         })
 }
 

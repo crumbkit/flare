@@ -64,7 +64,12 @@ fn serve_refuses_a_board_program_that_has_no_log_at() {
     let (root, _) = paths(&board);
     let ran = home.run(&serve_args(&board, &root, stub.to_str().unwrap()));
     ran.assert_failed("flare::board::program_unavailable");
-    assert!(ran.all().contains("board log --at"), "{}", ran.all());
+    assert!(
+        ran.all()
+            .contains("did not answer `board log --at`, which board v0.1.0 and later answer"),
+        "{}",
+        ran.all()
+    );
 }
 
 #[test]
