@@ -114,7 +114,7 @@ pub(crate) struct TeamDeletedRow {
 pub(crate) const TEAMS_DELETE: Document<Listing<TeamDeletedRow>> = Document::new(
     "flare",
     "teams-delete",
-    2,
+    1,
     "The deleted team and how many flares' grants to it were removed. Once finished, its name is free for a new team, which gets none of the old team's access.",
 );
 

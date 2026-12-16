@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "flare/teams-delete/v2",
+  "title": "flare/teams-delete/v1",
   "description": "The deleted team and how many flares' grants to it were removed. Once finished, its name is free for a new team, which gets none of the old team's access.",
   "type": "object",
   "properties": {
@@ -89,7 +89,7 @@
     },
     "schema": {
       "description": "The id of this document.",
-      "const": "flare/teams-delete/v2"
+      "const": "flare/teams-delete/v1"
     },
     "total": {
       "description": "The number of rows that matched, of which data holds one page. It is absent when the tool did not count the rows.",
