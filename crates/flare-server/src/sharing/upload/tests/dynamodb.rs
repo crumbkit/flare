@@ -27,6 +27,17 @@ pub(super) enum Write {
     Down,
     /// Writes nothing and answers that the table is throttled.
     Throttle,
+    /// Writes nothing and answers that another send of the token is still in
+    /// progress.
+    InProgress,
+    /// Writes nothing and closes the connection without an answer.
+    Close,
+    /// Applies it and closes the connection without an answer.
+    CloseAfter,
+    /// Applies it and closes the connection in the middle of its answer.
+    CutAnswer,
+    /// Applies it, sends no answer and keeps the connection open.
+    Hang,
 }
 
 /// The fake table server.
@@ -38,6 +49,20 @@ struct State {
     then: Write,
     items: HashMap<(String, String), Value>,
     tokens: HashSet<String>,
+    /// The connections that hang.
+    open: Vec<TcpStream>,
+}
+
+/// What the table sends back on one connection.
+enum Reply {
+    /// A status and a body.
+    Whole(u16, Value),
+    /// The head of a success, and then the end of the connection.
+    Cut,
+    /// The end of the connection.
+    Closed,
+    /// Nothing, on a connection that stays open.
+    Silence,
 }
 
 impl Table {
@@ -51,6 +76,7 @@ impl Table {
             then,
             items: HashMap::new(),
             tokens: HashSet::new(),
+            open: Vec::new(),
         })));
         let served = table.clone();
         #[expect(
@@ -95,7 +121,8 @@ impl Table {
         }
     }
 
-    /// Reads one request, answers it and closes the connection.
+    /// Reads one request, answers it and closes the connection, unless the
+    /// script says that it hangs.
     fn answer(&self, mut stream: TcpStream) {
         let mut reader = BufReader::new(stream.try_clone().unwrap());
         let (mut length, mut call) = (0, String::new());
@@ -123,34 +150,53 @@ impl Table {
         reader.read_exact(&mut body).unwrap();
         let request: Value = serde_json::from_slice(&body).unwrap();
         let mut state = self.0.lock().unwrap();
-        let (status, answer) = match call.as_str() {
+        let reply = match call.as_str() {
             "transactwriteitems" => state.write(&request),
             "getitem" => match state.items.get(&key(&request["Key"])) {
-                Some(item) => (200, json!({ "Item": item })),
-                None => (200, json!({})),
+                Some(item) => Reply::Whole(200, json!({ "Item": item })),
+                None => Reply::Whole(200, json!({})),
             },
             other => panic!("the fake table has no {other}"),
         };
-        let answer = answer.to_string();
+        let (status, answer, length) = match reply {
+            Reply::Whole(status, answer) => {
+                let answer = answer.to_string();
+                let length = answer.len();
+                (status, answer, length)
+            }
+            Reply::Cut => (200, String::new(), 2),
+            Reply::Closed => return,
+            Reply::Silence => {
+                state.open.push(stream);
+                return;
+            }
+        };
         write!(
             stream,
             "HTTP/1.1 {status} X\r\ncontent-type: application/x-amz-json-1.0\r\n\
-             content-length: {}\r\nconnection: close\r\n\r\n{answer}",
-            answer.len()
+             content-length: {length}\r\nconnection: close\r\n\r\n{answer}"
         )
         .unwrap();
     }
 }
 
 impl State {
-    fn write(&mut self, request: &Value) -> (u16, Value) {
+    fn write(&mut self, request: &Value) -> Reply {
         let next = self.script.pop_front().unwrap_or(self.then);
         let token = request["ClientRequestToken"].as_str().unwrap();
         match next {
-            Write::Throttle => return (400, error("ThrottlingException")),
-            Write::Fail => return (500, error("InternalServerError")),
-            Write::Down => return (503, error("ServiceUnavailable")),
-            Write::Answer | Write::LoseAnswer => {}
+            Write::Throttle => return Reply::Whole(400, error("ThrottlingException")),
+            Write::InProgress => {
+                return Reply::Whole(400, error("TransactionInProgressException"));
+            }
+            Write::Fail => return Reply::Whole(500, error("InternalServerError")),
+            Write::Down => return Reply::Whole(503, error("ServiceUnavailable")),
+            Write::Close => return Reply::Closed,
+            Write::Answer
+            | Write::LoseAnswer
+            | Write::CloseAfter
+            | Write::CutAnswer
+            | Write::Hang => {}
         }
         if !self.tokens.contains(token) {
             let items = request["TransactItems"].as_array().unwrap();
@@ -169,7 +215,7 @@ impl State {
                     .collect();
                 let mut cancelled = error("TransactionCanceledException");
                 cancelled["CancellationReasons"] = json!(reasons);
-                return (400, cancelled);
+                return Reply::Whole(400, cancelled);
             }
             for item in puts().filter(|item| !item.is_null()) {
                 self.items.insert(key(item), item.clone());
@@ -185,8 +231,11 @@ impl State {
             self.tokens.insert(token.to_owned());
         }
         match next {
-            Write::LoseAnswer => (500, error("InternalServerError")),
-            _ => (200, json!({})),
+            Write::LoseAnswer => Reply::Whole(500, error("InternalServerError")),
+            Write::CloseAfter => Reply::Closed,
+            Write::CutAnswer => Reply::Cut,
+            Write::Hang => Reply::Silence,
+            _ => Reply::Whole(200, json!({})),
         }
     }
 }

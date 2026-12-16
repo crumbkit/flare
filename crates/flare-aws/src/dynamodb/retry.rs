@@ -10,15 +10,15 @@
 //! | --- | --- | --- |
 //! | Success, also as a replay | The token's write is applied | Answers the call |
 //! | A failed condition | The token's write is not applied, because a token whose write was applied is answered as a replay | Answers the refusal, or builds again with a new token |
-//! | A 5xx status | The write may be applied | Sends the token again after a short wait |
-//! | No answer, or the token is still in progress | The write may be applied | Sends the token again after [`Policy::resend_gap`] |
+//! | A 5xx status, a connection that failed, or the token is still in progress | The write may be applied | Sends the token again after a short wait |
+//! | No answer before a timeout, or a failure that the SDK does not name | The write may be applied | Sends the token again after [`Policy::resend_gap`] |
 //! | A throttle or a transaction conflict on the first send | Nothing is written | Builds again with a new token |
 //! | The same after a send whose outcome is unknown | This send wrote nothing, and the earlier one may have | Reads, and sends the same token again when the read finds no match |
 //! | Any other refusal, such as of the credentials | This send wrote nothing | Answers unavailable, after a read when an earlier outcome is unknown |
 //!
-//! A wait doubles from one resend to the next. The wait of a 5xx answer or a
-//! conflict starts at [`Policy::backoff`], the wait of a throttle starts at
-//! [`Policy::throttle`], and the wait after no answer starts at the gap and
+//! A wait doubles from one resend to the next. A short wait and the wait of a
+//! conflict start at [`Policy::backoff`], the wait of a throttle starts at
+//! [`Policy::throttle`], and the wait after a timeout starts at the gap and
 //! stops growing at [`MAX_RESEND_WAIT`] times the gap. A call meets at most
 //! [`Policy::cancellations`] throttles, conflicts and cancellations, and one
 //! deadline bounds the whole call, so a token is never sent again after the
@@ -43,8 +43,8 @@ pub(crate) struct Policy {
     /// How many cancellations, conflicts and throttles a call meets before
     /// it gives up.
     pub(crate) cancellations: u32,
-    /// The first wait after a cancellation, a conflict or a 5xx answer. Each
-    /// later wait doubles it.
+    /// The first wait after a cancellation or a conflict, and before a resend
+    /// that comes [`Resend::Soon`]. Each later wait doubles it.
     pub(crate) backoff: Duration,
     /// The first wait after a throttle. Each later wait doubles it.
     pub(crate) throttle: Duration,
@@ -52,7 +52,7 @@ pub(crate) struct Policy {
 
 impl Policy {
     /// The policy of the stores: a deadline of 20 seconds, a first resend 6
-    /// seconds after an answer that never came, and at most 5 attempts. A
+    /// seconds after a send that timed out, and at most 5 attempts. A
     /// throttled write first waits up to 1 second, as the AWS SDK does.
     pub(crate) const STORE: Self = Self {
         deadline: Duration::from_secs(20),
@@ -96,10 +96,11 @@ pub(crate) enum Busy {
 /// When a send whose outcome is unknown is sent again.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Resend {
-    /// After a short wait, because the store answered with an error.
+    /// After a short wait, because the store answered with an error, the
+    /// connection failed, or the store is still working on the first send.
     Soon,
-    /// After [`Policy::resend_gap`], because no answer came or the store is
-    /// still working on the first send.
+    /// After [`Policy::resend_gap`], because no answer came in time or the
+    /// failure is not one that the loop knows.
     AfterGap,
 }
 
@@ -205,10 +206,10 @@ pub(crate) async fn back_off(policy: &Policy, number: u32) {
 struct Waits<'a> {
     policy: &'a Policy,
     deadline: Instant,
-    /// The wait before the next resend of a send that had no answer.
+    /// The wait before the next resend of a send that timed out.
     gap: Duration,
-    /// How many 5xx answers the call has met.
-    errors: u32,
+    /// How many resends came [`Resend::Soon`].
+    soon: u32,
     /// How many cancellations, conflicts and throttles the call has met.
     cancellations: u32,
 }
@@ -219,7 +220,7 @@ impl<'a> Waits<'a> {
             policy,
             deadline: Instant::now() + policy.deadline,
             gap: policy.resend_gap,
-            errors: 0,
+            soon: 0,
             cancellations: 0,
         }
     }
@@ -233,8 +234,8 @@ impl<'a> Waits<'a> {
     async fn resend(&mut self, resend: Resend) {
         let wait = match resend {
             Resend::Soon => {
-                self.errors = self.errors.saturating_add(1);
-                backoff(self.policy.backoff, self.errors)
+                self.soon = self.soon.saturating_add(1);
+                backoff(self.policy.backoff, self.soon)
             }
             Resend::AfterGap => {
                 let longest = self.policy.resend_gap.saturating_mul(MAX_RESEND_WAIT);

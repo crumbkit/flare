@@ -25,9 +25,12 @@ pub(crate) enum Failure {
     InProgress,
     /// DynamoDB refused the call for capacity, so nothing was written.
     Throttled,
-    /// The answer was lost after the request may have been sent: a timeout
-    /// or a connection error.
+    /// No answer came before a timeout, or the call failed in a way that the
+    /// SDK does not name. The request may have been sent.
     Lost,
+    /// The connection was refused, could not be made, or closed before the
+    /// whole answer came. The request may have been sent.
+    Disconnected,
     /// DynamoDB answered with a 5xx status, which it may do for a write that
     /// it applied.
     ServerError,
@@ -121,10 +124,12 @@ pub(crate) fn classify(roles: &[ItemRole], failure: Failure) -> Classified {
     let reasons = match failure {
         Failure::Cancelled(reasons) => reasons,
         // DynamoDB finishes a transaction that stalled when a resend comes
-        // more than 5 seconds after its first send, so a send in progress
-        // waits the gap as a lost answer does.
-        Failure::InProgress | Failure::Lost => return Classified::Unknown(Resend::AfterGap),
-        Failure::ServerError => return Classified::Unknown(Resend::Soon),
+        // more than 5 seconds after its first send. The short waits double,
+        // so the resends of a send in progress reach that time.
+        Failure::InProgress | Failure::Disconnected | Failure::ServerError => {
+            return Classified::Unknown(Resend::Soon);
+        }
+        Failure::Lost => return Classified::Unknown(Resend::AfterGap),
         Failure::Throttled => return Classified::Busy(Busy::Throttled),
         Failure::Refused(code) => return Classified::Unavailable(code),
     };

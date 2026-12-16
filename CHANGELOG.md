@@ -1084,9 +1084,9 @@ This file records the notable changes to flare. The format follows
   DynamoDB saved without answering. Before this fix flare could read a
   throttle of the next try as "nothing was written" and delete the files of
   the share it had just saved. flare now sends each DynamoDB write itself,
-  without the AWS library's own retries. A write that a server error
-  answered is sent again within milliseconds, and a write that got no answer
-  is sent again after 6 seconds.
+  without the AWS library's own retries. A write that met a server error or a
+  closed connection is sent again within milliseconds, and a write that ran
+  into its timeout is sent again after 6 seconds.
 - A reader who selects text in a page before its comments have loaded gets
   the comment card once they load. The card did not open, and the selection
   was lost when a comment was already on the same text. An open, empty card
