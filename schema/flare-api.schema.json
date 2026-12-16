@@ -1786,7 +1786,7 @@
       "oneOf": [
         {
           "const": "flare",
-          "description": "flare keeps the team, and its owner changes it. A summary from a\nserver that predates this field means this.",
+          "description": "flare keeps the team, and its owner changes it.",
           "type": "string"
         },
         {
@@ -1858,7 +1858,6 @@
         },
         "managed_by": {
           "$ref": "#/$defs/TeamManagedBy",
-          "default": "flare",
           "description": "Who keeps the team: `flare` or `directory`."
         },
         "members": {
@@ -1885,6 +1884,7 @@
       },
       "required": [
         "name",
+        "managed_by",
         "role",
         "members"
       ],

@@ -42,6 +42,7 @@ fn team(members: u32) -> Value {
     json!({
         "name": "design",
         "owner": "ana@example.org",
+        "managed_by": "flare",
         "role": "owner",
         "members": members,
         "created": "2026-11-23T10:00:00Z",
@@ -151,6 +152,7 @@ fn teams_transfer_puts_the_new_owner_and_prints_the_team() {
     let moved = json!({
         "name": "design",
         "owner": "jo@example.org",
+        "managed_by": "flare",
         "role": "member",
         "members": 2,
         "created": "2026-11-24T09:00:00Z"

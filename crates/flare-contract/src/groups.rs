@@ -119,12 +119,10 @@ pub enum TeamRole {
 }
 
 /// Who keeps a team.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum TeamManagedBy {
-    /// flare keeps the team, and its owner changes it. A summary from a
-    /// server that predates this field means this.
-    #[default]
+    /// flare keeps the team, and its owner changes it.
     Flare,
     /// The deployment's directory keeps the team. It has no owner, and
     /// flare cannot change it.
@@ -141,7 +139,6 @@ pub struct TeamSummary {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub owner: Option<String>,
     /// Who keeps the team: `flare` or `directory`.
-    #[serde(default)]
     pub managed_by: TeamManagedBy,
     /// What the caller is to the team. A directory team has only members.
     pub role: TeamRole,
