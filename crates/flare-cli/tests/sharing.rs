@@ -1381,7 +1381,7 @@ fn a_server_that_is_not_flare_fails_with_bad_answer_whose_recovery_repairs_then_
 }
 
 /// The repair of a write whose 2xx answer flare could not read.
-const CHECK_SHARES: &str = "check that flare shares does not already list the share or the version this command meant to make";
+const CHECK_SHARES: &str = "check whether flare shares lists the share or the version this command meant to make; if it does, nothing more is needed; if it does not";
 
 /// The recovery of a write whose 2xx answer flare could not read: check
 /// `flare shares` before running the command again.
@@ -1996,12 +1996,12 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
     assert_eq!(
         printed["recovery"],
         json!({
-            "kind": "after",
-            "repair": format!(
-                "the earlier login's token stays valid until it expires, unless the person signs in with --label <the earlier label>, so note the label in {} and delete the file",
-                labels.display()
+            "kind": "hint",
+            "text": format!(
+                "note the label for this server in {}, delete the file, then run `flare login {} --label <the noted label>`; without that label, the earlier login's token stays valid until it expires",
+                labels.display(),
+                api.origin
             ),
-            "then": {"kind": "retry"},
         }),
         "{printed}"
     );

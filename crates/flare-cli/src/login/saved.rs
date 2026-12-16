@@ -118,8 +118,7 @@ impl StateFile {
     fn refused(self, path: &Path, problem: impl std::fmt::Display) -> Failed {
         let repair = match self {
             Self::Login => StateRepair::SignIn,
-            Self::Labels => StateRepair::DeleteLabels,
-            Self::Cursors => StateRepair::Delete,
+            Self::Labels | Self::Cursors => StateRepair::Delete,
         };
         self.repaired_by(repair, path, problem)
     }
@@ -266,8 +265,31 @@ struct Labels {
     labels: BTreeMap<String, String>,
 }
 
-fn labels(env: &Snapshot) -> Result<Labels, Failed> {
-    Ok(StateFile::Labels.load(env)?.unwrap_or_default())
+/// The labels file, for a login to `server`.
+fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
+    let labels = StateFile::Labels.load(env);
+    Ok(labels
+        .map_err(|failed| keeping_the_label(failed, server))?
+        .unwrap_or_default())
+}
+
+/// `failed` of the labels file in a login to `server`. A repair that deletes
+/// the file also says how the sign-in keeps the server's label.
+fn keeping_the_label(failed: Failed, server: &str) -> Failed {
+    match failed {
+        Failed::StateFileRefused {
+            path,
+            problem,
+            repair: StateRepair::Delete,
+        } => Failed::StateFileRefused {
+            path,
+            problem,
+            repair: StateRepair::DeleteLabels {
+                server: server.to_owned(),
+            },
+        },
+        other => other,
+    }
 }
 
 /// The label of the last login to `server`, or `None`.
@@ -276,7 +298,7 @@ fn labels(env: &Snapshot) -> Result<Labels, Failed> {
 ///
 /// Returns the failures of [`StateFile::load`].
 pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Failed> {
-    Ok(labels(env)?.labels.remove(server))
+    Ok(labels(env, server)?.labels.remove(server))
 }
 
 /// Records `label` as the label of the last login to `server`.
@@ -285,12 +307,14 @@ pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Fail
 ///
 /// Returns the failures of [`StateFile::load`] and [`StateFile::store`].
 pub(crate) fn remember_label(env: &Snapshot, server: &str, label: &str) -> Result<(), Failed> {
-    let mut labels = labels(env)?;
+    let mut labels = labels(env, server)?;
     if labels.labels.get(server).map(String::as_str) == Some(label) {
         return Ok(());
     }
     labels.labels.insert(server.to_owned(), label.to_owned());
-    StateFile::Labels.store(env, &labels)
+    StateFile::Labels
+        .store(env, &labels)
+        .map_err(|failed| keeping_the_label(failed, server))
 }
 
 /// The saved login, or `None` when there is none.

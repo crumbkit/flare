@@ -31,10 +31,12 @@ pub enum NextRun {
 }
 
 /// The recovery after a write that may have happened: check `flare
-/// shares` before running the command again.
+/// shares`, and run the command again only when it lists no such share.
+/// crumbkit prints the repair, then ", then run the same command again",
+/// which ends the sentence that the repair starts.
 pub(super) fn check_shares() -> Recovery {
     Recovery::after(
-        "check that flare shares does not already list the share or the version this command meant to make",
+        "check whether flare shares lists the share or the version this command meant to make; if it does, nothing more is needed; if it does not",
         Then::Retry,
     )
 }

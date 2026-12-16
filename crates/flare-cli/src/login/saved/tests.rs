@@ -157,12 +157,19 @@ fn a_label_that_would_take_the_labels_file_past_64_kib_is_refused_with_its_path_
     assert_eq!(u64::try_from(bytes.len()).unwrap(), MAX_LABEL_BYTES);
     put(&file, &bytes);
     let name = file.display().to_string();
+    let refused = remember_label(&env, "https://flare.example", "label").unwrap_err();
     assert_eq!(
-        shown(&remember_label(&env, "https://flare.example", "label").unwrap_err()),
+        shown(&refused),
         (
             format!("the login labels file {name} could not be used: it would pass 65536 bytes"),
             vec![Field::new("path", name.as_str())]
         )
+    );
+    assert_eq!(
+        refused.recovery(),
+        Recovery::hint(format!(
+            "note the label for this server in {name}, delete the file, then run `flare login https://flare.example --label <the noted label>`; without that label, the earlier login's token stays valid until it expires"
+        ))
     );
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
 }
@@ -188,7 +195,7 @@ fn a_login_that_would_pass_4_kib_is_refused_with_a_check_of_the_server_and_nothi
     assert_eq!(
         refused.recovery(),
         Recovery::hint(
-            "check that the server runs flare, because its answer to the sign-in is longer than flare's"
+            "ask the server's operator whether it runs flare; its answer to the sign-in is longer than a flare server's"
         )
     );
     assert!(!file.exists());
@@ -296,12 +303,9 @@ fn each_state_file_is_read_with_version_1_and_refused_with_version_2_or_with_no_
                 StateFile::Login => {
                     crate::codes::sign_in::sign_in_or_built_in(None, crate::built_in::BUILT_IN)
                 }
-                StateFile::Labels => Recovery::after(
-                    format!(
-                        "the earlier login's token stays valid until it expires, unless the person signs in with --label <the earlier label>, so note the label in {shown_path} and delete the file"
-                    ),
-                    Then::Retry,
-                ),
+                StateFile::Labels => Recovery::hint(format!(
+                    "note the label for this server in {shown_path}, delete the file, then run `flare login https://flare.example --label <the noted label>`; without that label, the earlier login's token stays valid until it expires"
+                )),
                 StateFile::Cursors => Recovery::after(format!("delete {shown_path}"), Then::Retry),
             };
             assert_eq!(refused.recovery(), repair, "{name}");

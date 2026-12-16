@@ -65,8 +65,9 @@ command its token from that program instead, and saves nothing;
   1. Note the label that `labels.json` gives for each server.
   2. Delete `labels.json` and `cursors.json`.
   3. Run `flare login <server> --label <label>`, which replaces
-     `login.json`. With labels for several servers, run it for each server,
-     and last for the one that the commands use.
+     `login.json`. If `labels.json` gave labels for several servers, repeat
+     this step for each server with its own label, and do the server that
+     your commands use last.
 - `flare activity --since-last` after `cursors.json` is deleted starts from
   the cursor that the server keeps under the same name.
 
