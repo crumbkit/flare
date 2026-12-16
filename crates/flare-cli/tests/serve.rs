@@ -39,7 +39,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
-/// What a board older than crumbkit/board e4ee3333 prints for `log --at`.
+/// What a board program that has no `log --at` prints for it.
 const USAGE_REFUSAL: &str = r#"printf '%s\n' '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unexpected argument '"'"'--at'"'"' found","fields":{"argument":"--at"}}'
 exit 2
 "#;
@@ -60,11 +60,11 @@ fn paths(board: &ScratchBoard) -> (String, String) {
 fn serve_refuses_a_board_program_that_has_no_log_at() {
     let home = Home::new();
     let board = ScratchBoard::new();
-    let stub = board.script("old-board", USAGE_REFUSAL);
+    let stub = board.script("no-history-board", USAGE_REFUSAL);
     let (root, _) = paths(&board);
     let ran = home.run(&serve_args(&board, &root, stub.to_str().unwrap()));
-    ran.assert_failed("flare::board::too_old");
-    assert!(ran.all().contains("e4ee3333"), "{}", ran.all());
+    ran.assert_failed("flare::board::program_unavailable");
+    assert!(ran.all().contains("board log --at"), "{}", ran.all());
 }
 
 #[test]

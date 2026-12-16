@@ -13,8 +13,6 @@ pub const SERVER_PORT_IN_USE: Code<'static> = Code::from_spelling("flare::server
 pub const BOARD_NOT_FOUND: Code<'static> = Code::from_spelling("flare::board::not_found");
 /// The directory holds no board.
 pub const BOARD_NOT_A_BOARD: Code<'static> = Code::from_spelling("flare::board::not_a_board");
-/// The board program has no `log --at`.
-pub const BOARD_TOO_OLD: Code<'static> = Code::from_spelling("flare::board::too_old");
 /// The board program was not found or did not answer.
 pub const BOARD_PROGRAM_UNAVAILABLE: Code<'static> =
     Code::from_spelling("flare::board::program_unavailable");
