@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import {
   blocker,
   type ComposerState,
-  canRetry,
   createComposer,
   type Draft,
   type DraftKey,
@@ -151,7 +150,7 @@ describe("composer", () => {
       draft: { key: "key-1", text: "Only" },
       failure: "no-answer",
     });
-    expect(canRetry(c.getState())).toBe(true);
+    expect(sendShown(c.getState())).toBe(true);
   });
 
   it("a retry sends the same key again, so the server can refuse a second post", async () => {
@@ -195,7 +194,7 @@ describe("composer", () => {
       draft: { key: "key-1", text: "Only" },
       failure: "refused",
     });
-    expect(canRetry(c.getState())).toBe(false);
+    expect(sendShown(c.getState())).toBe(false);
     expect(blocker(c.getState(), 2000)).toBe("refused");
     await c.submit();
     expect(send).toHaveBeenCalledTimes(1);
@@ -226,7 +225,6 @@ describe("composer", () => {
         draft: { key: "key-1", text: "Only" },
         failure: reason,
       });
-      expect(canRetry(c.getState()), reason).toBe(false);
       expect(sendShown(c.getState()), reason).toBe(false);
       expect(blocker(c.getState(), 2000), reason).toBe("refused");
       await c.submit();
