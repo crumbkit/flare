@@ -267,9 +267,13 @@ fn each_state_file_is_read_with_version_1_and_refused_with_version_2_or_with_no_
                 StateFile::Login => {
                     crate::codes::sign_in::sign_in_or_built_in(None, crate::built_in::BUILT_IN)
                 }
-                StateFile::Labels | StateFile::Cursors => {
-                    Recovery::after(format!("delete {shown_path}"), Then::Retry)
-                }
+                StateFile::Labels => Recovery::after(
+                    format!(
+                        "the earlier login's token stays valid until it expires, unless the person signs in with --label <the earlier label>, so note the label in {shown_path} and delete the file"
+                    ),
+                    Then::Retry,
+                ),
+                StateFile::Cursors => Recovery::after(format!("delete {shown_path}"), Then::Retry),
             };
             assert_eq!(refused.recovery(), repair, "{name}");
             assert!(refused.alternatives().is_empty(), "{name}");

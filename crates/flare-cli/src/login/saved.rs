@@ -121,7 +121,8 @@ impl StateFile {
             problem: self.problem(path, problem),
             repair: match self {
                 Self::Login => StateRepair::SignIn,
-                Self::Labels | Self::Cursors => StateRepair::Delete,
+                Self::Labels => StateRepair::DeleteLabels,
+                Self::Cursors => StateRepair::Delete,
             },
         }
     }

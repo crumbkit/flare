@@ -1997,13 +1997,20 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
         printed["recovery"],
         json!({
             "kind": "after",
-            "repair": format!("delete {}", labels.display()),
+            "repair": format!(
+                "the earlier login's token stays valid until it expires, unless the person signs in with --label <the earlier label>, so note the label in {} and delete the file",
+                labels.display()
+            ),
             "then": {"kind": "retry"},
         }),
         "{printed}"
     );
     std::fs::remove_file(&labels).unwrap();
-    home.sharing(&["login", &api.origin, "--json"]).assert_ok();
+    home.sharing(&["login", &api.origin, "--label", "studio", "--json"])
+        .assert_ok();
+    // The server revokes the owner's earlier token with this label.
+    let exchanges = api.requests_to("/api/tokens/exchange");
+    assert_eq!(exchanges[0].json()["label"], "studio");
 }
 
 /// The problem document that a flare server sends with `code`.

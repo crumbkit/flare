@@ -50,11 +50,21 @@ command its token from that program instead, and saves nothing;
 | --- | --- |
 | Any of the three has a version above 1 | Upgrade flare |
 | `login.json` has no version, is not JSON, is longer than 4 KiB or holds other fields | Sign in again with `flare login <server>` |
-| `labels.json` or `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
+| `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
+| `labels.json` has no version, is not JSON, passes 64 KiB or holds other fields | Note the label it gives for the server, delete the file and run `flare login <server> --label <label>` |
 
-- A login after `labels.json` is deleted gets a new label, so the server
-  does not revoke the token of the login before it. That token stays valid
-  until it expires or `DELETE /api/tokens/{id}` revokes it.
+- A login after `labels.json` is deleted gets a new label unless `--label`
+  gives the earlier one. With a new label the server does not revoke the
+  token of the login before it, and that token stays valid until it expires
+  or `DELETE /api/tokens/{id}` revokes it. With the earlier label, the same
+  person's login revokes that token.
+- A computer whose three files an earlier build wrote needs these steps, in
+  this order:
+  1. Note the label that `labels.json` gives for each server.
+  2. Delete `labels.json` and `cursors.json`.
+  3. Run `flare login <server> --label <label>`, which replaces
+     `login.json`. With labels for several servers, run it for each server,
+     and last for the one that the commands use.
 - `flare activity --since-last` after `cursors.json` is deleted starts from
   the cursor that the server keeps under the same name.
 
