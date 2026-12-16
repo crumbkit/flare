@@ -23,6 +23,12 @@ This file records the notable changes to flare. The format follows
   this flare cannot read; upgrade flare". The recovery of a file whose
   content flare cannot read is the same step in place of the hint to fix or
   remove the file.
+- `flare login` checks that the Keychain program starts before it opens the
+  browser. When it does not, as on Linux without `FLARE_KEYCHAIN`, the login
+  fails at once with `flare::keychain::unavailable`, the server issues no
+  token, and the recovery names `FLARE_KEYCHAIN` and the token command of
+  flare's config file in place of a retry. The failure document gives the
+  program in `program`.
 
 ### Added
 

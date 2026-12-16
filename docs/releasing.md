@@ -23,8 +23,10 @@ formulas workflow by hand writes it at once.
 
 The Linux binaries are built on Ubuntu 24.04 and need glibc 2.39 or later.
 There is no build for Intel Macs or Windows. On Linux, `flare login` refuses
-with `flare::keychain::unavailable` unless `FLARE_KEYCHAIN` names a program
-that stores the token, because Linux has no macOS Keychain.
+with `flare::keychain::unavailable` before it opens the browser, unless
+`FLARE_KEYCHAIN` names a program that stores the token, because Linux has no
+macOS Keychain. A token command, which [sign-in.md](sign-in.md) describes,
+needs neither.
 
 ## Cutting a release
 

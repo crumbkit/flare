@@ -36,7 +36,8 @@ pub const LOGIN_TOKEN_COMMAND_TIMEOUT: Code<'static> =
 /// The config's token command printed no token on its first line.
 pub const LOGIN_TOKEN_COMMAND_OUTPUT: Code<'static> =
     Code::from_spelling("flare::login::token_command_output");
-/// The Keychain could not save, read or delete the token.
+/// The Keychain program did not start, or it could not save, read or delete
+/// the token.
 pub const KEYCHAIN_UNAVAILABLE: Code<'static> = Code::from_spelling("flare::keychain::unavailable");
 /// The server did not answer.
 pub const NETWORK_UNREACHABLE: Code<'static> = Code::from_spelling("flare::network::unreachable");
@@ -141,6 +142,26 @@ pub enum SharingFailed {
         program: String,
         /// What is wrong with the output, never the output itself.
         problem: &'static str,
+    },
+    /// The program that keeps the token in the Keychain did not start, as on
+    /// Linux, which has no `/usr/bin/security`.
+    #[error(
+        "the Keychain program {program} did not start, so flare cannot {action} its token: {problem}"
+    )]
+    #[failure(
+        code = KEYCHAIN_UNAVAILABLE,
+        hint = "set FLARE_KEYCHAIN to a program that takes the same commands as macOS's /usr/bin/security",
+        field(program = program),
+        field(action = *action),
+        alternative = Recovery::hint("name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login")
+    )]
+    KeychainNotStarted {
+        /// The program: `FLARE_KEYCHAIN`, or `/usr/bin/security`.
+        program: String,
+        /// `save`, `read` or `delete`.
+        action: &'static str,
+        /// Why it did not start.
+        problem: String,
     },
     /// The Keychain could not save, read or delete the token.
     #[error("the Keychain could not {action} the flare token: {problem}")]

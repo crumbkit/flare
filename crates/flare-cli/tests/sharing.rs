@@ -199,6 +199,72 @@ fn a_login_whose_keychain_refuses_the_token_gives_its_label_to_the_next_login() 
 }
 
 #[test]
+fn a_login_with_no_keychain_program_opens_no_browser_and_makes_no_exchange_and_names_what_helps() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let missing = home.path().join("no-such-security");
+    api.issue();
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let refused = home
+        .command(&["login", &api.origin, "--json"])
+        .env("FLARE_KEYCHAIN", &missing)
+        .env("FLARE_OPENER", home.login_opener(None))
+        .output()
+        .unwrap();
+    let printed = failure(&run::Ran::from(refused), "flare::keychain::unavailable");
+    assert_eq!(
+        printed["message"],
+        format!(
+            "the Keychain program {} did not start, so flare cannot save its token: No such file or directory (os error 2)",
+            missing.display()
+        ),
+        "{printed}"
+    );
+    assert_eq!(
+        printed["fields"],
+        json!({"program": missing.to_str().unwrap(), "action": "save"}),
+        "{printed}"
+    );
+    assert_eq!(
+        printed["recovery"],
+        json!({"kind": "hint", "text": "set FLARE_KEYCHAIN to a program that takes the same commands as macOS's /usr/bin/security"}),
+        "{printed}"
+    );
+    assert_eq!(
+        printed["alternatives"],
+        json!([{"kind": "hint", "text": "name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login"}]),
+        "{printed}"
+    );
+    assert!(!home.path().join("opened.txt").exists(), "the browser opened");
+    assert!(api.requests().is_empty(), "{:?}", api.requests());
+    // Every command logs its run, so the usage log and the files beside it
+    // are the only ones there.
+    for entry in std::fs::read_dir(home.state().join("flare")).unwrap() {
+        let name = entry.unwrap().file_name().into_string().unwrap();
+        assert!(name.starts_with("usage."), "{name}");
+    }
+
+    // The same login with a Keychain program opens the browser.
+    home.sharing(&["login", &api.origin]).assert_ok();
+    assert!(home.path().join("opened.txt").exists());
+    assert_eq!(api.requests_to("/api/tokens/exchange").len(), 1);
+}
+
+#[test]
+fn a_login_looks_up_the_keychain_item_without_its_secret_before_it_saves_one() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let calls = home.keychain_calls();
+    assert_eq!(
+        calls.lines().collect::<Vec<_>>(),
+        [
+            format!("find-generic-password -s flare-cli -a {}", api.origin).as_str(),
+            "-i"
+        ]
+    );
+}
+
+#[test]
 fn share_sends_the_file_with_each_recipient_and_flare_and_the_saved_token() {
     let api = FakeApi::start();
     let home = logged_in(&api);

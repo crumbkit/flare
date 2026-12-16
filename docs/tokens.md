@@ -9,17 +9,20 @@ command its token from that program instead, and saves nothing;
 
 ## How a login runs
 
-1. The command picks the label and records it in
+1. The command runs the Keychain program once, to look up the server's item
+   without its secret. A program that does not start ends the login with
+   `flare::keychain::unavailable`.
+2. The command picks the label and records it in
    `<state home>/flare/labels.json` under the server's origin.
-2. The command listens on a free port of 127.0.0.1 and opens
+3. The command listens on a free port of 127.0.0.1 and opens
    `<server>/cli/login?port=<port>&state=<random>` in the browser.
-3. The browser signs in with Google. The server issues a login code and
+4. The browser signs in with Google. The server issues a login code and
    sends the browser to `http://127.0.0.1:<port>/callback` with the code and
    the state.
-4. The command checks the state and posts the code and a label to
+5. The command checks the state and posts the code and a label to
    `POST /api/tokens/exchange`. The server marks the code used and answers
    a new token.
-5. The command saves the token in the Keychain, as the generic password of
+6. The command saves the token in the Keychain, as the generic password of
    the service `flare-cli` and the account that is the server's origin. It
    writes the server, the token's id, the label and the owner to
    `<state home>/flare/login.json`, with mode 0600.
