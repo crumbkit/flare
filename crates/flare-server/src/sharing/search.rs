@@ -126,7 +126,6 @@ where
                 query: query.to_string(),
                 parsed: query.parts().iter().map(SearchPart::from).collect(),
                 results,
-                next: None,
                 partial: found.partial,
             },
         )

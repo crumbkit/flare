@@ -1330,13 +1330,6 @@
     "SearchAnswer": {
       "description": "`GET /api/search?q=<text>&limit=N`: the shares the caller can open that\nmatch the query.",
       "properties": {
-        "next": {
-          "description": "The cursor of the next page. A search answers one page, so it is\nalways null.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "parsed": {
           "description": "The query's parts, in the order they were typed.",
           "items": {
