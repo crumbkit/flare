@@ -131,7 +131,7 @@ pub struct OpenedShare {
     pub content: String,
 }
 
-/// The answer to `POST /api/shares` and `POST /api/shares/{id}/grants`.
+/// The answer to `POST /api/shares` and `POST /api/grants/{id}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Shared {
     /// The share.

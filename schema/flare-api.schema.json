@@ -1712,7 +1712,7 @@
       "type": "object"
     },
     "Shared": {
-      "description": "The answer to `POST /api/shares` and `POST /api/shares/{id}/grants`.",
+      "description": "The answer to `POST /api/shares` and `POST /api/grants/{id}`.",
       "properties": {
         "granted": {
           "description": "The addresses, `team:<name>` and `everyone` granted Reader by this\nrequest.",
