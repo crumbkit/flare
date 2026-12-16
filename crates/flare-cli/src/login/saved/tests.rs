@@ -168,6 +168,35 @@ fn a_label_that_would_take_the_labels_file_past_64_kib_is_refused_with_its_path_
 }
 
 #[test]
+fn a_login_that_would_pass_4_kib_is_refused_with_a_check_of_the_server_and_nothing_written() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    let file = flare.join("login.json");
+    let name = file.display().to_string();
+    let long = super::Saved {
+        owner: "x".repeat(5000),
+        ..saved()
+    };
+    let refused = store(&env, &long).unwrap_err();
+    assert_eq!(
+        shown(&refused),
+        (
+            format!("the saved login {name} could not be used: it would pass 4096 bytes"),
+            vec![Field::new("path", name.as_str())]
+        )
+    );
+    assert_eq!(
+        refused.recovery(),
+        Recovery::hint(
+            "check that the server runs flare, because its answer to the sign-in is longer than flare's"
+        )
+    );
+    assert!(!file.exists());
+    store(&env, &saved()).unwrap();
+    assert_eq!(load(&env).unwrap(), Some(saved()));
+}
+
+#[test]
 fn a_state_directory_that_cannot_be_created_is_named_at_the_start_of_the_message() {
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);

@@ -116,14 +116,26 @@ impl StateFile {
     /// is not one that flare reads. Signing in again writes a new login
     /// file, and a labels or cursors file starts again once it is deleted.
     fn refused(self, path: &Path, problem: impl std::fmt::Display) -> Failed {
+        let repair = match self {
+            Self::Login => StateRepair::SignIn,
+            Self::Labels => StateRepair::DeleteLabels,
+            Self::Cursors => StateRepair::Delete,
+        };
+        self.repaired_by(repair, path, problem)
+    }
+
+    /// [`Failed::StateFileRefused`] for this file at `path`, which `repair`
+    /// repairs.
+    fn repaired_by(
+        self,
+        repair: StateRepair,
+        path: &Path,
+        problem: impl std::fmt::Display,
+    ) -> Failed {
         Failed::StateFileRefused {
             path: path.display().to_string(),
             problem: self.problem(path, problem),
-            repair: match self {
-                Self::Login => StateRepair::SignIn,
-                Self::Labels => StateRepair::DeleteLabels,
-                Self::Cursors => StateRepair::Delete,
-            },
+            repair,
         }
     }
 
@@ -181,7 +193,11 @@ impl StateFile {
             serde_json::to_vec_pretty(&versioned).map_err(|error| self.unusable(&path, error))?;
         if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > self.limit() {
             let problem = format!("it would pass {} bytes", self.limit());
-            return Err(self.refused(&path, problem));
+            return Err(match self {
+                // The server gave the content, so signing in again fails too.
+                Self::Login => self.repaired_by(StateRepair::CheckServer, &path, problem),
+                Self::Labels | Self::Cursors => self.refused(&path, problem),
+            });
         }
         write(&path, self, &bytes)
     }

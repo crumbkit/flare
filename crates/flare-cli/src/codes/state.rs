@@ -12,6 +12,9 @@ pub enum StateRepair {
     Upgrade,
     /// Signing in again replaces the file.
     SignIn,
+    /// The server's answer to a sign-in is too long to save, so the same
+    /// server would fail the next sign-in too.
+    CheckServer,
     /// flare starts the file again once it is gone.
     Delete,
     /// The same for the labels file, whose label a sign-in needs to revoke
@@ -25,6 +28,9 @@ impl StateRepair {
         match self {
             Self::Upgrade => Recovery::hint("upgrade flare to the version that wrote the file"),
             Self::SignIn => sign_in(None),
+            Self::CheckServer => Recovery::hint(
+                "check that the server runs flare, because its answer to the sign-in is longer than flare's",
+            ),
             Self::Delete => Recovery::after(format!("delete {path}"), Then::Retry),
             Self::DeleteLabels => Recovery::after(
                 format!(
