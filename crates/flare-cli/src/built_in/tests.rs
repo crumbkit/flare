@@ -100,23 +100,51 @@ fn a_variable_set_to_nothing_gives_a_stock_build() {
     assert_eq!(given(Some(ACME)), Some(ACME));
 }
 
+/// Checks that a build with `value` refuses `flare login` with `reason` and
+/// names the build, and that a server a person names still works in it.
+fn assert_refused_naming_the_build(value: &str, reason: &str) {
+    let refused = refusal(None, value);
+    assert_eq!(refused.code().as_str(), "flare::login::invalid_server");
+    assert_eq!(
+        refused.to_string(),
+        format!(
+            "{value} is not a flare server's origin: {reason}; this address was built into flare with FLARE_BUILD_DEFAULT_SERVER, so name a server yourself: flare login <SERVER>"
+        )
+    );
+    assert_eq!(login_server(Some(ACME), Some(value)).unwrap(), ACME);
+}
+
 #[test]
-fn a_built_in_value_that_is_not_an_origin_is_refused_naming_the_build() {
-    for value in [
-        "flare.acme.example",
+fn a_built_in_value_that_is_not_a_url_is_refused_naming_the_build() {
+    assert_refused_naming_the_build("flare.acme.example", "it is not a URL");
+}
+
+#[test]
+fn a_built_in_value_that_is_not_https_is_refused_naming_the_build() {
+    assert_refused_naming_the_build(
         "http://flare.acme.example",
-        "https://flare.acme.example/path",
-        "https://user:pass@flare.acme.example",
+        "flare sends its token only over https",
+    );
+}
+
+#[test]
+fn a_built_in_value_with_a_user_name_or_password_is_refused_naming_the_build() {
+    for value in [
+        "https://user@flare.acme.example",
+        "https://:pass@flare.acme.example",
     ] {
-        let refused = refusal(None, value);
-        assert_eq!(refused.code().as_str(), "flare::login::invalid_server");
-        assert_eq!(
-            refused.to_string(),
-            format!(
-                "{value} is not a flare server's origin: the server built into this flare with FLARE_BUILD_DEFAULT_SERVER is not an https URL; name the server with flare login <SERVER>"
-            )
-        );
-        assert_eq!(login_server(Some(ACME), Some(value)).unwrap(), ACME);
+        assert_refused_naming_the_build(value, "it holds a user name or password");
+    }
+}
+
+#[test]
+fn a_built_in_value_with_a_path_a_query_or_a_fragment_is_refused_naming_the_build() {
+    for value in [
+        "https://flare.acme.example/path",
+        "https://flare.acme.example?query",
+        "https://flare.acme.example#fragment",
+    ] {
+        assert_refused_naming_the_build(value, "it holds a path, a query or a fragment");
     }
 }
 

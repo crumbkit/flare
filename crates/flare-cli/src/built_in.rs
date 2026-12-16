@@ -9,7 +9,7 @@
 mod tests;
 
 use crate::codes::{Failed, SharingFailed};
-use crate::login::origin;
+use crate::login::{checked_origin, origin};
 use clap::Arg;
 use std::sync::LazyLock;
 
@@ -32,7 +32,7 @@ const fn given(value: Option<&'static str>) -> Option<&'static str> {
 /// The origin of the server in `built_in`, when there is one and it passes
 /// the check that a server a person names passes.
 pub(crate) fn server(built_in: Option<&str>) -> Option<String> {
-    built_in.and_then(|value| origin(value).ok())
+    built_in.and_then(|value| checked_origin(value).ok())
 }
 
 /// `value` as flare prints it: the origin that a login contacts, or a value
@@ -79,10 +79,12 @@ pub(crate) fn login_server(named: Option<&str>, built_in: Option<&str>) -> Resul
     let Some(value) = built_in else {
         return Err(SharingFailed::LoginNeeded { server: None }.into());
     };
-    server(Some(value)).ok_or_else(|| {
+    checked_origin(value).map_err(|reason| {
         SharingFailed::InvalidServer {
             server: shown(value),
-            problem: "the server built into this flare with FLARE_BUILD_DEFAULT_SERVER is not an https URL; name the server with flare login <SERVER>".to_owned(),
+            problem: format!(
+                "{reason}; this address was built into flare with FLARE_BUILD_DEFAULT_SERVER, so name a server yourself: flare login <SERVER>"
+            ),
         }
         .into()
     })

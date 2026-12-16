@@ -41,25 +41,33 @@ const LOGIN_WAIT: Duration = Duration::from_secs(300);
 ///
 /// Returns [`SharingFailed::InvalidServer`].
 pub(crate) fn origin(server: &str) -> Result<String, Failed> {
-    let invalid = |problem: &str| -> Failed {
+    checked_origin(server).map_err(|problem| {
         SharingFailed::InvalidServer {
             server: server.to_owned(),
             problem: problem.to_owned(),
         }
         .into()
-    };
-    let url = Url::parse(server).map_err(|_| invalid("it is not a URL"))?;
+    })
+}
+
+/// The origin of `server`, as [`origin`] gives it.
+///
+/// # Errors
+///
+/// Returns the reason that `server` is not an origin.
+pub(crate) fn checked_origin(server: &str) -> Result<String, &'static str> {
+    let url = Url::parse(server).map_err(|_| "it is not a URL")?;
     let loopback = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
     match url.scheme() {
         "https" => {}
         "http" if loopback => {}
-        _ => return Err(invalid("flare sends its token only over https")),
+        _ => return Err("flare sends its token only over https"),
     }
     if !url.username().is_empty() || url.password().is_some() {
-        return Err(invalid("it holds a user name or password"));
+        return Err("it holds a user name or password");
     }
     if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-        return Err(invalid("it holds a path, a query or a fragment"));
+        return Err("it holds a path, a query or a fragment");
     }
     Ok(url.origin().ascii_serialization())
 }

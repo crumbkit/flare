@@ -10,6 +10,6 @@ The origin is an https URL with no path. flare reads the variable only while it 
 
 Check the build before you publish it: `target/release/flare --version` must end with `built with default server https://flare.acme.example`, and `target/release/flare login --help` must show the same server.
 
-When a colleague runs `flare login` without a server argument, flare uses the built-in server. A server they name, a config file's `client` section and their saved login all take precedence over the built-in server. A stock flare and your build on the same computer share the saved login. Both use the server from the most recent sign-in.
+When a colleague runs `flare login` without a server argument, flare signs in to the built-in server, and this replaces a login they saved for another server. To sign in to another server, they name it: `flare login <server>`. `flare share` and the other share commands take no server argument. They use the server in a config file's `client` section or, without one, the server of the saved login. If there is no `client` section and no saved login, flare tells them to sign in to the built-in server. A stock flare and your build on the same computer share the saved login.
 
 Unset `FLARE_BUILD_DEFAULT_SERVER` before running flare's own tests, because the help goldens describe a stock build.
