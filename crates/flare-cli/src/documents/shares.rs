@@ -4,7 +4,7 @@ use crumbkit::{Document, Row};
 use schemars::JsonSchema;
 use serde::Serialize;
 
-/// A share that `flare share` made or updated, or `flare grant` granted.
+/// A share that `flare grant` granted.
 #[derive(Debug, Serialize, JsonSchema, Row)]
 pub(crate) struct SharedOut {
     /// The share's id.
@@ -16,12 +16,12 @@ pub(crate) struct SharedOut {
     /// The share's latest version.
     #[row(column)]
     pub(crate) version: u32,
-    /// The addresses, `team:<name>` and `everyone` that now hold a role on it; none after `--update`, which does not report them.
+    /// The addresses, `team:<name>` and `everyone` that now hold a role on it.
     #[row(column)]
-    pub(crate) granted: Option<Vec<String>>,
-    /// The flares it responds to; none after `--update`, which does not report them.
+    pub(crate) granted: Vec<String>,
+    /// The flares it responds to.
     #[row(column)]
-    pub(crate) responds_to: Option<Vec<String>>,
+    pub(crate) responds_to: Vec<String>,
 }
 
 /// A share that `flare share` made or updated, or that a dry run checked.

@@ -22,15 +22,12 @@
   ],
   "$defs": {
     "SharedOut": {
-      "description": "A share that `flare share` made or updated, or `flare grant` granted.",
+      "description": "A share that `flare grant` granted.",
       "type": "object",
       "properties": {
         "granted": {
-          "description": "The addresses, `team:<name>` and `everyone` that now hold a role on it; none after `--update`, which does not report them.",
-          "type": [
-            "array",
-            "null"
-          ],
+          "description": "The addresses, `team:<name>` and `everyone` that now hold a role on it.",
+          "type": "array",
           "items": {
             "type": "string"
           }
@@ -40,11 +37,8 @@
           "type": "string"
         },
         "responds_to": {
-          "description": "The flares it responds to; none after `--update`, which does not report them.",
-          "type": [
-            "array",
-            "null"
-          ],
+          "description": "The flares it responds to.",
+          "type": "array",
           "items": {
             "type": "string"
           }
