@@ -14,20 +14,19 @@ import { defineConfig, devices } from "@playwright/test";
 // The responses, Inbox, Shared by me, branding, versions, access request,
 // sharing and usage journeys need the same server, which their own
 // flare-server tests start; the branding journey's server has a brand, and
-// the usage journey's has the usage page on. Every journey but
-// the versions journey reaches its server through a TLS front whose
-// certificate each run makes, and puts the session cookie in the browser's
-// jar, because WebKit on Linux drops a Cookie header given as an extra
-// request header and the browser keeps the server's Secure cookies only
-// from an https origin. The journeys accept that certificate. Those
-// journeys also run in WebKit, in light, in dark and at 390 px wide,
-// because readers and owners of a hosted flare use Safari and iPhones. The
-// versions journey sends the session cookie as a header and runs in
-// Chromium alone. The HTML journey runs in Chromium and WebKit once each,
-// because a frame's sandbox and policy are the browser's to enforce.
+// the usage journey's has the usage page on. Every one of these journeys
+// reaches its server through a TLS front whose certificate each run makes,
+// and puts the session cookie in the browser's jar, because WebKit on Linux
+// drops a Cookie header given as an extra request header and the browser
+// keeps the server's Secure cookies only from an https origin. The journeys
+// accept that certificate. They run in Chromium and in WebKit, in light, in
+// dark and at 390 px wide, because readers and owners of a hosted flare use
+// Safari and iPhones. The HTML journey runs in Chromium and WebKit once
+// each, because a frame's sandbox and policy are the browser's to enforce.
 const webkitJourneys = [
   "comments.spec.ts",
   "responses.spec.ts",
+  "versions.spec.ts",
   "inbox.spec.ts",
   "mine.spec.ts",
   "brand.spec.ts",
@@ -35,9 +34,7 @@ const webkitJourneys = [
   "access.spec.ts",
   "usage.spec.ts",
 ];
-const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN
-  ? []
-  : [...webkitJourneys, "versions.spec.ts", "html.spec.ts"];
+const journeyOnly = process.env.FLARE_JOURNEY_ORIGIN ? [] : [...webkitJourneys, "html.spec.ts"];
 const readingProject = { testIgnore: [...journeyOnly, "html.spec.ts"] };
 const phone = { width: 390, height: 844 };
 export default defineConfig({

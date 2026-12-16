@@ -1,5 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { signIn } from "./session.ts";
+import { openAndSettle } from "./settle.ts";
 
 // A signed-in reader in a real browser against flare-server with memory
 // stores, as crates/flare-server/tests/server/compare.rs starts it. That
@@ -51,14 +53,11 @@ test("a reader opens an older version, sees the banner and the picker, and compa
   page,
   context,
 }, info) => {
-  // Chromium refuses a `__Host-` cookie set through the DevTools protocol
-  // for an http origin, so every request carries the session cookie as a
-  // header instead.
-  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
+  await signIn(context, origin, readerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${origin}/s/${flare}?version=1`);
+  await openAndSettle(page, () => page.goto(`${origin}/s/${flare}?version=1`));
   const banner = page.getByRole("note");
   await expect(banner).toContainText("You are reading version 1. The latest is version 4.");
   await expect(banner.getByRole("link", { name: "Read the latest" })).toHaveAttribute(
@@ -146,11 +145,11 @@ test("a reader picks from fifteen versions and compares the first with the lates
   page,
   context,
 }, info) => {
-  await context.setExtraHTTPHeaders({ Cookie: readerCookie });
+  await signIn(context, origin, readerCookie);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
 
-  await page.goto(`${origin}/s/${long}`);
+  await openAndSettle(page, () => page.goto(`${origin}/s/${long}`));
   await page.locator(".picker summary").click();
   const versions = page.getByRole("list", { name: "Versions" });
   await expect(versions.getByRole("listitem")).toHaveCount(15);
