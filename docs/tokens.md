@@ -11,7 +11,8 @@ command its token from that program instead, and saves nothing;
 
 1. The command runs the Keychain program once, to look up the server's item
    without its secret. A program that does not start ends the login with
-   `flare::keychain::unavailable`.
+   `flare::keychain::unavailable`. A `login.json` of a later version ends
+   the login too, so signing in never overwrites it.
 2. The command picks the label and records it in
    `<state home>/flare/labels.json` under the server's origin.
 3. The command listens on a free port of 127.0.0.1 and opens

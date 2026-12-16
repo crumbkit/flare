@@ -1929,6 +1929,46 @@ fn a_saved_login_that_is_not_json_is_refused_naming_login_json_in_the_path_field
 }
 
 #[test]
+fn a_login_over_a_login_json_of_a_later_version_opens_no_browser_and_keeps_the_file() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let login = home.state().join("flare").join("login.json");
+    std::fs::create_dir_all(login.parent().unwrap()).unwrap();
+    let later = r#"{"version": 2, "servers": ["https://flare.example.org"]}"#;
+    write(&login, later);
+    api.issue();
+    let printed = failure(
+        &home.sharing(&["login", &api.origin, "--json"]),
+        "flare::state::unusable",
+    );
+    assert_eq!(
+        printed["message"],
+        format!(
+            "{} has version 2, which this flare cannot read; upgrade flare",
+            login.display()
+        ),
+        "{printed}"
+    );
+    assert_eq!(
+        printed["recovery"],
+        json!({"kind": "hint", "text": "upgrade flare to the version that wrote the file"}),
+        "{printed}"
+    );
+    assert_eq!(std::fs::read_to_string(&login).unwrap(), later);
+    assert!(
+        !home.path().join("opened.txt").exists(),
+        "the browser opened"
+    );
+    assert!(api.requests().is_empty(), "{:?}", api.requests());
+
+    // Signing in replaces a file with no version.
+    write(&login, r#"{"server": "https://flare.example.org"}"#);
+    home.sharing(&["login", &api.origin]).assert_ok();
+    assert!(home.path().join("opened.txt").exists());
+    assert_ne!(std::fs::read_to_string(&login).unwrap(), later);
+}
+
+#[test]
 fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_field() {
     let api = FakeApi::start();
     let home = Home::new();

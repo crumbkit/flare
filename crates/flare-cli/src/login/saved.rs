@@ -285,6 +285,25 @@ pub(crate) fn load(env: &Snapshot) -> Result<Option<Saved>, Failed> {
     StateFile::Login.load(env)
 }
 
+/// Refuses a login file of a later version, which signing in would
+/// overwrite. Any other file that flare cannot read passes, because signing
+/// in is what repairs it.
+///
+/// # Errors
+///
+/// Returns [`Failed::StateFileRefused`].
+pub(crate) fn refuse_newer(env: &Snapshot) -> Result<(), Failed> {
+    match load(env) {
+        Err(
+            failed @ Failed::StateFileRefused {
+                repair: StateRepair::Upgrade,
+                ..
+            },
+        ) => Err(failed),
+        _ => Ok(()),
+    }
+}
+
 /// The saved login, or [`SharingFailed::LoginNeeded`].
 ///
 /// # Errors

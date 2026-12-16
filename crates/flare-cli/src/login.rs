@@ -90,6 +90,7 @@ pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, 
     // Checked first, so a computer with no Keychain program, such as one
     // that runs Linux, opens no browser and gets no token it cannot keep.
     keychain::check(env, &origin)?;
+    saved::refuse_newer(env)?;
     let label = match (&args.label, saved::label(env, &origin)?) {
         (Some(label), _) => label.clone(),
         (None, Some(earlier)) => earlier,

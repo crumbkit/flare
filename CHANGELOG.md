@@ -20,7 +20,8 @@ This file records the notable changes to flare. The format follows
   <server>` again. The earlier login's token stays valid until it expires;
   `flare logout --yes` with the earlier build revokes it first. A file with
   a later version is refused with the words "<path> has version <n>, which
-  this flare cannot read; upgrade flare". The recovery of a file whose
+  this flare cannot read; upgrade flare", and `flare login` refuses a
+  `login.json` of a later version before it opens the browser. The recovery of a file whose
   content flare cannot read is the same step in place of the hint to fix or
   remove the file.
 - `flare login` checks that the Keychain program starts before it opens the
