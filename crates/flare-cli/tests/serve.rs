@@ -66,7 +66,7 @@ fn serve_refuses_a_board_program_that_has_no_log_at() {
     ran.assert_failed("flare::board::program_unavailable");
     assert!(
         ran.all()
-            .contains("did not answer `board log --at`, which board v0.1.0 and later answer"),
+            .contains("did not answer `board log --at`, and flare needs board v0.1.0 or later"),
         "{}",
         ran.all()
     );

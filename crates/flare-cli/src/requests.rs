@@ -141,7 +141,7 @@ fn row(
     };
     let share = ShareId::try_from(item.share.as_str()).map_err(|_| {
         bad(format!(
-            "an access request names the flare {:?}, which is not a flare's id",
+            "an access request names the flare {:?}, which is not a flare id",
             item.share
         ))
     })?;
