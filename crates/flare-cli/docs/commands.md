@@ -246,6 +246,8 @@ Each image that the Markdown shows by a relative path, such as img/chart.png, is
 - `--dry-run`: Report what the command would change, and change nothing
 - `--out <PATH>`: With --dry-run, write the HTML here
 
+  A file that is there is replaced, unless it is the shared file or one of its images.
+
 ### Examples
 
 Share review.md with two people.

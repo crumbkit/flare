@@ -1,10 +1,12 @@
 //! `flare share --dry-run`: checks a file with the checks that the server
 //! applies to a create or a new version, renders it with flare-render, and
 //! writes the HTML with `--out`. It makes no request and reads neither the
-//! saved login nor the Keychain.
+//! saved login nor the Keychain. `--out` replaces a file that is there, so
+//! [`keep_shared`] first refuses a path that is the document being shared or
+//! one of its images.
 
 use super::outgoing::Outgoing;
-use super::{LocalPart, MAX_FILE};
+use super::{LocalPart, MAX_FILE, Part};
 use crate::cli::ShareArgs;
 use crate::codes::{Failed, Refused, SharingFailed};
 use crate::documents::ShareOut;
@@ -13,6 +15,9 @@ use flare_core::{
     ContentFormat, MAX_DOCUMENT, MAX_HTML, MAX_TITLE, Page, PageContent, PageName, ShareId, Slots,
 };
 use flare_server::{BodyRefused, check_share, check_version};
+use std::fs::Metadata;
+use std::os::unix::fs::MetadataExt as _;
+use std::path::Path;
 
 /// The page name that the rendered HTML's `<title>` shows. flare-render
 /// titles a document with its page's name, and a share has no page name,
@@ -21,23 +26,28 @@ use flare_server::{BodyRefused, check_share, check_version};
 const PREVIEW_NAME: &str = "share";
 
 /// Checks and renders what `args` would send, and writes the HTML to
-/// `--out` when it is given. For an HTML share, whose file `html` holds,
-/// the file already passed the server's checks when it was read, and
-/// `--out` writes it unchanged, as the server stores it.
+/// `--out` when it is given. `files` holds the images of a Markdown
+/// document, or the file of an HTML share. An HTML file already passed the
+/// server's checks when it was read, and `--out` writes it unchanged, as
+/// the server stores it.
 ///
 /// # Errors
 ///
-/// Returns the refusal the server would send, with its code, or the
-/// failure to render or to write the HTML.
+/// Returns [`SharingFailed::OutIsShared`] before anything is written when
+/// `--out` is one of the shared files, the refusal the server would send,
+/// with its code, or the failure to render or to write the HTML.
 pub(super) fn check(
     args: &ShareArgs,
     outgoing: Outgoing,
-    images: usize,
-    html: Option<&LocalPart>,
+    files: &[LocalPart],
 ) -> Result<ShareOut, Failed> {
-    if let Some(file) = html {
+    if let Some(out) = &args.out {
+        keep_shared(out, &args.file, files)?;
+    }
+    if let Some(file) = files.iter().find(|file| file.part == Part::Html) {
         return check_html(args, outgoing, file);
     }
+    let images = files.len();
     let ending = args
         .file
         .extension()
@@ -113,6 +123,58 @@ pub(super) fn check(
         images,
         checks,
     })
+}
+
+/// Refuses `out` when it is the same file as `document`, the file being
+/// shared, or as one of the images in `files`, because writing the HTML
+/// there would replace it.
+///
+/// It compares the device and the number that the file system gives each
+/// file, after links are followed, so it finds the same file behind a
+/// relative path, a link, a hard link or another spelling of its case. An
+/// `out` where no file is yet, also a link that leads nowhere, is no shared
+/// file. Any other failure to look at `out` refuses it, because the command
+/// cannot tell which file is there.
+fn keep_shared(out: &Path, document: &Path, files: &[LocalPart]) -> Result<(), Failed> {
+    let there = match std::fs::metadata(out) {
+        Ok(there) => there,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(error) => {
+            return Err(SharingFailed::FileUnwritable {
+                path: out.display().to_string(),
+                problem: error.to_string(),
+            }
+            .into());
+        }
+    };
+    let refused = |shared: String| -> Failed {
+        SharingFailed::OutIsShared {
+            path: out.display().to_string(),
+            shared,
+        }
+        .into()
+    };
+    if same_file(&there, document)? {
+        return Err(refused("the file being shared".to_owned()));
+    }
+    for image in files.iter().filter(|file| file.part == Part::Image) {
+        if same_file(&there, &document.with_file_name(&image.path))? {
+            return Err(refused(format!(
+                "the image {} of the file being shared",
+                image.path
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Whether `there` describes the file at `shared`, with links followed.
+fn same_file(there: &Metadata, shared: &Path) -> Result<bool, Failed> {
+    let shared = std::fs::metadata(shared).map_err(|error| SharingFailed::FileUnreadable {
+        path: shared.display().to_string(),
+        problem: error.to_string(),
+    })?;
+    Ok((there.dev(), there.ino()) == (shared.dev(), shared.ino()))
 }
 
 /// The refusal the server would send for the same body.

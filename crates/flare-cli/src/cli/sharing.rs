@@ -57,6 +57,8 @@ pub(crate) struct ShareArgs {
     #[command(flatten)]
     pub(crate) dry_run: DryRun,
     /// With --dry-run, write the HTML here
+    ///
+    /// A file that is there is replaced, unless it is the shared file or one of its images.
     #[arg(long, value_name = "PATH", requires = "crumbkit_dry_run")]
     pub(crate) out: Option<PathBuf>,
 }

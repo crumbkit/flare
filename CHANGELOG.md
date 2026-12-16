@@ -12,6 +12,15 @@ This file records the notable changes to flare. The format follows
   hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
   adoption map and index name crumbkit 0.6.10.
 
+### Fixed
+
+- `flare share --dry-run --out` refuses a path that is the file being shared
+  or one of its images with `flare::files::same_file`, and writes nothing.
+  It compares the files and not the paths, so a link, a hard link or another
+  spelling of the name is refused too. Before, the HTML replaced the file.
+  Any other file at that path is still replaced. A dry run that wrote its
+  file no longer says that nothing changed.
+
 ### Added
 
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server

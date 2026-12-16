@@ -14,12 +14,14 @@ mod grants;
 mod images;
 mod outgoing;
 mod shares;
+mod written;
 
 pub(crate) use grants::{grants, revoke};
 
 pub(crate) use images::{LocalPart, Part};
 use outgoing::{Outgoing, outgoing};
 pub(crate) use shares::{row, shares};
+pub(crate) use written::finish_written;
 
 use crate::cli::{GrantArgs, ShareArgs, ShowArgs};
 use crate::client::{self, Api};
@@ -207,12 +209,7 @@ pub(crate) async fn share(
     };
     let sent_images = image_count(&images);
     if dry_run {
-        return dry_run::check(
-            args,
-            outgoing,
-            sent_images,
-            images.first().filter(|file| file.part == Part::Html),
-        );
+        return dry_run::check(args, outgoing, &images);
     }
     let api = session(env)?;
     match outgoing {
