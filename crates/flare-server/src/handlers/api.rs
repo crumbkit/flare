@@ -2,12 +2,10 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes, `/api/activity`, a flare's responses, the Inbox, the
-//! seen marker and the sharing dialog's routes (the grant routes,
-//! `GET /api/teams` and the past recipient routes) also take the session
-//! cookie when the request has no Authorization header, after
-//! `hosted::check` has required the headers that a page of this site
-//! sends. No other `/api/` path reads a cookie, so a page on another site
+//! routes whose row in the route table (routes/table.rs) needs
+//! `Need::TokenOrCookie` also take the session cookie when the request has
+//! no Authorization header, after `hosted::check` has required the headers
+//! that a page of this site sends. No other `/api/` path reads a cookie, so a page on another site
 //! cannot make a browser act through them. A token that is not a flare
 //! token goes to the deployment's authenticator, which may accept bearer
 //! tokens of its own.

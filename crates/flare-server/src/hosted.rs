@@ -25,8 +25,9 @@
 //! `flare::tokens::bad_credential`, and no cookie is read. A page on
 //! another site can make a browser send cookies, and never an Authorization
 //! header, so those routes cannot be driven through a signed-in browser.
-//! The comment routes and `/api/activity`, when the request has no
-//! Authorization header, read the session cookie as `page_request` says.
+//! The routes whose row in the route table (routes/table.rs) needs
+//! `Need::TokenOrCookie` read the session cookie as `page_request` says,
+//! when the request has no Authorization header.
 //! Check 1 refuses such a path with `flare::requests::wrong_host`.
 //!
 //! The checks read no `X-Forwarded-*` or `Forwarded` header, no
