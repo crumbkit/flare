@@ -1,9 +1,9 @@
 // The reading page's article as the headless core's pieces, and the marks
-// that show a comment's text on it. The article holds the line under the
-// title and the title before the Markdown, a code block holds its
-// language and Copy button, and on a phone the cards on page text sit
-// between its paragraphs; none of them is the Markdown's text, so the
-// pieces leave them out.
+// that show a comment's text on it. The article holds the banner of an
+// older version, the line under the title and the title before the
+// Markdown, a code block holds its language and Copy button, and on a
+// phone the cards on page text sit between its paragraphs; none of them is
+// the Markdown's text, so the pieces leave them out.
 import { type PageText, type Piece, type Point, pageText } from "@flare/headless/comments/anchor";
 
 /** The pieces of one article, the text nodes they came from, and their page text. */
@@ -18,7 +18,8 @@ const PROSE = "p, li, h1, h2, h3, h4, h5, h6, pre";
 /** The blocks whose text is on the page but may not be quoted. */
 const OTHER = "td, th, figure, caption";
 /** Elements whose text is not the Markdown's. */
-const SKIPPED = ".share-meta, .code-head, .margin, button, script, style, svg, .visually-hidden";
+const SKIPPED =
+  ".older, .share-meta, .code-head, .margin, button, script, style, svg, .visually-hidden";
 
 function isTitle(element: Element, article: Element): boolean {
   return (
