@@ -120,7 +120,6 @@
 //!   stores no pending sign-in, so starts have no limit and none evicts
 //!   another.
 //! - A session expires 12 hours after the request that last extended it,
-//!   unless [`OidcConfig::with_session_lifetime`] sets another idle life,
 //!   and never later than 7 days after sign-in. A request extends a
 //!   session only when 10 minutes of its idle life are used. The in-memory
 //!   store holds at most 1,024 sessions, and a sign-in at that limit, after

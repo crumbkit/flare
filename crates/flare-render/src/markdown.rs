@@ -24,15 +24,13 @@ use code::CodeBlock;
 use crate::html::escape_into;
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, LinkType, Options, Parser, Tag, TagEnd};
 
-/// Rendered Markdown, and what it holds.
+/// Rendered Markdown, and whether it holds a code block.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Rendered {
     /// The HTML.
     pub(crate) html: String,
     /// Whether it holds a code block that a highlighter colours.
     pub(crate) code: bool,
-    /// Whether it holds a Mermaid diagram, drawn or shown as its source.
-    pub(crate) diagrams: bool,
 }
 
 /// Renders Markdown into HTML. Raw HTML shows as escaped text, a link keeps
@@ -43,7 +41,7 @@ pub(crate) fn to_html(markdown: &str) -> String {
 }
 
 /// Renders Markdown as [`to_html`] does, and says whether the HTML holds
-/// code or a diagram. A diagram shows as its source.
+/// a code block. A diagram shows as its source.
 pub(crate) fn render(markdown: &str) -> Rendered {
     render_into(markdown, Writer::default())
 }
@@ -98,7 +96,6 @@ fn render_into<'a>(markdown: &'a str, mut writer: Writer<'a>) -> Rendered {
     Rendered {
         html: writer.out,
         code: writer.code,
-        diagrams: writer.diagrams,
     }
 }
 
@@ -137,8 +134,6 @@ struct Writer<'a> {
     block: Option<CodeBlock>,
     /// Whether a code block was written.
     code: bool,
-    /// Whether a diagram was written.
-    diagrams: bool,
     /// For each open link, whether it was written as `<a>`.
     links: Vec<bool>,
     /// The image being read: its source when it keeps one, and its

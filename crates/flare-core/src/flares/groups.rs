@@ -49,25 +49,6 @@ impl<
     P: RecipientStore,
 > Flares<S, G, R, C, U, T, K, P>
 {
-    /// Grants Reader on an existing share to each person in `with` who
-    /// holds no grant yet, and, for the share's owner, records each flare
-    /// in `re` as one it responds to. A person who already holds a role
-    /// keeps it, so an admin is never demoted.
-    ///
-    /// # Errors
-    ///
-    /// The same as [`Flares::grant_all`].
-    pub async fn grant(
-        &self,
-        who: &Principal,
-        id: &ShareId,
-        with: &[Person],
-        re: &[ShareId],
-        at: Timestamp,
-    ) -> Result<Flared, FlareError> {
-        self.grant_all(who, id, with, &[], re, at).await
-    }
-
     /// Grants Reader on an existing share to each person in `with` and each
     /// group in `groups` that holds no grant yet, and, for the share's
     /// owner, records each flare in `re` as one it responds to. Each person

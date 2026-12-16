@@ -107,10 +107,7 @@ impl<C: Clock> OidcAuthenticator<C> {
         let secret = secret.client_secret().map_err(ConnectError::Secret)?;
         let keys: Arc<dyn DynKeys> = Arc::new(keys);
         let sealer = Sealer::new(keys, &config.client_id);
-        let sessions = Sessions::new(
-            Arc::new(sessions) as Arc<dyn DynSessions>,
-            config.session_lifetime,
-        );
+        let sessions = Sessions::new(Arc::new(sessions) as Arc<dyn DynSessions>);
         let provider = Provider::discover(&config.issuer, config.deadlines).await?;
         let body = provider
             .fetch_keys()

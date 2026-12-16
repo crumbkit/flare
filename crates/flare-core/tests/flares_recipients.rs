@@ -163,7 +163,7 @@ fn a_grant_records_the_people_it_granted_and_skips_those_who_held_a_grant() {
     let flares = memory();
     block_on(flares.share(&alice(), flare(1, &["bob@example.com"], &[]), at(10))).unwrap();
     let with = [person("bob@example.com"), person("dan@example.com")];
-    block_on(flares.grant(&alice(), &id(1), &with, &[], at(30))).unwrap();
+    block_on(flares.grant_all(&alice(), &id(1), &with, &[], &[], at(30))).unwrap();
     assert_eq!(
         listed(&flares, &alice(), ""),
         [row("dan@example.com", 30, 1), row("bob@example.com", 10, 1)]

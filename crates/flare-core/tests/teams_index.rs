@@ -131,7 +131,10 @@ fn activity(flares: &Memory, who: &str, byte: u8) -> Result<ActivityPage, FlareE
 fn shown(page: &ActivityPage) -> Vec<ShareId> {
     page.items
         .iter()
-        .filter_map(|item| item.as_response().map(|found| found.response.id().clone()))
+        .filter_map(|item| match item {
+            ActivityItem::Response(found) => Some(found.response.id().clone()),
+            _ => None,
+        })
         .collect()
 }
 
