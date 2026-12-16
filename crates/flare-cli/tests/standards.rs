@@ -10,22 +10,38 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-/// The rules of crumbkit's standard that a CI job judges, each with the job
-/// whose result it takes, in the order the script prints them. The shared
-/// lane's clippy and tests judge every rule but KIT-SKILL-1, whose check is
-/// the `skill` job. KIT-1 and KIT-3 are judged by a review in
-/// standards.toml instead.
-const JOB_RULES: [(&str, &str); 9] = [
-    ("KIT-2", "lane"),
-    ("KIT-4", "lane"),
-    ("KIT-5", "lane"),
-    ("KIT-6", "lane"),
-    ("KIT-7", "lane"),
-    ("KIT-DUR-1", "lane"),
-    ("KIT-DUR-2", "lane"),
-    ("KIT-PROC-1", "lane"),
-    ("KIT-SKILL-1", "skill"),
+/// Each rule that CI judges, with every job that runs one of its checks, in
+/// the order the script prints them. The shared lane's clippy and tests
+/// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
+/// check is the `skill` job, and KIT-1 and KIT-3, which a review in
+/// standards.toml judges instead. The shared lane's clippy, deny and tests
+/// judge the Rust standards' rules too. PROC-1 also takes the `flare` job's
+/// result, because that job runs the `serve` and flare-board tests that its
+/// binding names, which the lane leaves out.
+const JOB_RULES: [(&str, &[&str]); 14] = [
+    ("crumbkit/KIT-2", &["lane"]),
+    ("crumbkit/KIT-4", &["lane"]),
+    ("crumbkit/KIT-5", &["lane"]),
+    ("crumbkit/KIT-6", &["lane"]),
+    ("crumbkit/KIT-7", &["lane"]),
+    ("crumbkit/KIT-DUR-1", &["lane"]),
+    ("crumbkit/KIT-DUR-2", &["lane"]),
+    ("crumbkit/KIT-PROC-1", &["lane"]),
+    ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("rust-standards/DUR-1", &["lane"]),
+    ("rust-standards/DUR-4", &["lane"]),
+    ("rust-standards/PROC-1", &["lane", "flare"]),
+    ("rust-standards/SVC-1", &["lane"]),
+    ("rust-standards/SVC-12", &["lane"]),
 ];
+
+/// The rule bound in rust-standards.toml that `trew report` judges by the
+/// version pin in its index.
+const PINNED_RULE: &str = "rust-standards/BASE-58";
+
+/// The bound rule that no job or review judges, so the report reads it as
+/// stale. standards.toml says what it needs.
+const UNJUDGED_RULE: &str = "rust-standards/BASE-24";
 
 /// The cases of the suite `gates`, in the order the script prints them. Each
 /// is the job of ci.yml with that name, and the ruleset of main requires all
@@ -286,17 +302,18 @@ fn cargo_lock_holds_the_crumbkit_version_that_crumbkit_standards_toml_names() {
     }
 }
 
-/// Returns the full names of the rules that a CI job judges.
-fn job_rules() -> BTreeSet<String> {
+/// Returns the full names of the rules of `standard` that a CI job judges.
+fn job_rules(standard: &str) -> BTreeSet<String> {
     JOB_RULES
         .iter()
-        .map(|(rule, _)| format!("crumbkit/{rule}"))
+        .filter(|(rule, _)| rule.starts_with(&format!("{standard}/")))
+        .map(|(rule, _)| (*rule).to_owned())
         .collect()
 }
 
 #[test]
 fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
-    let jobs = job_rules();
+    let jobs = job_rules("crumbkit");
     let reviewed: BTreeSet<String> = reviewed_rules()
         .into_iter()
         .filter(|rule| rule.starts_with("crumbkit/"))
@@ -312,6 +329,39 @@ fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
         .map(|rule| format!("crumbkit/{rule}"))
         .collect();
     assert_eq!(judged, adopted);
+}
+
+#[test]
+fn each_bound_rust_rule_is_judged_once_or_named_as_unjudged() {
+    let map = table("rust-standards.toml");
+    let bound: BTreeSet<String> = tables(&map, "binding")
+        .into_iter()
+        .map(|binding| format!("rust-standards/{}", string(binding, "rule")))
+        .collect();
+    let mut covered = job_rules("rust-standards");
+    for rule in reviewed_rules()
+        .into_iter()
+        .filter(|rule| rule.starts_with("rust-standards/"))
+        .chain([PINNED_RULE.to_owned(), UNJUDGED_RULE.to_owned()])
+    {
+        assert!(covered.insert(rule.clone()), "{rule} is judged twice");
+    }
+    assert_eq!(covered, bound);
+}
+
+#[test]
+fn the_lane_and_flare_jobs_run_the_checks_that_their_rules_name() {
+    assert!(
+        ci_job("lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
+        "the `lane` job calls the shared lane, which runs clippy, deny and the tests"
+    );
+    let flare = ci_job("flare");
+    for tests in ["package(flare-board)", "binary_id(flare-cli::serve)"] {
+        assert!(
+            flare.contains(tests),
+            "PROC-1: the `flare` job runs the tests {tests}"
+        );
+    }
 }
 
 /// Returns the lines of the job `name` in .github/workflows/ci.yml, from its
@@ -484,19 +534,21 @@ fn entries_for(job: &str, result: &str, others: &str) -> Vec<serde_json::Value> 
     entries(&results(&args))
 }
 
-/// Returns each id that the script prints with the job whose result it
-/// takes, in the order printed: the crumbkit rules, then the cases of the
-/// suite `gates`.
-fn judged() -> Vec<(String, &'static str)> {
+/// Returns each id that the script prints with the jobs whose results it
+/// takes, in the order printed: the rules, then the cases of the suite
+/// `gates`.
+fn judged() -> Vec<(String, Vec<&'static str>)> {
     let rules = JOB_RULES
         .iter()
-        .map(|(rule, job)| (format!("crumbkit/{rule}"), *job));
-    let cases = GATES.iter().map(|case| (format!("gates/{case}"), *case));
+        .map(|(rule, jobs)| ((*rule).to_owned(), jobs.to_vec()));
+    let cases = GATES
+        .iter()
+        .map(|case| (format!("gates/{case}"), vec![*case]));
     rules.chain(cases).collect()
 }
 
 #[test]
-fn the_script_passes_or_fails_each_rule_and_each_case_with_its_own_jobs_result() {
+fn the_script_passes_an_id_only_when_every_job_of_it_passed() {
     for job in JOBS {
         for (result, others) in [("success", "failure"), ("failure", "success")] {
             let entries = entries_for(job, result, others);
@@ -507,9 +559,11 @@ fn the_script_passes_or_fails_each_rule_and_each_case_with_its_own_jobs_result()
             let judged = judged();
             let expected_ids: Vec<&str> = judged.iter().map(|(id, _)| id.as_str()).collect();
             assert_eq!(ids, expected_ids);
-            for (entry, (id, judge)) in entries.iter().zip(&judged) {
-                let given = if *judge == job { result } else { others };
-                let expected = if given == "success" { "pass" } else { "fail" };
+            for (entry, (id, judges)) in entries.iter().zip(&judged) {
+                let passed = judges
+                    .iter()
+                    .all(|judge| (if *judge == job { result } else { others }) == "success");
+                let expected = if passed { "pass" } else { "fail" };
                 assert_eq!(entry["result"], expected, "{job}={result}: {id}");
             }
         }
@@ -517,12 +571,12 @@ fn the_script_passes_or_fails_each_rule_and_each_case_with_its_own_jobs_result()
 }
 
 #[test]
-fn the_script_marks_each_rule_and_each_case_not_run_when_its_job_did_not_finish() {
+fn the_script_marks_each_id_not_run_when_one_of_its_jobs_did_not_finish() {
     for unfinished in JOBS {
         for result in ["skipped", "cancelled"] {
             let entries = entries_for(unfinished, result, "success");
-            for (entry, (_, judge)) in entries.iter().zip(judged()) {
-                if judge == unfinished {
+            for (entry, (_, judges)) in entries.iter().zip(judged()) {
+                if judges.contains(&unfinished) {
                     assert_eq!(entry["result"], "not_run", "{unfinished}={result}: {entry}");
                     assert_eq!(
                         entry["code"],
@@ -533,6 +587,34 @@ fn the_script_marks_each_rule_and_each_case_not_run_when_its_job_did_not_finish(
                     assert_eq!(entry["result"], "pass", "{unfinished}={result}: {entry}");
                 }
             }
+        }
+    }
+}
+
+#[test]
+fn a_failed_job_fails_proc_1_when_its_other_job_did_not_finish() {
+    for (failed, unfinished) in [("lane", "flare"), ("flare", "lane")] {
+        for result in ["skipped", "cancelled"] {
+            let args: Vec<String> = JOBS
+                .iter()
+                .map(|job| {
+                    let given = if *job == failed {
+                        "failure"
+                    } else if *job == unfinished {
+                        result
+                    } else {
+                        "success"
+                    };
+                    format!("{job}={given}")
+                })
+                .collect();
+            let args: Vec<&str> = args.iter().map(String::as_str).collect();
+            let entries = entries(&results(&args));
+            let entry = entries
+                .iter()
+                .find(|entry| entry["id"] == "rust-standards/PROC-1")
+                .expect("the script prints PROC-1");
+            assert_eq!(entry["result"], "fail", "{args:?}: {entry}");
         }
     }
 }
