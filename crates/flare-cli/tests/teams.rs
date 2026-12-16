@@ -145,6 +145,38 @@ fn teams_delete_repeats_until_the_server_finishes_and_says_the_name_is_free() {
 }
 
 #[test]
+fn a_team_name_from_the_server_prints_its_control_characters_escaped_and_stays_exact_in_json() {
+    let name = "design\nnorth\u{1b}\u{202e}";
+    for finished in [true, false] {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        let calls = if finished { 1 } else { 1_000 };
+        let answer = json!({"team": name, "finished": finished, "grants_removed": 0});
+        let delete = |extra: &[&str]| {
+            for _ in 0..calls {
+                api.route("DELETE", "/api/teams/design", 200, &answer);
+            }
+            let ran = home.sharing(&[&["teams", "delete", "design", "--yes"], extra].concat());
+            ran.assert_ok();
+            ran
+        };
+        let text = delete(&[]).all();
+        assert!(!text.contains(['\u{1b}', '\u{202e}']), "{text:?}");
+        assert!(!text.contains("design\n"), "{text:?}");
+        assert!(
+            text.contains(r"The team design\nnorth\u{1b}\u{202e} "),
+            "{text:?}"
+        );
+        let json = delete(&["--json"]);
+        let printed: Value = serde_json::from_str(&json.stdout).unwrap();
+        assert_eq!(printed["data"][0]["team"], name, "{}", json.all());
+        if !finished {
+            assert!(text.contains("flare teams delete design --yes"), "{text:?}");
+        }
+    }
+}
+
+#[test]
 fn teams_transfer_puts_the_new_owner_and_prints_the_team() {
     let api = FakeApi::start();
     let home = logged_in(&api);

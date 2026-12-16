@@ -165,6 +165,8 @@ pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDel
         grants_removed: removed,
     }];
     let listing = Listing::from_all(rows, None).described("teams");
+    // The server sent this name, so the notes print it escaped.
+    let team = team.escape_debug();
     if finished {
         let note = format!(
             "The team {team} is deleted and removed its grant from {removed} flares. The name {team} is free, and a new team of that name gets none of this team's access."
@@ -176,7 +178,7 @@ pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDel
     );
     let step = Step::new("Run the delete again to remove the remaining grants.").call(
         Call::new(&["teams", "delete"])
-            .value("name", team)
+            .value("name", name)
             .flag("yes"),
     );
     Ok(listing.note(note).step(step))
