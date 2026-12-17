@@ -76,7 +76,7 @@ async fn a_reader_lists_the_responses_newest_first_with_their_version_owner_othe
     let first = &list["responses"][0];
     assert_eq!(first["title"], "Counter");
     assert_eq!(first["format"], "markdown");
-    assert_eq!(first["by"], "bob@example.com");
+    assert_eq!(first["owner"], "bob@example.com");
     assert_eq!(first["version"], 1);
     assert!(first["at"].as_str().unwrap().ends_with('Z'));
     assert_eq!(first["also"], json!([{"id": other, "title": "Timetable"}]));

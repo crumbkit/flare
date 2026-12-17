@@ -76,7 +76,7 @@ async fn a_flare_shared_with_the_reader_is_a_new_share_until_its_page_is_opened(
     assert_eq!(row["id"], flare.as_str());
     assert_eq!(row["title"], "Plan");
     assert_eq!(row["format"], "markdown");
-    assert_eq!(row["by"], "alice@example.com");
+    assert_eq!(row["owner"], "alice@example.com");
     assert_eq!(row["version"], 1);
     assert_eq!(row["new"], json!({"kind": "share"}));
     assert_eq!(row["comments"], 0);

@@ -334,6 +334,7 @@ every route:
 - A response is a flare that answers another flare. An object that names
   both gives the answered flare as `flare` and the answering one as
   `response`.
+- A flare's owner is `owner`.
 
 The path `/api/shares`, the command `flare shares` and codes such as
 `flare::shares::not_found` keep the word "share".

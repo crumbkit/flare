@@ -66,10 +66,6 @@
               "description": "When it named the flare, in RFC 3339 UTC.",
               "type": "string"
             },
-            "by": {
-              "description": "Its owner's identifier.",
-              "type": "string"
-            },
             "flare": {
               "description": "The flare it responds to.",
               "type": "string"
@@ -80,6 +76,10 @@
             },
             "kind": {
               "const": "response",
+              "type": "string"
+            },
+            "owner": {
+              "description": "Its owner's identifier.",
               "type": "string"
             },
             "response": {
@@ -103,7 +103,7 @@
             "response",
             "title",
             "format",
-            "by",
+            "owner",
             "version",
             "at",
             "also"
@@ -1275,10 +1275,6 @@
           "description": "The time of its newest activity, in RFC 3339 UTC.",
           "type": "string"
         },
-        "by": {
-          "description": "Its owner's identifier.",
-          "type": "string"
-        },
         "comments": {
           "description": "The comments and replies that are not deleted, counted to 51.",
           "format": "uint32",
@@ -1303,6 +1299,10 @@
             }
           ],
           "description": "What is new since the caller last opened it, absent when nothing is."
+        },
+        "owner": {
+          "description": "Its owner's identifier.",
+          "type": "string"
         },
         "responds_to": {
           "description": "The flares the caller owns that this flare responds to.",
@@ -1333,7 +1333,7 @@
         "id",
         "title",
         "format",
-        "by",
+        "owner",
         "version",
         "comments",
         "responds_to",
@@ -1736,10 +1736,6 @@
           "description": "When it named the flare, in RFC 3339 UTC.",
           "type": "string"
         },
-        "by": {
-          "description": "Its owner's identifier.",
-          "type": "string"
-        },
         "comments": {
           "description": "How many top-level comments its own comments section shows.",
           "format": "uint32",
@@ -1752,6 +1748,10 @@
         },
         "id": {
           "description": "The response's id.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Its owner's identifier.",
           "type": "string"
         },
         "title": {
@@ -1769,7 +1769,7 @@
         "id",
         "title",
         "format",
-        "by",
+        "owner",
         "version",
         "at",
         "also",

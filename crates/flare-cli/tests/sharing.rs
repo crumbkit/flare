@@ -62,7 +62,7 @@ fn response(id: &str, title: &str) -> Value {
         "response": id,
         "title": title,
         "format": "markdown",
-        "by": "jo@example.org",
+        "owner": "jo@example.org",
         "version": 1,
         "at": "2026-11-23T11:00:00Z",
         "also": [],

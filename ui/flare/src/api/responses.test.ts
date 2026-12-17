@@ -28,7 +28,7 @@ const list = {
       id: "r1",
       title: "Counter-proposal: hold by wave height as well as gust",
       format: "markdown",
-      by: "mei.tanaka@example.com",
+      owner: "mei.tanaka@example.com",
       version: 2,
       at: "2026-11-20T14:48:00Z",
       also: [{ id: "f2", title: "Winter timetable draft" }],

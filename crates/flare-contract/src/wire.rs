@@ -170,7 +170,7 @@ pub enum ActivityItem {
         /// Its markup.
         format: Format,
         /// Its owner's identifier.
-        by: String,
+        owner: String,
         /// The version of the flare it responds to.
         version: u32,
         /// When it named the flare, in RFC 3339 UTC.
@@ -248,7 +248,7 @@ pub struct ResponseRow {
     /// Its markup.
     pub format: Format,
     /// Its owner's identifier.
-    pub by: String,
+    pub owner: String,
     /// The version of the flare it responds to.
     pub version: u32,
     /// When it named the flare, in RFC 3339 UTC.

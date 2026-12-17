@@ -571,7 +571,7 @@ async fn activity_omits_a_response_the_caller_cannot_open_and_shows_it_once_gran
     assert_eq!(item["flare"], flare.as_str());
     assert_eq!(item["response"], response.as_str());
     assert_eq!(item["title"], "Counter-plan");
-    assert_eq!(item["by"], "bob@example.com");
+    assert_eq!(item["owner"], "bob@example.com");
     assert_eq!(item["version"], 1);
     assert!(item["at"].as_str().unwrap().ends_with('Z'));
 }

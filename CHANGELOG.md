@@ -116,6 +116,11 @@ This file records the notable changes to flare. The format follows
 
   A request body, a query parameter and a flag keep their names.
   flare-contract's `ProblemDocument::with_share` is now `with_flare`.
+- A flare's owner is `owner` in every answer of the API. A row of
+  `GET /api/inbox`, a row of `GET /api/shares/<id>/responses` and a
+  `response` item of `GET /api/activity` gave the owner as `by`, and give
+  it as `owner` now. The `by` column of `flare activity` keeps its name,
+  because it names the person who responded, wrote, edited or deleted.
 
 ### Removed
 

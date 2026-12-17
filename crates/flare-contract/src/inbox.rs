@@ -36,7 +36,7 @@ pub struct InboxRow {
     /// Its markup.
     pub format: Format,
     /// Its owner's identifier.
-    pub by: String,
+    pub owner: String,
     /// Its latest version.
     pub version: u32,
     /// The team it was shared with the caller through, absent when a grant

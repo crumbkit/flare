@@ -38,7 +38,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             flare,
             response,
             title,
-            by,
+            owner,
             version,
             at,
             also,
@@ -48,7 +48,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             title: Some(title),
             version: Some(version),
             also: also.into_iter().map(|other| other.id).collect(),
-            ..row("response", flare, None, None, by, None, at)
+            ..row("response", flare, None, None, owner, None, at)
         }),
         ActivityItem::Comment {
             flare,
