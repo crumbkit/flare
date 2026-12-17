@@ -10,7 +10,7 @@ flare-board stores three things in one board: page versions, bindings and record
 | --- | --- | --- | --- |
 | Absent | `publish` batch commits with every expect `none` | board put | Published at version C1 |
 | Published at Cn | `publish` batch commits with expects equal to the files at Cn | board put | Published at Cn+1; Cn stays readable through `at` |
-| Published at Cn | `publish` loses the expect to another publish | flare-board | unchanged; flare-board reads again and retries, at most `Limits::retries` times |
+| Published at Cn | `publish` loses the expect to another publish, including a publish that already removed the other format's file | flare-board | unchanged; flare-board reads again and retries, at most `Limits::retries` times |
 | Published at Cn | a page file changes in the working tree with no commit | someone outside flare | Published at Cn with a dirty tree; the next publish reads the dirty files' blobs, replaces them and commits |
 | Absent | a first publish writes its files and makes no commit | board put, stopped | Uncommitted first version: `latest` and `versions` answer `NotFound`, and the next publish expects the dirty blobs, sets `previous` to null, replaces the files and commits, giving Published at C1 (crash point 2) |
 

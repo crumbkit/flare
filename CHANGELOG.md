@@ -135,6 +135,9 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- A publish that changes a page's format reads the page again and retries
+  when another publish removed the old format's file first. Before, that
+  publish failed with the board unavailable.
 - flare reads and writes every float in a record exactly, as board does.
   Before, a float with 16 or 17 significant digits could change in its last
   digit on the page, and an edit to another field of the record wrote the

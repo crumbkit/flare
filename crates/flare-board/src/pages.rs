@@ -256,8 +256,14 @@ pub(crate) async fn publish(
             json!({"path": record, "expect": expect(record_blob.as_ref()), "record": stored_record}),
             schema.clone(),
         ];
+        // When another publish removed the other format's file after this
+        // read, ignore_unmatch makes board skip the remove line, so the
+        // batch fails only with stale expects and the next attempt reads
+        // again.
         if let Some(blob) = &stale_blob {
-            lines.push(json!({"path": stale_content, "expect": blob, "remove": true}));
+            lines.push(
+                json!({"path": stale_content, "expect": blob, "remove": true, "ignore_unmatch": true}),
+            );
         }
         match board.put_batch(&lines).await {
             Ok(report) => {

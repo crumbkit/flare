@@ -312,3 +312,43 @@ fn the_bindings_of_a_page_skip_a_file_whose_name_board_cannot_make_a_path_of() {
 
     assert_eq!(block_on(store.bindings_of(&home())).unwrap(), []);
 }
+
+/// A board program whose first `put --batch` first commits what another
+/// publish that switched the page to Markdown would: it writes page.md and
+/// removes page.html. Then it runs the put it was given.
+fn switching_format_before_the_first_put(board: &ScratchBoard) -> std::path::PathBuf {
+    let real = board.program().display().to_string();
+    let marker = board.scratch().join("switched");
+    let marker = marker.display();
+    board.script(
+        "switching-board",
+        &format!(
+            r##"case "$*" in
+  "put --batch"*)
+    if [ ! -e "{marker}" ]; then
+      : > "{marker}"
+      printf '%s\n' '{{"path":"/pages/home/page.md","text":"# Other\n"}}' '{{"path":"/pages/home/page.html","remove":true}}' | "{real}" put --batch --json >/dev/null || exit 70
+    fi;;
+esac
+exec "{real}" "$@"
+"##
+        ),
+    )
+}
+
+#[test]
+fn a_format_change_that_loses_its_remove_to_another_publish_reads_again_and_publishes() {
+    let board = ScratchBoard::new();
+    let store = board.store();
+    publish(&store, ContentFormat::Html, "<p>one</p>");
+    let program = switching_format_before_the_first_put(&board);
+    let racing = board.store_with(&program, Limits::default());
+
+    block_on(racing.publish(page(ContentFormat::Markdown, "# Hi\n"), original())).unwrap();
+
+    assert!(board.scratch().join("switched").exists());
+    assert!(!board.root().join("pages/home/page.html").exists());
+    assert_eq!(board.file("pages/home/page.md"), "# Hi\n");
+    let latest = block_on(store.latest(&home())).unwrap();
+    assert_eq!(latest.page().content().text(), "# Hi\n");
+}
