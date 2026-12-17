@@ -336,8 +336,8 @@ Routes:
 | The body takes longer than 10 seconds to arrive | 408 `flare::requests::slow_body` |
 | The body breaks off | 400 `flare::requests::unreadable_body` |
 | 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
-| 16 requests are in work when a request's body has finished arriving | 503 `flare::server::busy`; the body was read and nothing was written |
-| 8 request bodies are being read when a request's body starts | 503 `flare::server::busy`; the body was not read and nothing was written |
+| A request's body has finished arriving while all 16 in-work slots are taken | 503 `flare::server::busy`. flare has read the body and has written nothing |
+| A request has a body while 8 other bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
@@ -560,8 +560,9 @@ forwards plain HTTP to `hosted.listen`.
 - Point the proxy's health check at `/up`.
 
 nginx sends its own upstream name as Host unless told otherwise. This
-example also limits each client address to 10 sign-in and token exchange
-requests a minute, with a burst of 10, and answers 429 past that.
+example also limits each client address to 10 requests a minute, counted
+together across the sign-in routes and `/api/tokens/exchange`, with a
+burst of 10. nginx answers 429 when a client passes that limit.
 `limit_req_zone` belongs in the `http` block, which a file in `conf.d` is
 included into:
 
