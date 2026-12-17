@@ -67,8 +67,8 @@ pub use flares::{
     ActivityItem, ActivityPage, AllAdmitted, ByIdentity, CommentActivity, CommentDraft,
     CommentThread, CreatorDomain, CreatorList, Creators, CreatorsError, FlareError, Flared, Flares,
     Fresh, Inbox, InboxRow, MAX_COUNTED, MAX_EXAMINED, MAX_FLARES, MAX_READS_AT_ONCE, MAX_SWEPT,
-    NamedRecipients, NewFlare, Posted, RecipientError, Recipients, ResponseActivity, ResponseTally,
-    ResponsesPage, Revoked, TeamDeletion,
+    NamedRecipients, NewFlare, Posted, RecipientError, RecipientName, Recipients, ResponseActivity,
+    ResponseTally, ResponsesPage, Revoked, TeamDeletion,
 };
 pub use flares::{Found, MAX_HITS, SearchError, SearchHit};
 pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Role};

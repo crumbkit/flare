@@ -9,11 +9,46 @@
 //! `flare::teams::managed_elsewhere`.
 
 use flare_aws::TeamsObjectKey;
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use std::path::PathBuf;
 
-/// The value of `hosted.teams` that keeps flare's own teams.
-const STORED: &str = "stored";
+/// `hosted.teams` as the file gives it. Any other value is kept as
+/// [`TeamsSection::Other`], so the refusal names the key in flare's own
+/// words and repeats no value.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum TeamsSection {
+    /// `"stored"`.
+    Stored(StoredWord),
+    /// `{"file": "<path>"}`.
+    File(FileSection),
+    /// `{"object": "teams/<name>"}`.
+    Object(ObjectSection),
+    /// Anything else.
+    Other(IgnoredAny),
+}
+
+/// The word `"stored"`.
+#[derive(Deserialize)]
+pub(crate) enum StoredWord {
+    #[serde(rename = "stored")]
+    Stored,
+}
+
+/// `{"file": "<path>"}`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct FileSection {
+    file: String,
+}
+
+/// `{"object": "teams/<name>"}`.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct ObjectSection {
+    object: String,
+}
 
 /// Where the share API's teams come from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,35 +61,29 @@ pub(crate) enum TeamsSource {
     Object(TeamsObjectKey),
 }
 
-/// The source that `value`, the value of `hosted.teams`, names.
+/// The source that `section`, the value of `hosted.teams`, names.
 ///
 /// # Errors
 ///
 /// Returns the refusal, naming `hosted.teams`.
-pub(crate) fn teams(value: Option<&Value>) -> Result<TeamsSource, String> {
-    let bad = || {
-        "hosted.teams must be \"stored\", {\"file\": \"<absolute path>\"} or {\"object\": \"teams/<name>\"}, where the object is in the stores bucket".to_owned()
-    };
-    let Some(value) = value else {
-        return Ok(TeamsSource::Stored);
-    };
-    let object = match value {
-        Value::String(word) if word == STORED => return Ok(TeamsSource::Stored),
-        Value::Object(object) if object.len() == 1 => object,
-        _ => return Err(bad()),
-    };
-    match (object.get("file"), object.get("object")) {
-        (Some(Value::String(path)), None) => {
-            let path = PathBuf::from(path);
+pub(crate) fn teams(section: Option<&TeamsSection>) -> Result<TeamsSource, String> {
+    match section {
+        None | Some(TeamsSection::Stored(StoredWord::Stored)) => Ok(TeamsSource::Stored),
+        Some(TeamsSection::File(FileSection { file })) => {
+            let path = PathBuf::from(file);
             if path.is_absolute() {
                 Ok(TeamsSource::File(path))
             } else {
                 Err("hosted.teams.file must be an absolute path".to_owned())
             }
         }
-        (None, Some(Value::String(key))) => TeamsObjectKey::try_from(key.as_str())
-            .map(TeamsSource::Object)
-            .map_err(|error| format!("hosted.teams.object is not valid: {error}")),
-        _ => Err(bad()),
+        Some(TeamsSection::Object(ObjectSection { object })) => {
+            TeamsObjectKey::try_from(object.as_str())
+                .map(TeamsSource::Object)
+                .map_err(|error| format!("hosted.teams.object is not valid: {error}"))
+        }
+        Some(TeamsSection::Other(_)) => Err(
+            "hosted.teams must be \"stored\", {\"file\": \"<absolute path>\"} or {\"object\": \"teams/<name>\"}, where the object is in the stores bucket".to_owned(),
+        ),
     }
 }

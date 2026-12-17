@@ -71,10 +71,7 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
         .into()
     };
     let mut command = Command::new(program);
-    command
-        .args(args)
-        .env_clear()
-        .envs(env.vars())
+    env.hand_to(command.args(args))
         .env("FLARE_SERVER", &client.server);
     let until = Instant::now()
         .checked_add(*deadline)

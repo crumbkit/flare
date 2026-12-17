@@ -20,7 +20,7 @@ fn readers(extra: &str) -> Option<UsageReaders> {
 
 fn refusal(extra: &str) -> String {
     match parse(&hosted_with(extra)) {
-        Err(crate::config::Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("{extra} was accepted"),
     }
 }
@@ -104,7 +104,7 @@ const CREATORS: &str = r#""creators":["ana@example.com"]"#;
 fn readers_signed_in_on_a_site_that_admits_anyone_is_refused_naming_hosted_usage() {
     let extra = format!(r#"{STORES},{CREATORS},"usage":{{"readers":"signed in"}}"#);
     let message = match parse(&admitting(ANYONE, &extra)) {
-        Err(crate::config::Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("readers \"signed in\" was accepted on a site that admits anyone"),
     };
     assert_eq!(
@@ -135,7 +135,7 @@ fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_ad
         ),
     ] {
         let message = match parse(&config) {
-            Err(crate::config::Problem::Invalid(message)) => message,
+            Err(problem) => problem.to_string(),
             Ok(_) => panic!("admit.anyone false was accepted: {config}"),
         };
         assert_eq!(message, expected);

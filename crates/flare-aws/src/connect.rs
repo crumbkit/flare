@@ -12,6 +12,8 @@ use crate::dynamodb::{
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
+use aws_sdk_dynamodb::config::http::HttpResponse;
+use aws_sdk_dynamodb::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_dynamodb::types::{KeyType, ScalarAttributeType};
 use std::time::Duration;
 
@@ -56,7 +58,7 @@ pub struct Stores {
 }
 
 /// What [`Stores::check`] found wrong. Each names the part to fix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum CheckError {
     /// The table does not exist.
@@ -71,12 +73,99 @@ pub enum CheckError {
     /// The bucket does not exist.
     #[error("the S3 bucket does not exist; create it from infra/flare-stores.template.json")]
     BucketMissing,
-    /// The table or the bucket could not be read, such as for a refused
-    /// request or a network failure.
+    /// The table could not be read, such as for a refused request or a
+    /// network failure.
+    #[error("the DynamoDB table could not be read: {0}")]
+    TableUnavailable(CallFailure),
+    /// The bucket could not be read, such as for a refused request or a
+    /// network failure.
+    #[error("the S3 bucket could not be read: {0}")]
+    BucketUnavailable(CallFailure),
+}
+
+/// How one call of [`Stores::check`] failed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum CallFailure {
+    /// AWS answered with this error code, such as `AccessDeniedException`.
+    #[error("AWS answered with the error code {0}")]
+    Code(ErrorCode),
+    /// AWS answered with this HTTP status and no error code that flare
+    /// prints. S3 sends no error code in the answer to a `HEAD` request.
+    #[error("AWS answered with the HTTP status {0}")]
+    Status(u16),
+    /// The SDK reported a dispatch failure that is neither a network
+    /// failure nor a timeout, and no answer came back. The usual cause is
+    /// AWS credentials that the SDK could not find or that have expired,
+    /// because the SDK resolves them before it sends the call. An
+    /// interceptor or endpoint failure, or rarely an answer cut off
+    /// partway, gives it too.
     #[error(
-        "the DynamoDB table or the S3 bucket could not be read; check the credentials and the network"
+        "no answer came back from the call; the usual cause is AWS credentials that flare could not find or that have expired, so check the credentials that the host gives flare"
     )]
-    Unavailable,
+    DispatchFailed,
+    /// No answer came, such as for a network failure, a wrong region or a
+    /// call that ran past its deadline.
+    #[error("no answer came; check the network and the region")]
+    NoAnswer,
+}
+
+/// An error code that AWS answered with: 1 to 128 ASCII letters, digits,
+/// dots, colons, hyphens, underscores and `#` signs. Only flare-aws builds
+/// one, so a message never prints other text from an answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorCode(String);
+
+/// The longest error code that [`ErrorCode`] holds, in bytes.
+const MAX_CODE: usize = 128;
+
+impl ErrorCode {
+    /// The code, when `text` is plain enough to print.
+    fn plain(text: &str) -> Option<Self> {
+        let plain = !text.is_empty()
+            && text.len() <= MAX_CODE
+            && text.bytes().all(|byte| {
+                byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b':' | b'-' | b'_' | b'#')
+            });
+        plain.then(|| Self(text.to_owned()))
+    }
+
+    /// The code, such as `AccessDeniedException`.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Display for ErrorCode {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl CallFailure {
+    /// How the call that gave `error` failed. A dispatch failure that is
+    /// neither a network failure nor a timeout gives
+    /// [`CallFailure::DispatchFailed`]. The SDK resolves the credentials and
+    /// signs the request before it sends it, and reports a failure there as
+    /// such a dispatch failure. Any other error with no error code that
+    /// flare prints and no answer gives [`CallFailure::NoAnswer`].
+    fn of<E: ProvideErrorMetadata>(error: &SdkError<E, HttpResponse>) -> Self {
+        if let SdkError::DispatchFailure(failure) = error
+            && !failure.is_io()
+            && !failure.is_timeout()
+        {
+            return Self::DispatchFailed;
+        }
+        match (
+            error.code().and_then(ErrorCode::plain),
+            error.raw_response(),
+        ) {
+            (Some(code), _) => Self::Code(code),
+            (None, Some(raw)) => Self::Status(raw.status().as_u16()),
+            (None, None) => Self::NoAnswer,
+        }
+    }
 }
 
 impl Stores {
@@ -198,7 +287,7 @@ impl Stores {
             {
                 return Err(CheckError::TableMissing);
             }
-            Err(_) => return Err(CheckError::Unavailable),
+            Err(error) => return Err(CheckError::TableUnavailable(CallFailure::of(&error))),
         };
         let keys: Vec<(&str, &KeyType)> = table
             .key_schema()
@@ -230,7 +319,7 @@ impl Stores {
             {
                 Err(CheckError::BucketMissing)
             }
-            Err(_) => Err(CheckError::Unavailable),
+            Err(error) => Err(CheckError::BucketUnavailable(CallFailure::of(&error))),
         }
     }
 }

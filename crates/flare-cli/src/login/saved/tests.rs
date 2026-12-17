@@ -2,7 +2,7 @@ use super::{
     MAX_BYTES, MAX_LABEL_BYTES, StateFile, label, load, read_capped, remember_label, store, write,
 };
 use crate::codes::Failed;
-use crate::env::Snapshot;
+use crate::env::{Snapshot, Var};
 use crumbkit::{Failure as _, Field, Recovery, Then};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -24,7 +24,7 @@ fn shown(failed: &Failed) -> (String, Vec<Field<'_>>) {
 
 /// A snapshot whose state home is `scratch`, and flare's directory in it.
 fn state(scratch: &Scratch) -> (Snapshot, PathBuf) {
-    let env = Snapshot::with_var("XDG_STATE_HOME", scratch.path());
+    let env = Snapshot::with_var(Var::XdgStateHome, scratch.path());
     (env, scratch.path().join("flare"))
 }
 

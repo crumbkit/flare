@@ -2,7 +2,7 @@
 //! opens the board's store.
 
 use crate::codes::Failed;
-use crate::env::Snapshot;
+use crate::env::{Snapshot, Var};
 use flare_auth_loopback::{StateDir, StateError};
 use flare_board::{BoardConfig, BoardStore, Committer, OpenError};
 use std::os::unix::fs::DirBuilderExt as _;
@@ -63,7 +63,7 @@ pub(crate) fn root(given: Option<&Path>, need: Need, env: &Snapshot) -> Result<P
 ///
 /// Returns [`Failed::StateUnusable`] when neither is an absolute path.
 pub(crate) fn state_home(env: &Snapshot) -> Result<PathBuf, Failed> {
-    flare_auth_loopback::state_home(env.get("XDG_STATE_HOME"), env.get("HOME"))
+    flare_auth_loopback::state_home(env.get(Var::XdgStateHome), env.get(Var::Home))
         .map_err(|error| state_unusable(&error))
 }
 
@@ -98,7 +98,7 @@ pub(crate) fn program(given: Option<&Path>, env: &Snapshot) -> Result<PathBuf, F
     };
     let named = given
         .map(Path::to_path_buf)
-        .or_else(|| env.get("FLARE_BOARD").map(PathBuf::from));
+        .or_else(|| env.get(Var::Board).map(PathBuf::from));
     let found = match named {
         Some(path) => path,
         None => std::env::split_paths(&env.search_path())

@@ -8,6 +8,43 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- Every flare command that reads the config file, such as `flare serve`,
+  `flare login`, the share commands and `flare files sweep`, refuses a file
+  that gives one key twice in one object, at any depth, with
+  `flare::config::invalid`. The message names the key, such as
+  `oidc.admit`, and the line of the second one, and repeats neither value.
+  To repair the file, remove one of the two keys. Before this change, flare
+  used the last repeated key. A second `admit` rule therefore replaced the
+  first without warning.
+- Every flare command that reads the config file refuses an `emails` admit
+  rule whose list is empty, in the `oidc` and the `proxy` section, with
+  `flare::config::invalid`, because no one could sign in. To repair the
+  file, list at least one address, or use a `domain` rule.
+  flare-auth-oidc's `AllowList::new` refuses an empty list with
+  `ConfigError::EmptyAllowList`, and `AllowList` no longer has a default,
+  which was an empty list.
+- flare-core's `NamedRecipients::new` takes each name as a `RecipientName`,
+  which holds 1 or more lower-case ASCII letters, digits, dots, hyphens and
+  underscores, in place of any text. The rule for a name in `hosted.names`
+  is unchanged.
+- docs/environment.md lists every environment variable that flare reads,
+  with its purpose, its form, and what happens when it is unset, empty or
+  not usable. The environment-variable test fails when flare reads a
+  variable that this page does not list.
+- When `flare serve` or `flare files sweep` cannot read the table or the
+  bucket at start, the `flare::stores::unavailable` message says whether
+  "the DynamoDB table" or "the S3 bucket" could not be read. It does not
+  print the table's or the bucket's own name. It then gives the AWS error
+  code, such as `AccessDeniedException`, or the HTTP status. When the AWS
+  SDK reports a dispatch failure that was neither the network nor a
+  timeout, it says "no answer came back from the call; the usual cause is
+  AWS credentials that flare could not find or that have expired, so check
+  the credentials that the host gives flare". When any other call gives no
+  error code and no answer, such as for the network or a timeout, it says
+  "no answer came; check the network and the region". flare-aws's
+  `CheckError::Unavailable` is replaced by `TableUnavailable` and
+  `BucketUnavailable`, which each hold a `CallFailure`. A
+  `CallFailure::Code` holds an `ErrorCode`, which only flare-aws builds.
 - docs/hosting.md says what happens when 64 connections are open, and
   that without a proxy that buffers bodies and replies one client can
   hold all 64.
