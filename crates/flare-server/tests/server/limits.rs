@@ -267,14 +267,12 @@ async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken(
     assert_eq!(answer_of(slow).await, 408);
 }
 
-/// With the default limits, eight slow bodies to each route that needs no
-/// sign-in take that route group's 2 places, and the other six answer 503
-/// at once. Eight is the size of the signed-in group, so if these routes
+/// With the default limits, eight slow bodies go to each route that needs
+/// no sign-in. Eight is the size of the signed-in group, so if these routes
 /// read in that group they would take all of its places. The next post to
 /// the route answers 503 `server::busy`, `flare::server::busy` under
-/// `/api/`, and a signed-in share is still
-/// created, because the routes that need a sign-in read bodies in places
-/// of their own.
+/// `/api/`, and a signed-in share is still created, because the routes
+/// that need a sign-in read bodies in places of their own.
 #[tokio::test]
 async fn slow_bodies_on_routes_that_need_no_sign_in_leave_the_signed_in_places_free() {
     for (path, content_type, whole, busy) in [

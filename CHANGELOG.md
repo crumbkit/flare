@@ -26,8 +26,10 @@ This file records the notable changes to flare. The format follows
 - The content host serves an uploaded HTML page with
   `X-DNS-Prefetch-Control: off`. No current browser offers a control that a
   server can send to stop an uploaded page's scripts from opening WebRTC
-  peer connections, so that route stays open, and docs/html.md says what a
-  page can reveal through it.
+  peer connections, so that route stays open. Through it the page's
+  scripts can send a server of the author's choosing anything the page
+  holds, such as what the reader types into it. docs/html.md names the
+  routes.
 - flare closes a connection when the client has taken nothing more of a
   reply for 30 seconds, `Limits::write_time`, and does not send the rest
   of that reply. A client that goes on reading, however slowly, keeps its

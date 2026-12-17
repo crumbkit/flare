@@ -54,16 +54,22 @@ runs in a sandboxed frame. flare stores the file unchanged.
   `connect-src 'none'` and `frame-ancestors <site origin>`. No current
   browser offers a control that a server can send to stop the page's
   scripts from opening WebRTC peer connections, so that route stays open.
-  Through it an uploaded page can tell its author's server that it was
-  opened, when, and from which address. A `preconnect` link in the page
-  can tell the author's server the same. A `dns-prefetch` link can tell
-  the author's DNS server that the page was opened and when, and the
-  address of the reader's DNS resolver. Chromium has been reported not to
-  apply the Content-Security-Policy to these two links, and it is not
-  known whether current versions of Chromium apply it. Chromium's DNS-prefetching design
-  document says that `X-DNS-Prefetch-Control: off` applies only to
-  hyperlinks and not to a `dns-prefetch` link, so the reply's header may
-  not stop such a link.
+  Through it the page's scripts can send a server of the author's choosing
+  anything the page holds, such as what the reader types into it,
+  together with the reader's address and the time. They can send it over a
+  WebRTC data channel, or in a STUN server's host name, which the author's
+  DNS server sees when the reader's resolver looks it up. A `preconnect`
+  link in the page tells the author's server that the page was opened,
+  when, and from which address. A `dns-prefetch` link, which the page's
+  scripts can also add at run time, tells the author's DNS server that the
+  page was opened and when, and any data the scripts put in the host name.
+  It also exposes the address of the reader's DNS resolver. Chromium opens
+  `preconnect` and `dns-prefetch` links without checking the
+  Content-Security-Policy, and its `dns-prefetch` path checks only the
+  browser's own setting, so `X-DNS-Prefetch-Control: off` does not stop a
+  `dns-prefetch` link (`PreloadHelper` in Chromium's
+  `third_party/blink/renderer/core/loader/preload_helper.cc`). Firefox and
+  Safari were not checked.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.
