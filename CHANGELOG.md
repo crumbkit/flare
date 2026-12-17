@@ -15,14 +15,15 @@ This file records the notable changes to flare. The format follows
 ### Fixed
 
 - `flare share --dry-run --out` refuses a path that is the file being shared
-  or one of its images with `flare::files::same_file`, and writes nothing.
-  It compares the files and not the paths, so a link, a hard link or another
-  spelling of the name is refused too. Before, the HTML replaced the file.
-  Any other file at that path is still replaced. A dry run that wrote its
-  file no longer says that nothing changed.
-- `flare recipients list` leaves out `total` and says `"truncated": true`
-  when the server lists 20 people, the most it answers. Before, it gave the
-  number of rows it printed as the total, also when the server kept more.
+  or one of its images with `flare::files::same_file`, so it does not
+  overwrite those files. It compares files rather than path strings, so
+  links and other spellings that resolve to the same file are refused too.
+  Other existing files at the output path are still replaced. A dry run
+  that wrote its output no longer says that nothing changed.
+- `flare recipients list` leaves out `total` and sets `"truncated": true`
+  when the server returns 20 people, the most it returns. Before, the
+  command reported the number of displayed rows as the total, even when
+  the server might have more.
 
 ### Added
 

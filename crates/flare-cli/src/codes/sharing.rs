@@ -235,7 +235,7 @@ pub enum SharingFailed {
     #[error("{path} is {shared}, and --out would replace it")]
     #[failure(
         code = FILES_SAME_FILE,
-        hint = "pass --out with a path where no file is yet",
+        hint = "pass --out with a path that is not the file being shared or one of its images",
         field(path = path)
     )]
     OutIsShared {

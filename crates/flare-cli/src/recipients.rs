@@ -21,6 +21,10 @@ const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'_')
     .remove(b'~');
 
+/// The note under a list of 20 people, the most the server returns.
+const CAPPED_NOTE: &str =
+    "The server returns at most 20 people and does not say whether it keeps more.";
+
 /// Runs `flare recipients list`. The server answers at most 20 people,
 /// the most one call returns, most recently shared first.
 ///
@@ -54,11 +58,18 @@ pub(crate) async fn list(
         })
         .collect();
     let capped = rows.len() >= MAX_SUGGESTED;
-    Ok(args
+    let listing = args
         .page
         .first_of(rows)
         .capped(capped)
-        .described("past recipients"))
+        .described("past recipients");
+    // crumbkit's footer of a capped listing says that more match, which the
+    // command cannot know, so the note says what it does know.
+    Ok(if capped {
+        listing.note(CAPPED_NOTE)
+    } else {
+        listing
+    })
 }
 
 /// Runs `flare recipients forget`.

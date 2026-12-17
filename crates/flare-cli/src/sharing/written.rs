@@ -20,7 +20,7 @@ const NOTHING_CHANGED: &[u8] = b"This was a dry run, so nothing changed.\n";
 
 /// The line that takes its place. The result above it names the file.
 const WROTE: &[u8] =
-    b"This was a dry run, so nothing was shared. It wrote only the file that --out names.\n";
+    b"This was a dry run, so nothing was shared. The command wrote only the file named by --out.\n";
 
 /// Prints `result` as [`crumbkit::finish`] does, and ends the text of a dry
 /// run that wrote its file with [`WROTE`].

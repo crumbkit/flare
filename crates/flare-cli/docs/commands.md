@@ -246,7 +246,7 @@ Each image that the Markdown shows by a relative path, such as img/chart.png, is
 - `--dry-run`: Report what the command would change, and change nothing
 - `--out <PATH>`: With --dry-run, write the HTML here
 
-  A file that is there is replaced, unless it is the shared file or one of its images.
+  With --dry-run, --out replaces an existing file unless that file is the document being shared or one of its images.
 
 ### Examples
 
@@ -677,7 +677,7 @@ List or forget the people you shared with before
 
 List the people you shared with before, which the sharing dialog suggests
 
-The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first. It does not say whether it keeps more than it lists, so when it lists 20, the total is left out and the list counts as cut short.
+The server keeps the 200 people you shared with most recently and lists at most 20, most recently shared first. The server does not say whether it keeps more than it lists. When it returns 20 people, the command cannot know whether there are more, so it leaves out the total and marks the list as truncated.
 
 ### Arguments
 

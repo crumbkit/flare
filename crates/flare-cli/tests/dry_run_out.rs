@@ -58,7 +58,12 @@ fn refused(home: &Home, work: &Path, file: &str, out: &str) {
     ran.assert_failed(SAME_FILE);
     let said = format!("{out} is the file being shared");
     assert!(ran.stderr.contains(&said), "{said}: {}", ran.all());
-    assert!(ran.stderr.contains("no file is yet"), "{}", ran.all());
+    assert!(
+        ran.stderr
+            .contains("a path that is not the file being shared"),
+        "{}",
+        ran.all()
+    );
 }
 
 fn assert_sources(work: &Path, ran: &Ran) {
@@ -230,7 +235,7 @@ fn a_dry_run_that_wrote_a_file_names_it_and_does_not_say_that_nothing_changed() 
         assert!(!ran.all().contains("nothing changed"), "{}", ran.all());
         assert!(
             ran.stderr.ends_with(
-                "This was a dry run, so nothing was shared. It wrote only the file that --out names.\n"
+                "This was a dry run, so nothing was shared. The command wrote only the file named by --out.\n"
             ),
             "{}",
             ran.all()

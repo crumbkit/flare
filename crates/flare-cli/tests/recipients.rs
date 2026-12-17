@@ -107,7 +107,10 @@ fn recipients_list_gives_no_total_when_the_server_listed_as_many_as_it_can() {
         assert_eq!(printed["data"].as_array().unwrap().len(), 20);
         assert!(printed.get("total").is_none(), "{flags:?}: {printed}");
         assert_eq!(printed["truncated"], true, "{flags:?}: {printed}");
-        assert_eq!(footer, "Showing 20 past recipients, and more match.\n");
+        assert_eq!(
+            footer,
+            "Showing 20 past recipients, and more match.\nThe server returns at most 20 people and does not say whether it keeps more.\n"
+        );
     }
 }
 
@@ -120,6 +123,10 @@ fn recipients_list_with_a_limit_gives_the_twenty_it_read_as_a_lower_bound() {
         assert_eq!(printed["truncated"], true, "{limit}: {printed}");
         let start = format!("Showing {limit} of at least 20 past recipients.");
         assert!(footer.starts_with(&start), "{footer}");
+        assert!(
+            footer.ends_with("does not say whether it keeps more.\n"),
+            "{footer}"
+        );
     }
 }
 
