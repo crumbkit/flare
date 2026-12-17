@@ -13,6 +13,9 @@ Options:
       --body-file <FILE>
           A file that holds the text, which is how to send more than one line
 
+      --yes
+          Proceed without asking for confirmation
+
       --json
           Print the result as a JSON document. The default prints text.
 
@@ -29,8 +32,8 @@ Options:
           Print help (see a summary with '-h')
 
 Examples:
-  flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?'
-          Replace the text of your comment
+  flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
+          Replace the text of your comment without a question; its earlier text is not kept
 
 Columns:
   id      The comment's or reply's id.
@@ -41,4 +44,4 @@ Columns:
   edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
   body    Its text, or null once its author deleted it.
 
-Effects: additive, not idempotent, closed-world.
+Effects: destructive, not idempotent, closed-world.

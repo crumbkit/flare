@@ -68,6 +68,9 @@ pub(crate) struct CommentEditArgs {
     /// The new text.
     #[command(flatten)]
     pub(crate) text: Text,
+    /// The confirmation that `--yes` gives without a question.
+    #[command(flatten)]
+    pub(crate) yes: Yes,
 }
 
 /// The arguments of `flare comment-delete`.
@@ -141,11 +144,12 @@ pub(super) const EDIT_LEAF: Leaf = Leaf::new(&["comment-edit"])
             "8d1f0c2a9b7e4c53a6f20e1d4b9c7a85",
             "--body",
             "Is this final, or a draft?",
+            "--yes",
         ],
-        "Replace the text of your comment",
+        "Replace the text of your comment without a question; its earlier text is not kept",
     )
     .needs(&["server"])])
-    .effects(Effects::additive())
+    .effects(Effects::destructive())
     .document(COMMENT_EDIT);
 
 /// The help leaf of `flare comment-delete`.

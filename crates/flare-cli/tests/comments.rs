@@ -247,7 +247,10 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
     let home = logged_in(&api);
     let path = format!("/api/comments/{COMMENT}");
     api.route("PATCH", &path, 200, &comment(COMMENT, "better"));
-    home.sharing(&["comment-edit", COMMENT, "--body", "better"])
+    let declined = home.sharing(&["comment-edit", COMMENT, "--body", "better"]);
+    assert_eq!(declined.code, Some(1), "{}", declined.all());
+    assert!(api.requests_to(&path).is_empty());
+    home.sharing(&["comment-edit", COMMENT, "--body", "better", "--yes"])
         .assert_ok();
     let patched = &api.requests_to(&path)[0];
     assert_eq!(
@@ -276,9 +279,9 @@ fn a_refused_edit_keeps_the_servers_code_and_a_malformed_comment_id_is_not_found
         403,
         &problem("flare::comments::not_author", 403, &api.origin),
     );
-    home.sharing(&["comment-edit", COMMENT, "--body", "mine now"])
+    home.sharing(&["comment-edit", COMMENT, "--body", "mine now", "--yes"])
         .assert_failed("flare::comments::not_author");
-    home.sharing(&["comment-edit", "not-an-id", "--body", "x"])
+    home.sharing(&["comment-edit", "not-an-id", "--body", "x", "--yes"])
         .assert_failed("flare::comments::not_found");
     assert_eq!(
         api.requests()

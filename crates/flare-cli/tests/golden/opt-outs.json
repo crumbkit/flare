@@ -295,7 +295,7 @@
     },
     {
       "declaration": "example-precondition",
-      "applies_to": "flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?'",
+      "applies_to": "flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes",
       "declares": "The example runs only in a test run that provides server."
     },
     {

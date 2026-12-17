@@ -11,7 +11,7 @@ comment, of its key slot and of a named cursor, and what each crash leaves.
 | `flare comments <flare>` | `GET /api/comments?flare=<id>` | token or session cookie |
 | `flare comment <flare> --body <text>` | `POST /api/comments` | token or session cookie |
 | `flare reply <comment> --flare <flare> --body <text>` | `POST /api/comments` with `parent` | token or session cookie |
-| `flare comment-edit <comment> --body <text>` | `PATCH /api/comments/<id>` | token or session cookie |
+| `flare comment-edit <comment> --body <text> --yes` | `PATCH /api/comments/<id>` | token or session cookie |
 | `flare comment-delete <comment> --yes` | `DELETE /api/comments/<id>` | token or session cookie |
 | `flare activity <flare> --since-last <name>` | `GET /api/activity`, `PUT /api/cursors/<name>` | token or session cookie, then token |
 | (none) | `GET /api/cursors/<name>` | token |
@@ -29,6 +29,10 @@ comment, of its key slot and of a named cursor, and what each crash leaves.
   command with `--key <the drawn key>`. Running it returns the saved
   comment, or saves it once. A command given `--key` recovers with a plain
   retry, because it already repeats its key.
+- `flare comment-edit` replaces a comment's text, and flare keeps no
+  earlier text. The command asks before it sends the edit, as `flare
+  comment-delete` does, and `--yes` answers in advance. With `--no-input`
+  and without `--yes` it sends nothing and fails.
 - `POST` answers 201 for a new comment and 200 for a repeated key.
 - `flare activity` lists comment, reply, edit and delete events with
   responses, oldest first.

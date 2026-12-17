@@ -51,7 +51,8 @@ pub use cli::{Cli, TOOL};
 pub use codes::CODES;
 
 use cli::{
-    CommandsVerb, FilesVerb, RecipientsVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb,
+    CommandsVerb, CommentEditArgs, FilesVerb, RecipientsVerb, SKILL, SchemasCommand, SelfVerb,
+    TeamsVerb, Verb,
 };
 use codes::Failed;
 use env::Snapshot;
@@ -159,10 +160,7 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             let result = block_on(false, comments::reply(&args, &env));
             crumbkit::finish(run, documents::REPLY, result)
         }
-        Verb::CommentEdit(args) => {
-            let result = block_on(false, comments::edit(&args, &env));
-            crumbkit::finish(run, documents::COMMENT_EDIT, result)
-        }
+        Verb::CommentEdit(args) => run_comment_edit(run, &args, &env),
         Verb::CommentDelete(args) => {
             let question = "Delete this comment? Its text is erased and cannot be restored.";
             if let Err(refused) = run.confirm(args.yes, question) {
@@ -218,6 +216,18 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
 }
 
 /// Runs one `flare recipients` command.
+/// Runs `flare comment-edit` once the person has confirmed, because flare
+/// keeps no earlier text of a comment.
+fn run_comment_edit(mut run: crumbkit::Run, args: &CommentEditArgs, env: &Snapshot) -> ExitCode {
+    let question =
+        "Replace this comment's text? Its earlier text is not kept and cannot be restored.";
+    if let Err(refused) = run.confirm(args.yes, question) {
+        return crumbkit::finish(run, documents::COMMENT_EDIT, Err(refused));
+    }
+    let result = block_on(false, comments::edit(args, env));
+    crumbkit::finish(run, documents::COMMENT_EDIT, result)
+}
+
 fn run_recipients(mut run: crumbkit::Run, command: RecipientsVerb, env: &Snapshot) -> ExitCode {
     use documents::recipients::{RECIPIENTS_FORGET, RECIPIENTS_LIST};
     match command {

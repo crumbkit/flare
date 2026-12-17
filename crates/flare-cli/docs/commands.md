@@ -929,13 +929,14 @@ Edit a comment or reply you wrote
 - `<COMMENT>`: The comment or reply to edit, which only its author may. Required.
 - `--body <TEXT>`: The text, 1 to 8,000 characters. Required, or give `--body-file` in its place.
 - `--body-file <FILE>`: A file that holds the text, which is how to send more than one line. Required, or give `--body` in its place.
+- `--yes`: Proceed without asking for confirmation
 
 ### Examples
 
-Replace the text of your comment.
+Replace the text of your comment without a question; its earlier text is not kept.
 
 ```sh
-flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?'
+flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
 ```
 
 ### Columns
@@ -948,7 +949,7 @@ flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a 
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: Its text, or null once its author deleted it.
 
-Effects: additive, not idempotent, closed-world.
+Effects: destructive, not idempotent, closed-world.
 
 ## `flare comment-delete`
 

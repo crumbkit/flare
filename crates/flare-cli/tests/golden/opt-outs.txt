@@ -164,7 +164,7 @@ example-precondition: flare comment 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body-file
 example-precondition: flare reply 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --flare 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body 'Yes, ship it'
   Declares: The example runs only in a test run that provides server.
 
-example-precondition: flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?'
+example-precondition: flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
