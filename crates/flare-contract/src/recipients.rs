@@ -2,6 +2,7 @@
 //! caller's own list of people they shared with, and
 //! `DELETE /api/recipients/{person}`, which forgets one of them.
 
+use crate::groups::Audience;
 use crate::problem::SentCode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -48,7 +49,7 @@ pub enum EveryoneChoice {
     Available {
         /// The audience an everyone grant would record: a mail domain,
         /// `admitted` for the deployment's email list, or `signed-in`.
-        audience: String,
+        audience: Audience,
     },
     /// This deployment refuses an everyone grant.
     Refused {

@@ -422,7 +422,7 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 
 - `granted_by`: Who wrote the grant's current role.
 - `created`: When the grant was first written, in RFC 3339 UTC.
-- `audience`: For an everyone grant, the mail domain it opens to, or `admitted` for the server's email list.
+- `audience`: For an everyone grant, the mail domain it opens to, `admitted` for the server's email list, or `signed-in` for every person with an account.
 
 Effects: read-only, closed-world.
 

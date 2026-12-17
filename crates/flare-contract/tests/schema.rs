@@ -181,3 +181,32 @@ fn a_listed_grants_role_is_admin_or_reader_and_never_owner() {
     });
     assert!(serde_json::from_value::<flare_contract::GrantEntry>(owner).is_err());
 }
+
+#[test]
+fn an_audience_is_a_mail_domain_admitted_or_signed_in_and_other_text_is_refused() {
+    use flare_contract::Audience;
+    for (text, audience) in [
+        ("example.com", Audience::Domain("example.com".to_owned())),
+        ("admitted", Audience::Admitted),
+        ("signed-in", Audience::SignedIn),
+    ] {
+        let read: Audience = serde_json::from_value(serde_json::json!(text)).unwrap();
+        assert_eq!(read, audience);
+        assert_eq!(
+            serde_json::to_value(&read).unwrap(),
+            serde_json::json!(text)
+        );
+    }
+    for text in ["", "everyone", "ana@example.com", "exa mple.com"] {
+        let refused = serde_json::from_value::<Audience>(serde_json::json!(text)).unwrap_err();
+        assert!(refused.to_string().contains("signed-in"), "{refused}");
+    }
+    let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
+    let named: Vec<&str> = generated["$defs"]["Audience"]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|variant| variant["const"].as_str())
+        .collect();
+    assert_eq!(named, ["admitted", "signed-in"]);
+}

@@ -2,8 +2,10 @@
 //! routes.
 
 use crate::recipients::EveryoneChoice;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
+use std::fmt;
 
 /// `DELETE /api/grants/{id}`: the grants to end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -35,6 +37,130 @@ pub enum GranteeKind {
     Team,
     /// Everyone signed in whom the grant's audience covers.
     Everyone,
+}
+
+/// Who an everyone grant opens a share to, which is one of three values.
+/// It is written in JSON as one text: the mail domain itself, `admitted`
+/// or `signed-in`. Reading refuses any other text.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(try_from = "String", into = "String")]
+pub enum Audience {
+    /// Every signed-in person whose address is at this mail domain, such as
+    /// `example.com`.
+    Domain(String),
+    /// Every person on the deployment's email list.
+    Admitted,
+    /// Every person with an account on the deployment.
+    SignedIn,
+}
+
+/// The text of [`Audience::Admitted`], which no domain spells, because a
+/// domain holds a dot.
+const ADMITTED: &str = "admitted";
+
+/// The text of [`Audience::SignedIn`], which no domain spells, because a
+/// domain holds a dot.
+const SIGNED_IN: &str = "signed-in";
+
+/// The longest mail domain, in bytes.
+const MAX_DOMAIN: usize = 253;
+
+impl Audience {
+    /// The audience as JSON writes it: the domain, `admitted` or
+    /// `signed-in`.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        match self {
+            Self::Domain(domain) => domain,
+            Self::Admitted => ADMITTED,
+            Self::SignedIn => SIGNED_IN,
+        }
+    }
+}
+
+impl fmt::Display for Audience {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// The refusal of a text that is no audience.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotAnAudience(String);
+
+impl fmt::Display for NotAnAudience {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "{:?} is not an audience: give a mail domain, admitted or signed-in",
+            self.0
+        )
+    }
+}
+
+impl std::error::Error for NotAnAudience {}
+
+impl TryFrom<String> for Audience {
+    type Error = NotAnAudience;
+
+    /// Reads `admitted`, `signed-in`, or a mail domain of 1 to 253 ASCII
+    /// letters, digits, dots and dashes with at least one dot.
+    fn try_from(text: String) -> Result<Self, NotAnAudience> {
+        match text.as_str() {
+            ADMITTED => return Ok(Self::Admitted),
+            SIGNED_IN => return Ok(Self::SignedIn),
+            _ => {}
+        }
+        let clean = text
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-');
+        if clean && text.len() <= MAX_DOMAIN && text.contains('.') {
+            Ok(Self::Domain(text))
+        } else {
+            Err(NotAnAudience(text))
+        }
+    }
+}
+
+impl From<Audience> for String {
+    fn from(audience: Audience) -> Self {
+        match audience {
+            Audience::Domain(domain) => domain,
+            other => other.as_str().to_owned(),
+        }
+    }
+}
+
+/// The schema names the three values, so a client reads from the
+/// published schema which audiences an everyone grant may have.
+impl JsonSchema for Audience {
+    fn schema_name() -> Cow<'static, str> {
+        "Audience".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "Who an everyone grant opens a share to: a mail domain, `admitted` or `signed-in`.",
+            "oneOf": [
+                {
+                    "type": "string",
+                    "const": ADMITTED,
+                    "description": "Every person on the deployment's email list.",
+                },
+                {
+                    "type": "string",
+                    "const": SIGNED_IN,
+                    "description": "Every person with an account on the deployment.",
+                },
+                {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9-]*\\.[A-Za-z0-9.-]*$",
+                    "maxLength": MAX_DOMAIN,
+                    "description": "Every signed-in person whose address is at this mail domain, such as `example.com`.",
+                },
+            ],
+        })
+    }
 }
 
 /// Whether a grant opens the share.
@@ -77,10 +203,11 @@ pub struct GrantEntry {
     pub granted_by: String,
     /// When the grant was first written, in RFC 3339 UTC.
     pub created: String,
-    /// For an everyone grant, its audience: the mail domain it opens to, or
-    /// `admitted` for the deployment's email list.
+    /// For an everyone grant, its audience: the mail domain it opens to,
+    /// `admitted` for the deployment's email list, or `signed-in` for
+    /// every person with an account.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub audience: Option<String>,
+    pub audience: Option<Audience>,
 }
 
 /// `GET /api/grants/{id}`: a share's grants, for its owner and its admins.

@@ -19,7 +19,7 @@ export interface GrantEntry {
   readonly grantedBy: string;
   /** When the grant was first written, as an RFC 3339 string. */
   readonly created: string;
-  /** For an everyone grant, its audience: a mail domain, or `admitted`. */
+  /** For an everyone grant, its audience: a mail domain, `admitted` or `signed-in`. */
   readonly audience?: string;
 }
 
