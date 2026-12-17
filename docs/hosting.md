@@ -267,7 +267,10 @@ Routes:
 - `GET /cli/login` shows a signed-in person a confirmation page with the
   code that `flare login` printed, and issues no login code.
 - `POST /cli/login` is that page's form. The site takes it only from its
-  own origin, once, and within 5 minutes of the page being drawn. Allow
+  own origin and within 5 minutes of the page being drawn. The form's
+  token is sealed under the site's sealing keys, so any server of the site
+  can answer it, and each server takes a page once. [tokens.md](tokens.md)
+  lists the answer to each refused post. Allow
   sends the browser back to `flare login` with a login code, and Cancel
   sends it back with a cancel mark and no code.
 - `POST /api/tokens/exchange` trades a login code for a token.

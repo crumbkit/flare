@@ -26,12 +26,37 @@ command its token from that program instead, and saves nothing;
    code. The page issues no login code. When the person presses Allow, the
    page's form posts to `POST /cli/login`, and the server issues a login
    code and sends the browser to `http://127.0.0.1:<port>/callback` with
-   the code and the state. The server takes the post only from its own
-   origin, once for each page, and within 5 minutes of the page being
-   drawn; any other post gets a page that says the sign-in page expired or
-   was already used. When the person presses Cancel, the server sends the
-   browser to the callback with the state and `cancelled=1`, and the
+   the code and the state. When the person presses Cancel, the server sends
+   the browser to the callback with the state and `cancelled=1`, and the
    command stops at once.
+
+   The page's form carries a token that the site seals under its sealing
+   keys. The token holds the session that drew the page, the command's
+   port, state and code, and the time the page was drawn, so any server of
+   the site can answer the post. The port, state and code of the answer
+   come only from that token. The server answers a refused post in one of
+   these ways:
+   - A post from another origin, or one without `Sec-Fetch-Site:
+     same-origin`, gets 403 `request::origin`.
+   - A post with no session gets 401 `auth::sign_in_needed`.
+   - A post by a person the admit rule does not admit gets 403
+     `auth::not_admitted`.
+   - A post whose body holds a field other than `token` and `answer`, more
+     than one of either, or an `answer` other than `allow` or `cancel` gets
+     400 `forms::bad_post`.
+   - A post with no token, a token that does not open, a token drawn 5
+     minutes ago or more, a token another session drew, or a token this
+     server already took gets 410 and a page that says the sign-in page
+     expired or was already used.
+   - A post that arrives while the key store does not answer gets 503
+     `forms::unavailable`.
+
+   Each server remembers the tokens it took for 5 minutes, so a page works
+   once on each server. A second post of the same page that reaches
+   another server within the 5 minutes issues a second login code to the
+   same person's command on the same port. When the sealing key is
+   rotated, the older key stays readable for an hour, so a page drawn just
+   before a rotation still works.
 5. The command checks the state and posts the code and a label to
    `POST /api/tokens/exchange`. The server marks the code used and answers
    a new token.

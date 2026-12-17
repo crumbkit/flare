@@ -12,8 +12,10 @@ This file records the notable changes to flare. The format follows
   issues a login code. The page names the account, what the `flare`
   command can do, how long its token lasts, and the code that
   `flare login` printed. Allow issues the code; Cancel stops the command at
-  once. The page works once and for 5 minutes, and the site takes its form
-  only from its own origin. Before, any page on another site could send a
+  once. The page works for 5 minutes and once on each server of the site,
+  and the site takes its form only from its own origin. The form's token
+  is sealed under the site's sealing keys, so any server of the site can
+  answer it, and the site stores nothing new for it. Before, any page on another site could send a
   signed-in browser to `/cli/login` and have a login code sent to a
   loopback port of its choice.
 - `flare login` prints three lines on standard error before it opens the
