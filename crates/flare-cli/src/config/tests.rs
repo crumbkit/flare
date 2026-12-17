@@ -800,3 +800,14 @@ fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_
     );
     assert!(invalid(&hosted).contains("names no one"));
 }
+
+#[test]
+fn a_key_repeated_in_an_escaped_spelling_is_refused_as_the_same_key() {
+    let rule = r#""admit":{"domain":"example.com","reach":"everything"}"#;
+    let escaped = HOSTED.replacen(
+        rule,
+        &format!(r#"{rule},"\u0061dmit":{{"anyone":true,"reach":"everything"}}"#),
+        1,
+    );
+    assert_eq!(repeated(&escaped).0, "oidc.admit");
+}

@@ -61,8 +61,10 @@ impl AllowEntry {
 }
 
 /// The people who may sign in. Each person and each principal appears once.
-/// Its `Debug` output gives only the number of entries.
-#[derive(Clone, Default)]
+/// Its `Debug` output gives only the number of entries. It has no
+/// default, because an empty list would admit no one: [`AllowList::new`]
+/// is the only way to build one.
+#[derive(Clone)]
 pub struct AllowList {
     entries: Vec<AllowEntry>,
 }
