@@ -2,7 +2,7 @@
 //! request is served.
 
 use crate::api::Api;
-use crate::harness::{Options, PAGE, Server, exchange, limits, parse};
+use crate::harness::{Options, PAGE, Reply, Server, exchange, limits, parse};
 use crate::hosted::Hosted;
 use flare_server::Limits;
 use std::sync::Arc;
@@ -194,6 +194,92 @@ async fn a_request_past_its_deadline_answers_503_and_the_next_request_is_served(
         .send()
         .await;
     assert_eq!(page.status, 200);
+}
+
+/// Opens a `POST` of `path` on `hosted` whose `content_type` body
+/// promises 100 bytes and sends 7, and returns its connection.
+async fn open_slow_body(hosted: &Hosted, path: &str, content_type: &str) -> TcpStream {
+    let call = hosted
+        .request("POST", path)
+        .header("Origin", &hosted.origin)
+        .header("Sec-Fetch-Site", "same-origin")
+        .body(content_type, Vec::new());
+    let head = String::from_utf8(call.bytes())
+        .unwrap()
+        .replace("Content-Length: 0", "Content-Length: 100");
+    let mut slow = TcpStream::connect(("127.0.0.1", hosted.port))
+        .await
+        .unwrap();
+    slow.write_all(head.as_bytes()).await.unwrap();
+    slow.write_all(b"choice=").await.unwrap();
+    slow
+}
+
+/// The status of the reply that the server writes on `slow` once it has
+/// closed the connection.
+async fn answer_of(mut slow: TcpStream) -> u16 {
+    let mut raw = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), slow.read_to_end(&mut raw))
+        .await
+        .unwrap()
+        .unwrap();
+    parse(&raw).status
+}
+
+/// Sends `call()` every 20 ms until its reply passes `wanted`, for at most
+/// `limit`, and returns the last reply.
+async fn first_reply<F: std::future::Future<Output = Reply>>(
+    limit: Duration,
+    wanted: impl Fn(&Reply) -> bool,
+    call: impl Fn() -> F,
+) -> Reply {
+    let started = std::time::Instant::now();
+    loop {
+        let reply = call().await;
+        if wanted(&reply) || started.elapsed() >= limit {
+            return reply;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
+        )]
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
+/// With one place to read a body, a request whose body is still arriving
+/// holds it. The next request with a body answers 503 `server::busy`
+/// before its body is read and sets no cookie, and a request with no body
+/// is served.
+#[tokio::test]
+async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.body_reads = 1;
+        limits.read_time = Duration::from_secs(2);
+    }))
+    .await;
+    let hosted = &api.hosted;
+    let form = "application/x-www-form-urlencoded";
+    let slow = open_slow_body(hosted, "/flare/appearance", form).await;
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 503,
+        || {
+            hosted
+                .request("POST", "/flare/appearance")
+                .same_origin()
+                .body(form, b"appearance=dark".to_vec())
+                .send()
+        },
+    )
+    .await;
+    assert_eq!(
+        (next.status, next.code().as_deref()),
+        (503, Some("server::busy"))
+    );
+    assert_eq!(next.header("set-cookie"), None, "nothing was written");
+    assert_eq!(hosted.get("/up").send().await.status, 200);
+    assert_eq!(answer_of(slow).await, 408);
 }
 
 /// Opens a `POST` of `path` on `hosted` whose `content_type` body promises

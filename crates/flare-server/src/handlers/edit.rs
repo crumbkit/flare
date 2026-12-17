@@ -179,16 +179,21 @@ pub(crate) async fn read_body<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
 }
 
 /// Reads a request body of at most `most` bytes, as [`read_body`] does,
-/// and answers a larger one with `too_large`. The request lets its in-work
-/// slot go while the body arrives and takes one back once it has, so a
-/// body that arrives slowly keeps no other request out; with every slot in
-/// work by then it answers 503 `server::busy`.
+/// and answers a larger one with `too_large`. The request takes one of the
+/// [`Limits::body_reads`](crate::Limits) places, lets its in-work slot go
+/// while the body arrives, and takes a slot again once it has, so a body
+/// that arrives slowly keeps no request in work out. With no place free it
+/// answers 503 `server::busy` before it reads the body, and with every
+/// slot in work once the body has arrived it answers the same.
 pub(crate) async fn read_limited<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     body: Incoming,
     (most, too_large): (usize, Code),
 ) -> Result<Bytes, Problem> {
     let limits = &ctx.shared.limits;
+    let Ok(_reading) = ctx.shared.body_reads.try_acquire() else {
+        return Err(Code::ServerBusy.into());
+    };
     ctx.slot.release();
     let collected = tasks::within(limits.read_time, Limited::new(body, most).collect())
         .await

@@ -8,6 +8,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare reads at most 8 request bodies at once, `Limits::body_reads`. A
+  request with a body that finds 8 bodies being read answers 503
+  `server::busy` before its body is read, and writes nothing.
 - A site with a share API refuses a signed-in principal that names no
   person with 403 `auth::not_admitted`, because its `admit` rule names
   people. Every sign-in of flare's hosted site names a person.

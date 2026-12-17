@@ -98,6 +98,9 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     /// Callbacks that hold or wait for a slot of `token_calls`: at most
     /// [`Limits::token_calls`] plus [`Limits::token_waiters`].
     token_queue: Semaphore,
+    /// Requests whose bodies are being read: at most
+    /// [`Limits::body_reads`].
+    pub(crate) body_reads: Semaphore,
     /// Usage page requests that wait for a first count: at most
     /// [`Limits::usage_waiters`].
     pub(crate) usage_waiters: Semaphore,
@@ -134,6 +137,7 @@ where
                     .min(Semaphore::MAX_PERMITS),
             ),
             usage_waiters: Semaphore::new(limits.usage_waiters.min(Semaphore::MAX_PERMITS)),
+            body_reads: Semaphore::new(limits.body_reads.min(Semaphore::MAX_PERMITS)),
             sharing: None,
             usage: None,
             content: None,

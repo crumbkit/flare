@@ -337,6 +337,7 @@ Routes:
 | The body breaks off | 400 `flare::requests::unreadable_body` |
 | 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
 | 16 requests are in work when a request's body has finished arriving | 503 `flare::server::busy`; the body was read and nothing was written |
+| 8 request bodies are being read when a request's body starts | 503 `flare::server::busy`; the body was not read and nothing was written |
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
@@ -384,6 +385,10 @@ it:
 - The server decodes one image at a time. One decode of an image at the
   pixel limit takes up to about 400 MiB, so give `flare serve` at least
   1 GiB of memory, for example a Lambda function's memory size of 1024 MB.
+  Request bodies take at most about 130 MiB more: the server reads at most
+  8 bodies at once and holds at most 16 more in requests in work, each at
+  most 4 MiB and 64 KiB, and a body being read can need a second copy
+  while its parts are joined.
 - Each version keeps a table of its images: the path, a random file id,
   the media type and the size. The reading page shows a path the table
   lists from the file route, and shows any other relative image as its
@@ -529,7 +534,8 @@ forwards plain HTTP to `hosted.listen`.
 - A request holds none of the 16 in-work slots while its body arrives.
   It takes a slot when the request starts, lets it go while it reads the
   body, for up to 10 seconds, and takes a slot again once the whole body
-  has arrived. A client that sends bodies slowly therefore holds
+  has arrived. At most 8 bodies are read at once; the next request with a
+  body answers 503 `server::busy` before its body is read. A client that sends bodies slowly therefore holds
   connections, at most 64 of them, and no in-work slot. A proxy that
   buffers request bodies, as nginx does by default, sends flare each body
   whole.
