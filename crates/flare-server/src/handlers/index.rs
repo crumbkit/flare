@@ -71,6 +71,11 @@ where
             bindings,
         });
     }
+    // The empty index tells the reader to run `flare publish`, which only
+    // the local site's reader can do, so the hosted site answers 404.
+    if entries.is_empty() && ctx.shared.site.kind() == SiteKind::Hosted {
+        return Err(Code::NotFound.into());
+    }
     Ok(Reply::html(
         StatusCode::OK,
         docs::index(&entries, &ctx.look()),

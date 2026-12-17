@@ -375,6 +375,24 @@ async fn the_hosted_index_lists_pages_and_links_no_binding() {
     );
 }
 
+#[tokio::test]
+async fn the_hosted_index_with_no_page_answers_404_and_the_root_still_leads_to_the_inbox() {
+    let api = Api::start().await;
+    api.hosted.switches.no_pages.store(true, Ordering::SeqCst);
+    let alice = api.session("alice").await;
+    let index = api.hosted.get("/flare/").cookie(&alice).send().await;
+    assert_eq!(
+        refused(&index),
+        (404, Some("request::not_found".to_owned()))
+    );
+    assert!(!index.body.contains("flare publish"), "{}", index.body);
+    let root = api.hosted.get("/").cookie(&alice).send().await;
+    assert_eq!(
+        (root.status, root.header("location")),
+        (303, Some("/inbox"))
+    );
+}
+
 /// The appearance form, choosing dark and naming no return path.
 fn dark() -> Vec<(String, String)> {
     vec![("appearance".to_owned(), "dark".to_owned())]

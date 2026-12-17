@@ -5,7 +5,7 @@
 //! records, reads the teams document that `hosted.teams` names, and only
 //! then binds the listen address. It reads no board and runs no child
 //! process; its page and record stores are empty and in memory, so
-//! `/flare/` lists no pages.
+//! `/flare/` and `/pages/<name>` answer 404.
 
 use super::teams::{HostedTeams, hosted_teams, teams_kind};
 use super::{Persisted, Signals, Stop, bind_failed, connect, serve};

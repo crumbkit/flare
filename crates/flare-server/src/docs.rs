@@ -365,7 +365,8 @@ pub(crate) struct Entry {
     pub(crate) bindings: Vec<String>,
 }
 
-/// The index at `/flare/`: each page and its bindings as links.
+/// The index at `/flare/`: each page and its bindings as links. Only the
+/// local site shows it empty.
 pub(crate) fn index(entries: &[Entry], look: &Look<'_>) -> String {
     let mut main = String::from("<div class=\"own\"><h1>Pages</h1>");
     if entries.is_empty() {
