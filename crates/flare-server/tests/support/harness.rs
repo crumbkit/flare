@@ -1031,7 +1031,7 @@ pub async fn confirm_at(
     pairs.push(("answer".to_owned(), answer.to_owned()));
     let post = request("POST", "/cli/login")
         .cookie(cookie)
-        .same_origin()
+        .browser_post_under(page.header("referrer-policy"))
         .form(&pairs)
         .send()
         .await;

@@ -52,7 +52,7 @@ const CANCELLED: &str = "The flare command was not signed in. You can close this
 /// other wait in seconds.
 pub(crate) fn waited(wait: Duration) -> String {
     let seconds = wait.as_secs();
-    let (count, unit) = if seconds >= 60 && seconds % 60 == 0 {
+    let (count, unit) = if seconds >= 60 && seconds.is_multiple_of(60) {
         (seconds / 60, "minute")
     } else {
         (seconds, "second")

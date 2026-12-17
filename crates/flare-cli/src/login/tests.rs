@@ -53,7 +53,7 @@ fn a_new_code_is_two_groups_of_4_characters_with_no_look_alikes() {
             "{code}"
         );
     }
-    for look_alike in [b'0', b'O', b'1', b'I', b'L'] {
+    for look_alike in *b"0O1IL" {
         assert!(!CODE_ALPHABET.contains(&look_alike));
     }
 }

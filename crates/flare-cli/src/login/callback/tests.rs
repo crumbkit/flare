@@ -57,8 +57,7 @@ async fn a_wait_that_ends_says_no_response_came_back_from_the_browser() {
             Duration::from_millis(100),
         )
         .await
-        .err()
-        .expect("the wait ends in a failure");
+        .expect_err("the wait ends in a failure");
     let text = failed.to_string();
     assert!(
         text.contains(

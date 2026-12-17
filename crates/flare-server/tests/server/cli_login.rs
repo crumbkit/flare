@@ -46,12 +46,15 @@ fn answered(page: &Reply, answer: &str) -> Vec<(String, String)> {
     pairs
 }
 
-/// Posts `pairs` to `/cli/login` with `cookie` from the site's own page.
+/// Posts `pairs` to `/cli/login` with `cookie` from the site's own page,
+/// with the Origin and `Sec-Fetch-Site` that a browser sends under the
+/// confirmation page's Referrer-Policy.
 async fn post(api: &Api, cookie: &str, pairs: &[(String, String)]) -> Reply {
+    let page = api.cli_login(Some(cookie)).await;
     api.hosted
         .request("POST", "/cli/login")
         .cookie(cookie)
-        .same_origin()
+        .browser_post_under(page.header("referrer-policy"))
         .form(pairs)
         .send()
         .await
