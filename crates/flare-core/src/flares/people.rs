@@ -182,6 +182,45 @@ impl Recipients for ByIdentity {
     }
 }
 
+/// A name that a deployment maps to a person, such as `ana` in `--with
+/// ana`: 1 or more lower-case ASCII letters, digits, dots, hyphens and
+/// underscores.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct RecipientName(String);
+
+impl TryFrom<&str> for RecipientName {
+    type Error = ParseError;
+
+    /// Admits 1 or more lower-case ASCII letters, digits, dots, hyphens
+    /// and underscores.
+    fn try_from(text: &str) -> Result<Self, ParseError> {
+        if text.is_empty() {
+            return Err(ParseError::Empty {
+                subject: Subject::RecipientName,
+            });
+        }
+        let plain = text.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'.' | b'-' | b'_')
+        });
+        if plain {
+            Ok(Self(text.to_owned()))
+        } else {
+            Err(ParseError::Malformed {
+                subject: Subject::RecipientName,
+                rule: "lower-case ASCII letters, digits, dots, hyphens and underscores",
+            })
+        }
+    }
+}
+
+impl RecipientName {
+    /// The name.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
 /// [`Recipients`] for a deployment that maps names to people: an
 /// identifier is a configured name, else a person of the deployment's
 /// kind.
@@ -192,20 +231,17 @@ impl Recipients for ByIdentity {
 /// [`ByIdentity`].
 #[derive(Debug, Clone, Default)]
 pub struct NamedRecipients {
-    names: HashMap<String, Person>,
+    names: HashMap<RecipientName, Person>,
     kind: IdentityKind,
 }
 
 impl NamedRecipients {
     /// Recipients that resolve each of these names to its person, and any
-    /// other identifier as an email address. A name is held in lower case.
+    /// other identifier as an email address.
     #[must_use]
-    pub fn new(names: impl IntoIterator<Item = (String, Person)>) -> Self {
+    pub fn new(names: impl IntoIterator<Item = (RecipientName, Person)>) -> Self {
         Self {
-            names: names
-                .into_iter()
-                .map(|(name, person)| (name.to_ascii_lowercase(), person))
-                .collect(),
+            names: names.into_iter().collect(),
             kind: IdentityKind::Email,
         }
     }
@@ -221,7 +257,8 @@ impl NamedRecipients {
 
 impl Recipients for NamedRecipients {
     async fn resolve(&self, identifier: &str) -> Result<Person, RecipientError> {
-        if let Some(person) = self.names.get(&identifier.to_ascii_lowercase()) {
+        let name = RecipientName::try_from(identifier.to_ascii_lowercase().as_str());
+        if let Some(person) = name.ok().and_then(|name| self.names.get(&name)) {
             return Ok(person.clone());
         }
         ByIdentity(self.kind).resolve(identifier).await

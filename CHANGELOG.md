@@ -17,6 +17,10 @@ This file records the notable changes to flare. The format follows
   `oidc` and the `proxy` section, with `flare::config::invalid`, because
   no one could sign in. flare-auth-oidc's `AllowList::new` refuses an empty
   list with `ConfigError::EmptyAllowList`.
+- flare-core's `NamedRecipients::new` takes each name as a `RecipientName`,
+  which holds 1 or more lower-case ASCII letters, digits, dots, hyphens and
+  underscores, in place of any text. The rule for a name in `hosted.names`
+  is unchanged.
 
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,

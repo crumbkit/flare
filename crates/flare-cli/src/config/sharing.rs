@@ -34,7 +34,7 @@ use super::teams::{TeamsSource, teams as teams_from};
 use flare_aws::HostedConfig;
 use flare_core::{
     AllAdmitted, CreatorDomain, CreatorList, Creators, CreatorsError, IdentityKind,
-    NamedRecipients, Principal,
+    NamedRecipients, Principal, RecipientName,
 };
 use flare_server::{GetFlare, PublicOrigin};
 use serde_json::Value;
@@ -270,16 +270,8 @@ fn recipients_from(
     );
     let mut pairs = Vec::with_capacity(names.len());
     for (name, address) in names {
-        let plain = !name.is_empty()
-            && name.bytes().all(|byte| {
-                byte.is_ascii_lowercase()
-                    || byte.is_ascii_digit()
-                    || matches!(byte, b'.' | b'-' | b'_')
-            });
         let person = kind.person(address.as_str()).map_err(|_| bad.clone())?;
-        if !plain {
-            return Err(bad);
-        }
+        let name = RecipientName::try_from(name.as_str()).map_err(|_| bad.clone())?;
         pairs.push((name, person));
     }
     Ok(NamedRecipients::new(pairs).with_identity(kind))

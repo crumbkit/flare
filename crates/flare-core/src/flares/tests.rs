@@ -1,6 +1,10 @@
 use super::*;
 use crate::{Email, IdentityKind, Person, Principal, PrincipalId};
 
+fn name(text: &str) -> RecipientName {
+    RecipientName::try_from(text).unwrap()
+}
+
 fn person(address: &str) -> Principal {
     Principal::with_email(
         PrincipalId::try_from(address).unwrap(),
@@ -93,7 +97,7 @@ fn a_creator_domain_entry_must_be_an_at_sign_and_a_plain_domain() {
 #[test]
 fn a_configured_name_resolves_to_its_address_and_an_address_still_resolves() {
     let ana = Person::try_from("ana@example.com").unwrap();
-    let recipients = NamedRecipients::new([("ana".to_owned(), ana)]);
+    let recipients = NamedRecipients::new([(name("ana"), ana)]);
     let named = crate::contract::block_on(recipients.resolve("ana"));
     assert_eq!(named.unwrap().as_str(), "ana@example.com");
     let full = crate::contract::block_on(recipients.resolve("Jo@Example.org"));
@@ -103,7 +107,7 @@ fn a_configured_name_resolves_to_its_address_and_an_address_still_resolves() {
 #[test]
 fn a_name_is_matched_in_lower_case() {
     let ana = Person::try_from("ana@example.com").unwrap();
-    let recipients = NamedRecipients::new([("ana".to_owned(), ana)]);
+    let recipients = NamedRecipients::new([(name("ana"), ana)]);
     let named = crate::contract::block_on(recipients.resolve("Ana"));
     assert_eq!(named.unwrap().as_str(), "ana@example.com");
 }
@@ -111,7 +115,7 @@ fn a_name_is_matched_in_lower_case() {
 #[test]
 fn an_unknown_name_is_refused_as_not_an_address() {
     let ana = Person::try_from("ana@example.com").unwrap();
-    let recipients = NamedRecipients::new([("ana".to_owned(), ana)]);
+    let recipients = NamedRecipients::new([(name("ana"), ana)]);
     let unknown = crate::contract::block_on(recipients.resolve("sam"));
     assert_eq!(unknown.unwrap_err(), RecipientError::NotAnAddress);
 }
@@ -142,11 +146,36 @@ fn a_creators_list_admits_a_listed_username_and_a_username_whose_verified_email_
 fn named_recipients_under_the_username_kind_resolve_a_name_and_refuse_an_address() {
     let jo = Person::try_from("jo").unwrap();
     let recipients =
-        NamedRecipients::new([("joanna".to_owned(), jo)]).with_identity(IdentityKind::Username);
+        NamedRecipients::new([(name("joanna"), jo)]).with_identity(IdentityKind::Username);
     let named = crate::contract::block_on(recipients.resolve("Joanna"));
     assert_eq!(named.unwrap().as_str(), "jo");
     let user = crate::contract::block_on(recipients.resolve("sam"));
     assert_eq!(user.unwrap().as_str(), "sam");
     let address = crate::contract::block_on(recipients.resolve("sam@example.org"));
     assert_eq!(address.unwrap_err(), RecipientError::NotAUsername);
+}
+
+#[test]
+fn a_recipient_name_is_lower_case_letters_digits_dots_hyphens_and_underscores() {
+    for good in ["ana", "a.b-c_d", "x9"] {
+        assert_eq!(RecipientName::try_from(good).unwrap().as_str(), good);
+    }
+    assert_eq!(
+        RecipientName::try_from(""),
+        Err(crate::ParseError::Empty {
+            subject: crate::Subject::RecipientName
+        })
+    );
+    for bad in ["Ana", "ana smith", "ana@example.org", "jos\u{e9}", "a/b"] {
+        assert!(
+            matches!(
+                RecipientName::try_from(bad),
+                Err(crate::ParseError::Malformed {
+                    subject: crate::Subject::RecipientName,
+                    ..
+                })
+            ),
+            "{bad}"
+        );
+    }
 }
