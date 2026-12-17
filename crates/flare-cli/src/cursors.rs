@@ -5,8 +5,10 @@
 //!
 //! A cursor only moves forward. The file holds at most 64 KiB; a save that
 //! would pass that fails with `flare::state::unusable`, which deleting the
-//! file clears. The server keeps its own cursors under the same names, and
-//! a call reads from the larger of the two.
+//! file clears. A save holds `cursors.lock` from its read to its write, so
+//! two commands that save at once both keep their cursor. The server keeps
+//! its own cursors under the same names, and a call reads from the larger
+//! of the two.
 
 use crate::codes::Failed;
 use crate::env::Snapshot;
@@ -46,19 +48,23 @@ pub(crate) fn read(env: &Snapshot, server: &str, name: &str) -> Result<Option<Cu
 }
 
 /// Saves `cursor` under `name` for `server`, unless a larger one is saved.
+/// It holds the file's lock from the read to the write.
 ///
 /// # Errors
 ///
-/// Returns the failures of [`read`] and [`StateFile::store`].
+/// Returns the failures of [`StateFile::update`], and
+/// [`Failed::StateFileRefused`] for saved text that is not a cursor.
 pub(crate) fn save(env: &Snapshot, server: &str, name: &str, cursor: Cursor) -> Result<(), Failed> {
-    if read(env, server, name)?.is_some_and(|saved| saved >= cursor) {
-        return Ok(());
-    }
-    let mut saved = load(env)?;
-    saved
-        .cursors
-        .entry(server.to_owned())
-        .or_default()
-        .insert(name.to_owned(), cursor.to_string());
-    FILE.store(env, &saved)
+    FILE.update(env, |saved: &mut Saved| {
+        let names = saved.cursors.entry(server.to_owned()).or_default();
+        if let Some(text) = names.get(name) {
+            let earlier =
+                Cursor::try_from(text.as_str()).map_err(|error| FILE.bad_value(env, error))?;
+            if earlier >= cursor {
+                return Ok(false);
+            }
+        }
+        names.insert(name.to_owned(), cursor.to_string());
+        Ok(true)
+    })
 }

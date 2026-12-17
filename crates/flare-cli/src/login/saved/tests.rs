@@ -358,3 +358,111 @@ fn a_saved_label_that_no_token_can_have_counts_as_none() {
         Some(good("work laptop"))
     );
 }
+
+#[test]
+fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    std::fs::create_dir_all(&flare).unwrap();
+    let held = crumbkit_durable::PathLock::acquire(
+        &flare.join("labels.lock"),
+        std::time::Instant::now() + std::time::Duration::from_secs(1),
+    )
+    .unwrap();
+    let changing = {
+        let env = env.clone();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test joins the thread before it ends"
+        )]
+        std::thread::spawn(move || remember_label(&env, "https://flare.example", &good("label")))
+    };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test shows that nothing is written while the lock is held, which no signal shows"
+    )]
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        !flare.join("labels.json").exists(),
+        "the label was written while another command held the lock"
+    );
+    drop(held);
+    changing.join().unwrap().unwrap();
+    assert_eq!(
+        label(&env, "https://flare.example").unwrap(),
+        Some(good("label"))
+    );
+}
+
+#[test]
+fn logins_to_several_servers_at_once_keep_every_label() {
+    let scratch = Scratch::new();
+    let (env, _) = state(&scratch);
+    let servers: Vec<String> = (0..8)
+        .map(|index| format!("https://flare{index}.example"))
+        .collect();
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(servers.len()));
+    let threads: Vec<_> = servers
+        .iter()
+        .map(|server| {
+            let (env, server, barrier) = (env.clone(), server.clone(), barrier.clone());
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the test joins every thread before it ends"
+            )]
+            std::thread::spawn(move || {
+                barrier.wait();
+                remember_label(&env, &server, &good("label"))
+            })
+        })
+        .collect();
+    for thread in threads {
+        thread.join().unwrap().unwrap();
+    }
+    for server in &servers {
+        assert_eq!(
+            label(&env, server).unwrap(),
+            Some(good("label")),
+            "{server}"
+        );
+    }
+}
+
+#[test]
+fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    std::fs::create_dir_all(&flare).unwrap();
+    let held = crumbkit_durable::PathLock::acquire(
+        &flare.join("cursors.lock"),
+        std::time::Instant::now() + std::time::Duration::from_secs(1),
+    )
+    .unwrap();
+    let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();
+    let saving = {
+        let env = env.clone();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test joins the thread before it ends"
+        )]
+        std::thread::spawn(move || {
+            crate::cursors::save(&env, "https://flare.example", "inbox", cursor)
+        })
+    };
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test shows that nothing is written while the lock is held, which no signal shows"
+    )]
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(
+        !flare.join("cursors.json").exists(),
+        "the cursor was written while another command held the lock"
+    );
+    drop(held);
+    saving.join().unwrap().unwrap();
+    assert!(
+        crate::cursors::read(&env, "https://flare.example", "inbox")
+            .unwrap()
+            .is_some()
+    );
+}

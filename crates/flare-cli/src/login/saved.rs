@@ -11,7 +11,11 @@
 //! holds at most 64 KiB, and a login that would pass that fails with
 //! `flare::state::unusable`, which deleting the file clears.
 //!
-//! [`StateFile`] reads and writes these two files and the cursors file.
+//! [`StateFile`] reads and writes these two files and the cursors file. A
+//! change to `labels.json` or `cursors.json` reads the file and replaces
+//! it while it holds the lock file `labels.lock` or `cursors.lock` beside
+//! it, so two commands that change one file at once both keep their
+//! change. A command waits up to 5 seconds for the lock.
 //! Each file is a JSON object whose `version` is 1. A higher version is
 //! refused with the words of [`StateError::Newer`], and a file with no
 //! version is refused too. The refusal names the one step that repairs the
@@ -20,13 +24,14 @@
 use crate::board::state_home;
 use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
-use crumbkit_durable::{Mode, write_atomically};
+use crumbkit_durable::{Mode, PathLock, write_atomically};
 use flare_auth_loopback::StateError;
 use flare_core::TokenLabel;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod tests;
@@ -36,6 +41,9 @@ const MAX_BYTES: u64 = 4096;
 
 /// The largest labels file flare reads or writes, in bytes.
 const MAX_LABEL_BYTES: u64 = 64 * 1024;
+
+/// How long a change waits for another command's lock on the same file.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
 
 /// The version of every file that [`StateFile`] names.
 const VERSION: u64 = 1;
@@ -202,6 +210,43 @@ impl StateFile {
         write(&path, self, &bytes)
     }
 
+    /// Reads the file, lets `change` change its content, and replaces the
+    /// file when `change` returns true, all while it holds the file's lock.
+    /// A missing file reads as the default content.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failed::StateUnusable`] when the lock cannot be taken
+    /// within 5 seconds, and the failures of [`StateFile::load`],
+    /// [`StateFile::store`] and `change`.
+    pub(crate) fn update<T, F>(self, env: &Snapshot, change: F) -> Result<(), Failed>
+    where
+        T: DeserializeOwned + Serialize + Default,
+        F: FnOnce(&mut T) -> Result<bool, Failed>,
+    {
+        let path = self.path(env)?;
+        let lock = path.with_extension("lock");
+        if let Some(directory) = lock.parent() {
+            std::fs::create_dir_all(directory)
+                .map_err(|error| directory_uncreatable(directory, error))?;
+        }
+        let _held = PathLock::acquire(&lock, Instant::now() + LOCK_WAIT).map_err(|error| {
+            Failed::StateUnusable {
+                path: Some(lock.display().to_string()),
+                problem: format!(
+                    "{} {} could not be changed: {error}",
+                    self.name(),
+                    path.display()
+                ),
+            }
+        })?;
+        let mut content = self.load(env)?.unwrap_or_default();
+        if change(&mut content)? {
+            self.store(env, &content)?;
+        }
+        Ok(())
+    }
+
     /// [`Failed::StateFileRefused`] for a value in the file that is not
     /// what flare wrote there.
     pub(crate) fn bad_value(self, env: &Snapshot, problem: impl std::fmt::Display) -> Failed {
@@ -312,21 +357,22 @@ pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<TokenLabel>, 
 ///
 /// # Errors
 ///
-/// Returns the failures of [`StateFile::load`] and [`StateFile::store`].
+/// Returns the failures of [`StateFile::update`].
 pub(crate) fn remember_label(
     env: &Snapshot,
     server: &str,
     label: &TokenLabel,
 ) -> Result<(), Failed> {
-    let mut labels = labels(env, server)?;
-    if labels.labels.get(server).map(String::as_str) == Some(label.as_str()) {
-        return Ok(());
-    }
-    labels
-        .labels
-        .insert(server.to_owned(), label.as_str().to_owned());
     StateFile::Labels
-        .store(env, &labels)
+        .update(env, |labels: &mut Labels| {
+            if labels.labels.get(server).map(String::as_str) == Some(label.as_str()) {
+                return Ok(false);
+            }
+            labels
+                .labels
+                .insert(server.to_owned(), label.as_str().to_owned());
+            Ok(true)
+        })
         .map_err(|failed| keeping_the_label(failed, server))
 }
 

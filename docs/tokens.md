@@ -51,8 +51,13 @@ command its token from that program instead, and saves nothing;
 
 `login.json`, `labels.json` and the `cursors.json` of
 [comments.md](comments.md) are JSON objects in `<state home>/flare` whose
-`version` is 1. A command that needs a file it cannot use fails with
-`flare::state::unusable`, and the failure names the step that repairs it:
+`version` is 1. A command that changes `labels.json` or `cursors.json`
+holds the lock file `labels.lock` or `cursors.lock` beside it from its
+read to its write, so two commands that run at once both keep their
+change. It waits up to 5 seconds for another command's lock, then fails
+with `flare::state::unusable`. A command that needs a file it cannot use
+fails with `flare::state::unusable`, and the failure names the step that
+repairs it:
 
 | The file | The step |
 | --- | --- |

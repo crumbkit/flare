@@ -8,6 +8,13 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare login` and `flare activity --since-last` hold a lock file,
+  `labels.lock` or `cursors.lock` in `<state home>/flare`, while they read
+  and replace `labels.json` or `cursors.json`. Before, two first logins to
+  different servers at the same time could drop one server's label, and
+  the next login there then did not revoke the earlier token. A command
+  waits up to 5 seconds for the lock and then fails with
+  `flare::state::unusable`.
 - `flare login` gives each connection to its loopback port 5 seconds to
   send its request. Before, a connection that opened first and sent
   nothing held the browser's callback until the 300 seconds of the login
