@@ -26,8 +26,8 @@ pub struct Comment {
     pub id: String,
     /// The flare it is on.
     pub flare: String,
-    /// Its author's identifier.
-    pub author: String,
+    /// The identifier of the person who wrote it.
+    pub by: String,
     /// When it was written, in RFC 3339 UTC.
     pub at: String,
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
@@ -55,8 +55,8 @@ pub struct Reply {
     pub flare: String,
     /// The comment it answers.
     pub parent: String,
-    /// Its author's identifier.
-    pub author: String,
+    /// The identifier of the person who wrote it.
+    pub by: String,
     /// When it was written, in RFC 3339 UTC.
     pub at: String,
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.

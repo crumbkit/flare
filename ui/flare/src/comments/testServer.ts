@@ -7,7 +7,7 @@ export interface WireReply {
   id: string;
   flare: string;
   parent: string;
-  author: string;
+  by: string;
   at: string;
   /** The text; absent once its author deleted the reply. */
   body?: string;
@@ -33,11 +33,11 @@ export const owner = "ana.okafor@example.com";
 
 /** The mockup's thread: two comments, the first with two replies. */
 export function mockupComments(): WireComment[] {
-  const reply = (id: string, author: string, at: string, body: string): WireReply => ({
+  const reply = (id: string, by: string, at: string, body: string): WireReply => ({
     id,
     flare: "f1",
     parent: "c1",
-    author,
+    by,
     at,
     body,
   });
@@ -45,7 +45,7 @@ export function mockupComments(): WireComment[] {
     {
       id: "c1",
       flare: "f1",
-      author: "tomas.rivera@example.com",
+      by: "tomas.rivera@example.com",
       at: "2026-11-21T16:02:00Z",
       body: "This reads well. Can the table also show which vessels carry vehicles?",
       replies: [
@@ -56,7 +56,7 @@ export function mockupComments(): WireComment[] {
     {
       id: "c2",
       flare: "f1",
-      author: "jonas.weber@example.com",
+      by: "jonas.weber@example.com",
       at: "2026-11-22T11:27:00Z",
       body: "Do we pay for a night's stay?",
       replies: [],
@@ -99,7 +99,7 @@ export function testServer(
   function answerWrite(body: (typeof posts)[number]): Response {
     const known = stored.get(body.key);
     if (known) return json(200, known);
-    const base = { flare: body.flare, author: reader, at: now, body: body.body };
+    const base = { flare: body.flare, by: reader, at: now, body: body.body };
     const id = `p${stored.size + 1}`;
     if (body.parent === undefined) {
       const anchor = body.anchor === undefined ? {} : { anchor: body.anchor };

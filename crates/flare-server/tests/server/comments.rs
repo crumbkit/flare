@@ -48,7 +48,7 @@ async fn a_person_who_can_open_a_flare_comments_and_replies_and_the_thread_nests
     let (status, comment) = post(&api, &alice, &flare, None, "one").await;
     assert_eq!(status, 201, "{comment}");
     assert_eq!(comment["kind"], "comment");
-    assert_eq!(comment["author"], "alice@example.com");
+    assert_eq!(comment["by"], "alice@example.com");
     let id = comment["id"].as_str().unwrap();
     let (status, reply) = post(&api, &bob, &flare, Some(id), "two").await;
     assert_eq!(status, 201, "{reply}");
@@ -339,7 +339,7 @@ async fn a_signed_in_browser_reads_and_writes_comments_with_its_cookie_and_same_
     let (_, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(&alice))
         .await;
-    assert_eq!(thread["comments"][0]["author"], "bob@example.com");
+    assert_eq!(thread["comments"][0]["by"], "bob@example.com");
 }
 
 #[tokio::test]

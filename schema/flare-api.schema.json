@@ -802,16 +802,16 @@
           "description": "When it was written, in RFC 3339 UTC.",
           "type": "string"
         },
-        "author": {
-          "description": "Its author's identifier.",
-          "type": "string"
-        },
         "body": {
           "description": "This field contains the comment's text. If its author deleted the\ncomment, the field is absent, and that absence means the comment\nwas deleted.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "by": {
+          "description": "The identifier of the person who wrote it.",
+          "type": "string"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -839,7 +839,7 @@
       "required": [
         "id",
         "flare",
-        "author",
+        "by",
         "at",
         "replies"
       ],
@@ -1654,16 +1654,16 @@
           "description": "When it was written, in RFC 3339 UTC.",
           "type": "string"
         },
-        "author": {
-          "description": "Its author's identifier.",
-          "type": "string"
-        },
         "body": {
           "description": "This field contains the reply's text. If its author deleted the\nreply, the field is absent, and that absence means the reply was\ndeleted.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "by": {
+          "description": "The identifier of the person who wrote it.",
+          "type": "string"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -1689,7 +1689,7 @@
         "id",
         "flare",
         "parent",
-        "author",
+        "by",
         "at"
       ],
       "type": "object"

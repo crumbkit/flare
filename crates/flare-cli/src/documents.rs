@@ -276,9 +276,9 @@ pub(crate) struct CommentOut {
     /// The comment a reply answers; absent for a comment.
     #[row(column)]
     pub(crate) parent: Option<String>,
-    /// The author's identifier.
+    /// The identifier of the person who wrote it.
     #[row(column)]
-    pub(crate) author: String,
+    pub(crate) by: String,
     /// When it was written, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) at: String,
@@ -331,9 +331,9 @@ pub(crate) struct CommentRow {
     /// The comment a reply answers; absent for a comment.
     #[row(column)]
     pub(crate) parent: Option<String>,
-    /// The author's identifier.
+    /// The identifier of the person who wrote it.
     #[row(column)]
-    pub(crate) author: String,
+    pub(crate) by: String,
     /// When it was written, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) at: String,

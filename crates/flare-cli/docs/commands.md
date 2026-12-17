@@ -843,7 +843,7 @@ flare comments 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 
 - `id`: The comment's or reply's id.
 - `parent`: The comment a reply answers; absent for a comment.
-- `author`: The author's identifier.
+- `by`: The identifier of the person who wrote it.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC.
 - `quote`: The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
@@ -881,7 +881,7 @@ flare comment 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body-file note.txt --key note-1
 - `id`: The comment's or reply's id.
 - `flare`: The flare it is on.
 - `parent`: The comment a reply answers; absent for a comment.
-- `author`: The author's identifier.
+- `by`: The identifier of the person who wrote it.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
@@ -913,7 +913,7 @@ flare reply 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --flare 3f9c0a17e2b44d6f8a1c5b7e9d2
 - `id`: The comment's or reply's id.
 - `flare`: The flare it is on.
 - `parent`: The comment a reply answers; absent for a comment.
-- `author`: The author's identifier.
+- `by`: The identifier of the person who wrote it.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
@@ -944,7 +944,7 @@ flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a 
 - `id`: The comment's or reply's id.
 - `flare`: The flare it is on.
 - `parent`: The comment a reply answers; absent for a comment.
-- `author`: The author's identifier.
+- `by`: The identifier of the person who wrote it.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
@@ -973,7 +973,7 @@ flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
 - `id`: The comment's or reply's id.
 - `flare`: The flare it is on.
 - `parent`: The comment a reply answers; absent for a comment.
-- `author`: The author's identifier.
+- `by`: The identifier of the person who wrote it.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.

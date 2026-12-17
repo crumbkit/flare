@@ -37,7 +37,7 @@ const thread = {
     {
       id: "c1",
       flare: "f1",
-      author: "tomas.rivera@example.com",
+      by: "tomas.rivera@example.com",
       at: "2026-11-21T16:02:00Z",
       body: "Can the table also show which vessels carry vehicles?",
       replies: [
@@ -45,7 +45,7 @@ const thread = {
           id: "r1",
           flare: "f1",
           parent: "c1",
-          author: "ana.okafor@example.com",
+          by: "ana.okafor@example.com",
           at: "2026-11-21T16:30:00Z",
           body: "Yes. All three do.",
         },
@@ -53,7 +53,7 @@ const thread = {
           id: "r2",
           flare: "f1",
           parent: "c1",
-          author: "jonas.weber@example.com",
+          by: "jonas.weber@example.com",
           at: "2026-11-22T08:05:00Z",
         },
       ],
@@ -61,7 +61,7 @@ const thread = {
     {
       id: "c2",
       flare: "f1",
-      author: "jonas.weber@example.com",
+      by: "jonas.weber@example.com",
       at: "2026-11-22T11:27:00Z",
       edited: "2026-11-22T11:30:00Z",
       body: "Do we pay for a night's stay?",

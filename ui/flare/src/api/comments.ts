@@ -22,7 +22,7 @@ export const wireReply = z.object({
   id: replyId,
   flare: z.string(),
   parent: commentId,
-  author: z.string(),
+  by: z.string(),
   at: z.string(),
   edited: z.string().nullish(),
   /** The text; absent once its author deleted it, and that absence alone says so. */
@@ -39,7 +39,7 @@ export const wireAnchor = z.strictObject({
 export const wireComment = z.object({
   id: commentId,
   flare: z.string(),
-  author: z.string(),
+  by: z.string(),
   at: z.string(),
   edited: z.string().nullish(),
   /** The text; absent once its author deleted it, and that absence alone says so. */
@@ -71,7 +71,7 @@ function reply(wire: WireReply & { readonly body: string }): Reply {
     kind: "reply",
     id: wire.id,
     parent: wire.parent,
-    author: { name: wire.author },
+    author: { name: wire.by },
     body: wire.body,
     at: wire.at,
   };
@@ -95,7 +95,7 @@ function comment(wire: WireComment): Comment | undefined {
     kind: "comment",
     id: wire.id,
     deleted: false,
-    author: { name: wire.author },
+    author: { name: wire.by },
     body: wire.body,
     at: wire.at,
     ...(wire.anchor ? { anchor: wire.anchor } : {}),

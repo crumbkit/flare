@@ -121,6 +121,13 @@ This file records the notable changes to flare. The format follows
   `response` item of `GET /api/activity` gave the owner as `by`, and give
   it as `owner` now. The `by` column of `flare activity` keeps its name,
   because it names the person who responded, wrote, edited or deleted.
+- The person who wrote a comment or a reply is `by`, as in an activity
+  item. A comment and a reply in `GET /api/comments` and in the answers
+  of `POST /api/comments`, `PATCH /api/comments/<id>` and
+  `DELETE /api/comments/<id>` gave that person as `author`, and give them
+  as `by` now. `flare comments`, `flare comment`, `flare reply`, `flare
+  comment-edit` and `flare comment-delete` print the `by` column in place
+  of the `author` column.
 
 ### Removed
 

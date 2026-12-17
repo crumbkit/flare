@@ -440,7 +440,7 @@ for (const [way, selectText] of Object.entries(ways)) {
       const added = arrived.map((each) => ({
         id: each.id,
         flare: share,
-        author: "mei.tanaka@example.com",
+        by: "mei.tanaka@example.com",
         at: "2026-11-22T09:14:00Z",
         deleted: false,
         body: `Comment ${each.id}`,
