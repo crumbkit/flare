@@ -31,7 +31,7 @@ mod dynamodb;
 mod s3;
 
 pub use config::{BucketName, ConfigError, HostedConfig, Region, TableName};
-pub use connect::{CallFailure, CheckError, Stores};
+pub use connect::{CallFailure, CheckError, ErrorCode, Stores};
 #[cfg(any(test, feature = "testing"))]
 pub use connect::{EndpointUrl, Endpoints, Fault};
 pub use dynamodb::{

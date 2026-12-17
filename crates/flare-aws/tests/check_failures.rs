@@ -95,9 +95,13 @@ fn good_table() -> EndpointUrl {
 async fn a_refused_table_is_named_with_the_aws_error_code() {
     let refusing = answering(400, "content-type: application/x-amz-json-1.0\r\n", DENIED);
     let failed = check(refusing, closed()).await.unwrap_err();
-    assert_eq!(
-        failed,
-        CheckError::TableUnavailable(CallFailure::Code("AccessDeniedException".to_owned()))
+    assert!(
+        matches!(
+            &failed,
+            CheckError::TableUnavailable(CallFailure::Code(code))
+                if code.as_str() == "AccessDeniedException"
+        ),
+        "{failed:?}"
     );
     let message = failed.to_string();
     assert!(message.contains("DynamoDB table"), "{message}");
