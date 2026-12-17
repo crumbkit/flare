@@ -51,9 +51,8 @@ use secrecy::ExposeSecret as _;
 /// The shortest and longest state that `flare login` sends.
 const STATE_CHARS: std::ops::RangeInclusive<usize> = 16..=128;
 
-/// The characters of the code that `flare login` prints: letters and
-/// digits with no 0, O, 1, I or L, so no two look alike.
-const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+/// The characters of the code that `flare login` prints.
+const CODE_ALPHABET: &[u8] = flare_contract::LOGIN_CODE_ALPHABET;
 
 /// The seconds in a day.
 const DAY: u64 = 24 * 60 * 60;

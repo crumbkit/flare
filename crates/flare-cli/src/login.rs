@@ -44,9 +44,9 @@ use std::time::Duration;
 /// confirmation page works for the same 5 minutes.
 const LOGIN_WAIT: Duration = Duration::from_secs(300);
 
-/// The characters of the code that `flare login` prints: letters and
-/// digits with no 0, O, 1, I or L, so no two look alike.
-const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+/// The characters of the code that `flare login` prints, which the site
+/// checks too.
+const CODE_ALPHABET: &[u8] = flare_contract::LOGIN_CODE_ALPHABET;
 
 /// The characters of a code, in two groups of half as many.
 const CODE_CHARS: usize = 8;

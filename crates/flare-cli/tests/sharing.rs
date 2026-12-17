@@ -103,7 +103,7 @@ fn login_saves_the_token_in_the_keychain_through_standard_input_and_never_on_a_c
 
 /// The code in `line`: two groups of 4 characters with no 0, O, 1, I or L.
 fn printed_code(line: &str) -> Option<String> {
-    const ALPHABET: &str = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    const ALPHABET: &[u8] = flare_contract::LOGIN_CODE_ALPHABET;
     let words =
         line.split(|character: char| !character.is_ascii_alphanumeric() && character != '-');
     words
@@ -113,7 +113,7 @@ fn printed_code(line: &str) -> Option<String> {
                     if at == 4 {
                         character == '-'
                     } else {
-                        ALPHABET.contains(character)
+                        u8::try_from(character).is_ok_and(|byte| ALPHABET.contains(&byte))
                     }
                 })
         })
