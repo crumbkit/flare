@@ -1,7 +1,6 @@
 # flare reads no environment variable and sleeps nowhere, so no module owns
 # those calls and each reason says what to do instead. Starting a process is
-# owned by crates/flare-auth-oidc/src/keychain.rs and
-# crates/flare-board/src/process.rs (PROC-1). When a later
+# owned by crates/flare-auth-oidc/src/keychain.rs (PROC-1). When a later
 # crate needs one of these calls, that crate names its owning module in the
 # reason of the entry (BASE-5). The durable-state entries (DUR-1, DUR-2)
 # come from the durable-state profile. flare-auth-loopback's
@@ -59,17 +58,16 @@ disallowed-methods = [
     # BASE-11
     { path = "std::thread::sleep", reason = "wait for an observable signal, or sleep in the clock owner" },
     { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the clock owner, such as flare-aws's dynamodb/retry.rs", allow-invalid = true },
-    # PROC-1: the process modules are crates/flare-auth-oidc/src/keychain.rs
-    # and crates/flare-board/src/process.rs.
-    { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board" },
-    { path = "std::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board" },
-    { path = "std::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board" },
-    { path = "std::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board" },
-    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses the crate's process module: keychain.rs or process.rs" },
-    { path = "tokio::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board", allow-invalid = true },
-    { path = "tokio::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board", allow-invalid = true },
-    { path = "tokio::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board", allow-invalid = true },
-    { path = "tokio::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc, process.rs in flare-board", allow-invalid = true },
+    # PROC-1: the process module is crates/flare-auth-oidc/src/keychain.rs.
+    { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
+    { path = "std::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
+    { path = "std::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
+    { path = "std::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
+    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses the crate's process module: keychain.rs" },
+    { path = "tokio::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
+    { path = "tokio::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
+    { path = "tokio::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
+    { path = "tokio::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
     # SVC-1 (the service profile): flare-server's tasks.rs spawns every
     # task, and a JoinSet there owns each one. Other crates spawn a thread
     # only with an owner that joins it, and say so in an #[expect].
@@ -102,7 +100,7 @@ disallowed-types = [
     { path = "aws_sdk_dynamodb::Client", reason = "use flare-aws's DynamoShareStore and DynamoGrantStore; dynamodb.rs owns the client (SVC-12)", allow-invalid = true },
     { path = "aws_sdk_s3::Client", reason = "use flare-aws's S3FileStore; s3.rs owns the client (SVC-12)", allow-invalid = true },
     # PROC-1
-    { path = "std::process::Child", reason = "let the crate's process module, keychain.rs or flare-board's process.rs, hold the child, which owns its deadline and cleanup" },
+    { path = "std::process::Child", reason = "let the crate's process module, keychain.rs, hold the child, which owns its deadline and cleanup" },
 ]
 
 # BASE-7: flare's only error crate is thiserror, which has no untyped-error
