@@ -8,6 +8,40 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- docs/hosting.md says what happens when 64 connections are open, and
+  that without a proxy that buffers bodies and replies one client can
+  hold all 64.
+- The Caddy example in docs/hosting.md buffers request bodies and replies
+  up to 5 MiB each.
+- Every reply of flare's main host carries `X-DNS-Prefetch-Control: off`,
+  as the content host's replies do.
+- flare reads at most 8 bodies of routes that need a sign-in at once,
+  `Limits::body_reads`, and at most 2 bodies of `/api/tokens/exchange` and
+  `/flare/appearance`, which need none, `Limits::open_body_reads`. A
+  request with a body that finds its group full answers 503
+  `server::busy` before its body is read, and writes nothing.
+- A site with a share API refuses a signed-in principal that names no
+  person with 403 `auth::not_admitted`, because its `admit` rule names
+  people. Every sign-in of flare's hosted site names a person.
+- The content host serves an uploaded HTML page with
+  `X-DNS-Prefetch-Control: off`. No current browser offers a control that a
+  server can send to stop an uploaded page's scripts from opening WebRTC
+  peer connections, so that route stays open. Through it the page's
+  scripts can send a server of the author's choosing anything the page
+  holds, such as what the reader types into it. docs/html.md names the
+  routes.
+- flare closes a connection when the client has taken nothing more of a
+  reply for 30 seconds, `Limits::write_time`, and does not send the rest
+  of that reply. A client that goes on reading, however slowly, keeps its
+  connection.
+- The reading page renders a Markdown share and its diagrams on a blocking
+  thread, as the comparison page renders its comparison. The request's
+  30-second deadline therefore bounds the render, and a page that takes
+  longer answers 503 `server::deadline`.
+- A request holds none of the server's 16 in-work slots while its
+  body arrives. It takes a slot again once the whole body has arrived, and
+  answers 503 `server::busy` when none is free then. The nginx example in
+  docs/hosting.md also rate-limits `/api/tokens/exchange`.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a

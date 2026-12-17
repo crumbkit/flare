@@ -21,6 +21,7 @@ use crate::brand::Branding;
 use crate::cookies::{Cookie, cookie};
 use crate::docs::escape;
 use crate::handlers::Ctx;
+use crate::handlers::Senders;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
@@ -188,7 +189,8 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    let bytes = crate::handlers::read_limited(ctx, body, (MAX_BODY, Code::BodyTooLarge)).await?;
+    let limit = (MAX_BODY, Code::BodyTooLarge);
+    let bytes = crate::handlers::read_limited(ctx, body, limit, Senders::Anyone).await?;
     let (choice, path) = choice(&bytes)?;
     Ok(Reply::see_other(path).cookie(set_cookie(choice)))
 }

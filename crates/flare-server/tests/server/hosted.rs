@@ -10,8 +10,8 @@ use crate::{harness, oidc};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-/// The seven headers every reply carries, and their values.
-const FIXED: [(&str, &str); 7] = [
+/// The eight headers every reply carries, and their values.
+const FIXED: [(&str, &str); 8] = [
     ("content-security-policy", "default-src 'none'"),
     ("x-content-type-options", "nosniff"),
     ("referrer-policy", "same-origin"),
@@ -19,6 +19,7 @@ const FIXED: [(&str, &str); 7] = [
     ("cross-origin-resource-policy", "same-origin"),
     ("cross-origin-opener-policy", "same-origin"),
     ("x-frame-options", "DENY"),
+    ("x-dns-prefetch-control", "off"),
 ];
 
 const HSTS: &str = "max-age=63072000";
@@ -392,7 +393,7 @@ async fn the_hosted_401_page_links_to_the_origins_sign_in_with_the_encoded_path(
 }
 
 #[tokio::test]
-async fn every_hosted_reply_refusals_included_carries_hsts_and_the_seven_headers() {
+async fn every_hosted_reply_refusals_included_carries_hsts_and_the_eight_headers() {
     let hosted = Hosted::start().await;
     let cookie = hosted.sign_in().await;
     let replies = [

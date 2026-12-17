@@ -973,6 +973,27 @@ pub fn cookie_pair(reply: &Reply, name: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+/// Sends `call()` every 20 ms until its reply passes `wanted`, for at most
+/// `limit`, and returns the last reply.
+pub async fn first_reply<F: std::future::Future<Output = Reply>>(
+    limit: Duration,
+    wanted: impl Fn(&Reply) -> bool,
+    call: impl Fn() -> F,
+) -> Reply {
+    let started = Instant::now();
+    loop {
+        let reply = call().await;
+        if wanted(&reply) || started.elapsed() >= limit {
+            return reply;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
+        )]
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+}
+
 /// Writes `bytes` to a new connection to `port` and reads the reply until
 /// the server closes it.
 pub async fn exchange(port: u16, bytes: &[u8]) -> Reply {

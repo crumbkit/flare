@@ -18,7 +18,7 @@ mod usage;
 pub(crate) use access::ACCESS_CSS;
 pub(crate) use api::ApiRoute;
 pub(crate) use ctx::Ctx;
-pub(crate) use edit::read_limited;
+pub(crate) use edit::{Senders, read_limited};
 pub(crate) use mine::CSS as MINE_CSS;
 mod view;
 

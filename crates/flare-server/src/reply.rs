@@ -53,12 +53,13 @@ const CORP: HeaderName = HeaderName::from_static("cross-origin-resource-policy")
 const COOP: HeaderName = HeaderName::from_static("cross-origin-opener-policy");
 
 /// The headers every reply carries, beside its policy and its cache rule.
-const FIXED: [(HeaderName, &str); 5] = [
+const FIXED: [(HeaderName, &str); 6] = [
     (X_CONTENT_TYPE_OPTIONS, "nosniff"),
     (REFERRER_POLICY, "same-origin"),
     (CORP, "same-origin"),
     (COOP, "same-origin"),
     (X_FRAME_OPTIONS, "DENY"),
+    (DNS_PREFETCH_CONTROL, "off"),
 ];
 
 /// What every hosted reply adds: browsers keep to HTTPS for the origin for
@@ -194,7 +195,7 @@ impl Reply {
         self.status
     }
 
-    /// The response, with the policy and the six other headers, and on the
+    /// The response, with the policy and the seven other headers, and on the
     /// hosted site `Strict-Transport-Security`. A location or cookie that
     /// is not a valid header value, which the server never composes, turns
     /// the reply into an empty 500.
@@ -265,6 +266,7 @@ impl Reply {
 }
 
 const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
+const DNS_PREFETCH_CONTROL: HeaderName = HeaderName::from_static("x-dns-prefetch-control");
 
 /// The content host's `Permissions-Policy`: an empty allowlist for each
 /// feature a page could use, so neither the uploaded page nor a frame
@@ -274,9 +276,9 @@ const DENY_FEATURES: &str = "accelerometer=(), autoplay=(), camera=(), clipboard
 
 impl Reply {
     /// The response of the content host, with its policy, no cache, no
-    /// referrer, no permission for any browser feature, a separate browsing
-    /// context group and `Strict-Transport-Security`. An invalid policy
-    /// turns the reply into an empty 500.
+    /// referrer, no permission for any browser feature, no DNS prefetching,
+    /// a separate browsing context group and `Strict-Transport-Security`.
+    /// An invalid policy turns the reply into an empty 500.
     fn into_view_response(self) -> Response<Body> {
         let policy = self
             .view
@@ -296,6 +298,7 @@ impl Reply {
         headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
         headers.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
         headers.insert(PERMISSIONS_POLICY, HeaderValue::from_static(DENY_FEATURES));
+        headers.insert(DNS_PREFETCH_CONTROL, HeaderValue::from_static("off"));
         headers.insert(COOP, HeaderValue::from_static("same-origin"));
         headers.insert(STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
         response

@@ -8,7 +8,7 @@ use std::collections::BTreeSet;
 /// The threat model's policy for flare's own documents.
 pub(crate) const POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
-/// Asserts that `reply` carries the policy and the six other headers, once
+/// Asserts that `reply` carries the policy and the seven other headers, once
 /// each.
 pub(crate) fn assert_headers(reply: &Reply, what: &str) {
     for (name, value) in [
@@ -19,6 +19,7 @@ pub(crate) fn assert_headers(reply: &Reply, what: &str) {
         ("cross-origin-resource-policy", "same-origin"),
         ("cross-origin-opener-policy", "same-origin"),
         ("x-frame-options", "DENY"),
+        ("x-dns-prefetch-control", "off"),
     ] {
         assert_eq!(
             reply.all(name),
@@ -40,7 +41,7 @@ pub(crate) fn concrete(pattern: &str) -> String {
 }
 
 #[tokio::test]
-async fn every_route_and_every_error_status_carries_the_policy_and_the_six_other_headers() {
+async fn every_route_and_every_error_status_carries_the_policy_and_the_seven_other_headers() {
     let server = Server::start().await;
     server.seed_binding().await;
     let cookie = server.sign_in().await;

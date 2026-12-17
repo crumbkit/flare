@@ -60,7 +60,7 @@
 //! `docs/metrics.md` lists every metric and dimension.
 //!
 //! Every reply, refusals included, carries the threat model's
-//! Content-Security-Policy and six other headers (`reply.rs`), and every
+//! Content-Security-Policy and seven other headers (`reply.rs`), and every
 //! hosted reply also `Strict-Transport-Security`.
 //!
 //! # Lifecycle
@@ -213,7 +213,7 @@
 //!    [`Listeners::serve`] returns.
 //! 8. No secret reaches the log, a command's output, an error body or a
 //!    `Debug` output.
-//! 9. Every reply carries the policy and the six other headers.
+//! 9. Every reply carries the policy and the seven other headers.
 //! 10. No board child that a request started runs after the server has
 //!     answered that request, and none runs after [`Listeners::serve`]
 //!     returns.

@@ -60,18 +60,16 @@ where
     /// sign-in's bearer token reaches a handler only through this, so each
     /// request checks the rule. Flare's own tokens are checked in
     /// `sharing/token_calls.rs`, and a view token's person in
-    /// `sharing/files.rs`. A site with no share API has only its sign-in's
-    /// rule, and a principal with no person owns and opens no share.
+    /// `sharing/files.rs`. The admit rule names people, so a site with a
+    /// share API refuses a principal with no person. A site with no share
+    /// API has only its sign-in's rule.
     pub(crate) async fn signed_in(
         &self,
         credential: &Credential,
     ) -> Result<Admitted, HostedRefusal> {
         let admitted = self.shared.site.sign_in(credential).await?;
-        let who = &admitted.principal;
         match self.shared.sharing.as_deref() {
-            Some(api) if who.person().is_some() && !api.admits(who) => {
-                Err(HostedRefusal::NotAdmitted)
-            }
+            Some(api) if !api.admits(&admitted.principal) => Err(HostedRefusal::NotAdmitted),
             _ => Ok(admitted),
         }
     }
