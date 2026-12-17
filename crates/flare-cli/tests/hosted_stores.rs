@@ -302,6 +302,20 @@ mod linux {
     }
 
     #[test]
+    fn a_hosted_site_stopped_by_ctrl_c_exits_130_and_says_it_was_interrupted() {
+        let rig = Rig::new(Made::Both);
+        let stopped = rig.serve_with(&["--json"]).stop_with("INT");
+        assert_eq!(
+            stopped.code,
+            Some(130),
+            "flare serve did not exit 130 after SIGINT"
+        );
+        let document: Value =
+            serde_json::from_str(stopped.document.trim()).expect("a flare/serve/v1 document");
+        assert_eq!(document["data"]["stopped"], "interrupted", "another stop");
+    }
+
+    #[test]
     fn a_hosted_site_ignores_flare_board() {
         let rig = Rig::new(Made::Both);
         let stopped = rig

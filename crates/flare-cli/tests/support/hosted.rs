@@ -99,7 +99,7 @@ pub struct Server {
     out: PathBuf,
 }
 
-/// What a `flare serve` that SIGTERM stopped left: its exit code, the
+/// What a `flare serve` that a signal stopped left: its exit code, the
 /// document it printed and its log.
 #[derive(Debug)]
 pub struct Stopped {
@@ -113,14 +113,23 @@ pub struct Stopped {
 
 impl Server {
     /// Stops the server with SIGTERM and waits for it to end.
-    pub fn stop(mut self) -> Stopped {
+    pub fn stop(self) -> Stopped {
+        self.stop_with("TERM")
+    }
+
+    /// Stops the server with the signal `signal`, such as `INT` for
+    /// Ctrl-C, and waits for it to end.
+    pub fn stop_with(mut self, signal: &str) -> Stopped {
         let id = self.guard.child().id().to_string();
         #[expect(
             clippy::disallowed_methods,
             reason = "the test stops the built binary with a signal"
         )]
-        let status = Command::new("kill").args(["-TERM", &id]).status().unwrap();
-        assert!(status.success(), "kill -TERM failed");
+        let status = Command::new("kill")
+            .args([&format!("-{signal}"), &id])
+            .status()
+            .unwrap();
+        assert!(status.success(), "kill -{signal} failed");
         let code = self.guard.child().wait().unwrap().code();
         let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap_or_default();
         Stopped {
