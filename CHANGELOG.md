@@ -309,6 +309,16 @@ This file records the notable changes to flare. The format follows
 
 ### Removed
 
+- flare no longer reads or writes a board. The crate flare-board, `flare
+  publish`, `flare bind` and `flare open` are gone, and so are the local
+  site, its launch host and its Google sign-in: `flare serve` serves only a
+  hosted site and refuses a config without a `hosted` section. `--board`,
+  `--board-program`, `--port`, `--idle-exit` and `FLARE_BOARD` are gone,
+  and so are the codes `flare::board::*`, `flare::server::not_running`,
+  `flare::server::already_running`, `flare::bindings::*`,
+  `flare::pages::not_found`, `flare::pages::template_flaws`,
+  `flare::pages::unknown_format` and `flare::pages::unreadable`.
+  `flare/serve/v1` has only `stopped`.
 - `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
   grants and ends the grant to everyone signed in, as it does for `flare
   share`. `flare shares --everyone` and `flare search --everyone` stay,
