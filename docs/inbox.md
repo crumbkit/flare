@@ -63,6 +63,11 @@ chip says which:
 The caller's own comments and responses never make a row new. A row with
 nothing new shows its comment count, written 50+ past 50.
 
+In `GET /api/inbox`, a row's `new` is an object tagged by `kind`: `share`,
+`response`, `comments` or `version`. Only `comments` has a second field,
+`count`, which counts the new comments and replies to 51, as in
+`{"kind":"comments","count":3}`. A row with nothing new has no `new`.
+
 ### Read budget
 
 A store read here is one store call, such as one DynamoDB `GetItem` or

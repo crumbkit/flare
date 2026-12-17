@@ -82,6 +82,9 @@ This file records the notable changes to flare. The format follows
   everyone as `"with": ["everyone"]`. A `flare revoke` of an earlier build
   always sends that field, so the server and every `flare` command are
   upgraded together.
+- The `new_comments` field of an Inbox row in `GET /api/inbox`. A row's
+  `new` is an object tagged by `kind`, and the `comments` kind holds the
+  count: `{"kind":"comments","count":3}`, or `{"kind":"version"}`.
 - The `deleted` field of a comment and a reply in the JSON API, and the
   `deleted` column of `flare comments`, `flare comment`, `flare reply`,
   `flare comment-edit` and `flare comment-delete`. A deleted comment or

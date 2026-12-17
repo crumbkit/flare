@@ -15,7 +15,7 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-const base = { new_comments: 0, comments: 0, responds_to: [], version: 1, format: "markdown" };
+const base = { comments: 0, responds_to: [], version: 1, format: "markdown" };
 const weather = {
   ...base,
   share: "f1",
@@ -23,8 +23,7 @@ const weather = {
   by: "ana.okafor@example.com",
   version: 3,
   team: "harbour-ops",
-  new: "comments",
-  new_comments: 1,
+  new: { kind: "comments", count: 1 },
   comments: 3,
   at: "2026-11-22T11:27:00Z",
 };
@@ -33,7 +32,7 @@ const review = {
   share: "f2",
   title: "Review: winter timetable, Sunday gaps",
   by: "jonas.weber@example.com",
-  new: "response",
+  new: { kind: "response" },
   responds_to: [{ id: "f9", title: "Winter timetable draft" }],
   at: "2026-11-22T08:40:00Z",
 };
@@ -42,7 +41,7 @@ const flight = {
   share: "f3",
   title: "Flight plan: replace the Sandpiper's ramp sensor",
   by: "mei.tanaka@example.com",
-  new: "share",
+  new: { kind: "share" },
   at: "2026-11-21T17:55:00Z",
 };
 const gusts = {

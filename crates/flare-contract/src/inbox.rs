@@ -7,16 +7,21 @@ use crate::wire::{FlareRef, Format};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// What is new on a row since the caller last opened its flare.
+/// What is new on a row since the caller last opened its flare, an object
+/// tagged by `kind`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InboxNew {
     /// The caller has never opened the flare.
     Share,
     /// A response the caller can open, by someone else, arrived.
     Response,
-    /// Comments or replies by others arrived; `new_comments` counts them.
-    Comments,
+    /// Comments or replies by others arrived.
+    Comments {
+        /// The comments and replies by others since the caller last opened
+        /// the flare, counted to 51.
+        count: u32,
+    },
     /// A version newer than the one the caller opened exists.
     Version,
 }
@@ -41,9 +46,6 @@ pub struct InboxRow {
     /// What is new since the caller last opened it, absent when nothing is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub new: Option<InboxNew>,
-    /// The comments and replies by others since the caller last opened it,
-    /// counted to 51, when `new` is `comments`; otherwise 0.
-    pub new_comments: u32,
     /// The comments and replies that are not deleted, counted to 51.
     pub comments: u32,
     /// The flares the caller owns that this flare responds to.

@@ -1157,27 +1157,66 @@
       "type": "object"
     },
     "InboxNew": {
-      "description": "What is new on a row since the caller last opened its flare.",
+      "description": "What is new on a row since the caller last opened its flare, an object\ntagged by `kind`.",
       "oneOf": [
         {
-          "const": "share",
           "description": "The caller has never opened the flare.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "share",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         },
         {
-          "const": "response",
           "description": "A response the caller can open, by someone else, arrived.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "response",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         },
         {
-          "const": "comments",
-          "description": "Comments or replies by others arrived; `new_comments` counts them.",
-          "type": "string"
+          "description": "Comments or replies by others arrived.",
+          "properties": {
+            "count": {
+              "description": "The comments and replies by others since the caller last opened\nthe flare, counted to 51.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "comments",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
         },
         {
-          "const": "version",
           "description": "A version newer than the one the caller opened exists.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1212,12 +1251,6 @@
             }
           ],
           "description": "What is new since the caller last opened it, absent when nothing is."
-        },
-        "new_comments": {
-          "description": "The comments and replies by others since the caller last opened it,\ncounted to 51, when `new` is `comments`; otherwise 0.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
         },
         "responds_to": {
           "description": "The flares the caller owns that this flare responds to.",
@@ -1254,7 +1287,6 @@
         "format",
         "by",
         "version",
-        "new_comments",
         "comments",
         "responds_to",
         "at"

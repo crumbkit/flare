@@ -66,16 +66,23 @@ impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F
     }
 }
 
-/// The contract's word for what is new on a row, and the count of new
-/// comments it shows.
-fn fresh(new: Option<Fresh>) -> (Option<InboxNew>, usize) {
+/// The contract's form of what is new on a row, with the count of new
+/// comments in its `comments` kind.
+fn fresh(new: Option<Fresh>) -> Option<InboxNew> {
     match new {
-        Some(Fresh::Share) => (Some(InboxNew::Share), 0),
-        Some(Fresh::Response) => (Some(InboxNew::Response), 0),
-        Some(Fresh::Comments(count)) => (Some(InboxNew::Comments), count),
-        Some(Fresh::Version) => (Some(InboxNew::Version), 0),
-        Some(_) | None => (None, 0),
+        Some(Fresh::Share) => Some(InboxNew::Share),
+        Some(Fresh::Response) => Some(InboxNew::Response),
+        Some(Fresh::Comments(number)) => Some(InboxNew::Comments {
+            count: count(number),
+        }),
+        Some(Fresh::Version) => Some(InboxNew::Version),
+        Some(_) | None => None,
     }
+}
+
+/// `number` as the contract's count, which holds every count flare makes.
+fn count(number: usize) -> u32 {
+    u32::try_from(number).unwrap_or(u32::MAX)
 }
 
 /// The contract's row of an Inbox row. A row reached through a grant that
@@ -85,8 +92,7 @@ fn row(row: &InboxRow) -> WireRow {
         Group::Team(name) if !row.direct => Some(name.as_str().to_owned()),
         _ => None,
     });
-    let (new, new_comments) = fresh(row.new);
-    let count = |number: usize| u32::try_from(number).unwrap_or(u32::MAX);
+    let new = fresh(row.new);
     WireRow {
         share: row.share.id().as_str().to_owned(),
         title: row.share.title().as_str().to_owned(),
@@ -95,7 +101,6 @@ fn row(row: &InboxRow) -> WireRow {
         version: row.share.latest().get(),
         team,
         new,
-        new_comments: count(new_comments),
         comments: count(row.comments),
         responds_to: row
             .responds_to
