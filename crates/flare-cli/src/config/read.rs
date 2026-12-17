@@ -61,8 +61,8 @@ pub(crate) fn load(given: Option<&Path>, env: &Snapshot) -> Result<Config, Faile
     if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_BYTES {
         return Err(unreadable(format!("it is longer than {MAX_BYTES} bytes")));
     }
-    parse(&text).map_err(|Problem::Invalid(problem)| Failed::ConfigInvalid {
+    parse(&text).map_err(|problem: Problem| Failed::ConfigInvalid {
         path: shown.clone(),
-        problem,
+        problem: problem.to_string(),
     })
 }

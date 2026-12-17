@@ -2,7 +2,7 @@
 //! commands use, and the deadline that bounds the command. Each refusal has
 //! a twin that shows the admitted case.
 
-use super::super::{Problem, parse};
+use super::super::parse;
 use std::time::Duration;
 
 fn client(extra: &str) -> String {
@@ -13,7 +13,7 @@ fn client(extra: &str) -> String {
 
 fn refusal(text: &str) -> String {
     match parse(text) {
-        Err(Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("accepted: {text}"),
     }
 }

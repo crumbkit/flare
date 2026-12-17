@@ -10,7 +10,7 @@ const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id"
 
 fn refusal(text: &str) -> String {
     match parse(text) {
-        Err(Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("accepted: {text}"),
     }
 }

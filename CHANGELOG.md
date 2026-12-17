@@ -8,6 +8,12 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare serve` refuses a config file that gives one key twice in one
+  object, at any depth, with `flare::config::invalid`. The message names
+  the key, such as `oidc.admit`, and the line of the second one, and
+  repeats neither value. Before, flare used the last of the two, so a
+  second `admit` rule replaced the first without a warning.
+
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a

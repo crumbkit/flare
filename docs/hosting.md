@@ -52,6 +52,8 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   `https://<host>:<port>`, with no path, not even a trailing slash.
 - `hosted.listen` is the address of the one plain-HTTP listener, such as
   `127.0.0.1:8080`.
+- flare refuses a config that gives one key twice in one object, at any
+  depth, and names the key and the line of the second one.
 - `oidc.client_secret_file` is required with a `hosted` section. It is an
   absolute path.
 - `admit` is the same rule the local site uses; the root README describes

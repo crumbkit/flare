@@ -2,7 +2,7 @@
 //! each refused value has an accepted twin.
 
 use super::super::tests::{HOSTED, hosted_with};
-use super::super::{Problem, Site, parse};
+use super::super::{Site, parse};
 use flare_server::{Accent, Brand, BrandLink, BrandName, Logo};
 
 /// The absolute path of the brand fixture `name`.
@@ -22,7 +22,7 @@ fn brand(text: &str) -> Result<Brand, String> {
             Site::Hosted(hosted) => Ok(*hosted.brand),
             Site::Local { .. } => panic!("{text} is not a hosted config"),
         },
-        Err(Problem::Invalid(message)) => Err(message),
+        Err(problem) => Err(problem.to_string()),
     }
 }
 
