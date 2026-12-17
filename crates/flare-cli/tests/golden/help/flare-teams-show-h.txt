@@ -12,5 +12,6 @@ Examples:
   flare teams show design
 
 Effects: read-only, closed-world.
+Children: Each team is followed by its members in address order, one on each line, each with owner or member.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare teams show --help` describes them.
 Next: flare teams show --help explains each column.

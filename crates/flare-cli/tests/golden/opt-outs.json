@@ -214,6 +214,11 @@
       "declares": "The example runs only in a test run that provides server."
     },
     {
+      "declaration": "children",
+      "applies_to": "flare teams show",
+      "declares": "The text prints lines under each row for its members, and help describes them as: Each team is followed by its members in address order, one on each line, each with owner or member."
+    },
+    {
       "declaration": "example-precondition",
       "applies_to": "flare teams show design",
       "declares": "The example runs only in a test run that provides server."

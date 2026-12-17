@@ -599,10 +599,10 @@ flare teams show design
 ### Columns
 
 - `team`: The team's name.
-- `member`: The member's address.
-- `role`: `owner` for the team's owner, else `member`; every member of a directory team is `member`.
 
 Effects: read-only, closed-world.
+
+Children: Each team is followed by its members in address order, one on each line, each with owner or member.
 
 ## `flare teams transfer`
 

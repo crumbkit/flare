@@ -2,11 +2,12 @@
 //! remove their members, through the server's team routes.
 
 use crate::cli::ListTeamsArgs;
+use crate::client::Api;
 use crate::codes::{Failed, Refused};
-use crate::documents::teams::{MemberRow, MembersOut, TeamDeletedRow, TeamRow};
+use crate::documents::teams::{MembersOut, ShownTeam, TeamDeletedRow, TeamMember, TeamRow};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
-use crumbkit::{Call, Listing, Step};
+use crumbkit::{Batch, Call, Listing, Step};
 use flare_contract::{
     ApiCode, MembersChanged, MembersRequest, TeamDeleted, TeamList, TeamManagedBy, TeamRequest,
     TeamRole, TeamShown, TeamSummary, TransferRequest,
@@ -110,33 +111,55 @@ pub(crate) async fn list(args: &ListTeamsArgs, env: &Snapshot) -> Result<Listing
     })
 }
 
-/// Runs `flare teams show`.
+/// Runs `flare teams show`: one entry for each name, in the order of the
+/// names, which is the team with its members or the failure of that name.
+/// A team that the server does not find, or a malformed name, fails that
+/// name alone, and the command goes on with the next.
 ///
 /// # Errors
 ///
-/// Returns the failure that stopped it.
-pub(crate) async fn show(names: &[String], env: &Snapshot) -> Result<Listing<MemberRow>, Failed> {
+/// Returns a failure that is not about one name, such as an unreachable
+/// server or an ended login, which stops the command.
+pub(crate) async fn show(
+    names: &[String],
+    env: &Snapshot,
+) -> Result<Batch<ShownTeam, Failed>, Failed> {
     let api = session(env)?;
-    let mut rows = Vec::new();
+    let mut batch = Batch::new(&["teams", "show"], "names", names);
     for name in names {
-        let target = team_path(api.origin(), name)?;
-        let answer: Option<TeamShown> = api.send(Method::GET, &target, None::<&()>).await?;
-        let shown = body(&api, answer)?;
-        let team = shown.team;
-        rows.extend(shown.members.into_iter().map(|member| {
-            MemberRow {
-                team: team.name.clone(),
-                role: if team_owner(&team.managed_by) == Some(&member) {
-                    "owner"
-                } else {
-                    "member"
-                }
-                .to_owned(),
-                member,
+        match shown(&api, name).await {
+            Err(Failed::Refused(refused)) if refused.api_code() == ApiCode::TeamNotFound => {
+                batch.push(Err(Failed::Refused(refused)));
             }
-        }));
+            result => batch.push(Ok(result?)),
+        }
     }
-    Ok(Listing::from_all(rows, None).described("members"))
+    Ok(batch)
+}
+
+/// The team that `name` names, with its members in address order.
+async fn shown(api: &Api, name: &str) -> Result<ShownTeam, Failed> {
+    let target = team_path(api.origin(), name)?;
+    let answer: Option<TeamShown> = api.send(Method::GET, &target, None::<&()>).await?;
+    let shown = body(api, answer)?;
+    let owner = team_owner(&shown.team.managed_by);
+    let members = shown
+        .members
+        .iter()
+        .map(|member| TeamMember {
+            role: if owner == Some(member) {
+                "owner"
+            } else {
+                "member"
+            }
+            .to_owned(),
+            member: member.clone(),
+        })
+        .collect();
+    Ok(ShownTeam {
+        team: shown.team.name,
+        members,
+    })
 }
 
 /// The most calls one `flare teams delete` makes. Each call removes at

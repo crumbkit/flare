@@ -75,6 +75,13 @@ This file records the notable changes to flare. The format follows
   `--yes` answers in advance, as for `flare comment-delete`. Its help
   declares the command destructive, because flare keeps no earlier text. A
   script that edits a comment adds `--yes`.
+- `flare teams show` with several names prints every team that it finds,
+  in the order of the names, and names each name that failed, in place of
+  stopping at the first failed name. Its JSON holds one entry for each
+  team under `data`, as `{"team":"design","members":[{"member":...,
+  "role":"owner"}]}`, and each failed name under `failures` with its `key`
+  and code. A program that read the flat list of members reads the members
+  inside each team's entry.
 - `flare logout --json` prints `"label": null` when no login was saved, in
   place of an empty label.
 

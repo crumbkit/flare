@@ -120,6 +120,50 @@ fn teams_list_and_show_print_the_teams_and_the_members() {
 }
 
 #[test]
+fn teams_show_prints_every_team_it_finds_in_the_order_of_the_names_and_names_each_that_failed() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    // Each route answers one call, and the command runs twice.
+    for _ in 0..2 {
+        api.route(
+            "GET",
+            "/api/teams/design",
+            200,
+            &json!({"team": team(2), "members": ["ana@example.org", "jo@example.org"]}),
+        );
+        api.route(
+            "GET",
+            "/api/teams/missing",
+            404,
+            &problem("flare::teams::not_found", 404, &api.origin),
+        );
+    }
+    let ran = home.sharing(&["teams", "show", "missing", "design", "--json"]);
+    assert_eq!(ran.code, Some(1), "{}", ran.all());
+    let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+    assert_eq!(
+        printed["data"],
+        json!([{"team": "design", "members": [
+            {"member": "ana@example.org", "role": "owner"},
+            {"member": "jo@example.org", "role": "member"},
+        ]}]),
+        "{printed}"
+    );
+    let failures = printed["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1, "{printed}");
+    assert_eq!(failures[0]["key"], "missing", "{printed}");
+    assert_eq!(failures[0]["code"], "flare::teams::not_found", "{printed}");
+    let text = home.sharing(&["teams", "show", "missing", "design"]);
+    assert_eq!(text.code, Some(1), "{}", text.all());
+    assert!(
+        text.stdout.contains("jo@example.org  member"),
+        "{}",
+        text.all()
+    );
+    assert!(text.stderr.contains("missing"), "{}", text.all());
+}
+
+#[test]
 fn teams_delete_repeats_until_the_server_finishes_and_says_the_name_is_free() {
     let api = FakeApi::start();
     let home = logged_in(&api);
