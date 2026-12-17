@@ -6,7 +6,7 @@
 //! host's view tokens, with the info `flare-cli-login-page-v1` and the same
 //! text as the associated data, so a view token does not open as a page
 //! token or the other way round. The plain text is JSON with the purpose
-//! `cli-login-page`, which [`LoginPages::open`] checks too, the SHA-256 of
+//! `cli-login-page`, which [`LoginPages::opened`] checks too, the SHA-256 of
 //! the session secret that drew the page, the command's port, state and
 //! printed code, and the time the page was drawn.
 //!
@@ -140,15 +140,17 @@ impl LoginPages {
         seal_with(&key, LABEL, plain.to_string().into_bytes()).ok_or(PageFailure::Unavailable)
     }
 
-    /// What the token `text` says at `now` seconds since 1970, when its
-    /// key id is written in its one decimal form, it opens under a key the
-    /// store still reads, names this purpose, and was drawn less than
-    /// [`PAGE_LIFE`] ago.
+    /// [`LoginPages::opened`] without the sealed text. The server only
+    /// takes a page, so only the tests call this.
+    #[cfg(test)]
     pub(crate) async fn open(&self, text: &str, now: u64) -> Result<LoginPage, PageFailure> {
         self.opened(text, now).await.map(|(page, _)| page)
     }
 
-    /// [`LoginPages::open`], with the sealed text after the key id.
+    /// What the token `text` says at `now` seconds since 1970, and its
+    /// sealed text after the key id, when its key id is written in its one
+    /// decimal form, it opens under a key the store still reads, names this
+    /// purpose, and was drawn less than [`PAGE_LIFE`] ago.
     async fn opened<'a>(
         &self,
         text: &'a str,
@@ -174,7 +176,7 @@ impl LoginPages {
         live.then_some((page, body)).ok_or(PageFailure::Spent)
     }
 
-    /// Opens `text` as [`LoginPages::open`] does, checks that the session
+    /// Opens `text` as [`LoginPages::opened`] does, checks that the session
     /// whose digest is `session` drew it, and only then marks it taken on
     /// this instance, so a post from another session leaves the page
     /// working. A token this instance took before is [`PageFailure::Spent`].
