@@ -88,10 +88,11 @@ This file records the notable changes to flare. The format follows
 - The API schema says that a team that flare keeps always has `owner` and
   `created`, and a team that the deployment's directory keeps has neither.
   It said that any team might lack them. The JSON of a team is unchanged.
-- The API schema names the three audiences of an everyone grant: a mail
-  domain, `admitted` and `signed-in`. It allowed any text before. The JSON
-  is unchanged, and flare-contract still reads an audience as text, so a
-  client reads an audience that a later server adds.
+- The API schema describes the three audiences of an everyone grant: a
+  mail domain, `admitted` and `signed-in`. It still accepts any text for an
+  audience and does not check it against the three. The JSON is unchanged,
+  and flare-contract still reads an audience as text, so a client reads an
+  audience that a later server adds.
 
 ### Removed
 

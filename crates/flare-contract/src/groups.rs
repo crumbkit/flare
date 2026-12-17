@@ -182,8 +182,9 @@ pub enum TeamManagedBy {
     Directory,
 }
 
-/// One team as a list or a reply shows it. Its `managed_by` says who keeps
-/// it, and a team that flare keeps has `owner` and `created` beside it.
+/// This object describes one team as a list or a reply shows it. Its
+/// `managed_by` says who keeps the team, and a team that flare keeps has
+/// `owner` and `created` beside it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TeamSummary {
     /// The team's name.

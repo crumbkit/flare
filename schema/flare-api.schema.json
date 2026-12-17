@@ -2338,7 +2338,7 @@
       "type": "object"
     },
     "TeamSummary": {
-      "description": "One team as a list or a reply shows it. Its `managed_by` says who keeps\nit, and a team that flare keeps has `owner` and `created` beside it.",
+      "description": "This object describes one team as a list or a reply shows it. Its\n`managed_by` says who keeps the team, and a team that flare keeps has\n`owner` and `created` beside it.",
       "oneOf": [
         {
           "description": "flare keeps the team, and its owner changes it.",
