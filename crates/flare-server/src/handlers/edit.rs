@@ -179,21 +179,29 @@ pub(crate) async fn read_body<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
 }
 
 /// Reads a request body of at most `most` bytes, as [`read_body`] does,
-/// and answers a larger one with `too_large`.
+/// and answers a larger one with `too_large`. The request lets its in-work
+/// slot go while the body arrives and takes one back once it has, so a
+/// body that arrives slowly keeps no other request out; with every slot in
+/// work by then it answers 503 `server::busy`.
 pub(crate) async fn read_limited<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     body: Incoming,
     (most, too_large): (usize, Code),
 ) -> Result<Bytes, Problem> {
     let limits = &ctx.shared.limits;
+    ctx.slot.release();
     let collected = tasks::within(limits.read_time, Limited::new(body, most).collect())
         .await
         .ok_or(Code::Slow)?;
-    match collected {
-        Ok(collected) => Ok(collected.to_bytes()),
-        Err(error) if error.is::<LengthLimitError>() => Err(too_large.into()),
-        Err(_) => Err(Code::BadBody.into()),
+    let bytes = match collected {
+        Ok(collected) => collected.to_bytes(),
+        Err(error) if error.is::<LengthLimitError>() => return Err(too_large.into()),
+        Err(_) => return Err(Code::BadBody.into()),
+    };
+    if !ctx.slot.retake() {
+        return Err(Code::ServerBusy.into());
     }
+    Ok(bytes)
 }
 
 /// A binding document with `code` and `form` under the band, drawn with

@@ -37,8 +37,11 @@ pub struct Limits {
     /// `server::busy`, and on a path under `/api/` `flare::server::busy`. A
     /// usage page request that waits for a first usage
     /// count gives its slot back before it waits, and does not take it back
-    /// to draw its reply, so it holds none from then until it answers. The
-    /// default is 16.
+    /// to draw its reply, so it holds none from then until it answers. A
+    /// request lets its slot go while its body arrives and takes one back
+    /// once the body has arrived, answering 503 `server::busy` when none is
+    /// free then, so a body that arrives slowly holds no slot. The default
+    /// is 16.
     pub in_work: usize,
     /// The most `/auth/oidc/callback` requests in work at once, each of
     /// which may hold a token request to the provider for up to its

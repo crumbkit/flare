@@ -8,6 +8,10 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A request holds none of the server's 16 in-work slots while its
+  body arrives. It takes a slot again once the whole body has arrived, and
+  answers 503 `server::busy` when none is free then. The nginx example in
+  docs/hosting.md also rate-limits `/api/tokens/exchange`.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a

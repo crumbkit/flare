@@ -1,7 +1,9 @@
 //! Plan test 7 (threat 21): each limit answers its code, and the next
 //! request is served.
 
+use crate::api::Api;
 use crate::harness::{Options, PAGE, Server, exchange, limits, parse};
+use crate::hosted::Hosted;
 use flare_server::Limits;
 use std::sync::Arc;
 use std::time::Duration;
@@ -192,4 +194,64 @@ async fn a_request_past_its_deadline_answers_503_and_the_next_request_is_served(
         .send()
         .await;
     assert_eq!(page.status, 200);
+}
+
+/// Opens a `POST` of `path` on `hosted` whose `content_type` body promises
+/// 100 bytes and sends 7, then asks `/up` while the body is still
+/// arriving. Returns the status and code of `/up` and the status of the
+/// unfinished request's own answer.
+async fn up_while_a_body_arrives(
+    hosted: &Hosted,
+    path: &str,
+    content_type: &str,
+) -> ((u16, Option<String>), u16) {
+    let call = hosted
+        .request("POST", path)
+        .header("Origin", &hosted.origin)
+        .header("Sec-Fetch-Site", "same-origin")
+        .body(content_type, Vec::new());
+    let head = String::from_utf8(call.bytes())
+        .unwrap()
+        .replace("Content-Length: 0", "Content-Length: 100");
+    let mut slow = TcpStream::connect(("127.0.0.1", hosted.port))
+        .await
+        .unwrap();
+    slow.write_all(head.as_bytes()).await.unwrap();
+    slow.write_all(b"choice=").await.unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the server shows no sign that it has begun reading the body, so the test gives it time to"
+    )]
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    let next = hosted.get("/up").send().await;
+    let mut raw = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), slow.read_to_end(&mut raw))
+        .await
+        .unwrap()
+        .unwrap();
+    ((next.status, next.code()), parse(&raw).status)
+}
+
+/// With one in-work slot, a request to a route that needs no sign-in whose
+/// body is still arriving lets the slot go, so the next request is served,
+/// and the unfinished request answers 408 when the read time passes.
+#[tokio::test]
+async fn a_body_still_arriving_holds_no_in_work_slot_so_the_next_request_is_served() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.in_work = 1;
+        limits.read_time = Duration::from_secs(2);
+    }))
+    .await;
+    for (path, content_type) in [
+        ("/flare/appearance", "application/x-www-form-urlencoded"),
+        ("/api/tokens/exchange", "application/json"),
+    ] {
+        let (next, slow) = up_while_a_body_arrives(&api.hosted, path, content_type).await;
+        assert_eq!(
+            next,
+            (200, None),
+            "the request that came while {path}'s body arrived"
+        );
+        assert_eq!(slow, 408, "{path}'s own answer");
+    }
 }

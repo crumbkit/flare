@@ -336,6 +336,7 @@ Routes:
 | The body takes longer than 10 seconds to arrive | 408 `flare::requests::slow_body` |
 | The body breaks off | 400 `flare::requests::unreadable_body` |
 | 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
+| 16 requests are in work when a request's body has finished arriving | 503 `flare::server::busy`; the body was read and nothing was written |
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
@@ -525,15 +526,23 @@ forwards plain HTTP to `hosted.listen`.
   therefore waits behind the callbacks already queued, and a client that
   keeps more than 20 callbacks open at once can still make sign-ins fail
   until the proxy limits it.
+- A request holds none of the 16 in-work slots while its body arrives.
+  It takes a slot when the request starts, lets it go while it reads the
+  body, for up to 10 seconds, and takes a slot again once the whole body
+  has arrived. A client that sends bodies slowly therefore holds
+  connections, at most 64 of them, and no in-work slot. A proxy that
+  buffers request bodies, as nginx does by default, sends flare each body
+  whole.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.
 - Point the proxy's health check at `/up`.
 
 nginx sends its own upstream name as Host unless told otherwise. This
-example also limits each client address to 10 sign-in requests a minute,
-with a burst of 10, and answers 429 past that. `limit_req_zone` belongs in
-the `http` block, which a file in `conf.d` is included into:
+example also limits each client address to 10 sign-in and token exchange
+requests a minute, with a burst of 10, and answers 429 past that.
+`limit_req_zone` belongs in the `http` block, which a file in `conf.d` is
+included into:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=flare_sign_in:10m rate=10r/m;
@@ -542,6 +551,12 @@ server {
     listen 443 ssl;
     server_name flare.example.com;
     location /auth/oidc/ {
+        limit_req zone=flare_sign_in burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
+    location = /api/tokens/exchange {
         limit_req zone=flare_sign_in burst=10 nodelay;
         limit_req_status 429;
         proxy_pass http://127.0.0.1:8080;
