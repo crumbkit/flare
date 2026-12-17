@@ -4,8 +4,9 @@
 //! The fake API answers each request with the first route that matches its
 //! method and path, and drops that route, so two routes for one path
 //! answer two calls in order. It keeps every request. The Keychain program
-//! keeps one item in a file and logs each command line it is given, so a
-//! test can show that no token is on a command line. The login opener
+//! keeps one item per account, one line each, in a file and logs each
+//! command line it is given, so a test can show that no token is on a
+//! command line. The login opener
 //! follows `/cli/login` as a signed-in browser would: it calls the
 //! command's loopback listener with a code and the state from the URL.
 
@@ -239,7 +240,8 @@ pub fn problem(code: &str, status: u16, server: &str) -> Value {
 pub trait Fakes {
     /// The fake `security` program.
     fn keychain(&self) -> PathBuf;
-    /// The item the fake Keychain holds, as `<account> <secret>`.
+    /// The items the fake Keychain holds, one `<account> <secret>` line
+    /// each.
     fn keychain_item(&self) -> Option<String>;
     /// Every command line the fake Keychain was given.
     fn keychain_calls(&self) -> String;
@@ -272,14 +274,21 @@ while [ $# -gt 0 ]; do
     *) shift ;;
   esac
 done
+others() {{ [ -f "$item" ] && awk -v a="$account" '$1 != a' "$item"; true; }}
+mine() {{ [ -f "$item" ] && awk -v a="$account" '$1 == a {{ print $2 }}' "$item"; }}
 case "$command" in
-  add-generic-password) printf '%s %s\n' "$account" "$secret" > "$item" ;;
+  add-generic-password)
+    others > "$item.new"
+    printf '%s %s\n' "$account" "$secret" >> "$item.new"
+    mv "$item.new" "$item" ;;
   find-generic-password)
-    [ -f "$item" ] || exit 44
-    set -- $(cat "$item")
-    [ "$1" = "$account" ] || exit 44
-    printf '%s\n' "$2" ;;
-  delete-generic-password) [ -f "$item" ] || exit 44; rm "$item" ;;
+    secret=$(mine)
+    [ -n "$secret" ] || exit 44
+    printf '%s\n' "$secret" ;;
+  delete-generic-password)
+    [ -n "$(mine)" ] || exit 44
+    others > "$item.new"
+    if [ -s "$item.new" ]; then mv "$item.new" "$item"; else rm -f "$item" "$item.new"; fi ;;
   *) exit 2 ;;
 esac
 "#,

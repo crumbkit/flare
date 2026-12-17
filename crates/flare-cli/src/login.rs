@@ -7,9 +7,11 @@
 //! the last login to that server, else a new `flare-cli-<8 hex>`, and it is
 //! recorded before the exchange, so a second login on this computer makes
 //! the server revoke the first login's token, even one the first login
-//! never received. A build with a default server signs in to that server
-//! when the command names none (built_in.rs). `flare
-//! logout` revokes the token on the server and forgets it here.
+//! never received. A login that replaces a saved login to another server
+//! then revokes that server's token and deletes it from the Keychain. A
+//! build with a default server signs in to that server when the command
+//! names none (built_in.rs). `flare logout` revokes the token on the server
+//! and forgets it here.
 
 mod callback;
 pub(crate) mod saved;
@@ -193,6 +195,12 @@ async fn finish(
     })?;
     let token = SecretString::from(issued.token);
     keychain::save(env, &origin, &token)?;
+    // This login replaces a saved login to another server, whose token no
+    // flare command reads once login.json names this server.
+    let replaced = saved::load(env)
+        .ok()
+        .flatten()
+        .filter(|earlier| earlier.server != origin);
     saved::store(
         env,
         &Saved {
@@ -202,6 +210,12 @@ async fn finish(
             owner: issued.owner.clone(),
         },
     )?;
+    if let Some(replaced) = replaced {
+        // The new login is saved whatever happens here. A token that cannot
+        // be revoked stays in the Keychain and active on its server until it
+        // expires or the next login there revokes it by its label.
+        let _ = revoke(env, &replaced).await;
+    }
     Ok(LoggedIn {
         server: origin,
         owner: issued.owner,
@@ -235,6 +249,40 @@ async fn exchange(
         })
 }
 
+/// Revokes the token of the login `saved` on its server and deletes it
+/// from the Keychain, and answers whether the Keychain held one. It
+/// revokes the id that the Keychain's token holds, and `saved`'s id only
+/// when the token holds none. A token that the server no longer knows
+/// counts as revoked. A failure keeps the Keychain item.
+///
+/// # Errors
+///
+/// Returns the failure of the Keychain or of the request.
+async fn revoke(env: &Snapshot, saved: &Saved) -> Result<bool, Failed> {
+    let Some(token) = keychain::read(env, &saved.server)? else {
+        return Ok(false);
+    };
+    // The token's own id, because a login that stopped after the Keychain
+    // save left login.json with the id of the token before it.
+    let id = keychain::token_id(&token).unwrap_or_else(|| saved.token_id.clone());
+    let api = Api::new(&saved.server, Some(token))?;
+    let target = format!("/api/tokens/{}", id.as_str());
+    match api
+        .send::<serde_json::Value>(Method::DELETE, &target, None::<&()>)
+        .await
+    {
+        Ok(_) => {}
+        Err(Failed::Refused(refused))
+            if matches!(
+                refused.api_code(),
+                ApiCode::SignInNeeded | ApiCode::TokenNotFound
+            ) => {}
+        Err(other) => return Err(other),
+    }
+    keychain::delete(env, &saved.server)?;
+    Ok(true)
+}
+
 /// Runs `flare logout`: revokes the saved login's token on the server,
 /// then deletes it from the Keychain and forgets the login. It revokes the
 /// id that the Keychain's token holds, and login.json's id only when the
@@ -258,28 +306,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
         }
         return Err(SharingFailed::LoginNeeded { server: None }.into());
     };
-    let mut revoked = false;
-    if let Some(token) = keychain::read(env, &saved.server)? {
-        // The token's own id, because a login that stopped after the
-        // Keychain save left login.json with the id of the token before it.
-        let id = keychain::token_id(&token).unwrap_or_else(|| saved.token_id.clone());
-        let api = Api::new(&saved.server, Some(token))?;
-        let target = format!("/api/tokens/{}", id.as_str());
-        match api
-            .send::<serde_json::Value>(Method::DELETE, &target, None::<&()>)
-            .await
-        {
-            Ok(_) => {}
-            Err(Failed::Refused(refused))
-                if matches!(
-                    refused.api_code(),
-                    ApiCode::SignInNeeded | ApiCode::TokenNotFound
-                ) => {}
-            Err(other) => return Err(other),
-        }
-        keychain::delete(env, &saved.server)?;
-        revoked = true;
-    }
+    let revoked = revoke(env, &saved).await?;
     saved::forget(env)?;
     Ok(LoggedOut {
         server: saved.server,

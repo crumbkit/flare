@@ -8,6 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A `flare login` that replaces a saved login to another server revokes
+  that server's token and deletes it from the Keychain once the new login
+  is saved. Before, the earlier token stayed active for up to 90 days and
+  no flare command could reach it. When the earlier server does not
+  answer, the login still succeeds and the earlier token stays as before.
 - `flare logout` revokes the id at the start of the token that the
   Keychain holds, and the id in `login.json` only when the token holds
   none. Before, after a `flare login` that stopped between saving the new

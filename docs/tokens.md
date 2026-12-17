@@ -28,6 +28,13 @@ command its token from that program instead, and saves nothing;
    the service `flare-cli` and the account that is the server's origin. It
    writes the server, the token's id, the label and the owner to
    `<state home>/flare/login.json`, with mode 0600.
+7. When `login.json` named another server, the command revokes that
+   server's token with `DELETE /api/tokens/{id}` and deletes it from the
+   Keychain, because `login.json` holds one login and no flare command
+   reads that token any more. The new login is saved first, so a server
+   that does not answer leaves the earlier token in the Keychain and
+   active until it expires or the next login to that server revokes it by
+   its label. The command prints nothing about it.
 
 - The command waits 300 seconds for the browser, then fails with
   `flare::login::failed`. It reads one connection to its port at a time

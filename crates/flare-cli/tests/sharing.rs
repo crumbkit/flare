@@ -1068,6 +1068,64 @@ fn logout_after_a_login_that_stopped_after_the_keychain_save_revokes_the_keychai
 }
 
 #[test]
+fn a_login_to_another_server_revokes_the_replaced_logins_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        204,
+        &Value::Null,
+    );
+    second.issue();
+    home.sharing(&["login", &second.origin]).assert_ok();
+    let revoked = first.requests_to(&format!("/api/tokens/{TOKEN_ID}"));
+    assert_eq!(revoked.len(), 1, "{:?}", first.requests());
+    assert_eq!(revoked[0].method, "DELETE");
+    assert_eq!(
+        revoked[0].headers.get("authorization").map(String::as_str),
+        Some(format!("Bearer {TOKEN}").as_str())
+    );
+    assert_eq!(
+        home.keychain_item(),
+        Some(format!("{} {TOKEN}", second.origin))
+    );
+
+    // A login to the same server revokes nothing itself: the server
+    // revokes the earlier token by its label.
+    second.issue();
+    home.sharing(&["login", &second.origin]).assert_ok();
+    assert!(
+        second
+            .requests()
+            .iter()
+            .all(|request| request.method != "DELETE")
+    );
+}
+
+#[test]
+fn a_login_whose_replaced_server_does_not_answer_still_signs_in_and_keeps_that_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route_silent("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
+    second.issue();
+    home.sharing(&["login", &second.origin]).assert_ok();
+    let items = home.keychain_item().unwrap();
+    assert!(
+        items.contains(&format!("{} {TOKEN}", first.origin)),
+        "{items}"
+    );
+    assert!(
+        items.contains(&format!("{} {TOKEN}", second.origin)),
+        "{items}"
+    );
+    home.sharing(&["shares", "--json"]);
+    assert_eq!(second.requests_to("/api/shares").len(), 1);
+}
+
+#[test]
 fn a_server_that_does_not_answer_fails_with_network_unreachable() {
     let api = FakeApi::start();
     let home = logged_in(&api);
