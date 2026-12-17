@@ -4,15 +4,21 @@
 
 use super::scratch::Scratch;
 use flare_auth_loopback::{Loopback, ReturnPath, Served, StateDir, local_principal};
-use flare_auth_oidc::{OidcAuthenticator, TestClock};
-use flare_core::memory::{MemoryPageStore, MemoryRecordStore};
-use flare_core::{
-    Binding, BindingName, Blob, ContentFormat, FieldName, Fills, MadeFrom, MoveError, Page,
-    PageContent, PageName, PagePin, PageStore, PageStoreError, PageVersion, Principal, PrincipalId,
-    Provenance, PublishedPage, ReadError, Record, RecordBody, RecordPath, RecordStore, RecordType,
-    Rejection, Sample, Slot, SlotName, Slots, WriteError, WriteProvenance,
+use flare_auth_oidc::{Admit, OidcAuthenticator, TestClock};
+use flare_core::memory::{
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryPageStore, MemoryRecordStore,
+    MemoryResponseStore, MemoryShareStore, MemoryTokenStore,
 };
-use flare_server::{App, Clock, Gate, Limits, Listeners, Schemas, ServeError, Site, Stopped};
+use flare_core::{
+    AllAdmitted, Binding, BindingName, Blob, ByIdentity, ContentFormat, FieldName, Fills, Flares,
+    IdentityKind, MadeFrom, MoveError, Page, PageContent, PageName, PagePin, PageStore,
+    PageStoreError, PageVersion, Principal, PrincipalId, Provenance, PublishedPage, ReadError,
+    Record, RecordBody, RecordPath, RecordStore, RecordType, Rejection, Sample, Slot, SlotName,
+    Slots, WriteError, WriteProvenance,
+};
+use flare_server::{
+    App, Clock, Gate, Limits, Listeners, Schemas, ServeError, Sharing, Site, Stopped,
+};
 use secrecy::ExposeSecret as _;
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -330,6 +336,9 @@ pub struct Options {
     /// The stores and state directory of an earlier server, which this one
     /// shares, as a new `flare serve` process on the same board does.
     pub after: Option<Earlier>,
+    /// The admit rule of a share API on memory stores, which the app then
+    /// holds beside its local sign-in.
+    pub admit: Option<Admit>,
 }
 
 /// What a later server on the same board shares with an earlier one.
@@ -416,6 +425,22 @@ impl Server {
             options.limits.unwrap_or_default(),
         )
         .with_clock(time.clone());
+        let app = match options.admit {
+            Some(admit) => {
+                let flares = Flares::new(
+                    MemoryShareStore::new(),
+                    MemoryGrantStore::new(),
+                    MemoryResponseStore::new(),
+                    MemoryCommentStore::new(),
+                    MemoryCursorStore::new(),
+                    AllAdmitted,
+                );
+                let recipients = ByIdentity(IdentityKind::Email);
+                let tokens = MemoryTokenStore::default();
+                app.with_sharing(Sharing::new(flares, tokens, recipients, admit))
+            }
+            None => app,
+        };
         let debug = format!("{app:?} {listeners:?}");
         let (sender, receiver) = oneshot::channel::<()>();
         #[expect(

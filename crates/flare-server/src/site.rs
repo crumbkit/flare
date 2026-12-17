@@ -102,7 +102,8 @@ impl<K: OidcClock, H: HostedSignIn<K>> Site<K, H> {
 
     /// Asks the site's authenticators who `credential` names, and why they
     /// refused it: the gate on the local site, where every rejection needs
-    /// a sign-in, and the sign-in alone on the hosted site.
+    /// a sign-in, and the sign-in alone on the hosted site. A handler asks
+    /// `Ctx::signed_in`, which also asks the share API's admit rule.
     pub(crate) async fn sign_in(&self, credential: &Credential) -> Result<Admitted, HostedRefusal> {
         match self {
             Self::Local { gate, .. } => {
@@ -118,20 +119,6 @@ impl<K: OidcClock, H: HostedSignIn<K>> Site<K, H> {
                 by: Side::Hosted,
             }),
         }
-    }
-
-    /// [`Site::sign_in`] with each refusal but an unavailable sign-in as
-    /// [`AuthError::Rejected`].
-    pub(crate) async fn authenticate(
-        &self,
-        credential: &Credential,
-    ) -> Result<Admitted, AuthError> {
-        self.sign_in(credential)
-            .await
-            .map_err(|refusal| match refusal {
-                HostedRefusal::Unavailable => AuthError::Unavailable,
-                _ => AuthError::Rejected,
-            })
     }
 
     /// Asks the side that admitted the request.
