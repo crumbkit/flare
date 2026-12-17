@@ -10,8 +10,8 @@ use crate::{harness, oidc};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-/// The seven headers every reply carries, and their values.
-const FIXED: [(&str, &str); 7] = [
+/// The eight headers every reply carries, and their values.
+const FIXED: [(&str, &str); 8] = [
     ("content-security-policy", "default-src 'none'"),
     ("x-content-type-options", "nosniff"),
     ("referrer-policy", "same-origin"),
@@ -19,6 +19,7 @@ const FIXED: [(&str, &str); 7] = [
     ("cross-origin-resource-policy", "same-origin"),
     ("cross-origin-opener-policy", "same-origin"),
     ("x-frame-options", "DENY"),
+    ("x-dns-prefetch-control", "off"),
 ];
 
 const HSTS: &str = "max-age=63072000";

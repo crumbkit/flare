@@ -53,12 +53,13 @@ const CORP: HeaderName = HeaderName::from_static("cross-origin-resource-policy")
 const COOP: HeaderName = HeaderName::from_static("cross-origin-opener-policy");
 
 /// The headers every reply carries, beside its policy and its cache rule.
-const FIXED: [(HeaderName, &str); 5] = [
+const FIXED: [(HeaderName, &str); 6] = [
     (X_CONTENT_TYPE_OPTIONS, "nosniff"),
     (REFERRER_POLICY, "same-origin"),
     (CORP, "same-origin"),
     (COOP, "same-origin"),
     (X_FRAME_OPTIONS, "DENY"),
+    (DNS_PREFETCH_CONTROL, "off"),
 ];
 
 /// What every hosted reply adds: browsers keep to HTTPS for the origin for
@@ -194,7 +195,7 @@ impl Reply {
         self.status
     }
 
-    /// The response, with the policy and the six other headers, and on the
+    /// The response, with the policy and the seven other headers, and on the
     /// hosted site `Strict-Transport-Security`. A location or cookie that
     /// is not a valid header value, which the server never composes, turns
     /// the reply into an empty 500.
