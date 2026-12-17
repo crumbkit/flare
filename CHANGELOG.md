@@ -533,13 +533,16 @@ This file records the notable changes to flare. The format follows
   These recoveries were `run` recoveries before.
 - `flare::network::bad_answer` recovers with a repair and then a retry:
   check that the server runs flare with the share API, then run the same
-  command again. In JSON its recovery is of kind `after`. After `flare
-  login`'s token exchange, every step that would run the login again is a
+  command again. In JSON its recovery is of kind `after`. Once `flare
+  login` knows its server, every step that would run the login again is a
   `terminal` recovery for `flare login <server>`, because only a person
   can finish the new sign-in. That covers the step after the check of
   `flare::network::bad_answer`, and `flare::network::unreachable`,
   `flare::tokens::unavailable` and `flare::system::unavailable` from the
-  exchange, which recovered with a retry before.
+  exchange, a browser opener that fails with `flare::opener::failed`, and
+  a Keychain that refuses to save the token with
+  `flare::keychain::unavailable`, all of which recovered with a retry
+  before.
 - A `flare::shares::partly_shared` refusal names `flare grant` as a call
   with the share the server named, and a `flare::activity::bad_cursor`
   refusal names `flare activity` with the flare ids the command was given

@@ -112,6 +112,16 @@ fn new_label() -> Result<TokenLabel, Failed> {
 /// Returns the failure that stopped it.
 pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
     let origin = login_server(args.server.as_deref(), BUILT_IN)?;
+    // Running `flare login` again starts a new browser sign-in, so every
+    // failure from here on hands its retry to a person.
+    signing_in(args, env, &origin)
+        .await
+        .map_err(|failed| failed.in_a_sign_in(&origin))
+}
+
+/// [`login`] once its server is known.
+async fn signing_in(args: &LoginArgs, env: &Snapshot, origin: &str) -> Result<LoggedIn, Failed> {
+    let origin = origin.to_owned();
     // Checked before anything is saved or the browser opens, so a label
     // that the server would refuse costs no sign-in and is not kept.
     let named = args.label.as_deref().map(checked_label).transpose()?;
@@ -193,20 +203,8 @@ async fn finish(
     })
 }
 
-/// Trades the login code for a token. Running `flare login` again starts
-/// a new browser sign-in, so every failure hands its retry to a person.
+/// Trades the login code for a token.
 async fn exchange(
-    origin: &str,
-    code: &SecretString,
-    label: &TokenLabel,
-) -> Result<TokenIssued, Failed> {
-    send_exchange(origin, code, label)
-        .await
-        .map_err(|failed| failed.in_a_sign_in(origin))
-}
-
-/// Sends the exchange and reads the token.
-async fn send_exchange(
     origin: &str,
     code: &SecretString,
     label: &TokenLabel,

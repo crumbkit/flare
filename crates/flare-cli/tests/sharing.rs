@@ -1577,6 +1577,42 @@ fn a_login_whose_token_store_is_unavailable_hands_the_sign_in_to_a_person() {
 }
 
 #[test]
+fn a_login_whose_browser_opener_or_keychain_save_fails_hands_the_sign_in_to_a_person() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let terminal = json!({"kind": "terminal", "call": format!("flare login {}", api.origin)});
+
+    let failing = home.script("failing-opener", "exit 3\n");
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let output = home
+        .command(&["login", &api.origin, "--json"])
+        .env("FLARE_KEYCHAIN", home.keychain())
+        .env("FLARE_OPENER", failing)
+        .output()
+        .unwrap();
+    let ran = run::Ran::from(output);
+    let printed = failure(&ran, "flare::opener::failed");
+    assert_eq!(printed["recovery"], terminal, "{}", ran.all());
+
+    let refusing = home.script(
+        "refusing-security",
+        "[ \"$1\" = \"-i\" ] && exit 51\nexit 44\n",
+    );
+    api.issue();
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let output = home
+        .command(&["login", &api.origin, "--json"])
+        .env("FLARE_KEYCHAIN", refusing)
+        .env("FLARE_OPENER", home.login_opener(None))
+        .output()
+        .unwrap();
+    let ran = run::Ran::from(output);
+    let printed = failure(&ran, "flare::keychain::unavailable");
+    assert_eq!(printed["fields"], json!({"action": "save"}), "{printed}");
+    assert_eq!(printed["recovery"], terminal, "{}", ran.all());
+}
+
+#[test]
 fn a_listing_whose_token_store_is_unavailable_keeps_retry() {
     let api = FakeApi::start();
     let home = logged_in(&api);
