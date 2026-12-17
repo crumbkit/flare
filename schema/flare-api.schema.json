@@ -2289,21 +2289,6 @@
       ],
       "type": "object"
     },
-    "TeamManagedBy": {
-      "description": "Who keeps a team.",
-      "oneOf": [
-        {
-          "const": "flare",
-          "description": "flare keeps the team, and its owner changes it.",
-          "type": "string"
-        },
-        {
-          "const": "directory",
-          "description": "The deployment's directory keeps the team. It has no owner, and\nflare cannot change it.",
-          "type": "string"
-        }
-      ]
-    },
     "TeamRequest": {
       "additionalProperties": false,
       "description": "`POST /api/teams`: a new team.",
@@ -2355,19 +2340,46 @@
       "type": "object"
     },
     "TeamSummary": {
-      "description": "One team as a list or a reply shows it.",
+      "description": "One team as a list or a reply shows it. Its `managed_by` says who keeps\nit, and a team that flare keeps has `owner` and `created` beside it.",
+      "oneOf": [
+        {
+          "description": "flare keeps the team, and its owner changes it.",
+          "properties": {
+            "created": {
+              "description": "When flare created the team, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "managed_by": {
+              "const": "flare",
+              "type": "string"
+            },
+            "owner": {
+              "description": "The owner's identifier.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by",
+            "owner",
+            "created"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The deployment's directory keeps the team. It has no owner and no\ncreation time, and flare cannot change it.",
+          "properties": {
+            "managed_by": {
+              "const": "directory",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by"
+          ],
+          "type": "object"
+        }
+      ],
       "properties": {
-        "created": {
-          "description": "When flare created the team, in RFC 3339 UTC. A directory team has\nnone, and the field is left out.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "managed_by": {
-          "$ref": "#/$defs/TeamManagedBy",
-          "description": "Who keeps the team: `flare` or `directory`."
-        },
         "members": {
           "description": "How many members the team has, its owner included.",
           "format": "uint32",
@@ -2378,13 +2390,6 @@
           "description": "The team's name.",
           "type": "string"
         },
-        "owner": {
-          "description": "The owner's identifier. A team that the deployment's directory\nkeeps has none, and the field is left out.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "role": {
           "$ref": "#/$defs/TeamRole",
           "description": "What the caller is to the team. A directory team has only members."
@@ -2392,7 +2397,6 @@
       },
       "required": [
         "name",
-        "managed_by",
         "role",
         "members"
       ],

@@ -76,6 +76,9 @@ This file records the notable changes to flare. The format follows
 
 - The API schema gives a listed grant's `role` as `admin` or `reader`, the
   two roles that flare sends. It allowed `owner` too, which no grant has.
+- The API schema says that a team that flare keeps always has `owner` and
+  `created`, and a team that the deployment's directory keeps has neither.
+  It said that any team might lack them. The JSON of a team is unchanged.
 - The API schema names the three audiences of an everyone grant: a mail
   domain, `admitted` and `signed-in`. It allowed any text before. A client
   reading `GrantEntry.audience` or the owner's everyone choice refuses any

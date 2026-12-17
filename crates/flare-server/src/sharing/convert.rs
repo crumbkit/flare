@@ -232,25 +232,25 @@ pub(super) fn teams_error(error: TeamsError) -> ApiCode {
 /// The summary of `team` for the caller `caller`. A directory team has no
 /// owner and no creation time, and its members are all `member`.
 pub(super) fn team_summary(team: &TeamView, caller: &Person) -> TeamSummary {
-    let (owner, created, managed_by) = match team.managed_by() {
+    let (managed_by, role) = match team.managed_by() {
         ManagedBy::Flare { owner, created } => (
-            Some(owner),
-            Some(utc(created.as_secs())),
-            TeamManagedBy::Flare,
+            TeamManagedBy::Flare {
+                owner: owner.as_str().to_owned(),
+                created: utc(created.as_secs()),
+            },
+            if owner == caller {
+                TeamRole::Owner
+            } else {
+                TeamRole::Member
+            },
         ),
-        ManagedBy::Directory => (None, None, TeamManagedBy::Directory),
+        ManagedBy::Directory => (TeamManagedBy::Directory, TeamRole::Member),
     };
     TeamSummary {
         name: team.name().as_str().to_owned(),
-        owner: owner.map(|owner| owner.as_str().to_owned()),
         managed_by,
-        role: if owner == Some(caller) {
-            TeamRole::Owner
-        } else {
-            TeamRole::Member
-        },
+        role,
         members: u32::try_from(team.members()).unwrap_or(u32::MAX),
-        created,
     }
 }
 

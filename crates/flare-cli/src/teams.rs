@@ -26,21 +26,29 @@ fn team_path(origin: &str, text: &str) -> Result<String, Failed> {
 const DIRECTORY_NOTE: &str = "A team with no owner is managed by your directory: your organisation changes its members there, and flare cannot change it.";
 
 fn row(team: TeamSummary) -> TeamRow {
+    let (owner, managed_by, created) = match team.managed_by {
+        TeamManagedBy::Flare { owner, created } => (Some(owner), "flare", Some(created)),
+        TeamManagedBy::Directory => (None, "directory", None),
+    };
     TeamRow {
         name: team.name,
-        owner: team.owner,
-        managed_by: match team.managed_by {
-            TeamManagedBy::Flare => "flare",
-            TeamManagedBy::Directory => "directory",
-        }
-        .to_owned(),
+        owner,
+        managed_by: managed_by.to_owned(),
         role: match team.role {
             TeamRole::Owner => "owner",
             TeamRole::Member => "member",
         }
         .to_owned(),
         members: team.members,
-        created: team.created,
+        created,
+    }
+}
+
+/// The owner of a team that flare keeps; a directory team has none.
+fn team_owner(managed_by: &TeamManagedBy) -> Option<&String> {
+    match managed_by {
+        TeamManagedBy::Flare { owner, .. } => Some(owner),
+        TeamManagedBy::Directory => None,
     }
 }
 
@@ -118,7 +126,7 @@ pub(crate) async fn show(names: &[String], env: &Snapshot) -> Result<Listing<Mem
         rows.extend(shown.members.into_iter().map(|member| {
             MemberRow {
                 team: team.name.clone(),
-                role: if team.owner.as_ref() == Some(&member) {
+                role: if team_owner(&team.managed_by) == Some(&member) {
                     "owner"
                 } else {
                     "member"

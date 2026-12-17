@@ -120,11 +120,9 @@ fn a_directory_team_summary_has_no_owner_or_created_time_and_says_who_keeps_it()
     use flare_contract::{TeamManagedBy, TeamRole, TeamSummary};
     let directory = TeamSummary {
         name: "design".to_owned(),
-        owner: None,
         managed_by: TeamManagedBy::Directory,
         role: TeamRole::Member,
         members: 2,
-        created: None,
     };
     let written = serde_json::to_value(&directory).unwrap();
     assert_eq!(
@@ -140,6 +138,38 @@ fn a_directory_team_summary_has_no_owner_or_created_time_and_says_who_keeps_it()
         serde_json::from_value::<TeamSummary>(written).unwrap(),
         directory
     );
+}
+
+#[test]
+fn a_flare_team_summary_always_has_an_owner_and_a_created_time() {
+    use flare_contract::{TeamManagedBy, TeamRole, TeamSummary};
+    let kept = TeamSummary {
+        name: "design".to_owned(),
+        managed_by: TeamManagedBy::Flare {
+            owner: "ana@example.com".to_owned(),
+            created: "2026-11-23T10:00:00Z".to_owned(),
+        },
+        role: TeamRole::Owner,
+        members: 1,
+    };
+    let written = serde_json::to_value(&kept).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({
+            "name": "design",
+            "owner": "ana@example.com",
+            "managed_by": "flare",
+            "role": "owner",
+            "members": 1,
+            "created": "2026-11-23T10:00:00Z",
+        })
+    );
+    for missing in ["owner", "created"] {
+        let mut without = written.clone();
+        without.as_object_mut().unwrap().remove(missing);
+        let refused = serde_json::from_value::<TeamSummary>(without).unwrap_err();
+        assert!(refused.to_string().contains(missing), "{refused}");
+    }
 }
 
 #[test]

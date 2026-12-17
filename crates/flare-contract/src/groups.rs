@@ -252,36 +252,38 @@ pub enum TeamRole {
     Member,
 }
 
-/// Who keeps a team.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
+/// Who keeps a team, tagged by `managed_by`. A team that flare keeps
+/// always has an owner and a creation time, and a team that the
+/// deployment's directory keeps has neither.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "managed_by", rename_all = "lowercase")]
 pub enum TeamManagedBy {
     /// flare keeps the team, and its owner changes it.
-    Flare,
-    /// The deployment's directory keeps the team. It has no owner, and
-    /// flare cannot change it.
+    Flare {
+        /// The owner's identifier.
+        owner: String,
+        /// When flare created the team, in RFC 3339 UTC.
+        created: String,
+    },
+    /// The deployment's directory keeps the team. It has no owner and no
+    /// creation time, and flare cannot change it.
     Directory,
 }
 
-/// One team as a list or a reply shows it.
+/// One team as a list or a reply shows it. Its `managed_by` says who keeps
+/// it, and a team that flare keeps has `owner` and `created` beside it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TeamSummary {
     /// The team's name.
     pub name: String,
-    /// The owner's identifier. A team that the deployment's directory
-    /// keeps has none, and the field is left out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-    /// Who keeps the team: `flare` or `directory`.
+    /// Who keeps the team, with the owner and the creation time of a team
+    /// that flare keeps.
+    #[serde(flatten)]
     pub managed_by: TeamManagedBy,
     /// What the caller is to the team. A directory team has only members.
     pub role: TeamRole,
     /// How many members the team has, its owner included.
     pub members: u32,
-    /// When flare created the team, in RFC 3339 UTC. A directory team has
-    /// none, and the field is left out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub created: Option<String>,
 }
 
 /// `GET /api/teams`: the teams the caller belongs to.
