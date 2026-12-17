@@ -177,6 +177,24 @@ fn a_markdown_task_with_crlf_line_ends_or_a_byte_order_mark_reads_and_writes() {
 }
 
 #[test]
+fn a_markdown_task_whose_keys_yaml_would_read_as_other_scalars_keeps_them_on_an_edit() {
+    let board = ScratchBoard::new();
+    board.seed_text(
+        "/tasks/m.md",
+        "---\n$type: tasks/task/v2\n\"true\": yes\n\"null\": 1\n\"123\": x\n\"1e5\": y\ntitle: T\n---\nprose\n",
+    );
+    let store = board.store();
+    let record = block_on(store.read(&path("/tasks/m.md"))).unwrap();
+    let mut value: Value = serde_json::from_str(record.body().as_str()).unwrap();
+    value["title"] = json!("changed");
+
+    block_on(store.write(&path("/tasks/m.md"), &body(&value), &edit(record.blob()))).unwrap();
+    assert_eq!(object(&store, "/tasks/m.md"), value);
+    assert_eq!(value["true"], "yes");
+    assert_eq!(value["123"], "x");
+}
+
+#[test]
 fn front_matter_the_schema_refuses_is_rejected_and_changes_nothing() {
     let board = ScratchBoard::new();
     board.seed_text("/tasks/m.md", MARKDOWN_TASK);

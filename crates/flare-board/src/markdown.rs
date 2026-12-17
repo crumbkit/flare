@@ -137,17 +137,30 @@ pub(crate) fn to_object(record: Map<String, Value>, prose: &str) -> Map<String, 
     object
 }
 
-/// Appends `key: <JSON value>` and a newline. A key of letters, digits,
-/// `_`, `-` and a leading `$` stays plain, and any other key is written as
-/// a JSON string.
+/// The words that YAML 1.2's core schema reads as null or a boolean when
+/// they stand plain. Every other plain key that starts with a letter, `_`
+/// or `$` reads as a string.
+const NOT_STRINGS: [&str; 9] = [
+    "null", "Null", "NULL", "true", "True", "TRUE", "false", "False", "FALSE",
+];
+
+/// Appends `key: <JSON value>` and a newline. A key stays plain when it
+/// starts with a letter, `_` or `$`, holds only letters, digits, `_` and
+/// `-` after that, and is not one of [`NOT_STRINGS`]. Board reads such a
+/// key as the same string. Any other key is written as a JSON string, so a
+/// key such as `true`, `null`, `123` or `1e5` stays a string when board
+/// reads the file.
 fn push_line(file: &mut String, key: &str, value: &Value) {
-    let plain = key.char_indices().all(|(index, character)| {
-        character.is_ascii_alphanumeric()
-            || character == '_'
-            || (index > 0 && character == '-')
-            || (index == 0 && character == '$')
-    });
-    if plain && !key.is_empty() {
+    let starts = key
+        .chars()
+        .next()
+        .is_some_and(|first| first.is_ascii_alphabetic() || first == '_' || first == '$');
+    let rest = key
+        .chars()
+        .skip(1)
+        .all(|character| character.is_ascii_alphanumeric() || character == '_' || character == '-');
+    let plain = starts && rest && !NOT_STRINGS.contains(&key);
+    if plain {
         file.push_str(key);
     } else {
         file.push_str(&Value::String(key.to_owned()).to_string());

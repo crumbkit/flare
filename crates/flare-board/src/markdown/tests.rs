@@ -117,3 +117,28 @@ fn an_object_without_its_prose_or_its_type_is_refused() {
         Err(MarkdownError::NoType)
     );
 }
+
+#[test]
+fn a_key_that_yaml_would_read_as_null_a_boolean_or_a_number_is_quoted() {
+    let wanted = object(json!({
+        "$type": "tasks/task/v2",
+        "$body": "",
+        "true": 1,
+        "False": 2,
+        "NULL": 3,
+        "null": 4,
+        "~": 5,
+        "123": 6,
+        "1e5": 7,
+        "-1": 8,
+        ".inf": 9,
+        "0x1f": 10,
+        "title": 11,
+        "_kept-plain": 12,
+    }));
+    let file = from_object(&wanted, &[]).unwrap();
+    assert_eq!(
+        file,
+        "---\n$type: \"tasks/task/v2\"\n\"-1\": 8\n\".inf\": 9\n\"0x1f\": 10\n\"123\": 6\n\"1e5\": 7\n\"False\": 2\n\"NULL\": 3\n_kept-plain: 12\n\"null\": 4\ntitle: 11\n\"true\": 1\n\"~\": 5\n---\n"
+    );
+}

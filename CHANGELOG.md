@@ -135,6 +135,10 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- An edit to a Markdown record whose front matter has a key such as
+  `"true"`, `"null"` or `"123"` writes that key in quotes, so board reads it
+  as the same string. Before, flare wrote the key plain, board refused the
+  file, and no field of that record could be edited through flare.
 - flare reads and edits a Markdown record whose front matter has CRLF line
   ends or whose file starts with a byte-order mark, as board does. Before,
   the page showed the record as unavailable and its form could not save
