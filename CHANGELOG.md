@@ -8,6 +8,15 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A hosted site now starts without a board: `flare serve` with a `hosted`
+  section reads no board directory and runs no board program, and it logs a
+  warning when it is given `--board` or `--board-program`. A `hosted`
+  section without `stores` is refused with `flare::config::invalid`. A
+  hosted site reads its client secret and reaches its provider or proxy
+  before it checks its table and bucket. The hosted site's `/flare/` lists
+  no pages, `/pages/<name>` answers 404, and the brand mark on its pages
+  leads to `/`. `flare/serve/v1` leaves out `board` for a hosted site, and
+  its schema types `board` as an optional string.
 - Every flare command that reads the config file, such as `flare serve`,
   `flare login`, the share commands and `flare files sweep`, refuses a file
   that gives one key twice in one object, at any depth, with

@@ -1,16 +1,18 @@
 # Running flare on a host
 
-`flare serve` serves a board's pages as a hosted site when its config has a
-`hosted` section. People sign in with Google, or through a single sign-on
-proxy in front of the site, and read the pages that the config's `admit`
-rule lets them reach. This page says what the operator sets up around it,
-and [sign-in.md](sign-in.md) describes the proxy sign-in.
+`flare serve` serves a hosted site when its config has a `hosted` section,
+which must name its `stores`. A hosted site does not use a board and needs
+no board program. People sign in with Google, or through a single sign-on
+proxy in front of the site. They can read only the shares that are granted
+to them. This page says what the operator sets up around it, and
+[sign-in.md](sign-in.md) describes the proxy sign-in.
 
 ## What the hosted site serves
 
 - `/up`, for health checks. It answers 200 with no sign-in.
-- The stylesheet, `/` and `/flare/`, the index of pages.
-- `/pages/<name>`, the newest version of a page.
+- The site serves the stylesheet, and `/`, which leads to the Inbox.
+- The site still serves `/flare/`, which lists no pages, and
+  `/pages/<name>`, which answers 404.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
@@ -28,8 +30,7 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
   that signs people in through a proxy answers 404 on them.
-- The share API, when the config has `hosted.stores`. The share API
-  section below lists its routes.
+- The share API, whose routes the share API section below lists.
 - Every other path answers 404, including bindings and forms, which only
   the local site serves.
 
@@ -99,8 +100,8 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 ## The share API
 
 The share API lets people share Markdown files with named people from the
-`flare` command. The site serves it when the config's `hosted` section has
-`stores`.
+`flare` command. Every hosted site serves it, so the config's `hosted`
+section must have `stores`.
 
 ```json
 "hosted": {
@@ -143,7 +144,8 @@ The share API lets people share Markdown files with named people from the
 - flare reads AWS credentials from the AWS SDK's default chain, such as
   the environment, a profile or an instance role. They are never in the
   config.
-- `flare serve` checks the table and the bucket at start and exits with
+- `flare serve` reads its client secret and reaches its provider or proxy
+  at start, then checks the table and the bucket, and exits with
   `flare::stores::unavailable` when it cannot read them. The message says
   whether the DynamoDB table or the S3 bucket could not be read, and does
   not print its name. It then gives the AWS error code, the HTTP status,
@@ -684,13 +686,9 @@ requests:
 
 ## More than one process
 
-- When `hosted.stores` is set, sessions and the keys that seal pending
-  sign-ins live in the table, so any number of processes behind one origin
+- Sessions and the keys that seal pending sign-ins live in the table, so any number of processes behind one origin
   honour each other's sessions and sign-ins, and a restart or a deploy
   signs nobody out.
-- Without `hosted.stores`, sessions and keys live in the memory of one
-  process. Run exactly one process, and expect a restart to sign everyone
-  out and void every sign-in in progress.
 - Shares, login codes and CLI tokens live in the table and the bucket, so
   a restart keeps them.
 - The table's TTL deletes expired sessions and old keys. Every read
@@ -703,10 +701,8 @@ requests:
   request extends it only when 10 minutes of the 12 hours are used, so a
   busy page costs a few writes an hour. No session lives longer than 7 days
   after sign-in. A person keeps at most 8 sessions; a ninth sign-in ends the
-  one that expires first. Without `hosted.stores` the process holds at most
-  1,024 sessions.
-- When `hosted.stores` is set, flare checks its `admit` rule on every
-  request made for a signed-in person. Under an `emails` rule, a person the
+  one that expires first.
+- flare checks its `admit` rule on every request made for a signed-in person. Under an `emails` rule, a person the
   list does not name gets 403 `auth::not_admitted` on a page or
   `/cli/login`, and 401 `flare::tokens::sign_in_needed` on an `/api/`
   route. Their login code cannot be exchanged for a token.
@@ -717,9 +713,8 @@ requests:
   flare token with `flare login`. Under either rule, that token works until
   revoked or expired, up to 90 days after issue, as
   [The share API](#the-share-api) says.
-- With `hosted.stores`, ending every session of one person means
-  deleting the items under `SESSOF#<person id>` and the sessions they
-  name; without it, restarting the process ends every session.
+- Ending every session of one person means deleting the items under
+  `SESSOF#<person id>` and the sessions they name.
 
 ## The domain name
 
