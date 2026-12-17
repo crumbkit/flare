@@ -162,3 +162,6 @@ pub(crate) fn open(key: &SealingKey, body: &str, now: u64) -> Result<Claims, Ref
         viewer,
     })
 }
+
+#[cfg(test)]
+mod tests;

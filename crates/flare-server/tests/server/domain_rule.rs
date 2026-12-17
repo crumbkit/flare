@@ -245,3 +245,92 @@ async fn a_flare_token_made_behind_a_proxys_domain_rule_needs_a_sign_in_after_th
         .await;
     assert_eq!(borrowed(&answer(&mine)), API_SIGN_IN, "/api/shares after");
 }
+
+/// The multipart boundary of an HTML share's upload.
+const BOUNDARY: &str = "flare-test-domain-rule";
+
+/// The address on `site`'s content host of the view that `held`'s person
+/// gets of their own new HTML share, after checking that the content host
+/// serves it.
+async fn own_view(site: &Hosted, held: &Held) -> String {
+    let share = json!({
+        "title": "Plan",
+        "format": "html",
+        "content": "",
+        "with": [],
+        "re": [],
+    });
+    let body = format!(
+        "--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"share\"\r\nContent-Type: application/json\r\n\r\n{share}\r\n--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"html\"; filename=\"plan.html\"\r\nContent-Type: text/html\r\n\r\n<!doctype html><title>Plan</title>\r\n--{BOUNDARY}--\r\n"
+    );
+    let uploaded = site
+        .request("POST", "/api/shares")
+        .bearer(&held.token)
+        .body(
+            &format!("multipart/form-data; boundary={BOUNDARY}"),
+            body.into_bytes(),
+        )
+        .send()
+        .await;
+    assert_eq!(uploaded.status, 201, "the upload's status");
+    let shared: Value = serde_json::from_str(&uploaded.body).unwrap();
+    let id = shared["share"]["id"].as_str().unwrap().to_owned();
+    let page = site
+        .get(&format!("/s/{id}"))
+        .cookie(&held.cookie)
+        .send()
+        .await;
+    assert_eq!(page.status, 200, "the reading page's status");
+    let at = page.body.find("/v/").expect("the page frames a view");
+    let end = at + page.body[at..].find('"').expect("the frame's source ends");
+    let path = page.body[at..end].replace("&amp;", "&");
+    assert_eq!(viewed(site, &path).await, 200, "the view before");
+    path
+}
+
+/// The status of the content host's answer to the frame's request for
+/// `path`.
+async fn viewed(site: &Hosted, path: &str) -> u16 {
+    site.request("GET", path)
+        .host(&format!("content.localhost:{}", site.port))
+        .header("Sec-Fetch-Dest", "iframe")
+        .send()
+        .await
+        .status
+}
+
+#[tokio::test]
+async fn a_view_made_under_one_domain_rule_is_not_served_after_a_restart_under_another() {
+    let kept = Kept::new().await;
+    let mut before = kept.serve_html(domain("a.example")).await;
+    let held = signed_in(&kept, &before, "alice", Some("a.example")).await;
+    let path = own_view(&before, &held).await;
+    before.stop().await;
+
+    let after = kept.serve_html(domain("b.example")).await;
+    assert_eq!(viewed(&after, &path).await, 404, "the view after");
+}
+
+#[tokio::test]
+async fn a_view_made_under_anyone_is_not_served_after_a_restart_under_a_domain_rule() {
+    let kept = Kept::new().await;
+    let mut before = kept.serve_html(anyone()).await;
+    let held = signed_in(&kept, &before, "alice", Some("a.example")).await;
+    let path = own_view(&before, &held).await;
+    before.stop().await;
+
+    let after = kept.serve_html(domain("a.example")).await;
+    assert_eq!(viewed(&after, &path).await, 404, "the view after");
+}
+
+#[tokio::test]
+async fn a_view_made_under_a_domain_rule_is_served_after_a_restart_under_the_same_rule() {
+    let kept = Kept::new().await;
+    let mut before = kept.serve_html(domain("a.example")).await;
+    let held = signed_in(&kept, &before, "alice", Some("a.example")).await;
+    let path = own_view(&before, &held).await;
+    before.stop().await;
+
+    let after = kept.serve_html(domain("a.example")).await;
+    assert_eq!(viewed(&after, &path).await, 200, "the view after");
+}
