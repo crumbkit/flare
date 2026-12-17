@@ -10,9 +10,9 @@ standards = { version = "0.6.10", commit = "8b4a1cf08305bd0d831356bd6d32a12a1e60
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
 # crumbkit-process and crumbkit-skills, crates/flare-auth-loopback names
-# crumbkit-durable, and crates/flare-auth-oidc names crumbkit-process. crates/flare-cli/Cargo.toml names crumbkit-test as a
-# dev-dependency, which the crumbkit profile covers. crumbkit-usage has no
-# profile (KIT-7).
+# crumbkit-durable, and crates/flare-auth-oidc names crumbkit-process.
+# crates/flare-cli/Cargo.toml names crumbkit-test as a dev-dependency,
+# which the crumbkit profile covers. crumbkit-usage has no profile (KIT-7).
 profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills"]
 
 # One binding for each rule of the adopted profiles, so `trew report` lists

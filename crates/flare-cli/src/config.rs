@@ -2,30 +2,28 @@
 //! `$XDG_CONFIG_HOME/flare/config.json`, else `~/.config/flare/config.json`.
 //!
 //! A missing file means a config with no section. A `hosted` section makes
-//! `flare serve` serve the hosted site, behind a TLS proxy, and needs
-//! exactly one of an `oidc` section with `client_secret_file`, because a
-//! host has no Keychain, and a `proxy` section, which trusts the signed
-//! token of a single sign-on proxy in front of the site. `flare serve`
-//! refuses a config without a `hosted` section, and every command refuses
-//! an `oidc` or `proxy` section without one. A `client` section names the
-//! server that the share commands call and the token command that gives
-//! them its token. The hosted
-//! section's `stores` key, which it needs, names the share API's table and
-//! bucket. The share API is what a hosted site serves: `creators` limits it,
-//! `names` serves and `get_flare` links the reading page's Get Flare link
-//! to, and `content_origin` names the second origin that serves uploaded
-//! HTML shares. `identity` says whether people are named by email or by
-//! username, and `everyone_signed_in` lets an everyone grant under an
-//! `anyone` rule open to every signed-in person, `teams` says where the
-//! teams come from, and `no_access` says what a person without access to a
-//! flare sees. A `brand` key in the hosted section sets the deployment's
-//! name, logos, header links and accent colour, as config/brand.rs says. A
-//! `log` section with `"metrics": true` turns on the metric lines of
-//! docs/metrics.md; they are off without it. Every object refuses unknown
-//! keys and a key given twice, and a `client_secret` key anywhere is
-//! refused, because the secret lives only in the file `client_secret_file`
-//! names. A refusal names the key, and no message repeats a value from the
-//! file.
+//! `flare serve` serve the hosted site, behind a TLS proxy, and needs exactly
+//! one of an `oidc` section with `client_secret_file`, because a host has no
+//! Keychain, and a `proxy` section, which trusts the signed token of a single
+//! sign-on proxy in front of the site. `flare serve` refuses a config without a
+//! `hosted` section, and every command refuses an `oidc` or `proxy` section
+//! without one. A `client` section names the server that the share commands
+//! call and the token command that gives them its token. The hosted section's
+//! `stores` key, which it needs, names the share API's table and bucket. The
+//! share API is what a hosted site serves: `creators` limits it, `names` serves
+//! and `get_flare` links the reading page's Get Flare link to, and
+//! `content_origin` names the second origin that serves uploaded HTML shares.
+//! `identity` says whether people are named by email or by username, and
+//! `everyone_signed_in` lets an everyone grant under an `anyone` rule open to
+//! every signed-in person, `teams` says where the teams come from, and
+//! `no_access` says what a person without access to a flare sees. A `brand` key
+//! in the hosted section sets the deployment's name, logos, header links and
+//! accent colour, as config/brand.rs says. A `log` section with `"metrics":
+//! true` turns on the metric lines of docs/metrics.md; they are off without it.
+//! Every object refuses unknown keys and a key given twice, and a
+//! `client_secret` key anywhere is refused, because the secret lives only in
+//! the file `client_secret_file` names. A refusal names the key, and no message
+//! repeats a value from the file.
 
 use flare_auth_oidc::{ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
 use flare_core::IdentityKind;
