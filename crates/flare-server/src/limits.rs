@@ -35,13 +35,13 @@ pub struct Limits {
     /// of the reply is not sent. A client that goes on reading, however slowly,
     /// keeps its connection. The default is 30 seconds.
     pub write_time: Duration,
-    /// The most bodies of routes that need a sign-in being read at once,
-    /// such as uploads, publishes and edits. A request takes one of these
-    /// before it lets its in-work slot go to read its body, and gives it
-    /// back once the body has arrived. A request that finds none free
-    /// answers 503 `server::busy`, and on a path under `/api/`
-    /// `flare::server::busy`, before it reads its body, and writes nothing.
-    /// The default is 8.
+    /// This limit sets how many bodies for routes that need a sign-in flare
+    /// reads at once, such as uploads, publishes and edits. A request takes
+    /// one of these places before it lets its in-work slot go to read its
+    /// body, and gives it back once the body has arrived. A request that
+    /// finds none free answers 503 `server::busy`, and on a path under
+    /// `/api/` `flare::server::busy`, before it reads its body, and writes
+    /// nothing. The default is 8.
     pub body_reads: usize,
     /// The most bodies of routes that need no sign-in being read at once:
     /// `/api/tokens/exchange` and `/flare/appearance`. These places are
