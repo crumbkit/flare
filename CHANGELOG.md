@@ -8,6 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A session or token is refused when the site's domain rule changes. A
+  session, login code or token made under a `domain` rule keeps that
+  rule's domain, and a `domain` rule refuses one made under another rule.
+  After this upgrade, everyone on a site with a `domain` rule signs in
+  once and runs `flare login` once.
 - `/cli/login` shows the signed-in person a confirmation page before it
   issues a login code. The page names the account, what the `flare`
   command can do, how long its token lasts, and the code that
