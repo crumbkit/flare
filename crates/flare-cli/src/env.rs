@@ -7,56 +7,52 @@ use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
 
-/// A variable that the command reads. docs/environment.md lists each one
-/// with its purpose, its form, and what happens when it is unset, empty or
-/// not usable, and a test checks that the page names every one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Var {
-    /// `FLARE_BOARD`: the board program.
-    Board,
-    /// `FLARE_KEYCHAIN`: the program that stores the CLI token.
-    Keychain,
-    /// `FLARE_OPENER`: the program that opens a page in the browser.
-    Opener,
-    /// `HOME`: the home folder.
-    Home,
-    /// `PATH`: the folders searched for `board` and `xdg-open`.
-    Path,
-    /// `USER`: the name in the local principal `local:<name>`.
-    User,
-    /// `XDG_CONFIG_HOME`: the folder that holds `flare/config.json`.
-    XdgConfigHome,
-    /// `XDG_STATE_HOME`: the folder that holds flare's state.
-    XdgStateHome,
+/// Declares [`Var`], its [`Var::ALL`] and its [`Var::name`] from one list,
+/// so a new variable is in `ALL` by construction and the page test covers
+/// it.
+macro_rules! vars {
+    ($($(#[doc = $doc:literal])* $variant:ident => $name:literal,)*) => {
+        /// A variable that the command reads. docs/environment.md lists
+        /// each one with its purpose, its form, and what happens when it is
+        /// unset, empty or not usable, and a test checks that the page
+        /// names every one.
+        #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+        pub(crate) enum Var {
+            $($(#[doc = $doc])* $variant,)*
+        }
+
+        impl Var {
+            /// Every variable, in the order of docs/environment.md.
+            #[cfg(test)]
+            pub(crate) const ALL: &[Self] = &[$(Self::$variant),*];
+
+            /// The variable's name.
+            pub(crate) const fn name(self) -> &'static str {
+                match self {
+                    $(Self::$variant => $name,)*
+                }
+            }
+        }
+    };
 }
 
-impl Var {
-    /// Every variable, in the order of docs/environment.md.
-    #[cfg(test)]
-    pub(crate) const ALL: [Self; 8] = [
-        Self::Board,
-        Self::Keychain,
-        Self::Opener,
-        Self::Home,
-        Self::Path,
-        Self::User,
-        Self::XdgConfigHome,
-        Self::XdgStateHome,
-    ];
-
-    /// The variable's name.
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
-            Self::Board => "FLARE_BOARD",
-            Self::Keychain => "FLARE_KEYCHAIN",
-            Self::Opener => "FLARE_OPENER",
-            Self::Home => "HOME",
-            Self::Path => "PATH",
-            Self::User => "USER",
-            Self::XdgConfigHome => "XDG_CONFIG_HOME",
-            Self::XdgStateHome => "XDG_STATE_HOME",
-        }
-    }
+vars! {
+    /// `FLARE_BOARD`: the board program.
+    Board => "FLARE_BOARD",
+    /// `FLARE_KEYCHAIN`: the program that stores the CLI token.
+    Keychain => "FLARE_KEYCHAIN",
+    /// `FLARE_OPENER`: the program that opens a page in the browser.
+    Opener => "FLARE_OPENER",
+    /// `HOME`: the home folder.
+    Home => "HOME",
+    /// `PATH`: the folders searched for `board` and `xdg-open`.
+    Path => "PATH",
+    /// `USER`: the name in the local principal `local:<name>`.
+    User => "USER",
+    /// `XDG_CONFIG_HOME`: the folder that holds `flare/config.json`.
+    XdgConfigHome => "XDG_CONFIG_HOME",
+    /// `XDG_STATE_HOME`: the folder that holds flare's state.
+    XdgStateHome => "XDG_STATE_HOME",
 }
 
 /// The environment as the command found it.
