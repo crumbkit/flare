@@ -132,7 +132,8 @@ async fn a_key_set_that_cannot_be_fetched_for_an_unknown_key_gives_503() {
 }
 
 #[tokio::test]
-async fn an_api_route_answers_503_when_the_key_set_cannot_be_fetched_and_200_when_it_can() {
+async fn an_api_route_answers_503_while_the_key_set_cannot_be_fetched_and_200_for_a_key_the_site_holds()
+ {
     let site = Proxied::start().await;
     let token = site.fake.token(Sign::Rs256);
     let flare = site.share(&token).await;

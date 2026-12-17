@@ -585,8 +585,12 @@ is the only limit on sign-in requests:
   `flare::tokens::sign_in_needed` on an `/api/` route, and a login code of
   theirs buys no token.
 - With flare's own sign-in under a `domain` or an `anyone` rule, the check
-  admits every live session. A person who leaves the Workspace domain cannot
-  sign in again, but keeps a live session for at most 7 days after sign-in.
+  admits every live session. Under a `domain` rule, a person who leaves the
+  Workspace domain cannot sign in again, but keeps a live session for at
+  most 7 days after sign-in. During that session they can still get a flare
+  token with `flare login`. Under either rule that token works until it is
+  revoked or expires, up to 90 days after it was issued, as
+  [The share API](#the-share-api) says.
 - With `hosted.stores`, ending every session of one person means
   deleting the items under `SESSOF#<person id>` and the sessions they
   name; without it, restarting the process ends every session.
