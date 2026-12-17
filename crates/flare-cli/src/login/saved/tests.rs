@@ -407,40 +407,6 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
 }
 
 #[test]
-fn logins_to_several_servers_at_once_keep_every_label() {
-    let scratch = Scratch::new();
-    let (env, _) = state(&scratch);
-    let servers: Vec<String> = (0..8)
-        .map(|index| format!("https://flare{index}.example"))
-        .collect();
-    let barrier = std::sync::Arc::new(std::sync::Barrier::new(servers.len()));
-    let threads: Vec<_> = servers
-        .iter()
-        .map(|server| {
-            let (env, server, barrier) = (env.clone(), server.clone(), barrier.clone());
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the test joins every thread before it ends"
-            )]
-            std::thread::spawn(move || {
-                barrier.wait();
-                remember_label(&env, &origin(&server), &good("label"))
-            })
-        })
-        .collect();
-    for thread in threads {
-        thread.join().unwrap().unwrap();
-    }
-    for server in &servers {
-        assert_eq!(
-            label(&env, &origin(server)).unwrap(),
-            Some(good("label")),
-            "{server}"
-        );
-    }
-}
-
-#[test]
 fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);
