@@ -2,7 +2,7 @@
 //! request is served.
 
 use crate::api::Api;
-use crate::harness::{Options, PAGE, Reply, Server, exchange, limits, parse};
+use crate::harness::{Options, PAGE, Server, exchange, first_reply, limits, parse};
 use crate::hosted::Hosted;
 use flare_server::Limits;
 use std::sync::Arc;
@@ -226,31 +226,10 @@ async fn answer_of(mut slow: TcpStream) -> u16 {
     parse(&raw).status
 }
 
-/// Sends `call()` every 20 ms until its reply passes `wanted`, for at most
-/// `limit`, and returns the last reply.
-async fn first_reply<F: std::future::Future<Output = Reply>>(
-    limit: Duration,
-    wanted: impl Fn(&Reply) -> bool,
-    call: impl Fn() -> F,
-) -> Reply {
-    let started = std::time::Instant::now();
-    loop {
-        let reply = call().await;
-        if wanted(&reply) || started.elapsed() >= limit {
-            return reply;
-        }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
-        )]
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-}
-
-/// With one place to read a body, a request whose body is still arriving
-/// holds it. The next request with a body answers 503 `server::busy`
-/// before its body is read and sets no cookie, and a request with no body
-/// is served.
+/// With one place to read a body of a route that needs no sign-in, a
+/// request whose body is still arriving holds it. The next request with a
+/// body to such a route answers 503 `server::busy` before its body is
+/// read and sets no cookie, and a request with no body is served.
 #[tokio::test]
 async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken() {
     let api = Api::start_with_limits(limits(|limits| {

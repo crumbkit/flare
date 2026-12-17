@@ -3,7 +3,7 @@
 //! Each test sends one refusal to each kind of route that can meet it.
 
 use crate::faulty::{FaultyRecipients, FaultyShares, FaultyTokens, Stuck};
-use crate::harness::{Call, Options, Reply, Server, exchange, limits, parse};
+use crate::harness::{Call, Options, Reply, Server, exchange, first_reply, limits, parse};
 use crate::hosted::{Admits, Hosted, SESSION};
 use aws_lc_rs::digest::{SHA256, digest};
 use flare_auth_oidc::{Admit, Reach};
@@ -406,25 +406,8 @@ async fn a_page_outside_the_api_keeps_its_own_codes() {
     assert_eq!(reply.code().as_deref(), Some("server::busy"));
 }
 
-/// Sends `call()` every 20 ms until its reply passes `wanted`, for at most
-/// two seconds, and returns whether it did.
-async fn comes_to<F: std::future::Future<Output = Reply>>(
-    wanted: impl Fn(&Reply) -> bool,
-    call: impl Fn() -> F,
-) -> bool {
-    let started = std::time::Instant::now();
-    while started.elapsed() < Duration::from_secs(2) {
-        if wanted(&call().await) {
-            return true;
-        }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
-        )]
-        tokio::time::sleep(Duration::from_millis(20)).await;
-    }
-    false
-}
+/// How long a test asks again for an answer to change.
+const TWO_SECONDS: Duration = Duration::from_secs(2);
 
 /// With one in-work slot, a token exchange whose body is still arriving
 /// lets the slot go, and a second exchange takes it and waits on the token
@@ -453,7 +436,14 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
         .unwrap();
     slow.write_all(first).await.unwrap();
     assert!(
-        comes_to(|reply| reply.status == 200, || hosted.get("/up").send()).await,
+        first_reply(
+            TWO_SECONDS,
+            |reply| reply.status == 200,
+            || hosted.get("/up").send()
+        )
+        .await
+        .status
+            == 200,
         "the unfinished exchange lets its slot go"
     );
     let holder = async {
@@ -461,8 +451,13 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
         (reply, Instant::now())
     };
     let finish = async {
-        let held = comes_to(|reply| reply.status == 503, || hosted.get("/up").send()).await;
-        assert!(held, "the second exchange holds the slot");
+        let held = first_reply(
+            TWO_SECONDS,
+            |reply| reply.status == 503,
+            || hosted.get("/up").send(),
+        )
+        .await;
+        assert_eq!(held.status, 503, "the second exchange holds the slot");
         slow.write_all(rest).await.unwrap();
         let mut raw = Vec::new();
         slow.read_to_end(&mut raw).await.unwrap();
