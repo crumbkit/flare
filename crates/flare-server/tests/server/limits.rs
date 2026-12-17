@@ -2,7 +2,7 @@
 //! request is served.
 
 use crate::api::Api;
-use crate::harness::{Options, PAGE, Server, exchange, first_reply, limits, parse};
+use crate::harness::{Call, Options, PAGE, Server, exchange, first_reply, limits, parse};
 use crate::hosted::Hosted;
 use flare_server::Limits;
 use std::sync::Arc;
@@ -204,6 +204,12 @@ async fn open_slow_body(hosted: &Hosted, path: &str, content_type: &str) -> TcpS
         .header("Origin", &hosted.origin)
         .header("Sec-Fetch-Site", "same-origin")
         .body(content_type, Vec::new());
+    open_slow_call(hosted, call).await
+}
+
+/// Sends `call`, whose body is empty, as a request whose body promises
+/// 100 bytes and sends 7, and returns its connection.
+async fn open_slow_call(hosted: &Hosted, call: Call) -> TcpStream {
     let head = String::from_utf8(call.bytes())
         .unwrap()
         .replace("Content-Length: 0", "Content-Length: 100");
@@ -261,43 +267,105 @@ async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken(
     assert_eq!(answer_of(slow).await, 408);
 }
 
-/// With the default limits, eight slow bodies to `/flare/appearance`, a
-/// route that needs no sign-in, take that route's places. The next such
-/// post answers 503 `server::busy`, and a signed-in share is still
+/// With the default limits, eight slow bodies to each route that needs no
+/// sign-in take that route group's 2 places, and the other six answer 503
+/// at once. Eight is the size of the signed-in group, so if these routes
+/// read in that group they would take all of its places. The next post to
+/// the route answers 503 `server::busy`, `flare::server::busy` under
+/// `/api/`, and a signed-in share is still
 /// created, because the routes that need a sign-in read bodies in places
 /// of their own.
 #[tokio::test]
 async fn slow_bodies_on_routes_that_need_no_sign_in_leave_the_signed_in_places_free() {
+    for (path, content_type, whole, busy) in [
+        (
+            "/flare/appearance",
+            "application/x-www-form-urlencoded",
+            &b"appearance=dark"[..],
+            "server::busy",
+        ),
+        (
+            "/api/tokens/exchange",
+            "application/json",
+            &br#"{"code":"none","label":"test"}"#[..],
+            "flare::server::busy",
+        ),
+    ] {
+        let api = Api::start_with_limits(limits(|limits| {
+            limits.read_time = Duration::from_secs(3);
+        }))
+        .await;
+        let token = api.token_for("alice").await;
+        let hosted = &api.hosted;
+        let mut slow = Vec::new();
+        for _ in 0..8 {
+            slow.push(open_slow_body(hosted, path, content_type).await);
+        }
+        let next = first_reply(
+            Duration::from_secs(1),
+            |reply| reply.status == 503,
+            || {
+                hosted
+                    .request("POST", path)
+                    .same_origin()
+                    .body(content_type, whole.to_vec())
+                    .send()
+            },
+        )
+        .await;
+        assert_eq!(
+            (next.status, next.code().as_deref()),
+            (503, Some(busy)),
+            "{path}"
+        );
+        api.share_markdown(&token, "Notes", "Text.\n", &["bob@example.com"])
+            .await;
+        drop(slow);
+    }
+}
+
+/// With one place to read a body of a route that needs a sign-in, a share
+/// creation whose body is still arriving holds it. The next share creation
+/// answers 503 `flare::server::busy` before its body is read, and the slow
+/// one answers 408 when the read time passes.
+#[tokio::test]
+async fn a_signed_in_body_answers_503_while_every_signed_in_body_read_place_is_taken() {
     let api = Api::start_with_limits(limits(|limits| {
-        limits.read_time = Duration::from_secs(3);
+        limits.body_reads = 1;
+        limits.read_time = Duration::from_secs(2);
     }))
     .await;
     let token = api.token_for("alice").await;
-    let hosted = &api.hosted;
-    let form = "application/x-www-form-urlencoded";
-    let mut slow = Vec::new();
-    for _ in 0..8 {
-        slow.push(open_slow_body(hosted, "/flare/appearance", form).await);
-    }
+    let json = "application/json";
+    let slow = open_slow_call(
+        &api.hosted,
+        api.call("POST", "/api/shares", Some(&token))
+            .body(json, Vec::new()),
+    )
+    .await;
+    let share = serde_json::json!({
+        "title": "Notes",
+        "format": "markdown",
+        "content": "Text.\n",
+        "with": ["bob@example.com"],
+        "re": [],
+    })
+    .to_string();
     let next = first_reply(
         Duration::from_secs(1),
         |reply| reply.status == 503,
         || {
-            hosted
-                .request("POST", "/flare/appearance")
-                .same_origin()
-                .body(form, b"appearance=dark".to_vec())
+            api.call("POST", "/api/shares", Some(&token))
+                .body(json, share.clone().into_bytes())
                 .send()
         },
     )
     .await;
     assert_eq!(
         (next.status, next.code().as_deref()),
-        (503, Some("server::busy"))
+        (503, Some("flare::server::busy"))
     );
-    api.share_markdown(&token, "Notes", "Text.\n", &["bob@example.com"])
-        .await;
-    drop(slow);
+    assert_eq!(answer_of(slow).await, 408);
 }
 
 /// Opens a `POST` of `path` on `hosted` whose `content_type` body promises
