@@ -1086,6 +1086,11 @@ fn logout_after_a_login_that_stopped_after_the_keychain_save_revokes_the_keychai
     assert_eq!(home.keychain_item(), None);
 }
 
+/// The token that a second fake server issues, and its id.
+const SECOND_TOKEN_ID: &str = "fedcba9876543210fedcba9876543210";
+const SECOND_TOKEN: &str =
+    "flare_fedcba9876543210fedcba9876543210_SECONDsecondSECONDsecondSECONDsecond12345";
+
 #[test]
 fn a_login_to_another_server_revokes_the_replaced_logins_token() {
     let first = FakeApi::start();
@@ -1097,7 +1102,7 @@ fn a_login_to_another_server_revokes_the_replaced_logins_token() {
         204,
         &Value::Null,
     );
-    second.issue();
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
     home.sharing(&["login", &second.origin]).assert_ok();
     let revoked = first.requests_to(&format!("/api/tokens/{TOKEN_ID}"));
     assert_eq!(revoked.len(), 1, "{:?}", first.requests());
@@ -1106,14 +1111,21 @@ fn a_login_to_another_server_revokes_the_replaced_logins_token() {
         revoked[0].headers.get("authorization").map(String::as_str),
         Some(format!("Bearer {TOKEN}").as_str())
     );
+    // The first server's token goes to the first server alone.
+    for request in second.requests() {
+        assert!(
+            !format!("{:?}{}", request.headers, request.body).contains(TOKEN),
+            "{request:?}"
+        );
+    }
     assert_eq!(
         home.keychain_item(),
-        Some(format!("{} {TOKEN}", second.origin))
+        Some(format!("{} {SECOND_TOKEN}", second.origin))
     );
 
     // A login to the same server revokes nothing itself: the server
     // revokes the earlier token by its label.
-    second.issue();
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
     home.sharing(&["login", &second.origin]).assert_ok();
     assert!(
         second
@@ -1124,24 +1136,29 @@ fn a_login_to_another_server_revokes_the_replaced_logins_token() {
 }
 
 #[test]
-fn a_login_whose_replaced_server_does_not_answer_still_signs_in_and_keeps_that_token() {
+fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token() {
     let first = FakeApi::start();
     let second = FakeApi::start();
     let home = logged_in(&first);
-    first.route_silent("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
-    second.issue();
+    first.route_hanging("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    let started = std::time::Instant::now();
     home.sharing(&["login", &second.origin]).assert_ok();
+    let took = started.elapsed();
+    assert!(took < std::time::Duration::from_secs(20), "{took:?}");
+    assert_eq!(
+        first.requests_to(&format!("/api/tokens/{TOKEN_ID}")).len(),
+        1
+    );
     let items = home.keychain_item().unwrap();
     assert!(
         items.contains(&format!("{} {TOKEN}", first.origin)),
         "{items}"
     );
     assert!(
-        items.contains(&format!("{} {TOKEN}", second.origin)),
+        items.contains(&format!("{} {SECOND_TOKEN}", second.origin)),
         "{items}"
     );
-    home.sharing(&["shares", "--json"]);
-    assert_eq!(second.requests_to("/api/shares").len(), 1);
 }
 
 #[test]

@@ -38,6 +38,11 @@ use std::time::Duration;
 /// How long `flare login` waits for the browser to come back.
 const LOGIN_WAIT: Duration = Duration::from_secs(300);
 
+/// How long a login waits for the server of the login it replaces to revoke
+/// that login's token. The new login is already saved, so a server that
+/// does not answer delays its end by no more than this.
+const REPLACED_WAIT: Duration = Duration::from_secs(5);
+
 /// The origin of `server`: an `https` URL, or an `http` URL on a loopback
 /// host, with no path, query or user.
 ///
@@ -194,9 +199,25 @@ async fn finish(
     )?;
     if let Some(replaced) = replaced {
         // The new login is saved whatever happens here. A token that cannot
-        // be revoked stays in the Keychain and active on its server until it
-        // expires or the next login there revokes it by its label.
-        let _ = revoke(env, &replaced).await;
+        // be revoked within its time stays in the Keychain and active on its
+        // server until it expires or the next login there revokes it by its
+        // label.
+        let problem = match tokio::time::timeout(REPLACED_WAIT, revoke(env, &replaced)).await {
+            Ok(Ok(_)) => None,
+            Ok(Err(failed)) => Some(failed.to_string()),
+            Err(_) => Some(format!(
+                "{} did not answer within {} seconds",
+                replaced.server,
+                REPLACED_WAIT.as_secs()
+            )),
+        };
+        if let Some(problem) = problem {
+            tracing::warn!(
+                server = %replaced.server,
+                %problem,
+                "the token of the replaced login was not revoked and stays active until it expires"
+            );
+        }
     }
     Ok(LoggedIn {
         server: origin.to_string(),

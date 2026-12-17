@@ -142,6 +142,30 @@ impl FakeApi {
         });
     }
 
+    /// Reads the next `method` request to `path`, keeps the connection open
+    /// and never answers, as a server that hangs would. A route with
+    /// status 1 stands for this.
+    pub fn route_hanging(&self, method: &'static str, path: &str) {
+        self.route_raw(method, path, 1, "", 0);
+    }
+
+    /// Answers the next exchange with the token `token`, whose id is `id`,
+    /// for `ana@example.org`.
+    pub fn issue_token(&self, id: &str, token: &str) {
+        self.route(
+            "POST",
+            "/api/tokens/exchange",
+            201,
+            &json!({
+                "id": id,
+                "token": token,
+                "owner": "ana@example.org",
+                "label": "ignored",
+                "expires": "2027-02-21T10:00:00Z",
+            }),
+        );
+    }
+
     /// Answers the next exchange with [`TOKEN`] for `ana@example.org`.
     pub fn issue(&self) {
         self.route(
@@ -211,6 +235,18 @@ impl FakeApi {
             found.map(|index| routes.remove(index))
         };
         if route.as_ref().is_some_and(|route| route.status == 0) {
+            return;
+        }
+        if route.as_ref().is_some_and(|route| route.status == 1) {
+            // A server that reads the request and never answers. This
+            // thread answers nothing more for a minute, which outlasts
+            // every test that uses it.
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the fake stands for a server that hangs, which only a held connection shows"
+            )]
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            drop(stream);
             return;
         }
         let (status, content_type, body, length) = route.map_or_else(
