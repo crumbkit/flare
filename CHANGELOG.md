@@ -8,6 +8,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A site with a share API refuses a signed-in principal that names no
+  person with 403 `auth::not_admitted`, because its `admit` rule names
+  people. Every sign-in of flare's hosted site names a person.
 - The content host serves an uploaded HTML page with
   `X-DNS-Prefetch-Control: off`, and the page's Content-Security-Policy
   holds `webrtc 'block'`, which a browser that does not know the directive

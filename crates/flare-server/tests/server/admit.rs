@@ -436,17 +436,30 @@ async fn a_restart_with_a_list_that_leaves_a_person_out_refuses_their_session_co
 }
 
 #[tokio::test]
-async fn a_signed_in_principal_with_no_person_is_not_judged_by_the_share_apis_admit_rule() {
+async fn a_site_with_a_share_api_refuses_a_signed_in_principal_with_no_person_and_one_without_admits_it()
+ {
     // The local sign-in names its one user by id alone, with no person.
-    let server = Server::start_with(Options {
+    // The admit rule names people, so a site with a share API refuses it.
+    let with_api = Server::start_with(Options {
         admit: Some(listing(&["alice"])),
         ..Options::default()
     })
     .await;
-    server.seed_page().await;
-    let cookie = server.sign_in().await;
+    let without_api = Server::start().await;
+    for server in [&with_api, &without_api] {
+        server.seed_page().await;
+    }
+    let refused = with_api.sign_in().await;
+    let admitted = without_api.sign_in().await;
     for path in ["/flare/".to_owned(), format!("/pages/{SEEDED}")] {
-        let reply = server.get(&path).cookie(&cookie).send().await;
+        let reply = with_api.get(&path).cookie(&refused).send().await;
+        assert_eq!(
+            (reply.status, reply.code().as_deref()),
+            (403, Some("auth::not_admitted")),
+            "{path}: {}",
+            reply.body
+        );
+        let reply = without_api.get(&path).cookie(&admitted).send().await;
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
     }
 }
