@@ -4,7 +4,7 @@
 //! stand-in.
 #![cfg(test)]
 
-use flare_aws::{BucketName, CallFailure, CheckError, EndpointUrl, Endpoints, HostedConfig};
+use flare_aws::{BucketName, CallFailure, CheckError, EndpointUrl, Endpoints, Fault, HostedConfig};
 use flare_aws::{Region, Stores, TableName};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
@@ -141,4 +141,18 @@ async fn an_error_code_with_other_characters_is_not_printed() {
         failed,
         CheckError::TableUnavailable(CallFailure::Status(400))
     );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_without_credentials_is_named_as_not_sent_and_names_the_credentials() {
+    let stores = Stores::connect_at_with_fault(
+        &config(),
+        &Endpoints::new(good_table(), closed()),
+        Fault::NoCredentials,
+    );
+    let failed = stores.check().await.unwrap_err();
+    assert_eq!(failed, CheckError::TableUnavailable(CallFailure::NotSent));
+    let message = failed.to_string();
+    assert!(message.contains("DynamoDB table"), "{message}");
+    assert!(message.contains("credentials"), "{message}");
 }

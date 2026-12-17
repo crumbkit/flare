@@ -94,6 +94,13 @@ pub enum CallFailure {
     /// prints. S3 sends no error code in the answer to a `HEAD` request.
     #[error("AWS answered with the HTTP status {0}")]
     Status(u16),
+    /// The call was not sent. The SDK gives this when it finds no
+    /// credentials, when they have expired, or when it cannot sign the
+    /// request for another reason.
+    #[error(
+        "the call was not sent, which happens when flare finds no AWS credentials or they have expired; check the credentials that the host gives flare"
+    )]
+    NotSent,
     /// No answer came, such as for a network failure, a wrong region or a
     /// call that ran past its deadline.
     #[error("no answer came; check the network and the region")]
@@ -104,11 +111,20 @@ pub enum CallFailure {
 const MAX_CODE: usize = 128;
 
 impl CallFailure {
-    /// How the call that gave `error` failed. An error code is kept only
-    /// when it is 1 to 128 ASCII letters, digits, dots, colons, hyphens,
-    /// underscores and `#` signs, so a message never prints other text
-    /// from the answer.
+    /// How the call that gave `error` failed. A dispatch failure that is
+    /// neither a network failure nor a timeout happened before the request
+    /// was sent: the SDK resolves the credentials and signs the request in
+    /// that phase, and reports a failure there as such a dispatch failure.
+    /// An error code is kept only when it is 1 to 128 ASCII letters,
+    /// digits, dots, colons, hyphens, underscores and `#` signs, so a
+    /// message never prints other text from the answer.
     fn of<E: ProvideErrorMetadata>(error: &SdkError<E, HttpResponse>) -> Self {
+        if let SdkError::DispatchFailure(failure) = error
+            && !failure.is_io()
+            && !failure.is_timeout()
+        {
+            return Self::NotSent;
+        }
         let plain = |code: &&str| {
             !code.is_empty()
                 && code.len() <= MAX_CODE
