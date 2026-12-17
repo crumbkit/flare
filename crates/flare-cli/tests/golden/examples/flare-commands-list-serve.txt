@@ -1,2 +1,2 @@
 PATH         ABOUT
-flare serve  Serve a board's pages on this machine, or the hosted share API behind a TLS proxy, until Ctrl-C
+flare serve  Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM

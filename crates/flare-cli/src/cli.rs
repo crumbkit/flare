@@ -1,6 +1,5 @@
 //! `flare`'s command-line grammar and tool record.
 
-mod board;
 pub(crate) mod comments;
 mod files;
 mod recipients;
@@ -11,7 +10,6 @@ mod sharing;
 mod skills;
 mod teams;
 
-pub(crate) use board::{BindArgs, BoardArgs, OpenArgs, PublishArgs, ServeArgs};
 pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
@@ -29,7 +27,7 @@ pub(crate) use sharing::{
 pub(crate) use teams::{ListTeamsArgs, TeamsVerb};
 
 use crate::built_in;
-use crate::documents::{BIND, LOGIN, LOGOUT, METRICS, OPEN, PUBLISH, SERVE, SHOW};
+use crate::documents::{LOGIN, LOGOUT, METRICS, SERVE, SHOW};
 use clap::{Args, Parser, Subcommand};
 use crumbkit::commands::{COMMANDS_LIST, CommandsList};
 use crumbkit::help::{Effects, Example, Help, Leaf};
@@ -38,9 +36,8 @@ use crumbkit::{NoInput, Tool, ViewFlags};
 use crumbkit_usage::{SELF_USAGE, SelfUsage};
 use std::path::PathBuf;
 
-/// Serve a board's pages and bindings on this machine, open them in a
-/// browser, publish pages and save bindings, and share files through a
-/// flare server.
+/// Share files with named people through a flare server, and run that
+/// server behind a TLS proxy.
 #[derive(Debug, Parser)]
 #[command(name = "flare", version = built_in::VERSION.as_str())]
 pub struct Cli {
@@ -58,14 +55,8 @@ pub struct Cli {
 /// flare's commands.
 #[derive(Debug, Subcommand)]
 pub(crate) enum Verb {
-    /// Serve a board's pages on this machine, or the hosted share API behind a TLS proxy, until Ctrl-C
+    /// Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM
     Serve(ServeArgs),
-    /// Open the running server's index, a page or a binding in a browser
-    Open(OpenArgs),
-    /// Publish a page version from an HTML or Markdown file
-    Publish(PublishArgs),
-    /// Save a binding that fills a page's slots
-    Bind(BindArgs),
     /// Sign in to a flare server and keep its token in the Keychain
     Login(LoginArgs),
     /// Revoke and delete this computer's token
@@ -191,6 +182,14 @@ pub(crate) enum SelfVerb {
     Usage(SelfUsage),
 }
 
+/// The arguments of `flare serve`.
+#[derive(Debug, Args)]
+pub(crate) struct ServeArgs {
+    /// The config file, whose hosted section describes the site; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
+    #[arg(long, value_name = "PATH")]
+    pub(crate) config: Option<PathBuf>,
+}
+
 /// The arguments of `flare metrics`.
 #[derive(Debug, Args)]
 pub(crate) struct MetricsArgs {
@@ -200,7 +199,7 @@ pub(crate) struct MetricsArgs {
 }
 
 /// Why flare's commands are verbs at the root.
-const ROOT: &str = "each command names what a person does with the board flare serves, the server flare shares through or the log a flare server writes";
+const ROOT: &str = "each command names what a person does with the server flare shares through or the log a flare server writes";
 
 /// flare's help and failures.
 pub const TOOL: Tool = Tool::new()
@@ -208,7 +207,7 @@ pub const TOOL: Tool = Tool::new()
         Help::new()
             .root_verbs(
                 &[
-                    "serve", "open", "publish", "bind", "login", "logout", "share", "show",
+                    "serve", "login", "logout", "share", "show",
                     "grant", "revoke", "grants", "requests", "shares", "activity", "comments", "comment",
                     "reply", "comment-edit", "comment-delete", "search", "metrics",
                 ],
@@ -216,45 +215,17 @@ pub const TOOL: Tool = Tool::new()
             )
             .leaves(&[
                 Leaf::new(&["serve"])
-                    // A serve run lasts until Ctrl-C or an idle hour, so the
-                    // example check, which stops a run after 10 seconds,
-                    // cannot run either example even with a board.
+                    // A serve run lasts until Ctrl-C or SIGTERM and needs the
+                    // hosted site's stores and sign-in, so the example check,
+                    // which stops a run after 10 seconds, cannot run it.
                     .examples(&[
-                        Example::new(&[], "Serve the board in the current directory").needs(&["board"]),
                         Example::new(
-                            &["--board", "../notes", "--idle-exit", "1h"],
-                            "Serve another board and stop after an hour without a request",
-                        ).needs(&["board"]),
+                            &["--config", "/etc/flare/config.json"],
+                            "Serve the hosted site that the config file describes",
+                        ).needs(&["hosted"]),
                     ])
                     .effects(Effects::additive())
                     .document(SERVE),
-                Leaf::new(&["open"])
-                    .examples(&[
-                        Example::new(&[], "Open the index of the running server").needs(&["board", "server"]),
-                        Example::new(&["kitchen"], "Open the binding or page named kitchen").needs(&["board", "server"]),
-                    ])
-                    .effects(Effects::additive())
-                    .document(OPEN),
-                Leaf::new(&["publish"])
-                    .examples(&[
-                        Example::new(
-                            &["card.html", "--name", "task-card", "--slots", "slots.json"],
-                            "Publish card.html as the page task-card with the slots in slots.json",
-                        ).needs(&["board"]),
-                        Example::new(
-                            &["card.md", "--name", "task-card", "--dry-run"],
-                            "Check card.md and publish nothing",
-                        ).needs(&["board"]),
-                    ])
-                    .effects(Effects::additive())
-                    .document(PUBLISH),
-                Leaf::new(&["bind"])
-                    .examples(&[Example::new(
-                        &["task-card", "--name", "kitchen", "task=/tasks/tap"],
-                        "Save the binding kitchen, which fills task-card's task slot with /tasks/tap",
-                    ).needs(&["board"])])
-                    .effects(Effects::additive().all_or_none())
-                    .document(BIND),
     Leaf::new(&["login"])
         .examples(&[Example::new(
             &["https://flare.example.org"],

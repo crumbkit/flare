@@ -2,11 +2,9 @@
 //!
 //! Each [`Home`] is a scratch directory with its own `HOME`, state and
 //! config directories, so no test reads or writes the developer's flare
-//! state, usage log or config. The board program comes from
-//! `FLARE_TEST_BOARD`, as flare-board's tests take it. With
-//! `FLARE_TEST_PROGRAM` set, the tests run the `flare` at that path in place
-//! of the one Cargo built, as the Release workflow does with the program it
-//! unpacks from a release archive.
+//! state, usage log or config. With `FLARE_TEST_PROGRAM` set, the tests run
+//! the `flare` at that path in place of the one Cargo built, as the Release
+//! workflow does with the program it unpacks from a release archive.
 
 use crate::loopback_scratch::Scratch;
 use std::ffi::OsString;
@@ -132,7 +130,7 @@ impl Home {
     }
 }
 
-/// The `PATH` the binary gets, which must find `git` for the board.
+/// The `PATH` the binary gets.
 pub fn search_path() -> OsString {
     #[expect(
         clippy::disallowed_methods,
@@ -179,7 +177,7 @@ impl Ran {
     }
 
     /// Asserts that the run failed with the failure code `code`, such as
-    /// `flare::board::not_found`, and exit code 1.
+    /// `flare::config::invalid`, and exit code 1.
     pub fn assert_failed(&self, code: &str) {
         assert_eq!(self.code, Some(1), "{code}: {}", self.all());
         assert!(self.all().contains(code), "{code}: {}", self.all());

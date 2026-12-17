@@ -3,16 +3,15 @@
 //! client secret and reaches the provider or the proxy's key set, then
 //! checks the stores, the identifier kind and the teams their table
 //! records, reads the teams document that `hosted.teams` names, and only
-//! then binds the listen address. It reads no board and runs no child
-//! process; its page and record stores are empty and in memory, so
-//! `/flare/` and `/pages/<name>` answer 404.
+//! then binds the listen address. It runs no child process; its page and
+//! record stores are empty and in memory, so `/flare/` and `/pages/<name>`
+//! answer 404.
 
 use super::teams::{HostedTeams, hosted_teams, teams_kind};
 use super::{Persisted, Signals, Stop, bind_failed, connect, serve};
-use crate::cli::ServeArgs;
 use crate::codes::{Failed, HeldPort, TeamsFailed};
 use crate::config::{
-    Hosted, HostedCreators, NoAccess, Secret, Sharing as SharingConfig, SignIn, TeamsSource,
+    Hosted, HostedCreators, NoAccess, Sharing as SharingConfig, SignIn, TeamsSource,
 };
 use crate::documents::Served;
 use crate::log;
@@ -31,13 +30,8 @@ use flare_server::{
 use std::net::SocketAddr;
 
 /// Serves the hosted site: connects its sign-in and checks its stores
-/// before it binds. `args` says only whether `--board` or
-/// `--board-program` was given, which the site ignores with a warning.
-pub(super) async fn hosted(
-    hosted: Hosted,
-    metrics: Metrics,
-    args: &ServeArgs,
-) -> Result<(Served, Stop), Failed> {
+/// before it binds.
+pub(super) async fn hosted(hosted: Hosted, metrics: Metrics) -> Result<(Served, Stop), Failed> {
     let Hosted {
         origin,
         listen,
@@ -62,7 +56,7 @@ pub(super) async fn hosted(
                 sessions: stores.sessions.clone(),
                 keys: stores.keys.clone(),
             };
-            Connected::Oidc(connect(config, &Secret::File(secret_file), Some(persisted)).await?)
+            Connected::Oidc(connect(config, &secret_file, Some(persisted)).await?)
         }
         SignIn::Proxy(config) => Connected::Proxy(connect_proxy(config).await?),
     };
@@ -89,9 +83,7 @@ pub(super) async fn hosted(
     // keys, so any instance of the site can answer its post.
     let sealing = stores.keys.clone();
     let sharing = share_api(*sharing, stores, teams, admit, kind);
-    let board_flags = args.board.board.is_some() || args.board.board_program.is_some();
     let start = Start {
-        board_flags,
         origin,
         listen,
         metrics,
@@ -171,8 +163,6 @@ async fn connect_proxy(config: ProxyConfig) -> Result<ProxyAuthenticator, Failed
 
 /// What the hosted site serves with, once its sign-in is connected.
 struct Start {
-    /// Whether `--board` or `--board-program` was given.
-    board_flags: bool,
     origin: PublicOrigin,
     listen: SocketAddr,
     metrics: Metrics,
@@ -188,11 +178,6 @@ impl Start {
     async fn serve<H: HostedSignIn>(self, sign_in: H) -> Result<(Served, Stop), Failed> {
         let mut signals = Signals::install()?;
         log::start();
-        if self.board_flags {
-            tracing::warn!(
-                "a hosted site does not use a board, so flare serve ignores --board and --board-program"
-            );
-        }
         let listeners = Listeners::bind_hosted(self.listen)
             .map_err(|error| bind_failed(error, |_| HeldPort::Hosted))?;
         tracing::info!(
@@ -225,7 +210,7 @@ impl Start {
             Some(usage) => app.with_usage(usage),
             None => app,
         };
-        serve(None, listeners, app, &mut signals).await
+        serve(listeners, app, &mut signals).await
     }
 }
 

@@ -21,12 +21,11 @@
 //! version is refused too. The refusal names the one step that repairs the
 //! file: upgrading flare, signing in again, or deleting the file.
 
-use crate::board::state_home;
 use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
 use crate::origin::ServerOrigin;
+use crate::state_home::{StateError, state_home};
 use crumbkit_durable::{LockError, Mode, PathLock, write_atomically};
-use flare_auth_loopback::StateError;
 use flare_core::{TokenId, TokenLabel};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};

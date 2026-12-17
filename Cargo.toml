@@ -4,7 +4,6 @@ members = [
   "crates/flare-aws",
   "crates/flare-auth-loopback",
   "crates/flare-auth-oidc",
-  "crates/flare-board",
   "crates/flare-core",
   "crates/flare-render",
   "crates/flare-server",
@@ -27,10 +26,9 @@ rust-version = "1.100.0"
 # and flare-auth-loopback; jsonwebtoken's aws_lc_rs backend already brings
 # it in.
 aws-lc-rs = "1.19.0"
-# Runs flare-board's board children, flare-auth-oidc's Keychain reader and
-# the flare command's browser opener in a process group of their own, with a
-# deadline and output byte limits (PROC-2). Evaluated in
-# /evals/flare-board-dependencies.
+# Runs flare-auth-oidc's Keychain reader and the flare command's browser
+# opener in a process group of their own, with a deadline and output byte
+# limits (PROC-2). Evaluated in /evals/flare-board-dependencies.
 # Replaces flare-auth-loopback's server file atomically: a new file beside
 # it, synced, renamed, with the directory synced (DUR-1).
 crumbkit-durable = "=0.6.10"
@@ -96,7 +94,6 @@ flare-query = { path = "crates/flare-query", version = "0.1.0" }
 flare-auth-loopback = { path = "crates/flare-auth-loopback", version = "0.1.0" }
 flare-aws = { path = "crates/flare-aws", version = "0.1.0" }
 flare-auth-oidc = { path = "crates/flare-auth-oidc", version = "0.1.0" }
-flare-board = { path = "crates/flare-board", version = "0.1.0" }
 flare-render = { path = "crates/flare-render", version = "0.1.0" }
 flare-server = { path = "crates/flare-server", version = "0.1.0" }
 

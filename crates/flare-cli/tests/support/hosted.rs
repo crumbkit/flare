@@ -99,7 +99,7 @@ pub struct Server {
     out: PathBuf,
 }
 
-/// What a `flare serve` that SIGTERM stopped left: its exit code, the
+/// What a `flare serve` that a signal stopped left: its exit code, the
 /// document it printed and its log.
 #[derive(Debug)]
 pub struct Stopped {
@@ -113,14 +113,23 @@ pub struct Stopped {
 
 impl Server {
     /// Stops the server with SIGTERM and waits for it to end.
-    pub fn stop(mut self) -> Stopped {
+    pub fn stop(self) -> Stopped {
+        self.stop_with("TERM")
+    }
+
+    /// Stops the server with the signal `signal`, such as `INT` for
+    /// Ctrl-C, and waits for it to end.
+    pub fn stop_with(mut self, signal: &str) -> Stopped {
         let id = self.guard.child().id().to_string();
         #[expect(
             clippy::disallowed_methods,
             reason = "the test stops the built binary with a signal"
         )]
-        let status = Command::new("kill").args(["-TERM", &id]).status().unwrap();
-        assert!(status.success(), "kill -TERM failed");
+        let status = Command::new("kill")
+            .args([&format!("-{signal}"), &id])
+            .status()
+            .unwrap();
+        assert!(status.success(), "kill -{signal} failed");
         let code = self.guard.child().wait().unwrap().code();
         let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap_or_default();
         Stopped {
@@ -271,8 +280,14 @@ impl Rig {
 
     /// Writes the config, whose `hosted` object ends with `extra`.
     pub fn configure(&self, extra: &str) {
+        self.configure_with(extra, "");
+    }
+
+    /// Writes the config, whose `hosted` object ends with `extra` and whose
+    /// other sections start with `sections`, such as `"log":{...},`.
+    pub fn configure_with(&self, extra: &str, sections: &str) {
         self.home.write_config(&format!(
-            r#"{{"hosted":{{"origin":"https://localhost:{public}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
+            r#"{{{sections}"hosted":{{"origin":"https://localhost:{public}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
             public = self.public,
             port = self.port,
             table = self.table,
@@ -317,7 +332,7 @@ impl Rig {
 
     /// `flare serve` with `args` after `serve`, run in the home, which
     /// holds no board, with a `PATH` of one empty directory, so no board
-    /// program can be found. The home's command leaves `FLARE_BOARD` unset.
+    /// program can be found.
     fn serve_command(&self, args: &[&str]) -> Command {
         let empty = self.home.path().join("empty-bin");
         std::fs::create_dir_all(&empty).unwrap();
@@ -331,8 +346,13 @@ impl Rig {
     /// Runs `flare serve` to its end, which it reaches only when it
     /// refuses to start.
     pub fn serve_to_end(&self) -> Ran {
+        self.serve_to_end_with(&[])
+    }
+
+    /// Runs `flare serve` with `args` after `serve` to its end.
+    pub fn serve_to_end_with(&self, args: &[&str]) -> Ran {
         #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
-        let output = self.serve_command(&[]).output().unwrap();
+        let output = self.serve_command(args).output().unwrap();
         Ran::from(output)
     }
 
@@ -344,6 +364,12 @@ impl Rig {
     /// Starts `flare serve` with `args` after `serve` and waits until it
     /// answers `/up`.
     pub fn serve_with(&self, args: &[&str]) -> Server {
+        self.serve_where(args, &[])
+    }
+
+    /// Starts `flare serve` with `args` after `serve` and the variables
+    /// `vars` in its environment, and waits until it answers `/up`.
+    pub fn serve_where(&self, args: &[&str], vars: &[(&str, &str)]) -> Server {
         let log = self.home.path().join("serve.log");
         let out = self.home.path().join("serve.out");
         #[expect(
@@ -355,6 +381,7 @@ impl Rig {
             std::fs::File::create(&out).unwrap(),
         );
         let mut command = self.serve_command(args);
+        command.envs(vars.iter().copied());
         command
             .stdout(Stdio::from(printed))
             .stderr(Stdio::from(file));

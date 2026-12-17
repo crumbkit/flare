@@ -11,8 +11,8 @@ use crumbkit_test::{Allow, Budget, Budgets, Check, Examples, PathBudgets, Rule, 
 use flare_cli::{Cli, TOOL};
 
 /// flare's opt-outs from crumbkit's conventions, which every check reads.
-/// The tool record declares the root verbs `serve`, `open`, `publish`,
-/// `bind`, `login`, `logout`, `share`, `grant`, `shares`, `activity`,
+/// The tool record declares the root verbs `serve`, `login`, `logout`,
+/// `share`, `grant`, `shares`, `activity`,
 /// `comments`, `comment`, `reply`, `comment-edit`, `comment-delete`, `search`
 /// and `metrics` with their reason, so they need no opt-out here. `show` is crumbkit's
 /// built-in verb.
@@ -21,11 +21,6 @@ const ALLOW: &[Allow] = &[
         Rule::ShowIds,
         "show",
         "flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id",
-    ),
-    Allow::new(
-        Rule::RowsWhole,
-        "serve",
-        "The hosted serve document leaves out the board field, because a hosted site does not use a board.",
     ),
     Allow::new(
         Rule::SharedExit,
@@ -51,10 +46,10 @@ const PATHS: PathBudgets<'_> = PathBudgets::new("tests/golden/examples").nodes(&
 )]);
 
 /// The budgets of flare's `-h` pages: crumbkit's default for every page
-/// but the root's, which lists 21 verbs and 7 groups.
+/// but the root's, which lists 18 verbs and 7 groups.
 const BUDGETS: Budgets = Budgets::new().root(
     2_100,
-    "The root lists 21 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
+    "The root lists 18 verbs, five of them the comment commands, and 7 groups, and each needs a line.",
 );
 
 /// Everything the checks read, which `conventions!` expands to one test for
@@ -65,7 +60,7 @@ const BUDGETS: Budgets = Budgets::new().root(
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .allow(ALLOW)
     .verbs(&[
-        "serve", "open", "publish", "bind", "login", "logout", "share", "grant", "shares",
+        "serve", "login", "logout", "share", "grant", "shares",
         "activity", "comments", "comment", "reply", "comment-edit", "comment-delete", "search",
         "metrics", "usage", "install", "check", "print", "revoke", "grants", "requests", "create", "add",
         "remove", "transfer", "delete", "sweep", "forget",
@@ -75,11 +70,11 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .path_budgets(PATHS)
     .skip(
         Check::Recoveries,
-        "The recovery of server::not_running is `flare serve`, which does not exit, the other recoveries need a scratch board, and the sharing commands' recoveries need a flare server; tests/open.rs, tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.",
+        "The sharing commands' recoveries need a flare server; tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.",
     )
     .skip(
         Check::Twins,
-        "Each refusal needs a scratch board or a running server, so tests/pages.rs, tests/serve.rs, tests/open.rs and tests/sharing.rs pair each refused command line with its admitted twin.",
+        "Each refusal needs a running server, so tests/serve.rs and tests/sharing.rs pair each refused command line with its admitted twin.",
     );
 
 crumbkit_test::conventions!(SUITE);

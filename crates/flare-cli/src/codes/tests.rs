@@ -7,32 +7,6 @@ fn shown(failed: &Failed) -> (String, Vec<Field<'_>>) {
 }
 
 #[test]
-fn program_unavailable_prints_the_program_it_names_and_gives_it_as_a_field() {
-    let named = Failed::ProgramUnavailable {
-        program: Some("/opt/board".to_owned()),
-        problem: "No such file or directory (os error 2)".to_owned(),
-    };
-    assert_eq!(
-        shown(&named),
-        (
-            "the board program /opt/board: No such file or directory (os error 2)".to_owned(),
-            vec![Field::new("program", "/opt/board")]
-        )
-    );
-    let unnamed = Failed::ProgramUnavailable {
-        program: None,
-        problem: "board was not found on PATH".to_owned(),
-    };
-    assert_eq!(
-        shown(&unnamed),
-        (
-            "the board program board was not found on PATH".to_owned(),
-            vec![Field::new("program", None::<&str>)]
-        )
-    );
-}
-
-#[test]
 fn state_unusable_prints_its_message_as_given_and_gives_the_path_as_a_field() {
     let named = Failed::StateUnusable {
         path: Some("/state/flare/board/key".to_owned()),

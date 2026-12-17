@@ -6,8 +6,7 @@ standard that [crumbkit-standards.toml](crumbkit-standards.toml) adopts. A
 change is ready when the steps of the shared lane, crumbkit/rust-standards'
 rust-lane.yml at the commit the `lane-commit` decision names, and of the
 `flare` job in [.github/workflows/ci.yml](.github/workflows/ci.yml) pass with
-`CARGO_BUILD_WARNINGS=deny`. Tests that run the board program read its path
-from `FLARE_TEST_BOARD`, and flare-aws's tests read stand-in URLs from
+`CARGO_BUILD_WARNINGS=deny`. flare-aws's tests read stand-in URLs from
 `FLARE_TEST_DYNAMODB` and `FLARE_TEST_S3`. A plain `cargo nextest run` leaves
 out the tests that need them, as [.config/nextest.toml](.config/nextest.toml)
 says. A full local run sets those variables, passes

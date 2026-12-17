@@ -10,10 +10,9 @@ standards = { version = "0.6.10", commit = "8b4a1cf08305bd0d831356bd6d32a12a1e60
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
 # crumbkit-process and crumbkit-skills, crates/flare-auth-loopback names
-# crumbkit-durable, and crates/flare-auth-oidc and crates/flare-board name
-# crumbkit-process. crates/flare-cli/Cargo.toml names crumbkit-test as a
-# dev-dependency, which the crumbkit profile covers. crumbkit-usage has no
-# profile (KIT-7).
+# crumbkit-durable, and crates/flare-auth-oidc names crumbkit-process.
+# crates/flare-cli/Cargo.toml names crumbkit-test as a dev-dependency,
+# which the crumbkit profile covers. crumbkit-usage has no profile (KIT-7).
 profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills"]
 
 # One binding for each rule of the adopted profiles, so `trew report` lists
@@ -48,8 +47,8 @@ owners = [
   "crates/flare-cli/src/codes/teams.rs",
   "crates/flare-contract/src/problem.rs",
 ]
-checks = ["review of each new code's area; check_recoveries and check_twins are skipped as the KIT-6 exception below says, and tests/open.rs, tests/serve.rs, tests/pages.rs, tests/sharing.rs, tests/html.rs, tests/images.rs, tests/token_command.rs, tests/comments.rs, tests/teams.rs, tests/search.rs, tests/metrics.rs, tests/hosted_stores.rs and tests/hosted_stores/* are the integration tests that assert most of flare's failures, the command each recovery names and the admitted twin of each refusal, and tests/schemas.rs and the unit tests under src, such as src/codes/tests.rs and src/serve/teams/tests.rs, assert other failure codes, and crates/flare-contract/src/problem/tests.rs and the flare-server integration tests under crates/flare-server/tests/server/, such as api.rs, teams.rs and search.rs, assert the share API's failure codes that problem.rs defines"]
-note = "Each failure of the flare command derives crumbkit's Failure, and a refusal of the share API carries the server's code from flare-contract's problem.rs. Every area is a noun from flare's domain: activity, bindings, board, comments, config, creators, cursors, files, grants, html, images, keychain, login, metrics, network, oidc, opener, pages, proxy, recipients, requests, search, server, shares, state, stores, system, teams, tokens and versions. login names the saved login and the sign-in that saves it, as in flare::login::needed and flare::login::failed, and search names a search query, as in flare::search::invalid. crumbkit's built-in commands print their own codes under flare's prefix, such as flare::schemas::not_found."
+checks = ["review of each new code's area; check_recoveries and check_twins are skipped as the KIT-6 exception below says, and tests/serve.rs, tests/sharing.rs, tests/html.rs, tests/images.rs, tests/token_command.rs, tests/comments.rs, tests/teams.rs, tests/search.rs, tests/metrics.rs, tests/hosted_stores.rs and tests/hosted_stores/* are the integration tests that assert most of flare's failures, the command each recovery names and the admitted twin of each refusal, and tests/schemas.rs and the unit tests under src, such as src/codes/tests.rs and src/serve/teams/tests.rs, assert other failure codes, and crates/flare-contract/src/problem/tests.rs and the flare-server integration tests under crates/flare-server/tests/server/, such as api.rs, teams.rs and search.rs, assert the share API's failure codes that problem.rs defines"]
+note = "Each failure of the flare command derives crumbkit's Failure, and a refusal of the share API carries the server's code from flare-contract's problem.rs. Every area is a noun from flare's domain: activity, comments, config, creators, cursors, files, grants, html, images, keychain, login, metrics, network, oidc, opener, pages, proxy, recipients, requests, search, server, shares, state, stores, system, teams, tokens and versions. login names the saved login and the sign-in that saves it, as in flare::login::needed and flare::login::failed, and search names a search query, as in flare::search::invalid. crumbkit's built-in commands print their own codes under flare's prefix, such as flare::schemas::not_found."
 
 [[binding]]
 rule = "KIT-4"
@@ -61,7 +60,7 @@ note = "Each document's schema is pinned in a golden file under crates/flare-cli
 rule = "KIT-5"
 owners = ["crates/flare-cli/src/cli.rs"]
 checks = ["check_help, check_effects and check_examples, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs"]
-note = "flare's Help gives every visible leaf an example, its effects and its document. The examples that need a board, a running server, a browser or the stores declare that precondition, and tests/golden/opt-outs.txt lists each one."
+note = "flare's Help gives every visible leaf an example, its effects and its document. The examples that need a running server, a browser or the stores declare that precondition, and tests/golden/opt-outs.txt lists each one."
 
 [[binding]]
 rule = "KIT-6"
@@ -75,7 +74,6 @@ owners = [
   "crumbkit-standards.toml",
   "crates/flare-auth-loopback/Cargo.toml",
   "crates/flare-auth-oidc/Cargo.toml",
-  "crates/flare-board/Cargo.toml",
   "crates/flare-cli/Cargo.toml",
 ]
 checks = ["crates/flare-cli/tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
@@ -101,13 +99,12 @@ note = "flare takes no file lock, so it does not use crumbkit_durable::PathLock,
 rule = "KIT-PROC-1"
 owners = [
   "crates/flare-auth-oidc/src/keychain.rs",
-  "crates/flare-board/src/process.rs",
   "crates/flare-cli/src/keychain.rs",
   "crates/flare-cli/src/opener.rs",
   "crates/flare-cli/src/token_command.rs",
 ]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside the process modules"]
-note = "Each of flare's child processes, the Keychain reads and writes, the board program, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
+note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
 
 [[binding]]
 rule = "KIT-SKILL-1"
@@ -119,5 +116,5 @@ note = "Every command line in flare's embedded skill parses against flare's comm
 rule = "KIT-6"
 paths = ["crates/flare-cli/tests/conventions.rs"]
 owner = "the owner"
-reason = "The convention suite skips check_recoveries and check_twins as whole checks. The recovery of flare::server::not_running is `flare serve`, which does not exit, the other recoveries and refusals need a scratch board or a running flare server, and crumbkit-test runs these checks with neither. In their place, tests/open.rs, tests/serve.rs, tests/pages.rs, tests/sharing.rs, tests/html.rs, tests/images.rs, tests/token_command.rs, tests/comments.rs, tests/teams.rs, tests/search.rs, tests/metrics.rs, tests/hosted_stores.rs and tests/hosted_stores/* are the integration tests that assert most of flare's failures, the command each recovery names and the admitted twin of each refusal, and tests/schemas.rs and the unit tests under src, such as src/codes/tests.rs and src/serve/teams/tests.rs, assert other failure codes, and crates/flare-contract/src/problem/tests.rs and the flare-server integration tests under crates/flare-server/tests/server/, such as api.rs, teams.rs and search.rs, assert the share API's failure codes that problem.rs defines. check_opt_outs pins both skips."
-correction = "a later flare change gives check_recoveries and check_twins the scratch board and the test server they need, or crumbkit-test comes to run a check with the preconditions that flare's examples already declare"
+reason = "The convention suite skips check_recoveries and check_twins as whole checks. The recoveries and refusals need a running flare server, and crumbkit-test runs these checks without one. In their place, tests/serve.rs, tests/sharing.rs, tests/html.rs, tests/images.rs, tests/token_command.rs, tests/comments.rs, tests/teams.rs, tests/search.rs, tests/metrics.rs, tests/hosted_stores.rs and tests/hosted_stores/* are the integration tests that assert most of flare's failures, the command each recovery names and the admitted twin of each refusal, and tests/schemas.rs and the unit tests under src, such as src/codes/tests.rs and src/serve/teams/tests.rs, assert other failure codes, and crates/flare-contract/src/problem/tests.rs and the flare-server integration tests under crates/flare-server/tests/server/, such as api.rs, teams.rs and search.rs, assert the share API's failure codes that problem.rs defines. check_opt_outs pins both skips."
+correction = "a later flare change gives check_recoveries and check_twins the test server they need, or crumbkit-test comes to run a check with the preconditions that flare's examples already declare"

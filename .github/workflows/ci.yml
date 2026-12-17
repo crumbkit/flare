@@ -7,10 +7,9 @@
 # flare-auth-loopback's POSIX file checks behave differently on macOS; the
 # Linux jobs run their tests through a testing hook, and the flare-gates
 # suite on a Mac is their macOS check, as the lanes decision says. The
-# default filter of .config/nextest.toml leaves flare-aws, flare-board and
-# flare-cli's serve, pages, metrics and hosted_stores tests out of a plain
-# test run, so the shared lane's tests step runs none of them. The board job
-# builds the board program, and the flare job runs the tests that need it.
+# default filter of .config/nextest.toml leaves flare-aws and flare-cli's
+# serve and hosted_stores tests out of a plain test run, so the shared
+# lane's tests step runs none of them. The flare job runs the serve tests.
 # The hosted job runs flare-aws's tests against a local DynamoDB and a local S3 server, and it
 # runs the hosted_stores test, which starts the built `flare serve` on
 # those stand-ins, without --all-features, because the test must run the
@@ -20,7 +19,7 @@
 # command lines, and the compliance job uploads trew's report of
 # standards.toml from every run on main that is not a pull request, with
 # the results of the skill job and of the jobs that the ruleset of main
-# requires: board, lane, flare, reading, ui and hosted. Those seven jobs run
+# requires: lane, flare, reading, ui and hosted. Those six jobs run
 # on the daily schedule too, because the scheduled run uploads a report.
 name: CI
 
@@ -47,38 +46,6 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
-  # flare-board's tests run the board program. This job builds board at
-  # the pinned commit once and caches the binary under a key that names the
-  # commit, so later runs restore it in seconds. Its first build takes longer
-  # than the lane's budget, so it is a job of its own (BASE-25).
-  board:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read # actions/checkout reads crumbkit/board.
-    # The pin is crumbkit/board#218's merge commit, which adds get --at and
-    # log. A new pin changes the commit in the cache keys and the checkout.
-    steps:
-      - id: cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: board-bin
-          key: board-${{ runner.os }}-e4ee3333b2223f3cdc2e1da23d10f9175870bc08
-      - if: steps.cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: crumbkit/board
-          ref: e4ee3333b2223f3cdc2e1da23d10f9175870bc08
-          path: board-src
-          persist-credentials: false
-      - if: steps.cache.outputs.cache-hit != 'true'
-        working-directory: board-src
-        run: |
-          rustup toolchain install
-          cargo build --locked --release -p board-cli --bin board
-          mkdir -p ../board-bin
-          cp target/release/board ../board-bin/board
-
   # The pull-request lane of the Rust standards, from the shared workflow at
   # the commit that the `lane-commit` decision in rust-standards.toml names.
   # Its check is `lane / lane`. flare adopts the library profile, so the lane
@@ -124,11 +91,8 @@ jobs:
 
   # The steps of flare's lane that the shared lane does not run: the check
   # that the flare command turns on no `testing` feature, the tests of
-  # flare-board and of flare-cli's serve, pages and metrics binaries against
-  # the board program that the board job builds, and each feature of the
-  # libraries built alone.
+  # flare-cli's serve binary, and each feature of the libraries built alone.
   flare:
-    needs: board
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -170,19 +134,12 @@ jobs:
             1) ;;
             *) echo "grep could not read the dependency tree" >&2; exit 1 ;;
           esac
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: board-bin
-          key: board-${{ runner.os }}-e4ee3333b2223f3cdc2e1da23d10f9175870bc08
-          fail-on-cache-miss: true
       # The default filter of .config/nextest.toml leaves these tests out of
-      # a plain run, because they run the board program.
-      - name: board program tests
+      # a plain run, because they start `flare serve`.
+      - name: serve tests
         run: >-
           cargo nextest run --locked --workspace --all-features --ignore-default-filter
-          -E 'package(flare-board) | binary_id(flare-cli::serve) | binary_id(flare-cli::pages) | binary_id(flare-cli::metrics)'
-        env:
-          FLARE_TEST_BOARD: ${{ github.workspace }}/board-bin/board
+          -E 'binary_id(flare-cli::serve)'
       # cargo-hack is in the install-action tool list above.
       # The shared lane's features step builds with --all-targets, where a
       # crate's dev-dependency on itself can turn a feature on for the
@@ -509,15 +466,15 @@ jobs:
         working-directory: ui
         run: pnpm audit
 
-  # The results file of the rules that the `lane`, `skill` and `flare` jobs
-  # check and of the suite `gates`, whose cases are the jobs that the ruleset
-  # of main requires. scripts/compliance-results.sh writes it from the jobs'
+  # The results file of the rules that the `lane` and `skill` jobs check
+  # and of the suite `gates`, whose cases are the jobs that the ruleset of
+  # main requires. scripts/compliance-results.sh writes it from the jobs'
   # results and `compliance` reports with it. It runs when a job fails too,
   # so a failing job fails its case and its rules on the page. The results
   # reach the script through env, so no expression is interpolated into a
   # shell command.
   results:
-    needs: [board, lane, flare, reading, ui, hosted, skill]
+    needs: [lane, flare, reading, ui, hosted, skill]
     if: >-
       !cancelled()
       && github.event_name != 'pull_request'
@@ -533,7 +490,6 @@ jobs:
           persist-credentials: false
       - name: results
         env:
-          BOARD: ${{ needs.board.result }}
           LANE: ${{ needs.lane.result }}
           FLARE: ${{ needs.flare.result }}
           READING: ${{ needs.reading.result }}
@@ -543,8 +499,8 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/results"
           sh scripts/compliance-results.sh \
-            "board=$BOARD" "lane=$LANE" "flare=$FLARE" "reading=$READING" \
-            "ui=$UI" "hosted=$HOSTED" "skill=$SKILL" > "$RUNNER_TEMP/results/lanes.json"
+            "lane=$LANE" "flare=$FLARE" "reading=$READING" "ui=$UI" \
+            "hosted=$HOSTED" "skill=$SKILL" > "$RUNNER_TEMP/results/lanes.json"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: compliance-results
