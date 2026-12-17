@@ -22,7 +22,8 @@ pub(super) enum Walked {
     },
     /// An object gives the key at `key` twice, the second time on `line`.
     Repeated {
-        /// The key's place, such as `oidc.admit` or `hosted.names["ana"]`.
+        /// The key's place, such as `oidc.admit`, `hosted.names.ana` or
+        /// `hosted.names["x.y"]` for a key that is not plain.
         key: String,
         /// The line of the second key, counted from 1.
         line: usize,

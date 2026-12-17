@@ -8,30 +8,40 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
-- `flare serve` refuses a config file that gives one key twice in one
-  object, at any depth, with `flare::config::invalid`. The message names
-  the key, such as `oidc.admit`, and the line of the second one, and
-  repeats neither value. Before, flare used the last of the two, so a
-  second `admit` rule replaced the first without a warning.
-- `flare serve` refuses an `emails` admit rule whose list is empty, in the
-  `oidc` and the `proxy` section, with `flare::config::invalid`, because
-  no one could sign in. flare-auth-oidc's `AllowList::new` refuses an empty
-  list with `ConfigError::EmptyAllowList`.
+- Every flare command that reads the config file, such as `flare serve`,
+  `flare login`, the share commands and `flare files sweep`, refuses a file
+  that gives one key twice in one object, at any depth, with
+  `flare::config::invalid`. The message names the key, such as
+  `oidc.admit`, and the line of the second one, and repeats neither value.
+  To repair the file, remove one of the two keys. Before this change, flare
+  used the last repeated key. A second `admit` rule therefore replaced the
+  first without warning.
+- Every flare command that reads the config file refuses an `emails` admit
+  rule whose list is empty, in the `oidc` and the `proxy` section, with
+  `flare::config::invalid`, because no one could sign in. To repair the
+  file, list at least one address, or use a `domain` rule.
+  flare-auth-oidc's `AllowList::new` refuses an empty list with
+  `ConfigError::EmptyAllowList`, and `AllowList` no longer has a default,
+  which was an empty list.
 - flare-core's `NamedRecipients::new` takes each name as a `RecipientName`,
   which holds 1 or more lower-case ASCII letters, digits, dots, hyphens and
   underscores, in place of any text. The rule for a name in `hosted.names`
   is unchanged.
 - docs/environment.md lists every environment variable that flare reads,
   with its purpose, its form, and what happens when it is unset, empty or
-  not usable. A test fails when the command reads a variable that the page
-  does not list.
+  not usable. The environment-variable test fails when flare reads a
+  variable that this page does not list.
 - When `flare serve` or `flare files sweep` cannot read the table or the
-  bucket at start, the `flare::stores::unavailable` message names the one
-  that failed, and gives the AWS error code, such as
-  `AccessDeniedException`, the HTTP status, or says that no answer came.
-  flare-aws's `CheckError::Unavailable` is replaced by `TableUnavailable`
-  and `BucketUnavailable`, which each hold a `CallFailure`.
-
+  bucket at start, the `flare::stores::unavailable` message says whether
+  "the DynamoDB table" or "the S3 bucket" could not be read. It does not
+  print the table's or the bucket's own name. It then gives the AWS error
+  code, such as `AccessDeniedException`, or the HTTP status. When the SDK
+  sent no call, which happens when flare finds no AWS credentials or they
+  have expired, the message says so and names the credentials. When no
+  answer came, it says so. flare-aws's `CheckError::Unavailable` is
+  replaced by `TableUnavailable` and `BucketUnavailable`, which each hold
+  a `CallFailure`. A `CallFailure::Code` holds an `ErrorCode`, which only
+  flare-aws builds.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a
