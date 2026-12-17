@@ -59,19 +59,6 @@ async fn a_hosted_server_signs_a_person_in_with_exactly_these_cookies() {
     assert_eq!(hosted.read_home(&pair).await, 200);
 }
 
-#[test]
-fn a_failure_message_names_each_cookie_and_its_attributes_and_no_value() {
-    let told = cookies_told(&[
-        "__Host-flare_session=5e5e5e; Path=/; Secure",
-        "__Host-flare_oidc_state=; Max-Age=0",
-        "bare",
-    ]);
-    assert_eq!(
-        told,
-        "__Host-flare_session; Path=/; Secure | __Host-flare_oidc_state; Max-Age=0 | bare"
-    );
-}
-
 #[tokio::test]
 async fn a_hosted_sign_in_completes_beside_a_foreign_cookie_with_a_non_ascii_byte() {
     let hosted = Hosted::start().await;

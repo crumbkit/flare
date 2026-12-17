@@ -327,7 +327,13 @@ fn a_provider_address_with_a_comma_is_refused_at_sign_in_and_nothing_is_stored_f
                 .any(|cookie| cookie.starts_with("__Host-flare_session=")),
             "{said} sets a session cookie"
         );
-        let refusal = refused.text().await.unwrap();
+        // The reply's URL holds the provider's code and the sign-in state,
+        // and reqwest puts the URL in a body error.
+        let refusal = refused
+            .text()
+            .await
+            .map_err(reqwest::Error::without_url)
+            .unwrap();
         assert!(
             refusal.contains("The sign-in was refused"),
             "{said} does not say that the sign-in was refused"
