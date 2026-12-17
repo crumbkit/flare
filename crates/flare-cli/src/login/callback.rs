@@ -14,6 +14,11 @@
 //! HTTP server: it keeps no connection open and reads no header or body,
 //! which a browser's GET of the callback does not need. A request that
 //! needs more is answered 400.
+//!
+//! The listener reads one connection at a time, and gives each one at most
+//! 5 seconds to send its request line. A connection that opens and sends
+//! nothing is then dropped, so it cannot hold the browser's callback until
+//! the whole wait and the login code's 60 seconds have passed.
 
 use crate::codes::{Failed, SharingFailed};
 use secrecy::SecretString;
@@ -27,6 +32,9 @@ const MAX_REQUEST: usize = 8 * 1024;
 
 /// The length of a login code: 32 bytes in base64url.
 const CODE_CHARS: usize = 43;
+
+/// How long one connection may take to send its request line.
+const READ_WAIT: Duration = Duration::from_secs(5);
 
 /// The page the browser shows after a callback.
 const SIGNED_IN: &str = "flare is signed in. You can close this tab.\n";
@@ -93,6 +101,18 @@ impl Callback {
         state: &str,
         wait: Duration,
     ) -> Result<SecretString, Failed> {
+        self.code_reading(server, state, wait, READ_WAIT).await
+    }
+
+    /// [`Callback::code`], where each connection has `read_wait` to send
+    /// its request line.
+    async fn code_reading(
+        &self,
+        server: &str,
+        state: &str,
+        wait: Duration,
+        read_wait: Duration,
+    ) -> Result<SecretString, Failed> {
         let deadline = Instant::now() + wait;
         loop {
             let accepted = timeout_at(deadline, self.listener.accept())
@@ -106,7 +126,8 @@ impl Callback {
             let Ok((mut stream, _)) = accepted else {
                 continue;
             };
-            let Ok(asked) = timeout_at(deadline, read(&mut stream)).await else {
+            let read_until = deadline.min(Instant::now() + read_wait);
+            let Ok(asked) = timeout_at(read_until, read(&mut stream)).await else {
                 continue;
             };
             let Asked::Callback(query) = asked else {
@@ -148,6 +169,9 @@ impl Callback {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
 
 /// The query's pairs. The callback's values are base64url and hex, so
 /// they need no percent-decoding; a value that holds `%` stays as it is and

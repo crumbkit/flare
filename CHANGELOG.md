@@ -8,6 +8,10 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare login` gives each connection to its loopback port 5 seconds to
+  send its request. Before, a connection that opened first and sent
+  nothing held the browser's callback until the 300 seconds of the login
+  had passed, by which time the login code had expired.
 - `flare login --label` checks the label before it records the label or
   opens the browser. A label must be 1 to 64 visible ASCII characters and
   spaces, and any other label is refused with

@@ -30,7 +30,9 @@ command its token from that program instead, and saves nothing;
    `<state home>/flare/login.json`, with mode 0600.
 
 - The command waits 300 seconds for the browser, then fails with
-  `flare::login::failed`.
+  `flare::login::failed`. It reads one connection to its port at a time
+  and gives each one 5 seconds to send its request, so a connection that
+  sends nothing does not hold the browser's callback behind it.
 - The label is `--label`, else the label of the last login to that server
   in `labels.json`, else `flare-cli-<8 hex>`. A label is 1 to 64 visible
   ASCII characters and spaces. The command checks `--label` before it
