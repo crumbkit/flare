@@ -35,12 +35,14 @@ This file records the notable changes to flare. The format follows
   bucket at start, the `flare::stores::unavailable` message says whether
   "the DynamoDB table" or "the S3 bucket" could not be read. It does not
   print the table's or the bucket's own name. It then gives the AWS error
-  code, such as `AccessDeniedException`, or the HTTP status. When the SDK
-  sent no call, which happens when flare finds no AWS credentials or they
-  have expired, the message says so and names the credentials. When no
-  answer came, it says so. flare-aws's `CheckError::Unavailable` is
-  replaced by `TableUnavailable` and `BucketUnavailable`, which each hold
-  a `CallFailure`. A `CallFailure::Code` holds an `ErrorCode`, which only
+  code, such as `AccessDeniedException`, or the HTTP status. When no
+  answer came back because of the network or a timeout, it says "no answer
+  came; check the network and the region". When no answer came back for
+  another reason, it says "no answer came back from the call; the usual
+  cause is AWS credentials that flare could not find or that have expired,
+  so check the credentials that the host gives flare". flare-aws's
+  `CheckError::Unavailable` is replaced by `TableUnavailable` and
+  `BucketUnavailable`, which each hold a `CallFailure`. A `CallFailure::Code` holds an `ErrorCode`, which only
   flare-aws builds.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
