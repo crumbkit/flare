@@ -21,6 +21,10 @@ This file records the notable changes to flare. The format follows
   which holds 1 or more lower-case ASCII letters, digits, dots, hyphens and
   underscores, in place of any text. The rule for a name in `hosted.names`
   is unchanged.
+- docs/environment.md lists every environment variable that flare reads,
+  with its purpose, its form, and what happens when it is unset, empty or
+  not usable. A test fails when the command reads a variable that the page
+  does not list.
 
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,

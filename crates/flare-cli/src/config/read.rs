@@ -4,7 +4,7 @@
 
 use super::{Config, Problem, Site, parse};
 use crate::codes::Failed;
-use crate::env::Snapshot;
+use crate::env::{Snapshot, Var};
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
@@ -19,8 +19,8 @@ pub(crate) fn path(given: Option<&Path>, env: &Snapshot) -> Option<PathBuf> {
             .map(PathBuf::from)
             .filter(|path| path.is_absolute())
     };
-    absolute("XDG_CONFIG_HOME")
-        .or_else(|| absolute("HOME").map(|home| home.join(".config")))
+    absolute(Var::XdgConfigHome)
+        .or_else(|| absolute(Var::Home).map(|home| home.join(".config")))
         .map(|base| base.join("flare").join("config.json"))
 }
 
