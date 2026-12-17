@@ -22,7 +22,7 @@
 //!   sign-in or after the launch code expires.
 
 use crate::codes::Failed;
-use crate::env::Snapshot;
+use crate::env::{Snapshot, Var};
 use crumbkit_process::{Capture, Escalation, Input, Outcome, RunOptions, Signal, Status};
 use std::ffi::OsStr;
 use std::path::PathBuf;
@@ -34,7 +34,7 @@ const DEADLINE: Duration = Duration::from_secs(10);
 
 /// The program that opens a file in the browser.
 fn program(env: &Snapshot) -> Option<PathBuf> {
-    if let Some(named) = env.get("FLARE_OPENER") {
+    if let Some(named) = env.get(Var::Opener) {
         return Some(PathBuf::from(named));
     }
     if cfg!(target_os = "macos") {

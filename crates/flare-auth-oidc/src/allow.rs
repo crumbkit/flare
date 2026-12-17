@@ -61,8 +61,10 @@ impl AllowEntry {
 }
 
 /// The people who may sign in. Each person and each principal appears once.
-/// Its `Debug` output gives only the number of entries.
-#[derive(Clone, Default)]
+/// Its `Debug` output gives only the number of entries. It has no
+/// default, because an empty list would admit no one: [`AllowList::new`]
+/// is the only way to build one.
+#[derive(Clone)]
 pub struct AllowList {
     entries: Vec<AllowEntry>,
 }
@@ -72,10 +74,14 @@ impl AllowList {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::DuplicateEmail`] when two entries name one
-    /// person, or [`ConfigError::DuplicatePrincipal`] when two share one
-    /// principal.
+    /// Returns [`ConfigError::EmptyAllowList`] when the list names no one,
+    /// because then no one could sign in, [`ConfigError::DuplicateEmail`]
+    /// when two entries name one person, or
+    /// [`ConfigError::DuplicatePrincipal`] when two share one principal.
     pub fn new(entries: Vec<AllowEntry>) -> Result<Self, ConfigError> {
+        if entries.is_empty() {
+            return Err(ConfigError::EmptyAllowList);
+        }
         let mut people = HashSet::new();
         let mut principals = HashSet::new();
         for entry in &entries {

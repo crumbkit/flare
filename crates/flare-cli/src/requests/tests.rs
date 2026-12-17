@@ -13,7 +13,7 @@ const SHARE: &str = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
 fn sent(share: &str, requester: &str) -> AccessRequestRow {
     AccessRequestRow {
         requester: requester.to_owned(),
-        share: share.to_owned(),
+        flare: share.to_owned(),
         title: "Plan".to_owned(),
         asked: "2026-12-13T10:00:00Z".to_owned(),
     }
@@ -83,7 +83,7 @@ fn each_row_prints_its_grant_command_as_its_one_child_line() {
         requester: "sam@example.org".to_owned(),
         asked: crumbkit::Age::since(asked(), asked()),
         title: "Plan".to_owned(),
-        share: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6".to_owned(),
+        flare: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6".to_owned(),
         grant: "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with sam@example.org".to_owned(),
     };
     let children = super::RequestRow::CHILDREN.expect("child lines");

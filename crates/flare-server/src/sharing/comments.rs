@@ -77,7 +77,7 @@ fn reply(comment: &Comment, parent: &CommentId) -> WireReply {
         id: comment.id.as_str().to_owned(),
         flare: comment.flare.as_str().to_owned(),
         parent: parent.as_str().to_owned(),
-        author: comment.author.as_str().to_owned(),
+        by: comment.author.as_str().to_owned(),
         at: utc(comment.created.as_secs()),
         edited: comment.edited.map(|at| utc(at.as_secs())),
         body: body_text(comment),
@@ -88,7 +88,7 @@ fn top(comment: &Comment, replies: Vec<WireReply>) -> WireComment {
     WireComment {
         id: comment.id.as_str().to_owned(),
         flare: comment.flare.as_str().to_owned(),
-        author: comment.author.as_str().to_owned(),
+        by: comment.author.as_str().to_owned(),
         at: utc(comment.created.as_secs()),
         edited: comment.edited.map(|at| utc(at.as_secs())),
         body: body_text(comment),
@@ -108,7 +108,7 @@ pub(super) fn one(comment: &Comment) -> CommentOrReply {
 fn thread(flare: &ShareId, threads: &[CommentThread]) -> WireThread {
     WireThread {
         flare: flare.as_str().to_owned(),
-        comments: threads
+        items: threads
             .iter()
             .map(|one| {
                 let replies = one

@@ -84,6 +84,8 @@ pub enum Subject {
     AnchorQuote,
     /// A [`QuoteContext`](crate::QuoteContext).
     AnchorContext,
+    /// A [`RecipientName`](crate::RecipientName).
+    RecipientName,
 }
 
 impl fmt::Display for Subject {
@@ -128,6 +130,7 @@ impl fmt::Display for Subject {
             Self::CursorName => "cursor name",
             Self::AnchorQuote => "quoted text",
             Self::AnchorContext => "text around the quote",
+            Self::RecipientName => "recipient name",
         };
         formatter.write_str(text)
     }

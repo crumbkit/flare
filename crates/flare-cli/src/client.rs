@@ -186,7 +186,7 @@ impl Api {
         })?;
         match ApiCode::from_text(&problem.code) {
             Some(code) => Err(Refused::new(code, problem.detail, self.origin.as_str())
-                .naming(problem.share.as_deref())
+                .naming(problem.flare.as_deref())
                 .with_errors(problem.errors)
                 .with_helper(self.helper.as_deref())
                 .into()),

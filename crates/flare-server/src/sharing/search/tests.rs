@@ -84,7 +84,7 @@ async fn a_search_is_partial_when_the_shares_granted_to_the_caller_pass_500() {
     let api = granted_to_mei(MAX_LISTED + 1).await;
     let answer = search(&api, "plan", 500).await;
     assert_eq!(answer["partial"], true);
-    assert_eq!(answer["results"].as_array().unwrap().len(), 500);
+    assert_eq!(answer["items"].as_array().unwrap().len(), 500);
     assert_eq!(answer["next"], Value::Null);
 }
 
@@ -93,7 +93,7 @@ async fn a_search_of_500_granted_shares_is_whole() {
     let api = granted_to_mei(MAX_LISTED).await;
     let answer = search(&api, "plan", 500).await;
     assert_eq!(answer["partial"], false);
-    assert_eq!(answer["results"].as_array().unwrap().len(), 500);
+    assert_eq!(answer["items"].as_array().unwrap().len(), 500);
 }
 
 #[tokio::test]

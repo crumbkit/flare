@@ -433,7 +433,6 @@ jobs:
               sleep 2
             done
             echo "$1 did not answer $2" >&2
-            docker logs dynamodb >&2; docker logs s3 >&2
             return 1
           }
           ready "$FLARE_TEST_DYNAMODB" 400
@@ -465,6 +464,13 @@ jobs:
       # flare children itself.
       - name: flare serve on the stand-ins
         run: cargo nextest run --locked -p flare-cli --test hosted_stores --ignore-default-filter
+      # The stand-ins' logs are public here, and they can name an access key
+      # or quote a request, so scripts/stand-in-logs.sh prints only the parts
+      # that hold no value a run generates. The hosted_stores test prints the
+      # log of `flare serve` itself when it fails.
+      - name: the stand-ins' logs after a failure
+        if: failure()
+        run: sh scripts/stand-in-logs.sh
 
   advisories:
     if: github.event_name != 'pull_request'

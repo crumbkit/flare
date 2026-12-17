@@ -27,6 +27,14 @@ fn an_allow_list_refuses_one_email_or_one_principal_twice_and_admits_distinct_en
 }
 
 #[test]
+fn an_allow_list_that_names_no_one_is_refused_because_no_one_could_sign_in() {
+    assert_eq!(
+        AllowList::new(Vec::new()).map(|_| ()),
+        Err(ConfigError::EmptyAllowList)
+    );
+}
+
+#[test]
 fn a_reach_of_only_some_resources_reaches_those_and_no_other() {
     let home = Resource::Page(PageName::try_from("home").unwrap());
     let other = Resource::Page(PageName::try_from("other").unwrap());

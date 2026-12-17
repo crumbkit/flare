@@ -19,8 +19,8 @@ pub struct RevokeRequest {
 /// The answer to `DELETE /api/grants/{id}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Revoked {
-    /// The share.
-    pub share: String,
+    /// The id of the flare whose grants ended.
+    pub flare: String,
     /// The addresses, `team:<name>` and `everyone` whose grant ended. One
     /// that held no grant is left out.
     pub revoked: Vec<String>,
@@ -124,8 +124,8 @@ pub struct GrantEntry {
 /// `GET /api/grants/{id}`: a share's grants, for its owner and its admins.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GrantList {
-    /// The share.
-    pub share: String,
+    /// The id of the flare the grants are on.
+    pub flare: String,
     /// The grants, oldest first.
     pub items: Vec<GrantEntry>,
     /// What the owner may choose about everyone signed in. Only the share's

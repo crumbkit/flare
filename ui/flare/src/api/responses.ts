@@ -9,10 +9,10 @@ import { ApiError, request } from "./client.ts";
 const wireFlareRef = z.object({ id: z.string(), title: z.string() });
 
 export const wireResponseRow = z.object({
-  share: z.string(),
+  id: z.string(),
   title: z.string(),
   format: z.enum(["markdown", "html"]),
-  by: z.string(),
+  owner: z.string(),
   version: z.number().int().positive(),
   at: z.string(),
   also: z.array(wireFlareRef),
@@ -21,16 +21,16 @@ export const wireResponseRow = z.object({
 
 export const wireResponseList = z.object({
   flare: z.string(),
-  responses: z.array(wireResponseRow),
+  items: z.array(wireResponseRow),
   before: z.string().nullish(),
 });
 
 function row(wire: z.infer<typeof wireResponseRow>): ResponseRow {
   return {
-    id: wire.share,
+    id: wire.id,
     title: wire.title,
     format: wire.format,
-    owner: wire.by,
+    owner: wire.owner,
     version: wire.version,
     at: wire.at,
     also: wire.also,
@@ -56,7 +56,7 @@ export function responsesLoader(flare: string): LoadResponses {
     const query = before === undefined ? "" : `?before=${encodeURIComponent(before)}`;
     try {
       const wire = await request(`${path}${query}`, wireResponseList);
-      const rows = wire.responses.map(row);
+      const rows = wire.items.map(row);
       return {
         kind: "page",
         page: wire.before == null ? { rows } : { rows, before: wire.before },

@@ -45,7 +45,7 @@ pub use groups::Revoked;
 pub use inbox::{Fresh, Inbox, InboxRow, MAX_COUNTED, MAX_READS_AT_ONCE};
 pub use people::{
     AllAdmitted, ByIdentity, CreatorDomain, CreatorList, Creators, CreatorsError, NamedRecipients,
-    RecipientError, Recipients,
+    RecipientError, RecipientName, Recipients,
 };
 pub use responses::{ResponseTally, ResponsesPage};
 pub use search::{Found, MAX_HITS, SearchError, SearchHit};

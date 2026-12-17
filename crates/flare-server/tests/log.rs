@@ -40,7 +40,7 @@ pub mod scratch;
 pub mod harness;
 
 use fake_provider::{CLIENT_SECRET, Fake, connect};
-use harness::{BINDING, Options, Server, cookie_pair, form_pairs, value};
+use harness::{BINDING, Options, Server, cookie_pair, form_pairs, kinds_held, value};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
 use url::Url;
@@ -147,27 +147,40 @@ async fn no_secret_reaches_the_log_or_a_debug_output() {
         .send()
         .await;
     let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    // No message prints the log or a Debug output: a failure is exactly
+    // when it can hold a secret, and CI's logs are public.
     assert!(
         text.contains("status=200"),
-        "the request log is written: {text}"
+        "the log of {} lines has no request with status 200",
+        text.lines().count()
     );
     let debug = server.debug_now();
-    assert!(debug.contains("App"), "{debug}");
-    for secret in [
-        token.as_str(),
-        session.as_str(),
-        form_token.as_str(),
-        "a-wrong-code-that-is-not-logged",
-        CLIENT_SECRET,
-        oidc.kept.as_str(),
-        oidc.handover.as_str(),
-        oidc.session.as_str(),
+    assert!(
+        debug.contains("App"),
+        "the app's Debug output of {} bytes does not name App",
+        debug.len()
+    );
+    let secrets = [
+        ("the CLI token", token.as_str()),
+        ("the session", session.as_str()),
+        ("the form token", form_token.as_str()),
+        ("the wrong launch code", "a-wrong-code-that-is-not-logged"),
+        ("the client secret", CLIENT_SECRET),
+        ("the OpenID Connect kept state", oidc.kept.as_str()),
+        ("the hand-over code", oidc.handover.as_str()),
+        ("the OpenID Connect session", oidc.session.as_str()),
+    ];
+    for (place, shown) in [
+        ("the log", text.clone()),
+        ("the app's Debug output at start", server.debug.clone()),
+        ("the app's Debug output after the sign-ins", debug.clone()),
+        (
+            "the loopback's Debug output",
+            format!("{:?}", server.loopback),
+        ),
     ] {
-        assert!(!text.contains(secret), "the log holds a secret: {text}");
-        for output in [&server.debug, &debug] {
-            assert!(!output.contains(secret), "Debug holds a secret: {output}");
-        }
-        assert!(!format!("{:?}", server.loopback).contains(secret));
+        let held = kinds_held(&shown, &secrets);
+        assert!(held.is_empty(), "{place} holds {held}");
     }
     assert!(!text.contains("code="), "the log holds a query string");
     assert!(

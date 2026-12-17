@@ -18,7 +18,7 @@ use flare_core::{
     CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId,
     ShareTitle, Shares, Teams, Timestamp,
 };
-use flare_server::{ContentHost, GetFlare, PublicOrigin, Sharing, UsagePage, UsageReaders};
+use flare_server::{ContentHost, GetFlare, Limits, PublicOrigin, Sharing, UsagePage, UsageReaders};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use url::Url;
@@ -69,6 +69,24 @@ impl Api {
         .await
     }
 
+    /// The server of [`Api::start`] keeping to `limits`.
+    pub async fn start_with_limits(limits: Limits) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let admit = Admit::Anyone(Reach::Everything);
+        let (front, switches) = (Front::Plain, (false, false));
+        Self::launch_behind(
+            front,
+            Some(limits),
+            admit,
+            None,
+            switches,
+            teams,
+            None,
+            |app, _| app,
+        )
+        .await
+    }
+
     /// The server of [`Api::start`], which a browser reaches through a TLS
     /// front, as [`Api::start_behind_tls_with`] says.
     pub async fn start_behind_tls() -> Self {
@@ -82,6 +100,7 @@ impl Api {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         Self::launch_behind(
             Front::Tls,
+            None,
             Admit::Anyone(Reach::Everything),
             None,
             (false, false),
@@ -158,6 +177,7 @@ impl Api {
         let switches = (false, false);
         Self::launch_behind(
             front,
+            None,
             admit,
             None,
             switches,
@@ -194,7 +214,17 @@ impl Api {
         let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let switches = (false, false);
-        Self::launch_behind(Front::Tls, admit, None, switches, teams, None, |app, _| app).await
+        Self::launch_behind(
+            Front::Tls,
+            None,
+            admit,
+            None,
+            switches,
+            teams,
+            None,
+            |app, _| app,
+        )
+        .await
     }
 
     /// The server of [`Api::start`] with the share API's admit rule `admit`,
@@ -244,6 +274,7 @@ impl Api {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         Self::launch_behind(
             Front::Tls,
+            None,
             Admit::Anyone(Reach::Everything),
             None,
             (false, true),
@@ -275,11 +306,19 @@ impl Api {
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
         let front = Front::Plain;
-        Self::launch_behind(front, admit, get_flare, switches, teams, readers, extra).await
+        Self::launch_behind(
+            front, None, admit, get_flare, switches, teams, readers, extra,
+        )
+        .await
     }
 
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "each caller names the one or two of the server's settings it changes"
+    )]
     async fn launch_behind(
         front: Front,
+        limits: Option<Limits>,
         admit: Admit,
         get_flare: Option<GetFlare>,
         (everyone_signed_in, ask_owner): (bool, bool),
@@ -309,7 +348,7 @@ impl Api {
             &MemoryTeamStore::new(),
         );
         let counter = usage.clone();
-        let hosted = Hosted::start_behind(front, Admits::Domain, None, move |app, port| {
+        let hosted = Hosted::start_behind(front, Admits::Domain, limits, move |app, port| {
             let admit = admit.clone();
             let creators = FaultyCreators {
                 fail: switches.creators.clone(),

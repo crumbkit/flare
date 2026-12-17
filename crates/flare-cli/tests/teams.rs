@@ -319,7 +319,7 @@ fn revoke_sends_people_teams_and_everyone_to_the_grants_route() {
         "DELETE",
         &path,
         200,
-        &json!({"share": FLARE, "revoked": ["jo@example.org", "everyone"]}),
+        &json!({"flare": FLARE, "revoked": ["jo@example.org", "everyone"]}),
     );
     let ran = home.sharing(&[
         "revoke",
@@ -348,7 +348,7 @@ fn revoke_with_nobody_named_is_refused_before_any_request_and_one_name_is_admitt
         "DELETE",
         &format!("/api/grants/{FLARE}"),
         200,
-        &json!({"share": FLARE, "revoked": []}),
+        &json!({"flare": FLARE, "revoked": []}),
     );
     home.sharing(&["revoke", FLARE, "--with", "everyone", "--yes"])
         .assert_ok();
@@ -362,7 +362,7 @@ fn grants_lists_people_teams_and_everyone_with_their_state() {
         "GET",
         &format!("/api/grants/{FLARE}"),
         200,
-        &json!({"share": FLARE, "items": [
+        &json!({"flare": FLARE, "items": [
             {"grantee": "jo@example.org", "kind": "person", "role": "reader", "state": "active",
              "granted_by": "ana@example.org", "created": "2026-11-23T10:00:00Z"},
             {"grantee": "team:design", "kind": "team", "role": "reader", "state": "dormant",
@@ -392,7 +392,7 @@ fn an_owners_grants_list_reads_any_everyone_choice_because_the_command_never_pri
             "GET",
             &format!("/api/grants/{FLARE}"),
             200,
-            &json!({"share": FLARE, "everyone": everyone, "items": [
+            &json!({"flare": FLARE, "everyone": everyone, "items": [
                 {"grantee": "jo@example.org", "kind": "person", "role": "reader",
                  "state": "active", "granted_by": "ana@example.org",
                  "created": "2026-11-23T10:00:00Z"},
@@ -570,7 +570,7 @@ fn compact_age(word: &str) -> bool {
 fn request_row(requester: &str, asked: &str) -> Value {
     json!({
         "requester": requester,
-        "share": FLARE,
+        "flare": FLARE,
         "title": "Release notes for 0.9",
         "asked": asked,
     })
@@ -732,7 +732,7 @@ fn requests_as_json_gives_the_grant_command_and_with_long_the_share_and_the_time
     ran.assert_ok();
     let document: Value = serde_json::from_str(&ran.stdout).unwrap();
     let row = &document["data"][0];
-    assert_eq!(row["share"], FLARE, "{document}");
+    assert_eq!(row["flare"], FLARE, "{document}");
 }
 
 #[test]

@@ -36,7 +36,7 @@ Examples:
           Close a share you own to everyone signed in
 
 Columns:
-  id       The share's id.
+  flare    The id of the flare whose grants ended.
   revoked  The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
 
 Effects: destructive, not idempotent, closed-world.

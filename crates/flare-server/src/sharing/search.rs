@@ -83,7 +83,7 @@ pub(super) fn fields() -> Answer {
             about: info.about.to_owned(),
         })
         .collect();
-    json(200, &SearchFields { fields })
+    json(200, &SearchFields { items: fields })
 }
 
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
@@ -125,7 +125,7 @@ where
             &SearchAnswer {
                 query: query.to_string(),
                 parsed: query.parts().iter().map(SearchPart::from).collect(),
-                results,
+                items: results,
                 partial: found.partial,
             },
         )

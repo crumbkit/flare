@@ -1,6 +1,8 @@
 use super::{Found, MAX_HITS, SearchError};
 use crate::contract::block_on;
-use crate::flares::{AllAdmitted, Flares, NamedRecipients, NewFlare, RecipientError, Recipients};
+use crate::flares::{
+    AllAdmitted, Flares, NamedRecipients, NewFlare, RecipientError, RecipientName, Recipients,
+};
 use crate::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryShareStore,
 };
@@ -10,6 +12,10 @@ use crate::{
     Timestamp,
 };
 use flare_query::{ErrorCode, Span, parse};
+
+fn name(text: &str) -> RecipientName {
+    RecipientName::try_from(text).unwrap()
+}
 
 type Memory = Flares<
     MemoryShareStore,
@@ -70,7 +76,7 @@ impl Recipients for Directory {
         if self.down {
             return Err(RecipientError::Unavailable);
         }
-        NamedRecipients::new([("ana".to_owned(), email("ana@example.org"))])
+        NamedRecipients::new([(name("ana"), email("ana@example.org"))])
             .resolve(identifier)
             .await
     }

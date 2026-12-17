@@ -147,14 +147,14 @@ fn a_problem_document_holds_its_code_status_and_recovery_as_crumbkit_writes_them
 }
 
 #[test]
-fn the_not_a_creator_problem_names_the_operator_and_the_not_found_one_names_no_share() {
+fn the_not_a_creator_problem_names_the_operator_and_the_not_found_one_names_no_flare() {
     let creator = ProblemDocument::new(ApiCode::NotACreator, "https://f.example");
     let Some(Recovery::Hint { text }) = &creator.recovery else {
         panic!("{creator:?}");
     };
     assert!(text.contains("operator"));
     let missing = ProblemDocument::new(ApiCode::ShareNotFound, "https://f.example");
-    assert!(missing.share.is_none() && missing.detail.is_none());
+    assert!(missing.flare.is_none() && missing.detail.is_none());
 }
 
 #[test]

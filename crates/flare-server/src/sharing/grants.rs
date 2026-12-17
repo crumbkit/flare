@@ -131,7 +131,7 @@ where
         json(
             200,
             &GrantList {
-                share: id.as_str().to_owned(),
+                flare: id.as_str().to_owned(),
                 items: listed.iter().map(grant_entry).collect(),
                 everyone,
             },
@@ -157,7 +157,7 @@ where
         json(
             200,
             &Revoked {
-                share: id.as_str().to_owned(),
+                flare: id.as_str().to_owned(),
                 revoked: revoked
                     .people
                     .iter()

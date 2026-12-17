@@ -11,8 +11,11 @@
 //! names the front's port in the origin.
 //!
 //! CI's logs are public, so a failure here never prints a login code, a
-//! sign-in state, a cookie or a token. [`told`] describes a reply by its
-//! status and path, and a failed request is reported without its URL.
+//! sign-in state, a cookie, a token, a page or a table item. [`told`]
+//! describes a reply by its status and path, [`kinds`] describes table items
+//! by their count and kinds, and a failed request is reported without its
+//! URL. Every hosted test prints through these two, and the test
+//! `hosted_stores::printed` fails on the spellings that print a whole value.
 
 use crate::api::Fakes as _;
 use crate::run::{Home, Ran, write};
@@ -21,8 +24,10 @@ use crate::stand_in::{
 };
 use crate::tls_front::TlsFront;
 use crate::tls_provider::{CLIENT_ID, CLIENT_SECRET, Provider};
+use aws_sdk_dynamodb::types::AttributeValue;
 use reqwest::header::{COOKIE, HOST, LOCATION, SET_COOKIE};
 use reqwest::{Client, Response, Url, redirect};
+use std::collections::HashMap;
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
@@ -495,11 +500,28 @@ exit 1
     }
 }
 
-/// The status and path of `response`, for a failure message. The query and
-/// the headers are left out, because they can hold a login code, a sign-in
-/// state or a cookie.
-fn told(response: &Response) -> String {
+/// The status and path of `response`, for a failure message. The query,
+/// the headers and the body are left out, because they can hold a login
+/// code, a sign-in state, a cookie or a view token.
+pub fn told(response: &Response) -> String {
     format!("{} from {}", response.status(), response.url().path())
+}
+
+/// How many `items` there are and the kind of each, the word before the
+/// first `#` of its `pk`, for a failure message. The rest of an item is left
+/// out, because the table keeps session digests and the sealing key.
+pub fn kinds(items: &[HashMap<String, AttributeValue>]) -> String {
+    let mut kinds: Vec<&str> = items
+        .iter()
+        .map(|item| {
+            item.get("pk")
+                .and_then(|pk| pk.as_s().ok())
+                .and_then(|pk| pk.split_once('#'))
+                .map_or("an item without a kind", |(kind, _)| kind)
+        })
+        .collect();
+    kinds.sort_unstable();
+    format!("{} items: {}", items.len(), kinds.join(", "))
 }
 
 /// The reply to `request`. A failure leaves out the URL, whose query can

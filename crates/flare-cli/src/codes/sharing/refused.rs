@@ -170,7 +170,7 @@ impl Failure for Refused {
         let share = self
             .share
             .as_ref()
-            .map(|share| Field::new("share", share.as_str()));
+            .map(|share| Field::new("flare", share.as_str()));
         server
             .into_iter()
             .chain(share)

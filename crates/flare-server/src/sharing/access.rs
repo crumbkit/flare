@@ -259,7 +259,7 @@ where
             };
             answer.items.push(AccessRequestRow {
                 requester: request.requester.as_str().to_owned(),
-                share: request.flare.as_str().to_owned(),
+                flare: request.flare.as_str().to_owned(),
                 title,
                 asked: utc(request.asked.as_secs()),
             });

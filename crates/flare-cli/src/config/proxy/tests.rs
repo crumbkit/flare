@@ -10,7 +10,7 @@ const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id"
 
 fn refusal(text: &str) -> String {
     match parse(text) {
-        Err(Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("accepted: {text}"),
     }
 }
@@ -110,4 +110,16 @@ fn an_identity_claim_and_a_sign_out_address_are_read_and_an_unknown_key_refused(
         1,
     );
     assert!(matches!(parse(&unknown), Err(Problem::Invalid(_))));
+}
+
+#[test]
+fn a_proxy_emails_admit_rule_with_an_empty_list_is_refused_naming_proxy_admit() {
+    let empty = PROXY.replacen(
+        r#""admit":{"domain":"example.com","reach":"everything"}"#,
+        r#""admit":{"emails":[]}"#,
+        1,
+    );
+    let message = refusal(&empty);
+    assert!(message.contains("proxy.admit"), "{message}");
+    assert!(message.contains("names no one"), "{message}");
 }
