@@ -110,8 +110,8 @@ cannot wait, ask a project maintainer how to proceed.
 
 When the `browser` job's test fails, its log holds the failed step, the
 `flare serve` log, and the safe-to-publish parts of both stand-in stores'
-logs. The `scripts/stand-in-logs.sh` script prints those logs locally and in
-CI's `hosted` job.
+logs. The `scripts/stand-in-logs.sh` script prints those parts in this job and
+in CI's `hosted` job.
 When they show a fault in flare or in the test, fix it on main and
 retag. When they show that a stand-in store failed, re-run the failed jobs.
 When they show no cause, open an issue that links to the run before you re-run
