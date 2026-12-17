@@ -184,7 +184,7 @@ pub enum ActivityItem {
         flare: String,
         /// The comment's id.
         comment: String,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text.
         body: String,
@@ -199,7 +199,7 @@ pub enum ActivityItem {
         comment: String,
         /// The comment it answers.
         parent: String,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text.
         body: String,
@@ -215,7 +215,7 @@ pub enum ActivityItem {
         /// The comment a reply answers; none for a comment.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text now.
         body: String,
@@ -231,7 +231,7 @@ pub enum ActivityItem {
         /// The comment a reply answers; none for a comment.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// When it was deleted, in RFC 3339 UTC.
         at: String,

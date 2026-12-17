@@ -167,7 +167,7 @@
           ]
         },
         "title": {
-          "description": "The responding share's title, for a response.",
+          "description": "The response's title, for a response.",
           "type": [
             "string",
             "null"

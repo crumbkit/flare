@@ -128,7 +128,8 @@ This file records the notable changes to flare. The format follows
   as `by` now. `flare comments`, `flare comment`, `flare reply`, `flare
   comment-edit` and `flare comment-delete` print the `by` column in place
   of the `author` column.
-- Every list in an answer of the API is `items`. These lists are renamed:
+- Every route of the API that lists things gives that list as `items`.
+  These lists are renamed:
 
   | Answer | Earlier field | Field |
   | --- | --- | --- |
@@ -138,8 +139,9 @@ This file records the notable changes to flare. The format follows
   | `GET /api/comments` | `comments` | `items` |
   | `GET /api/search/fields` | `fields` | `items` |
 
-  A comment's `replies` and a team's `members` keep their names, because
-  they are parts of one object. The `flare` command's own JSON keeps its
+  Every other list keeps its own name: a comment's `replies`, a team's
+  `members`, and `revoked`, `granted`, `changed`, `parsed` and `errors` in
+  the answers that hold them. The `flare` command's own JSON keeps its
   lists under `data`, as every crumbkit tool does.
 - The server, every installed `flare` command and every open reading page
   are upgraded together past these renames. A command of one build and a

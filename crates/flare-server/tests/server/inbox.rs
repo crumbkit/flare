@@ -254,7 +254,7 @@ async fn a_seen_store_that_does_not_answer_gives_503_on_both_routes_and_answers_
     let (marked, unmarked) = seen(&api, &bob, &flare, &marker).await;
     api.faults.seen.store(false, Ordering::SeqCst);
     assert_eq!((listed, code(&failed)), (503, "flare::inbox::unavailable"));
-    assert!(failed.get("rows").is_none());
+    assert!(failed.get("items").is_none());
     assert_eq!(
         (marked, code(&unmarked)),
         (503, "flare::markers::unavailable")
