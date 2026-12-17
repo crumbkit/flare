@@ -300,8 +300,12 @@ pub(crate) async fn write(
 /// who wrote the edit can fix: a field the schema refuses, front matter or
 /// JSON board cannot read, a value that gitleaks finds a credential in, a
 /// NUL byte in a Markdown record's text, and a reference that is not a
-/// path or names a record of the wrong type. `board::put::unscanned`, which
-/// says that the credential scan could not run, is not among them.
+/// path. Board's put saves a reference that names a record of the wrong
+/// type and marks it as degraded after the commit; it answers
+/// `board::ref::wrong_type` only for a strict batch line, which flare does
+/// not send, so that arm is kept for a board that refuses it.
+/// `board::put::unscanned`, which says that the credential scan could not
+/// run, is not among them.
 fn refuses_content(code: &str) -> bool {
     code.starts_with("board::record::")
         || code.starts_with("board::frontmatter::")
