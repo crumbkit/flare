@@ -28,7 +28,7 @@ pub mod run;
 
 use api::{FakeApi, Fakes as _, problem};
 use run::Home;
-use serde_json::json;
+use serde_json::{Value, json};
 
 fn logged_in(api: &FakeApi) -> Home {
     let home = Home::new();
@@ -61,6 +61,91 @@ fn recipients_list_reads_the_callers_past_recipients_and_prints_them() {
     let sent = &api.requests_to("/api/recipients")[0];
     assert_eq!(sent.method, "GET");
     assert!(sent.target.contains("limit=20"), "{}", sent.target);
+}
+
+/// The fake answer to a list of past recipients, from a server
+/// that keeps `kept` of them. It answers at most 20, as the server does.
+fn people(kept: usize) -> Value {
+    let items: Vec<Value> = (0..kept.min(20))
+        .map(|number| {
+            json!({
+                "person": format!("person{number}@example.org"),
+                "last_shared": "2026-12-10T09:00:00Z",
+                "shares": 1,
+            })
+        })
+        .collect();
+    json!({ "items": items })
+}
+
+/// The JSON document that `flare recipients list` with `flags` prints
+/// against a server that keeps `kept` people, and the footer that the same
+/// call prints as text.
+fn listed(kept: usize, flags: &[&str]) -> (Value, String) {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let mut args = vec!["recipients", "list"];
+    args.extend_from_slice(flags);
+    api.route("GET", "/api/recipients", 200, &people(kept));
+    let text = home.sharing(&args);
+    text.assert_ok();
+    args.push("--json");
+    api.route("GET", "/api/recipients", 200, &people(kept));
+    let ran = home.sharing(&args);
+    ran.assert_ok();
+    // A smaller limit would hide from the command how many people there are.
+    for sent in api.requests_to("/api/recipients") {
+        assert!(sent.target.ends_with("limit=20"), "{}", sent.target);
+    }
+    (serde_json::from_str(&ran.stdout).unwrap(), text.stderr)
+}
+
+#[test]
+fn recipients_list_gives_no_total_when_the_server_listed_as_many_as_it_can() {
+    for flags in [&[][..], &["--all"], &["--limit", "20"]] {
+        let (printed, footer) = listed(50, flags);
+        assert_eq!(printed["data"].as_array().unwrap().len(), 20);
+        assert!(printed.get("total").is_none(), "{flags:?}: {printed}");
+        assert_eq!(printed["truncated"], true, "{flags:?}: {printed}");
+        assert_eq!(
+            footer,
+            "Showing 20 past recipients, and more match.\nThe server returned its maximum of 20; there may be more past recipients, but this command cannot tell.\n"
+        );
+    }
+}
+
+#[test]
+fn recipients_list_with_a_limit_gives_the_twenty_it_read_as_a_lower_bound() {
+    for (limit, rows) in [("5", 5), ("19", 19)] {
+        let (printed, footer) = listed(50, &["--limit", limit]);
+        assert_eq!(printed["data"].as_array().unwrap().len(), rows);
+        assert!(printed.get("total").is_none(), "{limit}: {printed}");
+        assert_eq!(printed["truncated"], true, "{limit}: {printed}");
+        let start = format!("Showing {limit} of at least 20 past recipients.");
+        assert!(footer.starts_with(&start), "{footer}");
+        assert!(
+            footer.ends_with("but this command cannot tell.\n"),
+            "{footer}"
+        );
+    }
+}
+
+#[test]
+fn recipients_list_gives_the_total_when_the_server_listed_everyone() {
+    let (printed, footer) = listed(12, &["--limit", "5"]);
+    assert_eq!(printed["data"].as_array().unwrap().len(), 5);
+    assert_eq!(printed["total"], 12, "{printed}");
+    assert_eq!(printed["truncated"], true, "{printed}");
+    assert!(
+        footer.starts_with("Showing 5 of 12 past recipients."),
+        "{footer}"
+    );
+    for (kept, flags) in [(19, &[][..]), (12, &["--all"]), (5, &["--limit", "5"])] {
+        let (printed, footer) = listed(kept, flags);
+        assert_eq!(printed["total"], kept, "{printed}");
+        assert_eq!(printed["truncated"], false, "{printed}");
+        assert_eq!(footer, "");
+    }
 }
 
 #[test]

@@ -28,6 +28,8 @@ Options:
 
       --out <PATH>
           With --dry-run, write the HTML here
+          
+          With --dry-run, --out replaces an existing file unless that file is the document being shared or one of its images.
 
       --json
           Print the result as a JSON document. The default prints text.

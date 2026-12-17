@@ -47,6 +47,8 @@ pub const NETWORK_BAD_ANSWER: Code<'static> = Code::from_spelling("flare::networ
 pub const FILES_UNREADABLE: Code<'static> = Code::from_spelling("flare::files::unreadable");
 /// The rendered HTML of a dry run could not be written.
 pub const FILES_UNWRITABLE: Code<'static> = Code::from_spelling("flare::files::unwritable");
+/// The `--out` of a dry run is the file being shared or one of its images.
+pub const FILES_SAME_FILE: Code<'static> = Code::from_spelling("flare::files::same_file");
 /// The file to share is neither Markdown nor HTML.
 pub const FILES_UNKNOWN_FORMAT: Code<'static> = Code::from_spelling("flare::files::unknown_format");
 /// An image the document shows is not in its folder.
@@ -225,6 +227,20 @@ pub enum SharingFailed {
         path: String,
         /// What went wrong.
         problem: String,
+    },
+    /// The `--out` of a dry run is a file that the share reads, which the
+    /// HTML would replace.
+    #[error("{path} is {shared}, and --out would replace it")]
+    #[failure(
+        code = FILES_SAME_FILE,
+        hint = "pass --out with a path that is not the file being shared or one of its images",
+        field(path = path)
+    )]
+    OutIsShared {
+        /// The `--out` as given.
+        path: String,
+        /// Which shared file it is: the file being shared, or an image.
+        shared: String,
     },
     /// The file to share is neither Markdown nor HTML.
     #[error("{path} does not end in .md or .html")]

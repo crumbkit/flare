@@ -80,6 +80,19 @@ This file records the notable changes to flare. The format follows
 - flare-server's constants `SERVER_BUSY`, `SERVER_DEADLINE` and
   `SERVER_FAULT`; flare-contract's `ApiCode` holds the codes.
 
+### Fixed
+
+- `flare share --dry-run --out` refuses a path that is the file being shared
+  or one of its images with `flare::files::same_file`, so it does not
+  overwrite those files. It compares files rather than path strings, so
+  links and other spellings that resolve to the same file are refused too.
+  Other existing files at the output path are still replaced. A dry run
+  that wrote its output no longer says that nothing changed.
+- `flare recipients list` leaves out `total` and sets `"truncated": true`
+  when the server returns 20 people, the most it returns. Before, the
+  command reported the number of displayed rows as the total, even when
+  the server might have more.
+
 ### Added
 
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server

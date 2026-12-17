@@ -106,6 +106,11 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         Verb::Share(args) => {
             let dry_run = run.is_dry_run();
             let result = block_on(false, sharing::share(&args, dry_run, &env));
+            // clap takes --out only with --dry-run, so a run that succeeds
+            // with it wrote a file.
+            if args.out.is_some() && result.is_ok() {
+                return sharing::finish_written(run, result);
+            }
             crumbkit::finish(run, documents::SHARE, result)
         }
         Verb::Show(args) => {
