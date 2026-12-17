@@ -21,7 +21,7 @@ use serde::Serialize;
 #[derive(Debug, Serialize, JsonSchema, Row)]
 #[row(whole)]
 pub(crate) struct Served {
-    /// The board's directory. A hosted site does not use a board, so its document leaves this field out.
+    /// The board's directory. Hosted sites do not use a board, so their documents omit this field.
     #[row(column)]
     // The field is a string when present and absent otherwise; it is never
     // null, so the schema types it as an optional string.

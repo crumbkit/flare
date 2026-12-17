@@ -73,7 +73,7 @@ flare serve --board ../notes --idle-exit 1h
 
 ### Columns
 
-- `board`: The board's directory. A hosted site does not use a board, so its document leaves this field out.
+- `board`: The board's directory. Hosted sites do not use a board, so their documents omit this field.
 - `stopped`: Why the server stopped: `shutdown` after SIGTERM, `interrupted` after Ctrl-C or `idle` after the idle period.
 
 Effects: additive, not idempotent, closed-world.
