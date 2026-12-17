@@ -1,4 +1,4 @@
-use super::{given, login_arg, login_server, version_line};
+use super::{given, holds_an_at, login_arg, login_server, version_line};
 use crate::cli::{Cli, Verb};
 use crate::codes::Failed;
 use crate::codes::sign_in::sign_in_or_built_in;
@@ -194,4 +194,24 @@ fn no_saved_login_in_a_stock_build_keeps_the_hint() {
     );
     assert_eq!(sign_in_or_built_in(None, None), hint);
     assert_eq!(sign_in_or_built_in(None, Some("not an origin")), hint);
+}
+
+#[test]
+fn a_built_in_value_with_a_user_name_or_password_fails_the_build() {
+    for value in [
+        "https://user:pass@flare.acme.example",
+        "https://user@flare.acme.example",
+        "https://:pass@flare.acme.example",
+        "https:user:pass@flare.acme.example",
+    ] {
+        assert!(holds_an_at(Some(value)), "{value}");
+    }
+    for value in [
+        ACME,
+        "https://flare.acme.example:8443",
+        "flare.acme.example",
+    ] {
+        assert!(!holds_an_at(Some(value)), "{value}");
+    }
+    assert!(!holds_an_at(None));
 }

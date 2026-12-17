@@ -6,7 +6,7 @@ A team that runs its own flare server can build a flare command that signs in to
 FLARE_BUILD_DEFAULT_SERVER=https://flare.acme.example cargo build --release --locked --package flare-cli
 ```
 
-The origin is an https URL with no path. flare reads the variable only while it compiles; setting it when you run flare changes nothing.
+The origin is an https URL with no path. A value that holds `@`, such as one with a user name or password, fails the build, and the compiler's message names the variable without printing its value. flare reads the variable only while it compiles; setting it when you run flare changes nothing.
 
 Check the build before you publish it: `target/release/flare --version` must end with `built with default server https://flare.acme.example`, and `target/release/flare login --help` must show the same server.
 

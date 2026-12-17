@@ -4,6 +4,11 @@
 //! The compiler reads `FLARE_BUILD_DEFAULT_SERVER` once. The functions take
 //! the value as a parameter, so the unit tests cover a stock build and a
 //! custom build in one binary.
+//!
+//! A value that holds `@` fails the build, because an origin never holds
+//! one and a value with a user name or password would put the password in
+//! the binary, in `flare --version` and in `flare login --help`. The
+//! compiler's message names the variable and not its value.
 
 #[cfg(test)]
 mod tests;
@@ -17,6 +22,13 @@ use std::sync::LazyLock;
 /// it to the compiler, or `None` in a stock build. [`server`] checks it.
 pub(crate) const BUILT_IN: Option<&str> = given(option_env!("FLARE_BUILD_DEFAULT_SERVER"));
 
+// The build fails here when the value holds `@`, with a message that names
+// the variable and not the value, which may hold a password.
+const _: () = assert!(
+    !holds_an_at(BUILT_IN),
+    "FLARE_BUILD_DEFAULT_SERVER holds an @, so it may hold a user name or password, which would be built into flare; set it to the server's origin, such as https://flare.example.org"
+);
+
 /// What `flare --version` prints after the command's name.
 pub(crate) static VERSION: LazyLock<String> = LazyLock::new(|| version_line(BUILT_IN));
 
@@ -27,6 +39,22 @@ const fn given(value: Option<&'static str>) -> Option<&'static str> {
         Some(value) if !value.is_empty() => Some(value),
         _ => None,
     }
+}
+
+/// Whether `value` holds `@`. An origin never does, so a value that does
+/// holds a user name or password, or a path that flare refuses anyway.
+const fn holds_an_at(value: Option<&str>) -> bool {
+    let Some(value) = value else {
+        return false;
+    };
+    let mut rest = value.as_bytes();
+    while let [first, others @ ..] = rest {
+        if *first == b'@' {
+            return true;
+        }
+        rest = others;
+    }
+    false
 }
 
 /// The origin of the server in `built_in`, when there is one and it passes
