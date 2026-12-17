@@ -123,11 +123,11 @@ repairs it:
 - Under a `domain` or `anyone` rule the server cannot tell from an address
   whether its account still belongs to the domain, so a token keeps working
   until it expires or its owner revokes it.
-- `flare logout --yes` revokes the token, deletes the Keychain item and
-  forgets `login.json`. A token the server no longer knows still counts as
-  logged out. `revoked` is false when the Keychain held no token. With a
-  token command and no saved login it revokes nothing, sends no request
-  and prints `revoked: false`.
+- `flare logout --yes` revokes the token whose id the Keychain's token
+  holds, deletes the Keychain item and forgets `login.json`. A token the
+  server no longer knows still counts as logged out. `revoked` is false
+  when the Keychain held no token. With a token command and no saved login
+  it revokes nothing, sends no request and prints `revoked: false`.
 
 ## Crash points
 
@@ -142,6 +142,12 @@ repairs it:
 4. Two exchanges of one code race. The store marks the code used with a
    conditional write, so exactly one exchange wins and the other gets
    `flare::tokens::code_refused`.
+5. The command stops after it saves the new token in the Keychain and
+   before it writes `login.json`, or the write fails. `login.json` still
+   names the token of the earlier login to that server, which the
+   exchange revoked by its label. `flare logout` revokes the id at the
+   start of the Keychain's token, so it revokes the new token, and it
+   uses the id in `login.json` only when the token holds none.
 
 ## Invariants
 

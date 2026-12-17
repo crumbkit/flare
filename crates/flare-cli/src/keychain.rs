@@ -22,7 +22,8 @@
 //!   parsed URL origin and the token is `flare_` with hex and base64url
 //!   characters; [`save`] refuses any other token. `flare login` runs
 //!   `find-generic-password -s flare-cli -a <origin>`, which prints no
-//!   token, before it opens the browser, as [`check`] says.
+//!   token, before it opens the browser, as [`check`] says. `flare logout`
+//!   takes the token's id from the start of its text with [`token_id`].
 //! - **Environment.** Empty. The program inherits no variable.
 //! - **Streams and deadline.** A save's standard input is the one command
 //!   line, which crumbkit-process clears from memory when it drops. A
@@ -39,6 +40,7 @@ use crate::env::Snapshot;
 use crumbkit_process::{
     Capture, Escalation, Input, Outcome, RunError, RunOptions, Signal, Status, Zeroizing,
 };
+use flare_core::TokenId;
 use secrecy::{ExposeSecret as _, SecretString};
 use std::path::PathBuf;
 use std::process::Command;
@@ -199,6 +201,14 @@ pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>,
         Some(NOT_FOUND) => Ok(None),
         other => Err(failed("read", format!("the program ended with {other:?}"))),
     }
+}
+
+/// The id at the start of `token`, which is `flare_<id>_<secret>`, or
+/// `None` when the text is not a flare token.
+pub(crate) fn token_id(token: &SecretString) -> Option<TokenId> {
+    let rest = token.expose_secret().strip_prefix("flare_")?;
+    let (id, _) = rest.split_once('_')?;
+    TokenId::try_from(id).ok()
 }
 
 /// Deletes the token of `origin`. A missing item counts as deleted.

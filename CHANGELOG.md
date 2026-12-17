@@ -8,6 +8,12 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare logout` revokes the id at the start of the token that the
+  Keychain holds, and the id in `login.json` only when the token holds
+  none. Before, after a `flare login` that stopped between saving the new
+  token and writing `login.json`, logout revoked the earlier token, which
+  was revoked already, deleted the new token from the Keychain and left
+  it active on the server for up to 90 days.
 - flare reads the token id in `login.json` as 32 lower-case hexadecimal
   characters and refuses any other id with `flare::state::unusable`, whose
   recovery is to sign in again. Before, `flare logout` put the id into the

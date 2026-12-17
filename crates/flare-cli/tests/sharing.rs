@@ -1039,6 +1039,35 @@ fn logout_revokes_the_token_and_forgets_it() {
 }
 
 #[test]
+fn logout_after_a_login_that_stopped_after_the_keychain_save_revokes_the_keychains_token() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    // A later login saved this token in the Keychain and stopped before it
+    // wrote login.json, which still names the earlier token.
+    let newer_id = "fedcba9876543210fedcba9876543210";
+    let newer = format!("flare_{newer_id}_NEWERnewerNEWERnewerNEWERnewerNEWERnewer123");
+    write(
+        &home.path().join("keychain-item"),
+        &format!("{} {newer}\n", api.origin),
+    );
+    api.route(
+        "DELETE",
+        &format!("/api/tokens/{newer_id}"),
+        204,
+        &Value::Null,
+    );
+    home.sharing(&["logout", "--yes"]).assert_ok();
+    let revoked = api.requests_to(&format!("/api/tokens/{newer_id}"));
+    assert_eq!(revoked.len(), 1, "{:?}", api.requests());
+    assert_eq!(revoked[0].method, "DELETE");
+    assert!(
+        api.requests_to(&format!("/api/tokens/{TOKEN_ID}"))
+            .is_empty()
+    );
+    assert_eq!(home.keychain_item(), None);
+}
+
+#[test]
 fn a_server_that_does_not_answer_fails_with_network_unreachable() {
     let api = FakeApi::start();
     let home = logged_in(&api);

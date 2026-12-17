@@ -236,7 +236,9 @@ async fn exchange(
 }
 
 /// Runs `flare logout`: revokes the saved login's token on the server,
-/// then deletes it from the Keychain and forgets the login. A token that
+/// then deletes it from the Keychain and forgets the login. It revokes the
+/// id that the Keychain's token holds, and login.json's id only when the
+/// token holds none. A token that
 /// the server no longer knows counts as revoked. A config whose `client`
 /// section names a token command saves no token, so with no saved login
 /// it revokes nothing and sends no request; a login saved before is still
@@ -258,8 +260,11 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
     };
     let mut revoked = false;
     if let Some(token) = keychain::read(env, &saved.server)? {
+        // The token's own id, because a login that stopped after the
+        // Keychain save left login.json with the id of the token before it.
+        let id = keychain::token_id(&token).unwrap_or_else(|| saved.token_id.clone());
         let api = Api::new(&saved.server, Some(token))?;
-        let target = format!("/api/tokens/{}", saved.token_id.as_str());
+        let target = format!("/api/tokens/{}", id.as_str());
         match api
             .send::<serde_json::Value>(Method::DELETE, &target, None::<&()>)
             .await
