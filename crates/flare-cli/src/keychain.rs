@@ -22,7 +22,8 @@
 //!   parsed URL origin and the token is `flare_` with hex and base64url
 //!   characters; [`save`] refuses any other token. `flare login` runs
 //!   `find-generic-password -s flare-cli -a <origin>`, which prints no
-//!   token, before it opens the browser, as [`check`] says.
+//!   token, before it opens the browser, as [`check`] says. `flare logout`
+//!   takes the token's id from the start of its text with [`token_id`].
 //! - **Environment.** Empty. The program inherits no variable.
 //! - **Streams and deadline.** A save's standard input is the one command
 //!   line, which crumbkit-process clears from memory when it drops. A
@@ -36,9 +37,11 @@
 
 use crate::codes::{Failed, SharingFailed};
 use crate::env::{Snapshot, Var};
+use crate::origin::ServerOrigin;
 use crumbkit_process::{
     Capture, Escalation, Input, Outcome, RunError, RunOptions, Signal, Status, Zeroizing,
 };
+use flare_core::TokenId;
 use secrecy::{ExposeSecret as _, SecretString};
 use std::path::PathBuf;
 use std::process::Command;
@@ -147,8 +150,14 @@ fn plain(token: &str) -> bool {
 /// Returns [`SharingFailed::KeychainNotStarted`] for a program that does
 /// not start, and [`SharingFailed::KeychainUnavailable`] for one that runs
 /// past its deadline.
-pub(crate) fn check(env: &Snapshot, origin: &str) -> Result<(), Failed> {
-    let args = ["find-generic-password", "-s", SERVICE, "-a", origin];
+pub(crate) fn check(env: &Snapshot, origin: &ServerOrigin) -> Result<(), Failed> {
+    let args = [
+        "find-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+    ];
     run(env, "save", &args, Input::Null, false).map(|_| ())
 }
 
@@ -158,7 +167,11 @@ pub(crate) fn check(env: &Snapshot, origin: &str) -> Result<(), Failed> {
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result<(), Failed> {
+pub(crate) fn save(
+    env: &Snapshot,
+    origin: &ServerOrigin,
+    token: &SecretString,
+) -> Result<(), Failed> {
     if !plain(token.expose_secret()) {
         return Err(failed(
             "save",
@@ -183,8 +196,15 @@ pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>, Failed> {
-    let args = ["find-generic-password", "-s", SERVICE, "-a", origin, "-w"];
+pub(crate) fn read(env: &Snapshot, origin: &ServerOrigin) -> Result<Option<SecretString>, Failed> {
+    let args = [
+        "find-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+        "-w",
+    ];
     let ran = run(env, "read", &args, Input::Null, true)?;
     match ran.status {
         Some(0) => {
@@ -201,14 +221,28 @@ pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>,
     }
 }
 
+/// The id at the start of `token`, which is `flare_<id>_<secret>`, or
+/// `None` when the text is not a flare token.
+pub(crate) fn token_id(token: &SecretString) -> Option<TokenId> {
+    let rest = token.expose_secret().strip_prefix("flare_")?;
+    let (id, _) = rest.split_once('_')?;
+    TokenId::try_from(id).ok()
+}
+
 /// Deletes the token of `origin`. A missing item counts as deleted.
 ///
 /// # Errors
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn delete(env: &Snapshot, origin: &str) -> Result<(), Failed> {
-    let args = ["delete-generic-password", "-s", SERVICE, "-a", origin];
+pub(crate) fn delete(env: &Snapshot, origin: &ServerOrigin) -> Result<(), Failed> {
+    let args = [
+        "delete-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+    ];
     let ran = run(env, "delete", &args, Input::Null, false)?;
     match ran.status {
         Some(0 | NOT_FOUND) => Ok(()),

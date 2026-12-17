@@ -1,21 +1,25 @@
 use super::origin;
 
+fn origin_text(server: &str) -> Option<String> {
+    origin(server).ok().map(String::from)
+}
+
 #[test]
 fn an_https_server_or_a_loopback_http_server_gives_its_origin() {
     assert_eq!(
-        origin("https://flare.example.org").ok(),
+        origin_text("https://flare.example.org"),
         Some("https://flare.example.org".to_owned())
     );
     assert_eq!(
-        origin("https://flare.example.org:8443/").ok(),
+        origin_text("https://flare.example.org:8443/"),
         Some("https://flare.example.org:8443".to_owned())
     );
     assert_eq!(
-        origin("http://127.0.0.1:4000").ok(),
+        origin_text("http://127.0.0.1:4000"),
         Some("http://127.0.0.1:4000".to_owned())
     );
     assert_eq!(
-        origin("http://localhost:4000").ok(),
+        origin_text("http://localhost:4000"),
         Some("http://localhost:4000".to_owned())
     );
 }

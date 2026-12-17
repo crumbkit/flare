@@ -4,18 +4,28 @@
 //! The compiler reads `FLARE_BUILD_DEFAULT_SERVER` once. The functions take
 //! the value as a parameter, so the unit tests cover a stock build and a
 //! custom build in one binary.
+//!
+//! A value that does not start with `https://` or `http://`, or that holds
+//! a user name, password, path, query, fragment or backslash, fails the
+//! build. An origin holds none of them, and a secret in any of them would be
+//! built into the binary, and a user name or password would also show in
+//! `flare --version` and `flare login --help`. The compiler's message names
+//! the variable and not its value.
 
 #[cfg(test)]
 mod tests;
 
 use crate::codes::{Failed, SharingFailed};
-use crate::login::{checked_origin, origin};
+use crate::login::origin;
+use crate::origin::{ServerOrigin, redacted};
 use clap::Arg;
 use std::sync::LazyLock;
 
 /// The default server of this build, as `FLARE_BUILD_DEFAULT_SERVER` gave
 /// it to the compiler, or `None` in a stock build. [`server`] checks it.
-pub(crate) const BUILT_IN: Option<&str> = given(option_env!("FLARE_BUILD_DEFAULT_SERVER"));
+/// The compiler evaluates [`checked`] here, so a value that holds more than
+/// an origin fails the build.
+pub(crate) const BUILT_IN: Option<&str> = checked(given(option_env!("FLARE_BUILD_DEFAULT_SERVER")));
 
 /// What `flare --version` prints after the command's name.
 pub(crate) static VERSION: LazyLock<String> = LazyLock::new(|| version_line(BUILT_IN));
@@ -29,17 +39,61 @@ const fn given(value: Option<&'static str>) -> Option<&'static str> {
     }
 }
 
-/// The origin of the server in `built_in`, when there is one and it passes
-/// the check that a server a person names passes.
-pub(crate) fn server(built_in: Option<&str>) -> Option<String> {
-    built_in.and_then(|value| checked_origin(value).ok())
+/// `value`, which must hold no more than an origin. The compiler evaluates
+/// it for [`BUILT_IN`], so its panic fails the build with a message that
+/// names the variable and not the value, which may hold a secret.
+///
+/// # Panics
+///
+/// Panics when `value` holds more than an origin, as
+/// [`holds_more_than_an_origin`] says.
+const fn checked(value: Option<&'static str>) -> Option<&'static str> {
+    assert!(
+        !holds_more_than_an_origin(value),
+        "FLARE_BUILD_DEFAULT_SERVER does not start with https:// or http://, or holds a user name, password, path, query or fragment, which would be built into flare; set it to the server's origin alone, such as https://flare.example.org"
+    );
+    value
 }
 
-/// `value` as flare prints it: the origin that a login contacts, or a value
-/// that is no origin with its control characters escaped, because clap
-/// prints help and the version as they are.
+/// Whether `value` is anything but `https://` or `http://` followed by a
+/// host that holds none of `@`, which starts a user name or password, `?`,
+/// `#`, `\` and `/`, except one `/` at the end. The URL parser reads
+/// spellings such as `https:host/key` as `https://host/key`, so a value
+/// that does not start with `https://` or `http://` is refused too. Such a
+/// value can only be a mistake, and a key or password in it would be built
+/// into the binary even where flare never prints it.
+const fn holds_more_than_an_origin(value: Option<&str>) -> bool {
+    let Some(value) = value else {
+        return false;
+    };
+    let mut rest = match value.as_bytes() {
+        [b'h', b't', b't', b'p', b's', b':', b'/', b'/', host @ ..]
+        | [b'h', b't', b't', b'p', b':', b'/', b'/', host @ ..] => host,
+        _ => return true,
+    };
+    while let [first, others @ ..] = rest {
+        match *first {
+            b'@' | b'?' | b'#' | b'\\' => return true,
+            b'/' if !others.is_empty() => return true,
+            _ => {}
+        }
+        rest = others;
+    }
+    false
+}
+
+/// The origin of the server in `built_in`, when there is one and it passes
+/// the check that a server a person names passes.
+pub(crate) fn server(built_in: Option<&str>) -> Option<ServerOrigin> {
+    built_in.and_then(|value| ServerOrigin::parse(value).ok())
+}
+
+/// `value` as flare prints it: the origin that a login contacts, or, for a
+/// value that is no origin, only its scheme and host, as [`redacted`] gives
+/// them, so neither a secret in the value nor a control character reaches
+/// help, the version or a refusal.
 fn shown(value: &str) -> String {
-    server(Some(value)).unwrap_or_else(|| value.escape_debug().to_string())
+    server(Some(value)).map_or_else(|| redacted(value), String::from)
 }
 
 /// The crate's version, and the default server of a custom build.
@@ -72,14 +126,17 @@ pub(crate) fn login_arg(arg: Arg, built_in: Option<&str>) -> Arg {
 /// Returns [`SharingFailed::InvalidServer`] for a server that is not an
 /// origin, and [`SharingFailed::LoginNeeded`] with neither server, which
 /// the parser refuses first in a stock build.
-pub(crate) fn login_server(named: Option<&str>, built_in: Option<&str>) -> Result<String, Failed> {
+pub(crate) fn login_server(
+    named: Option<&str>,
+    built_in: Option<&str>,
+) -> Result<ServerOrigin, Failed> {
     if let Some(named) = named {
         return origin(named);
     }
     let Some(value) = built_in else {
         return Err(SharingFailed::LoginNeeded { server: None }.into());
     };
-    checked_origin(value).map_err(|reason| {
+    ServerOrigin::parse(value).map_err(|reason| {
         SharingFailed::InvalidServer {
             server: shown(value),
             problem: format!(

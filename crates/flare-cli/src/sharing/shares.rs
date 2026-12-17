@@ -84,8 +84,12 @@ pub(crate) async fn shares(
                 .ok()
                 .filter(|cursor| cursor.scope() == scope)
                 .ok_or_else(|| {
-                    Failed::from(Refused::new(ApiCode::SharesBadCursor, None, api.origin()))
-                        .for_shares(args.with_me)
+                    Failed::from(Refused::new(
+                        ApiCode::SharesBadCursor,
+                        None,
+                        api.origin().as_str(),
+                    ))
+                    .for_shares(args.with_me)
                 })?,
         ),
         None => None,
@@ -105,7 +109,7 @@ pub(crate) async fn shares(
         let list = body(&api, answer)?;
         let next = list
             .next
-            .map(|next| advanced(api.origin(), scope, cursor, &next))
+            .map(|next| advanced(api.origin().as_str(), scope, cursor, &next))
             .transpose()?;
         rows.extend(list.items.into_iter().map(row));
         match (next, args.page.limit()) {

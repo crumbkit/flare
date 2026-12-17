@@ -79,7 +79,7 @@ pub(crate) async fn members(
     env: &Snapshot,
 ) -> Result<MembersOut, Failed> {
     let api = session(env)?;
-    let target = format!("{}/members", team_path(api.origin(), name)?);
+    let target = format!("{}/members", team_path(api.origin().as_str(), name)?);
     let request = MembersRequest {
         with: with.to_vec(),
     };
@@ -139,7 +139,7 @@ pub(crate) async fn show(
 
 /// The team that `name` names, with its members in address order.
 async fn shown(api: &Api, name: &str) -> Result<ShownTeam, Failed> {
-    let target = team_path(api.origin(), name)?;
+    let target = team_path(api.origin().as_str(), name)?;
     let answer: Option<TeamShown> = api.send(Method::GET, &target, None::<&()>).await?;
     let shown = body(api, answer)?;
     let owner = team_owner(&shown.team.managed_by);
@@ -176,7 +176,7 @@ const MAX_DELETE_CALLS: usize = 1_000;
 /// running the command again goes on.
 pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDeletedRow>, Failed> {
     let api = session(env)?;
-    let target = team_path(api.origin(), name)?;
+    let target = team_path(api.origin().as_str(), name)?;
     let mut removed: u32 = 0;
     let mut team = name.to_owned();
     let mut finished = false;
@@ -220,7 +220,7 @@ pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDel
 /// Returns the failure that stopped it.
 pub(crate) async fn transfer(name: &str, to: &str, env: &Snapshot) -> Result<TeamRow, Failed> {
     let api = session(env)?;
-    let target = format!("{}/owner", team_path(api.origin(), name)?);
+    let target = format!("{}/owner", team_path(api.origin().as_str(), name)?);
     let request = TransferRequest { to: to.to_owned() };
     let answer: Option<TeamSummary> = api.send(Method::PUT, &target, Some(&request)).await?;
     Ok(row(body(&api, answer)?))

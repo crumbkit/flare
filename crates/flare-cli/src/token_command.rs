@@ -72,7 +72,7 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
     };
     let mut command = Command::new(program);
     env.hand_to(command.args(args))
-        .env("FLARE_SERVER", &client.server);
+        .env("FLARE_SERVER", client.server.as_str());
     let until = Instant::now()
         .checked_add(*deadline)
         .ok_or_else(|| failed("has a deadline too far away".to_owned()))?;
