@@ -135,6 +135,11 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- An edit that board refuses because a value holds a credential, because a
+  Markdown record's text holds a NUL byte, or because a reference is not a
+  path or names a record of the wrong type shows board's message on the
+  form. Before, flare answered that the board was unavailable, and a retry
+  failed the same way without saying why.
 - A publish that changes a page's format reads the page again and retries
   when another publish removed the old format's file first. Before, that
   publish failed with the board unavailable.

@@ -125,6 +125,58 @@ fn a_refused_write_stores_no_edit_record() {
     assert_eq!(block_on(store.read(&path("/tasks/a"))).unwrap(), before);
 }
 
+#[test]
+fn a_markdown_body_that_holds_nul_is_rejected_with_boards_message() {
+    let board = ScratchBoard::new();
+    board.seed_text(
+        "/tasks/m.md",
+        "---\n$type: tasks/task/v2\ntitle: T\n---\nprose\n",
+    );
+    let store = board.store();
+    let record = block_on(store.read(&path("/tasks/m.md"))).unwrap();
+    let answer = block_on(store.write(
+        &path("/tasks/m.md"),
+        &body(&json!({"$type": "tasks/task/v2", "title": "T", "$body": "a\u{0}b\n"})),
+        &edit(record.blob()),
+    ));
+    match answer {
+        Err(WriteError::Rejected(rejection)) => {
+            assert!(rejection.text().contains("NUL"), "{rejection:?}");
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(edits(&board).is_empty());
+}
+
+/// A schema whose `project` field names a note by its path.
+const REFERRING_SCHEMA: &str = r#"{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","properties":{"$type":{"const":"refs/item/v1"},"project":{"type":"string","format":"board-ref","x-board-type":"notes/note/v1"}}}"#;
+
+#[test]
+fn a_reference_that_is_not_a_path_is_rejected_with_boards_message() {
+    let board = ScratchBoard::new();
+    board.batch(&[format!(
+        r#"{{"path":"/.board/types/refs/item/v1.schema","record":{REFERRING_SCHEMA}}}"#
+    )]);
+    board.seed_record("/items/a", r#"{"$type":"refs/item/v1"}"#);
+    let store = board.store();
+    let record = block_on(store.read(&path("/items/a"))).unwrap();
+    let answer = block_on(store.write(
+        &path("/items/a"),
+        &body(&json!({"$type": "refs/item/v1", "project": "notes/n"})),
+        &edit(record.blob()),
+    ));
+    match answer {
+        Err(WriteError::Rejected(rejection)) => {
+            assert!(
+                rejection.text().contains("is not a logical path"),
+                "{rejection:?}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert!(edits(&board).is_empty());
+}
+
 const MARKDOWN_TASK: &str =
     "---\n$type: tasks/task/v2\ntitle: \"Plan: the week\"\nstatus: open\n---\n\nSome prose.\n";
 

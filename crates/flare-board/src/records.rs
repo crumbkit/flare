@@ -296,11 +296,23 @@ pub(crate) async fn write(
     }
 }
 
-/// The codes with which board refuses a record's content.
+/// The codes with which board refuses a record's content, which the person
+/// who wrote the edit can fix: a field the schema refuses, front matter or
+/// JSON board cannot read, a value that gitleaks finds a credential in, a
+/// NUL byte in a Markdown record's text, and a reference that is not a
+/// path or names a record of the wrong type. `board::put::unscanned`, which
+/// says that the credential scan could not run, is not among them.
 fn refuses_content(code: &str) -> bool {
     code.starts_with("board::record::")
         || code.starts_with("board::frontmatter::")
-        || code == "board::json::parse"
+        || matches!(
+            code,
+            "board::json::parse"
+                | "board::put::credential"
+                | "board::put::nul"
+                | "board::ref::malformed"
+                | "board::ref::wrong_type"
+        )
 }
 
 /// Board checks a record's schema before its expect, so a refusal of the
@@ -319,3 +331,6 @@ async fn confirm_rejection(
         Err(_) => Err(WriteError::Unavailable),
     }
 }
+
+#[cfg(test)]
+mod tests;
