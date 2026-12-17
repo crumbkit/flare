@@ -247,3 +247,39 @@ async fn a_post_of_the_confirmation_form_with_no_session_issues_no_code() {
         .await;
     assert_eq!(kind(&reply), (401, false, false), "a post with no session");
 }
+
+#[tokio::test]
+async fn the_confirmation_pages_allow_button_shows_the_focus_ring_whenever_it_has_focus() {
+    // WebKit does not count autofocus as focus-visible, so the rule uses
+    // :focus for the page's autofocused Allow alone.
+    let api = Api::start().await;
+    let cookie = api.session("alice").await;
+    let page = api.cli_login(Some(&cookie)).await;
+    assert!(
+        page.body.contains(
+            "<div class=\"acts\"><button class=\"btn\" type=\"submit\" name=\"answer\" value=\"allow\" autofocus>Allow</button>"
+        ),
+        "Allow is the autofocused button in the page's acts"
+    );
+    let (_, rest) = page
+        .body
+        .split_once("<link rel=\"stylesheet\" href=\"")
+        .expect("a stylesheet link");
+    let address = rest.split_once('"').expect("a closed link").0;
+    let css = api.hosted.get(address).send().await;
+    assert_eq!(css.status, 200, "the stylesheet's status");
+    let rule = ".gate .acts .btn[autofocus]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }";
+    assert!(
+        css.body.contains(rule),
+        "the stylesheet holds Allow's :focus ring"
+    );
+    let other = css
+        .body
+        .lines()
+        .filter(|line| line.contains(":focus {") || line.contains(":focus,"))
+        .count();
+    assert_eq!(
+        other, 1,
+        "no other rule of the stylesheet uses plain :focus"
+    );
+}

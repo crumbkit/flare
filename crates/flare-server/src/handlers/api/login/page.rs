@@ -22,6 +22,9 @@ pub(crate) const CLI_LOGIN_CSS: &str = r#"
 .gate .acts { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
 .gate .ghost { background: var(--card); border: 1px solid var(--line-strong); border-radius: var(--radius); padding: 0 14px; min-height: 36px; font: 14px var(--font-body); color: var(--fg); cursor: pointer; }
 .gate .ghost:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* WebKit does not count autofocus as focus-visible, so Allow, which the
+   page focuses so that Enter allows, draws its ring on any focus. */
+.gate .acts .btn[autofocus]:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .gate .msg.note { background: var(--amber-tint); color: var(--amber-ink); }
 @media (max-width: 480px) { .gate .facts { grid-template-columns: minmax(0, 1fr); } }
 "#;
