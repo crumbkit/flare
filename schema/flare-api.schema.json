@@ -788,15 +788,11 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text, absent once deleted.",
+          "description": "Its text. A comment that its author deleted has none, and the\nfield is left out; that absence alone says the comment is deleted.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "deleted": {
-          "description": "Whether its author deleted it. A deleted comment has no body.",
-          "type": "boolean"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -826,7 +822,6 @@
         "flare",
         "author",
         "at",
-        "deleted",
         "replies"
       ],
       "type": "object"
@@ -1584,15 +1579,11 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text, absent once deleted.",
+          "description": "Its text. A reply that its author deleted has none, and the field\nis left out; that absence alone says the reply is deleted.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "deleted": {
-          "description": "Whether its author deleted it. A deleted reply has no body.",
-          "type": "boolean"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -1619,8 +1610,7 @@
         "flare",
         "parent",
         "author",
-        "at",
-        "deleted"
+        "at"
       ],
       "type": "object"
     },

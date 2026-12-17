@@ -82,6 +82,12 @@ This file records the notable changes to flare. The format follows
   everyone as `"with": ["everyone"]`. A `flare revoke` of an earlier build
   always sends that field, so the server and every `flare` command are
   upgraded together.
+- The `deleted` field of a comment and a reply in the JSON API, and the
+  `deleted` column of `flare comments`, `flare comment`, `flare reply`,
+  `flare comment-edit` and `flare comment-delete`. A deleted comment or
+  reply has no `body` in the API, and the command prints `"body": null`
+  for it. A `flare` command of an earlier build cannot read comments from
+  the new server.
 - `flare::network::server_error`. A busy, stopped or failed server gives
   `flare::server::busy`, `flare::server::deadline` or
   `flare::server::fault`, and the failure document has no `answer` field.

@@ -48,7 +48,7 @@ function anchorIn(body: string, quote: string, version: number): WireAnchor {
 }
 
 function comments(): WireComment[] {
-  const base = { flare: "f1", deleted: false, replies: [] };
+  const base = { flare: "f1", replies: [] };
   return [
     {
       ...base,

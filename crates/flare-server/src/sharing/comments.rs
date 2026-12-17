@@ -80,7 +80,6 @@ fn reply(comment: &Comment, parent: &CommentId) -> WireReply {
         author: comment.author.as_str().to_owned(),
         at: utc(comment.created.as_secs()),
         edited: comment.edited.map(|at| utc(at.as_secs())),
-        deleted: comment.is_deleted(),
         body: body_text(comment),
     }
 }
@@ -92,7 +91,6 @@ fn top(comment: &Comment, replies: Vec<WireReply>) -> WireComment {
         author: comment.author.as_str().to_owned(),
         at: utc(comment.created.as_secs()),
         edited: comment.edited.map(|at| utc(at.as_secs())),
-        deleted: comment.is_deleted(),
         body: body_text(comment),
         anchor: comment.anchor.as_ref().map(wire_anchor),
         replies,

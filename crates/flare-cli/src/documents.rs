@@ -286,10 +286,7 @@ pub(crate) struct CommentOut {
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
     #[row(column)]
     pub(crate) edited: Option<String>,
-    /// Whether its author deleted it.
-    #[row(column)]
-    pub(crate) deleted: bool,
-    /// Its text; absent once deleted.
+    /// Its text, or null once its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }
@@ -344,15 +341,12 @@ pub(crate) struct CommentRow {
     /// When its text last changed, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) edited: Option<String>,
-    /// Whether its author deleted it.
-    #[row(column)]
-    pub(crate) deleted: bool,
     /// The page text a comment is about, in the column before its body;
     /// absent for a comment on the whole flare, a reply and a deleted
     /// comment.
     #[row(column)]
     pub(crate) quote: Option<String>,
-    /// Its text; absent once deleted.
+    /// Its text, or null once its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }

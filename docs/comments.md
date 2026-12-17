@@ -189,5 +189,7 @@ again.
 - Only the author changes a comment, and the server checks the author
   before any write.
 - A deleted comment holds no body and no anchor, and no event holds a
-  deleted comment's body.
+  deleted comment's body. The JSON API leaves out the `body` of a deleted
+  comment or reply, and that absence alone says that it is deleted. The
+  `flare` command prints `"body": null` for it.
 - Each read checks that the caller can open the flare.

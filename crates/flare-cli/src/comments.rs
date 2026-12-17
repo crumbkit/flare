@@ -92,7 +92,6 @@ fn out(answer: CommentOrReply) -> Result<CommentOut, Failed> {
             author: comment.author,
             at: comment.at,
             edited: comment.edited,
-            deleted: comment.deleted,
             body: comment.body,
         },
         CommentOrReply::Reply(reply) => CommentOut {
@@ -102,7 +101,6 @@ fn out(answer: CommentOrReply) -> Result<CommentOut, Failed> {
             author: reply.author,
             at: reply.at,
             edited: reply.edited,
-            deleted: reply.deleted,
             body: reply.body,
         },
         // A kind a newer server sends cannot be shown.
@@ -122,7 +120,6 @@ fn comment_row(comment: Comment) -> CommentRow {
         author: comment.author,
         at: comment.at,
         edited: comment.edited,
-        deleted: comment.deleted,
         quote: comment.anchor.map(|anchor| anchor.quote),
         body: comment.body,
     }
@@ -135,7 +132,6 @@ fn reply_row(reply: Reply) -> CommentRow {
         author: reply.author,
         at: reply.at,
         edited: reply.edited,
-        deleted: reply.deleted,
         quote: None,
         body: reply.body,
     }

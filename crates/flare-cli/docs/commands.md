@@ -847,9 +847,8 @@ flare comments 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC.
-- `deleted`: Whether its author deleted it.
 - `quote`: The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
-- `body`: Its text; absent once deleted.
+- `body`: Its text, or null once its author deleted it.
 
 Effects: read-only, closed-world.
 
@@ -886,8 +885,7 @@ flare comment 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body-file note.txt --key note-1
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `deleted`: Whether its author deleted it.
-- `body`: Its text; absent once deleted.
+- `body`: Its text, or null once its author deleted it.
 
 Effects: additive, not idempotent, closed-world.
 
@@ -919,8 +917,7 @@ flare reply 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --flare 3f9c0a17e2b44d6f8a1c5b7e9d2
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `deleted`: Whether its author deleted it.
-- `body`: Its text; absent once deleted.
+- `body`: Its text, or null once its author deleted it.
 
 Effects: additive, not idempotent, closed-world.
 
@@ -950,8 +947,7 @@ flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a 
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `deleted`: Whether its author deleted it.
-- `body`: Its text; absent once deleted.
+- `body`: Its text, or null once its author deleted it.
 
 Effects: additive, not idempotent, closed-world.
 
@@ -980,8 +976,7 @@ flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `deleted`: Whether its author deleted it.
-- `body`: Its text; absent once deleted.
+- `body`: Its text, or null once its author deleted it.
 
 Effects: destructive, not idempotent, closed-world.
 
