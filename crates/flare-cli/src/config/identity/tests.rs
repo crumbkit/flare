@@ -8,14 +8,15 @@ use flare_auth_oidc::Identity;
 use flare_core::contract::block_on;
 use flare_core::{IdentityKind, Person, RecipientError, Recipients as _};
 
-const HOSTED: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"anyone":true,"reach":"everything"}}}"#;
+const HOSTED: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"anyone":true,"reach":"everything"}}}"#;
 
-const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080"},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{"emails":[{"email":"ana","principal":"ana","reach":"everything"}]}}}"#;
-
-const STORES: &str =
-    r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#;
+const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{"emails":[{"email":"ana","principal":"ana","reach":"everything"}]}}}"#;
 
 const USERNAMES: &str = r#""identity":{"username_claim":"preferred_username"}"#;
+
+/// `hosted.creators` that lets everyone the `anyone` rule admits share,
+/// which a share API under that rule needs written out.
+const ANYONE: &str = r#""creators":"anyone admitted""#;
 
 /// `config` with `extra` added to its hosted section.
 fn with(config: &str, extra: &str) -> String {
@@ -48,20 +49,17 @@ fn identity(hosted: &Hosted) -> &Identity {
 
 #[test]
 fn a_hosted_site_names_people_by_email_and_keeps_everyone_grants_bounded_by_default() {
-    let site = hosted(&with(
-        HOSTED,
-        &format!(r#"{STORES},"creators":"anyone admitted""#),
-    ));
+    let site = hosted(&with(HOSTED, r#""creators":"anyone admitted""#));
     assert_eq!(identity(&site), &Identity::Email);
-    let sharing = site.sharing.expect("the share API");
+    let sharing = site.sharing;
     assert!(!sharing.everyone_signed_in);
-    let named = hosted(&with(HOSTED, r#""identity":"email""#));
+    let named = hosted(&with(HOSTED, &format!(r#"{ANYONE},"identity":"email""#)));
     assert_eq!(identity(&named), &Identity::Email);
 }
 
 #[test]
 fn a_username_claim_names_people_by_username_in_the_oidc_sign_in() {
-    let site = hosted(&with(HOSTED, USERNAMES));
+    let site = hosted(&with(HOSTED, &format!("{ANYONE},{USERNAMES}")));
     assert_eq!(identity(&site).kind(), IdentityKind::Username);
     let Identity::Username(claim) = identity(&site) else {
         panic!("the username kind");
@@ -108,17 +106,15 @@ fn a_proxy_list_entry_names_a_username_only_under_the_username_kind() {
 }
 
 #[test]
-fn everyone_signed_in_reaches_the_share_api_and_needs_its_stores() {
+fn everyone_signed_in_reaches_the_share_api() {
     let on = hosted(&with(
         HOSTED,
-        &format!(r#"{STORES},"creators":"anyone admitted","everyone_signed_in":true"#),
+        r#""creators":"anyone admitted","everyone_signed_in":true"#,
     ));
-    assert!(on.sharing.expect("the share API").everyone_signed_in);
-    let orphan = refusal(&with(HOSTED, r#""everyone_signed_in":true"#));
-    assert!(orphan.contains("hosted.stores"), "{orphan}");
+    assert!(on.sharing.everyone_signed_in);
     let not_a_bool = refusal(&with(
         HOSTED,
-        &format!(r#"{STORES},"creators":"anyone admitted","everyone_signed_in":"yes""#),
+        r#""creators":"anyone admitted","everyone_signed_in":"yes""#,
     ));
     assert!(!not_a_bool.is_empty());
 }
@@ -127,11 +123,9 @@ fn everyone_signed_in_reaches_the_share_api_and_needs_its_stores() {
 fn under_the_username_kind_names_and_creators_hold_usernames_and_refuse_addresses() {
     let site = hosted(&with(
         HOSTED,
-        &format!(
-            r#"{USERNAMES},{STORES},"creators":["ana","@example.com"],"names":{{"boss":"ana"}}"#
-        ),
+        &format!(r#"{USERNAMES},"creators":["ana","@example.com"],"names":{{"boss":"ana"}}"#),
     ));
-    let sharing = site.sharing.expect("the share API");
+    let sharing = site.sharing;
     let ana = Person::try_from("ana").unwrap();
     assert_eq!(
         block_on(sharing.recipients.resolve("boss")),
@@ -146,19 +140,17 @@ fn under_the_username_kind_names_and_creators_hold_usernames_and_refuse_addresse
         Err(RecipientError::NotAUsername)
     );
     for bad in [
-        format!(r#"{USERNAMES},{STORES},"creators":["ana@example.com"]"#),
-        format!(
-            r#"{USERNAMES},{STORES},"creators":"anyone admitted","names":{{"boss":"ana@example.com"}}"#
-        ),
+        format!(r#"{USERNAMES},"creators":["ana@example.com"]"#),
+        format!(r#"{USERNAMES},"creators":"anyone admitted","names":{{"boss":"ana@example.com"}}"#),
     ] {
         assert!(parse(&with(HOSTED, &bad)).is_err(), "{bad}");
     }
     // The twin: the email kind keeps taking addresses.
     let emails = hosted(&with(
         HOSTED,
-        &format!(r#"{STORES},"creators":["ana@example.com"],"names":{{"boss":"ana@example.com"}}"#),
+        r#""creators":["ana@example.com"],"names":{"boss":"ana@example.com"}"#,
     ));
-    let recipients = emails.sharing.expect("the share API").recipients;
+    let recipients = emails.sharing.recipients;
     assert_eq!(
         block_on(recipients.resolve("boss")),
         Ok(Person::try_from("ana@example.com").unwrap())

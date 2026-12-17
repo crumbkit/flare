@@ -119,19 +119,51 @@ fn serve_refuses_a_config_with_an_unknown_key_or_a_client_secret() {
     home.run(&args).assert_failed("flare::config::unreadable");
 }
 
-/// A hosted config whose secret file is `secret` and whose issuer is
-/// `issuer`.
+/// The stores of every hosted config here. Each run that starts a hosted
+/// site points both AWS endpoints at a closed port, so no request reaches
+/// AWS.
+const STORES: &str =
+    r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#;
+
+/// A port on 127.0.0.1 that nothing listens on.
+fn closed_port() -> u16 {
+    std::net::TcpListener::bind(("127.0.0.1", 0))
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port()
+}
+
+/// Runs `flare serve` with `home`'s config, in `home`, which holds no
+/// board, with both AWS endpoints at a closed port on 127.0.0.1 and made-up
+/// keys, so a store request fails with `flare::stores::unavailable` and
+/// never reaches AWS.
+fn serve_hosted(home: &Home) -> Ran {
+    let closed = format!("http://127.0.0.1:{}", closed_port());
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let output = home
+        .command(&["serve"])
+        .current_dir(home.path())
+        .env("AWS_ENDPOINT_URL_DYNAMODB", &closed)
+        .env("AWS_ENDPOINT_URL_S3", &closed)
+        .env("AWS_ACCESS_KEY_ID", "made-up-key-id")
+        .env("AWS_SECRET_ACCESS_KEY", "made-up-secret-key")
+        .output()
+        .unwrap();
+    Ran::from(output)
+}
+
+/// A hosted config with stores whose secret file is `secret` and whose
+/// issuer is `issuer`.
 fn hosted_config(secret: &str, issuer: &str) -> String {
     format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0"}},"oidc":{{"issuer":"{issuer}","client_id":"x","client_secret_file":"{secret}","admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
+        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"oidc":{{"issuer":"{issuer}","client_id":"x","client_secret_file":"{secret}","admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
     )
 }
 
 #[test]
 fn serve_refuses_a_hosted_config_without_its_keys_naming_each_and_admits_a_whole_one() {
     let home = Home::new();
-    let board = ScratchBoard::new();
-    let (root, program) = paths(&board);
     let secret = home.path().join("client_secret");
     run::write(&secret, "made-up-secret");
     let whole = hosted_config(secret.to_str().unwrap(), "https://127.0.0.1:1");
@@ -162,29 +194,26 @@ fn serve_refuses_a_hosted_config_without_its_keys_naming_each_and_admits_a_whole
         ),
     ] {
         home.write_config(&broken);
-        let ran = home.run(&serve_args(&board, &root, &program));
+        let ran = serve_hosted(&home);
         ran.assert_failed("flare::config::invalid");
         assert!(ran.all().contains(key), "{key}: {}", ran.all());
     }
     // The whole config passes the config and secret checks and stops at the
-    // provider, which nothing serves.
+    // provider, which nothing serves, before it checks the stores.
     home.write_config(&whole);
-    home.run(&serve_args(&board, &root, &program))
-        .assert_failed("flare::oidc::provider_unavailable");
+    serve_hosted(&home).assert_failed("flare::oidc::provider_unavailable");
 }
 
 #[test]
 fn serve_refuses_a_hosted_secret_file_that_is_missing_or_writable_by_others_naming_the_path() {
     use std::os::unix::fs::PermissionsExt as _;
     let home = Home::new();
-    let board = ScratchBoard::new();
-    let (root, program) = paths(&board);
     let secret = home.path().join("client_secret");
     home.write_config(&hosted_config(
         secret.to_str().unwrap(),
         "https://127.0.0.1:1",
     ));
-    let missing = home.run(&serve_args(&board, &root, &program));
+    let missing = serve_hosted(&home);
     missing.assert_failed("flare::oidc::secret_unavailable");
     assert!(
         missing.all().contains(secret.to_str().unwrap()),
@@ -193,7 +222,7 @@ fn serve_refuses_a_hosted_secret_file_that_is_missing_or_writable_by_others_nami
     );
     run::write(&secret, "made-up-secret");
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o666)).unwrap();
-    let writable = home.run(&serve_args(&board, &root, &program));
+    let writable = serve_hosted(&home);
     writable.assert_failed("flare::oidc::secret_unavailable");
     assert!(writable.all().contains("writable"), "{}", writable.all());
     assert!(
@@ -202,23 +231,36 @@ fn serve_refuses_a_hosted_secret_file_that_is_missing_or_writable_by_others_nami
         writable.all()
     );
     std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
-    home.run(&serve_args(&board, &root, &program))
-        .assert_failed("flare::oidc::provider_unavailable");
+    serve_hosted(&home).assert_failed("flare::oidc::provider_unavailable");
+}
+
+#[test]
+fn a_hosted_site_reads_its_client_secret_before_it_reaches_its_stores() {
+    let home = Home::new();
+    let secret = home.path().join("client_secret");
+    run::write(&secret, "made-up-secret");
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o000)).unwrap();
+    home.write_config(&hosted_config(
+        secret.to_str().unwrap(),
+        "https://127.0.0.1:1",
+    ));
+    let ran = serve_hosted(&home);
+    std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
+    ran.assert_failed("flare::oidc::secret_unavailable");
+    assert!(!ran.all().contains("made-up-secret"), "{}", ran.all());
 }
 
 /// A hosted config that signs people in through a proxy whose key set is
 /// at `jwks_url`.
 fn proxy_config(jwks_url: &str) -> String {
     format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0"}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"{jwks_url}","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
+        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"{jwks_url}","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
     )
 }
 
 #[test]
 fn serve_refuses_a_proxy_key_set_it_cannot_fetch_before_binding_and_admits_a_whole_proxy_config() {
     let home = Home::new();
-    let board = ScratchBoard::new();
-    let (root, program) = paths(&board);
     let whole = proxy_config("https://127.0.0.1:1/jwks");
     for (broken, key) in [
         (
@@ -232,14 +274,15 @@ fn serve_refuses_a_proxy_key_set_it_cannot_fetch_before_binding_and_admits_a_who
         (whole.replace(r#""cookie":"proxy_token","#, ""), "cookie"),
     ] {
         home.write_config(&broken);
-        let ran = home.run(&serve_args(&board, &root, &program));
+        let ran = serve_hosted(&home);
         ran.assert_failed("flare::config::invalid");
         assert!(ran.all().contains(key), "{key}: {}", ran.all());
     }
     // The whole config passes the config checks and stops at the key set,
-    // which nothing serves, before it binds the listen address.
+    // which nothing serves, before it checks the stores and binds the
+    // listen address.
     home.write_config(&whole);
-    let ran = home.run(&serve_args(&board, &root, &program));
+    let ran = serve_hosted(&home);
     ran.assert_failed("flare::proxy::keys_unavailable");
     assert!(ran.all().contains("proxy.jwks_url"), "{}", ran.all());
     assert!(

@@ -58,7 +58,7 @@ pub struct Cli {
 /// flare's commands.
 #[derive(Debug, Subcommand)]
 pub(crate) enum Verb {
-    /// Serve a board's pages and bindings, locally or behind a TLS proxy, until Ctrl-C
+    /// Serve a board's pages on this machine, or the hosted share API behind a TLS proxy, until Ctrl-C
     Serve(ServeArgs),
     /// Open the running server's index, a page or a binding in a browser
     Open(OpenArgs),

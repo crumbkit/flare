@@ -151,7 +151,7 @@ where
             content: None,
             login_pages: None,
             metrics: Metrics::default(),
-            brand: Branding::default(),
+            brand: Branding::default().for_site(site.kind()),
             pages,
             records,
             schemas,
@@ -252,7 +252,7 @@ where
     #[must_use]
     pub fn with_brand(mut self, brand: Brand) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
-            shared.brand = Branding::new(brand);
+            shared.brand = Branding::new(brand).for_site(shared.site.kind());
         }
         self
     }

@@ -23,6 +23,11 @@ const ALLOW: &[Allow] = &[
         "flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id",
     ),
     Allow::new(
+        Rule::RowsWhole,
+        "serve",
+        "The hosted serve document leaves out the board field, because a hosted site does not use a board.",
+    ),
+    Allow::new(
         Rule::SharedExit,
         "search",
         "the query is the command line's one argument, so a query with an error is a refused command line, and exit code 2 keeps that meaning",

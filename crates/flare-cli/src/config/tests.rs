@@ -61,27 +61,15 @@ fn a_wrongly_shaped_hand_read_key_is_refused_naming_it_without_its_value() {
         ),
         (r#""identity":"v4lue""#, "hosted.identity"),
         (
-            &format!(r#"{STORES},"teams":{{"file":"/a","object":"v4lue"}}"#) as &str,
+            r#""teams":{"file":"/a","object":"v4lue"}"# as &str,
             "hosted.teams",
         ),
+        (r#""creators":["a@example.com",7]"#, "hosted.creators"),
+        (r#""creators":"v4lue""#, "hosted.creators"),
+        (r#""no_access":"v4lue""#, "hosted.no_access"),
+        (r#""usage":{"readers":"v4lue"}"#, "hosted.usage"),
         (
-            &format!(r#"{STORES},"creators":["a@example.com",7]"#),
-            "hosted.creators",
-        ),
-        (
-            &format!(r#"{STORES},"creators":"v4lue""#),
-            "hosted.creators",
-        ),
-        (
-            &format!(r#"{STORES},"no_access":"v4lue""#),
-            "hosted.no_access",
-        ),
-        (
-            &format!(r#"{STORES},"usage":{{"readers":"v4lue"}}"#),
-            "hosted.usage",
-        ),
-        (
-            &format!(r#"{STORES},"usage":{{"readers":"admins"}},"admins":"v4lue""#),
+            r#""usage":{"readers":"admins"},"admins":"v4lue""#,
             "hosted.admins",
         ),
     ] {
@@ -118,7 +106,7 @@ fn text_that_is_not_json_is_invalid() {
     assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
 }
 
-pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
 
 fn invalid(text: &str) -> String {
     match parse(text) {
@@ -226,11 +214,11 @@ fn a_local_config_may_name_a_client_secret_file_and_otherwise_uses_the_keychain(
     assert_eq!(keychain.secret, Secret::Keychain);
 }
 
-const STORES: &str =
-    r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#;
-
 /// The hosted config with `extra` added to its hosted section.
 pub(super) fn hosted_with(extra: &str) -> String {
+    if extra.is_empty() {
+        return HOSTED.to_owned();
+    }
     HOSTED.replacen("\"origin\"", &format!("{extra},\"origin\""), 1)
 }
 
@@ -244,10 +232,10 @@ fn anyone_with(extra: &str) -> String {
 
 #[test]
 fn a_hosted_section_with_stores_serves_the_share_api_and_every_admitted_person_may_share() {
-    let Site::Hosted(hosted) = parse(&hosted_with(STORES)).unwrap().site else {
+    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
-    let sharing = hosted.sharing.expect("the share API");
+    let sharing = hosted.sharing;
     assert_eq!(sharing.stores.table().as_str(), "flare-shares");
     assert!(
         matches!(sharing.creators, HostedCreators::All(_)),
@@ -256,21 +244,38 @@ fn a_hosted_section_with_stores_serves_the_share_api_and_every_admitted_person_m
     );
 }
 
+/// The refusal of a hosted section without `stores`, in the words of
+/// `flare::config::invalid`'s problem.
+const NO_STORES: &str = "the hosted section has no stores: add hosted.stores, which names the DynamoDB table and the S3 bucket that hold a hosted site's shares";
+
 #[test]
-fn a_hosted_section_without_stores_serves_no_share_api() {
-    let Site::Hosted(hosted) = parse(HOSTED).unwrap().site else {
-        panic!("a hosted config");
-    };
-    assert!(hosted.sharing.is_none());
+fn a_hosted_section_without_stores_is_refused_whatever_other_keys_it_holds() {
+    let bare = HOSTED.replacen(
+        r#","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}"#,
+        "",
+        1,
+    );
+    let with = |extra: &str| bare.replacen("\"origin\"", &format!("{extra},\"origin\""), 1);
+    for text in [
+        bare.clone(),
+        with(r#""creators":["ana@example.org"]"#),
+        with(r#""teams":{"file":"/etc/flare/teams.json"}"#),
+        with(r#""usage":{"readers":"signed in"}"#),
+        with(r#""everyone_signed_in":true"#),
+    ] {
+        let problem = parse(&text).expect_err("a hosted section without stores was accepted");
+        assert!(matches!(&problem, Problem::Invalid(_)), "{problem}");
+        assert_eq!(problem.to_string(), NO_STORES);
+    }
 }
 
 #[test]
 fn creators_limit_who_may_share() {
-    let text = hosted_with(&format!(r#"{STORES},"creators":["ana@example.org"]"#));
+    let text = hosted_with(r#""creators":["ana@example.org"]"#);
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
-    let creators = hosted.sharing.expect("the share API").creators;
+    let creators = hosted.sharing.creators;
     let ana = flare_core::Email::try_from("ana@example.org").unwrap();
     let HostedCreators::Listed(list) = creators else {
         panic!("a list: {creators:?}");
@@ -280,45 +285,38 @@ fn creators_limit_who_may_share() {
 
 #[test]
 fn admitting_anyone_without_a_creators_list_is_refused_naming_hosted_creators() {
-    let message = invalid(&anyone_with(STORES));
+    let message = invalid(&anyone_with(""));
     assert!(message.contains("hosted.creators"), "{message}");
 }
 
 #[test]
 fn admitting_anyone_with_a_creators_list_is_admitted() {
-    let text = anyone_with(&format!(r#"{STORES},"creators":["ana@example.org"]"#));
+    let text = anyone_with(r#""creators":["ana@example.org"]"#);
     assert!(matches!(parse(&text).unwrap().site, Site::Hosted(_)));
 }
 
 #[test]
-fn creators_without_stores_are_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(r#""creators":["ana@example.org"]"#));
-    assert!(message.contains("hosted.stores"), "{message}");
-}
-
-#[test]
 fn a_creator_that_is_not_an_address_is_refused() {
-    let message = invalid(&hosted_with(&format!(r#"{STORES},"creators":["ana"]"#)));
+    let message = invalid(&hosted_with(r#""creators":["ana"]"#));
     assert!(message.contains("hosted.creators"), "{message}");
 }
 
 #[test]
 fn a_credential_in_the_stores_section_is_refused() {
-    let text = hosted_with(
-        r#""stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files","secret_access_key":"x"}"#,
+    let text = HOSTED.replacen(
+        r#""bucket":"flare-files""#,
+        r#""bucket":"flare-files","secret_access_key":"x""#,
+        1,
     );
     assert!(matches!(parse(&text), Err(Problem::Invalid(_))));
 }
 
 fn creators_of(extra: &str) -> HostedCreators {
-    let hosted = match parse(&hosted_with(&format!("{STORES},{extra}")))
-        .unwrap()
-        .site
-    {
+    let hosted = match parse(&hosted_with(extra)).unwrap().site {
         Site::Hosted(hosted) => hosted,
         Site::Local { .. } => panic!("not hosted"),
     };
-    hosted.sharing.expect("the share API").creators
+    hosted.sharing.creators
 }
 
 fn person(address: &str) -> flare_core::Principal {
@@ -355,17 +353,17 @@ fn the_creators_value_anyone_admitted_lets_every_admitted_person_share() {
 
 #[test]
 fn creators_left_out_under_a_domain_admit_rule_lets_every_admitted_person_share() {
-    let Site::Hosted(hosted) = parse(&hosted_with(STORES)).unwrap().site else {
+    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
-    let creators = hosted.sharing.expect("the share API").creators;
+    let creators = hosted.sharing.creators;
     assert!(matches!(creators, HostedCreators::All(_)), "{creators:?}");
     assert!(may_create(&creators, "ana@example.com"));
 }
 
 #[test]
 fn anyone_admitted_is_accepted_under_an_anyone_admit_rule() {
-    let text = anyone_with(&format!(r#"{STORES},"creators":"anyone admitted""#));
+    let text = anyone_with(r#""creators":"anyone admitted""#);
     assert!(parse(&text).is_ok());
 }
 
@@ -375,7 +373,7 @@ fn a_creators_value_that_is_not_a_list_or_anyone_admitted_is_refused_naming_the_
         r#""creators":"everyone""#,
         r#""creators":["anyone admitted"]"#,
     ] {
-        let message = invalid(&hosted_with(&format!("{STORES},{extra}")));
+        let message = invalid(&hosted_with(extra));
         assert!(message.contains("hosted.creators"), "{message}");
         assert!(message.contains("anyone admitted"), "{message}");
     }
@@ -384,7 +382,7 @@ fn a_creators_value_that_is_not_a_list_or_anyone_admitted_is_refused_naming_the_
 #[test]
 fn a_bad_creators_domain_entry_is_refused_naming_the_key() {
     for entry in ["@", "@*.example.com", "example.com"] {
-        let message = invalid(&hosted_with(&format!(r#"{STORES},"creators":["{entry}"]"#)));
+        let message = invalid(&hosted_with(&format!(r#""creators":["{entry}"]"#)));
         assert!(message.contains("hosted.creators"), "{message}");
     }
 }
@@ -392,11 +390,11 @@ fn a_bad_creators_domain_entry_is_refused_naming_the_key() {
 #[test]
 fn names_map_usernames_to_addresses_for_the_share_api() {
     use flare_core::Recipients as _;
-    let text = hosted_with(&format!(r#"{STORES},"names":{{"ana":"ana@example.com"}}"#));
+    let text = hosted_with(r#""names":{"ana":"ana@example.com"}"#);
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("not hosted");
     };
-    let recipients = hosted.sharing.expect("the share API").recipients;
+    let recipients = hosted.sharing.recipients;
     let ana = flare_core::contract::block_on(recipients.resolve("ana")).unwrap();
     assert_eq!(ana.as_str(), "ana@example.com");
 }
@@ -410,35 +408,29 @@ fn a_bad_names_entry_is_refused_naming_the_key() {
         r#"{"Ana":"ana@example.com"}"#,
         r#"{"team:x":"ana@example.com"}"#,
     ] {
-        let message = invalid(&hosted_with(&format!(r#"{STORES},"names":{names}"#)));
+        let message = invalid(&hosted_with(&format!(r#""names":{names}"#)));
         assert!(message.contains("hosted.names"), "{message}");
     }
-}
-
-#[test]
-fn names_without_stores_are_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(r#""names":{"ana":"ana@example.com"}"#));
-    assert!(message.contains("hosted.stores"), "{message}");
 }
 
 fn open_to_anyone(text: &str) -> bool {
     let Site::Hosted(hosted) = parse(text).unwrap().site else {
         panic!("not hosted");
     };
-    hosted.sharing.expect("the share API").open_to_anyone
+    hosted.sharing.open_to_anyone
 }
 
 #[test]
 fn anyone_admitted_under_an_anyone_admit_rule_is_marked_open_to_anyone() {
-    let text = anyone_with(&format!(r#"{STORES},"creators":"anyone admitted""#));
+    let text = anyone_with(r#""creators":"anyone admitted""#);
     assert!(open_to_anyone(&text));
 }
 
 #[test]
 fn other_creators_settings_are_not_marked_open_to_anyone() {
-    let listed = anyone_with(&format!(r#"{STORES},"creators":["ana@example.org"]"#));
+    let listed = anyone_with(r#""creators":["ana@example.org"]"#);
     assert!(!open_to_anyone(&listed));
-    let domain_rule = hosted_with(&format!(r#"{STORES},"creators":"anyone admitted""#));
+    let domain_rule = hosted_with(r#""creators":"anyone admitted""#);
     assert!(!open_to_anyone(&domain_rule));
 }
 
@@ -453,7 +445,7 @@ fn log_metrics_is_off_when_the_config_does_not_set_it() {
 fn log_metrics_true_turns_the_metric_lines_on_for_the_local_and_the_hosted_site() {
     assert!(parse(r#"{"log":{"metrics":true}}"#).unwrap().metrics);
     assert!(!parse(r#"{"log":{"metrics":false}}"#).unwrap().metrics);
-    let hosted = r#"{"log":{"metrics":true},"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080"},"oidc":{"issuer":"https://accounts.google.com","client_id":"x","client_secret_file":"/run/secret","admit":{"domain":"example.com","reach":"everything"}}}"#;
+    let hosted = r#"{"log":{"metrics":true},"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"x","client_secret_file":"/run/secret","admit":{"domain":"example.com","reach":"everything"}}}"#;
     let config = parse(hosted).unwrap();
     assert!(config.metrics);
     assert!(matches!(config.site, Site::Hosted(_)));
@@ -475,21 +467,19 @@ fn a_misspelt_log_key_or_a_metrics_value_that_is_not_a_boolean_is_refused_naming
 
 #[test]
 fn a_get_flare_address_is_read_with_the_share_api() {
-    let text = hosted_with(&format!(
-        r#"{STORES},"get_flare":"https://example.com/flare""#
-    ));
+    let text = hosted_with(r#""get_flare":"https://example.com/flare""#);
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
-    let get_flare = hosted.sharing.expect("the share API").get_flare;
+    let get_flare = hosted.sharing.get_flare;
     assert_eq!(
         get_flare.as_ref().map(flare_server::GetFlare::as_str),
         Some("https://example.com/flare")
     );
-    let Site::Hosted(plain) = parse(&hosted_with(STORES)).unwrap().site else {
+    let Site::Hosted(plain) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
-    assert!(plain.sharing.expect("the share API").get_flare.is_none());
+    assert!(plain.sharing.get_flare.is_none());
 }
 
 #[test]
@@ -500,44 +490,27 @@ fn a_get_flare_address_that_is_not_an_https_url_with_a_host_is_refused_naming_th
         "example.com/flare",
         "not a url",
     ] {
-        let message = invalid(&hosted_with(&format!(
-            r#"{STORES},"get_flare":"{address}""#
-        )));
+        let message = invalid(&hosted_with(&format!(r#""get_flare":"{address}""#)));
         assert!(message.contains("hosted.get_flare"), "{address}: {message}");
         assert!(!message.contains(address), "{address}: {message}");
     }
 }
 
 #[test]
-fn a_get_flare_address_without_stores_is_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(r#""get_flare":"https://example.com/flare""#));
-    assert!(message.contains("hosted.get_flare"), "{message}");
-    assert!(message.contains("hosted.stores"), "{message}");
-}
-
-#[test]
 fn a_content_origin_is_read_with_the_share_api() {
-    let text = hosted_with(&format!(
-        r#"{STORES},"content_origin":"https://content.example.net""#
-    ));
+    let text = hosted_with(r#""content_origin":"https://content.example.net""#);
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
-    let origin = hosted.sharing.expect("the share API").content_origin;
+    let origin = hosted.sharing.content_origin;
     assert_eq!(
         origin.as_ref().map(PublicOrigin::as_str),
         Some("https://content.example.net")
     );
-    let Site::Hosted(plain) = parse(&hosted_with(STORES)).unwrap().site else {
+    let Site::Hosted(plain) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
-    assert!(
-        plain
-            .sharing
-            .expect("the share API")
-            .content_origin
-            .is_none()
-    );
+    assert!(plain.sharing.content_origin.is_none());
 }
 
 #[test]
@@ -548,9 +521,7 @@ fn a_content_origin_that_is_not_an_https_origin_or_names_the_site_itself_is_refu
         "content.example.net",
         "https://flare.example.com",
     ] {
-        let message = invalid(&hosted_with(&format!(
-            r#"{STORES},"content_origin":"{address}""#
-        )));
+        let message = invalid(&hosted_with(&format!(r#""content_origin":"{address}""#)));
         assert!(
             message.contains("hosted.content_origin"),
             "{address}: {message}"
@@ -561,9 +532,7 @@ fn a_content_origin_that_is_not_an_https_origin_or_names_the_site_itself_is_refu
 
 /// The refusal for a hosted config whose content origin is `address`.
 fn content_refusal(address: &str) -> String {
-    invalid(&hosted_with(&format!(
-        r#"{STORES},"content_origin":"{address}""#
-    )))
+    invalid(&hosted_with(&format!(r#""content_origin":"{address}""#)))
 }
 
 #[test]
@@ -597,35 +566,24 @@ fn a_content_origin_above_the_site_host_is_refused() {
 
 #[test]
 fn a_content_origin_whose_host_only_ends_with_the_site_host_text_is_read() {
-    let text = hosted_with(&format!(
-        r#"{STORES},"content_origin":"https://contentflare.example.com""#
-    ));
+    let text = hosted_with(r#""content_origin":"https://contentflare.example.com""#);
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
-    let origin = hosted.sharing.expect("the share API").content_origin;
+    let origin = hosted.sharing.content_origin;
     assert_eq!(
         origin.as_ref().map(PublicOrigin::as_str),
         Some("https://contentflare.example.com")
     );
 }
 
-#[test]
-fn a_content_origin_without_stores_is_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(
-        r#""content_origin":"https://content.example.net""#,
-    ));
-    assert!(message.contains("hosted.content_origin"), "{message}");
-    assert!(message.contains("hosted.stores"), "{message}");
-}
-
 /// The teams source of the hosted config with `extra` beside its stores.
 fn teams_of(extra: &str) -> TeamsSource {
-    let text = hosted_with(&format!("{STORES}{extra}"));
+    let text = hosted_with(extra.trim_start_matches(','));
     let Site::Hosted(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
-    hosted.sharing.expect("the share API").teams
+    hosted.sharing.teams
 }
 
 #[test]
@@ -658,26 +616,17 @@ fn a_teams_value_of_another_shape_is_refused_naming_hosted_teams() {
         r#"{"url":"https://example.com/teams.json"}"#,
         "{}",
     ] {
-        let message = invalid(&hosted_with(&format!(r#"{STORES},"teams":{value}"#)));
+        let message = invalid(&hosted_with(&format!(r#""teams":{value}"#)));
         assert!(message.contains("hosted.teams"), "{value}: {message}");
     }
 }
 
 #[test]
-fn teams_without_stores_are_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(r#""teams":{"file":"/etc/flare/teams.json"}"#));
-    assert!(message.contains("hosted.stores"), "{message}");
-}
-
-#[test]
 fn a_hosted_section_without_no_access_gives_a_person_without_access_the_not_found_page() {
-    let Site::Hosted(hosted) = parse(&hosted_with(STORES)).unwrap().site else {
+    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
-    assert_eq!(
-        hosted.sharing.expect("the share API").no_access,
-        NoAccess::NotFound
-    );
+    assert_eq!(hosted.sharing.no_access, NoAccess::NotFound);
 }
 
 #[test]
@@ -687,29 +636,22 @@ fn no_access_ask_owner_lets_a_person_without_access_ask_the_owner_and_not_found_
         ("ask_owner", NoAccess::AskOwner),
         ("not_found", NoAccess::NotFound),
     ] {
-        let text = hosted_with(&format!(r#"{STORES},"no_access":"{value}""#));
+        let text = hosted_with(&format!(r#""no_access":"{value}""#));
         let Site::Hosted(hosted) = parse(&text).unwrap().site else {
             panic!("a hosted config");
         };
-        assert_eq!(hosted.sharing.expect("the share API").no_access, expected);
+        assert_eq!(hosted.sharing.no_access, expected);
     }
 }
 
 #[test]
 fn a_no_access_value_other_than_the_two_is_refused_naming_the_key_and_both_values() {
     for value in [r#""ask""#, "true", r#""Ask_Owner""#] {
-        let message = invalid(&hosted_with(&format!(r#"{STORES},"no_access":{value}"#)));
+        let message = invalid(&hosted_with(&format!(r#""no_access":{value}"#)));
         assert!(message.contains("hosted.no_access"), "{message}");
         assert!(message.contains("\"not_found\""), "{message}");
         assert!(message.contains("\"ask_owner\""), "{message}");
     }
-}
-
-#[test]
-fn no_access_without_stores_is_refused_naming_hosted_stores() {
-    let message = invalid(&hosted_with(r#""no_access":"ask_owner""#));
-    assert!(message.contains("hosted.no_access"), "{message}");
-    assert!(message.contains("hosted.stores"), "{message}");
 }
 
 /// The place and the line that `parse` refuses `text` with as a repeated
@@ -735,19 +677,15 @@ fn a_second_admit_rule_is_refused_and_does_not_replace_the_first() {
 
 #[test]
 fn a_key_given_twice_is_refused_at_every_level_naming_its_place() {
-    let stores = hosted_with(
-        r#""stores":{"region":"eu-west-1","table":"prod-table","table":"old-table","bucket":"flare-files"}"#,
+    let stores = HOSTED.replacen(
+        r#""table":"flare-shares""#,
+        r#""table":"prod-table","table":"old-table""#,
+        1,
     );
-    let names = hosted_with(&format!(
-        r#"{STORES},"names":{{"ana":"ana@example.com","ana":"bo@example.com"}}"#
-    ));
+    let names = hosted_with(r#""names":{"ana":"ana@example.com","ana":"bo@example.com"}"#);
     let brand = hosted_with(r#""brand":{"name":"One","name":"Two"}"#);
-    let teams = hosted_with(&format!(
-        r#"{STORES},"teams":{{"file":"/a.json","file":"/b.json"}}"#
-    ));
-    let creators = hosted_with(&format!(
-        r#"{STORES},"creators":["a@example.com"],"creators":"anyone admitted""#
-    ));
+    let teams = hosted_with(r#""teams":{"file":"/a.json","file":"/b.json"}"#);
+    let creators = hosted_with(r#""creators":["a@example.com"],"creators":"anyone admitted""#);
     let listen = HOSTED.replacen(
         r#""listen":"0.0.0.0:8080""#,
         r#""listen":"0.0.0.0:8080","listen":"0.0.0.0:9090""#,

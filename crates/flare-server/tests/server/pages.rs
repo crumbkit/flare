@@ -240,6 +240,22 @@ async fn the_index_lists_each_page_and_its_bindings_as_links() {
 }
 
 #[tokio::test]
+async fn the_local_index_with_no_page_says_to_run_flare_publish() {
+    let server = Server::start().await;
+    server.switches.no_pages.store(true, Ordering::SeqCst);
+    let cookie = server.sign_in().await;
+    let index = server.get("/flare/").cookie(&cookie).send().await;
+    assert_eq!(index.status, 200, "{}", index.body);
+    assert!(
+        index
+            .body
+            .contains("No page is published yet. Run <code>flare publish</code>."),
+        "{}",
+        index.body
+    );
+}
+
+#[tokio::test]
 async fn the_stylesheet_holds_flare_renders_rules_and_the_bands() {
     let server = Server::start().await;
     let reply = server.get("/flare/style.css").send().await;

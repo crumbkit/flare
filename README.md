@@ -4,9 +4,10 @@ Serve agent-written pages from a board and work on board records through them.
 
 flare is under construction. The `flare` command serves a board on the Mac
 that runs it, to the person who runs it and to the Google accounts that its
-config admits. With a `hosted` section in its config, it serves a board's
-pages behind a TLS proxy, and with `hosted.stores` it serves the share API,
-through which `flare share` shares files with named people.
+config admits. A `hosted` section in the config makes `flare serve` serve
+the share API behind a TLS proxy, from the stores that `hosted.stores`
+names. A hosted site does not use a board. `flare share` shares files with
+named people through it.
 
 | Crate | Holds |
 | --- | --- |

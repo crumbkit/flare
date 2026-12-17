@@ -124,7 +124,7 @@ where
             let back = if self.uri.path().starts_with('/') {
                 self.uri.path()
             } else {
-                "/flare/"
+                site.kind().home()
             };
             let encoded: String = form_urlencoded::byte_serialize(back.as_bytes()).collect();
             format!("{origin}/auth/oidc/start?return_to={encoded}")

@@ -207,13 +207,33 @@ async fn each_choice_sets_or_clears_the_cookie_and_returns_to_the_page() {
 }
 
 #[tokio::test]
-async fn an_off_site_return_path_returns_to_the_index() {
+async fn an_off_site_return_path_returns_to_the_root() {
     let api = Api::start().await;
     for back in ["https://evil.example/", "//evil.example", "/\\evil.example"] {
         let reply = choose(&api, &[("appearance", "dark"), ("back", back)]).await;
         assert_eq!(reply.status, 303, "{back}");
-        assert_eq!(reply.header("location"), Some("/flare/"), "{back}");
+        assert_eq!(reply.header("location"), Some("/"), "{back}");
     }
+}
+
+#[tokio::test]
+async fn the_brand_mark_leads_to_the_root_on_the_hosted_site_and_to_the_index_on_the_local_site() {
+    let api = Api::start().await;
+    let hosted = api.hosted.get("/no-such-place").send().await;
+    assert!(hosted.status >= 400, "{}", hosted.status);
+    assert!(
+        hosted.body.contains("<a class=\"mark-link\" href=\"/\">"),
+        "the hosted refusal page's mark does not lead to /"
+    );
+    let local = Server::start().await;
+    let cookie = local.sign_in().await;
+    let page = local.get("/no-such-place").cookie(&cookie).send().await;
+    assert!(page.status >= 400, "{}", page.status);
+    assert!(
+        page.body
+            .contains("<a class=\"mark-link\" href=\"/flare/\">"),
+        "the local refusal page's mark does not lead to /flare/"
+    );
 }
 
 #[tokio::test]

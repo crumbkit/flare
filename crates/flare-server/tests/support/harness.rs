@@ -69,6 +69,8 @@ pub struct Switches {
     pub panic_on_read: Arc<AtomicBool>,
     /// Every page read answers `Unavailable`.
     pub pages_down: Arc<AtomicBool>,
+    /// The list of pages is empty, as in a store with no page published.
+    pub no_pages: Arc<AtomicBool>,
     /// How many of the next record writes answer `Conflict` without writing.
     pub conflicts: Arc<AtomicUsize>,
     /// The next record write is rejected with this text.
@@ -143,6 +145,9 @@ impl PageStore for Pages {
 
     async fn pages(&self) -> Result<Vec<PageName>, PageStoreError> {
         self.read()?;
+        if self.switches.no_pages.load(Ordering::SeqCst) {
+            return Ok(Vec::new());
+        }
         self.store.pages().await
     }
 

@@ -2,6 +2,7 @@
 //! form's fields and the return path.
 
 use super::{Choice, Theme, back, choice, set_cookie};
+use crate::site::SiteKind;
 use http::HeaderMap;
 use http::header::COOKIE;
 
@@ -78,12 +79,16 @@ fn each_of_the_three_values_and_a_return_path_are_read_from_the_form() {
     ] {
         let body = format!("back=%2Fs%2Fabc%3Fv%3D2&appearance={text}");
         assert_eq!(
-            choice(body.as_bytes()),
+            choice(body.as_bytes(), SiteKind::Hosted),
             Ok((expected, String::from("/s/abc?v=2")))
         );
     }
     assert_eq!(
-        choice(b"appearance=dark"),
+        choice(b"appearance=dark", SiteKind::Hosted),
+        Ok((Choice::Dark, String::from("/")))
+    );
+    assert_eq!(
+        choice(b"appearance=dark", SiteKind::Local),
         Ok((Choice::Dark, String::from("/flare/")))
     );
 }
@@ -98,7 +103,10 @@ fn a_form_with_another_value_none_or_two_is_refused() {
         "appearance=dark&appearance=light",
         "appearance=dark&back=%2Fa&back=%2Fb",
     ] {
-        assert!(choice(body.as_bytes()).is_err(), "{body:?}");
+        assert!(
+            choice(body.as_bytes(), SiteKind::Hosted).is_err(),
+            "{body:?}"
+        );
     }
 }
 
@@ -111,12 +119,12 @@ fn a_local_path_is_kept_as_the_return_path() {
         "/inbox#top",
         &format!("/{}", "a".repeat(2047)),
     ] {
-        assert_eq!(back(path), path);
+        assert_eq!(back(path, SiteKind::Hosted), path);
     }
 }
 
 #[test]
-fn an_off_site_relative_controlled_or_long_return_path_returns_to_the_index() {
+fn an_off_site_relative_controlled_or_long_return_path_returns_to_the_sites_home() {
     for path in [
         "",
         "s/abc",
@@ -128,6 +136,7 @@ fn an_off_site_relative_controlled_or_long_return_path_returns_to_the_index() {
         "/a\tb",
         &format!("/{}", "a".repeat(2048)),
     ] {
-        assert_eq!(back(path), "/flare/", "{path:?}");
+        assert_eq!(back(path, SiteKind::Hosted), "/", "{path:?}");
+        assert_eq!(back(path, SiteKind::Local), "/flare/", "{path:?}");
     }
 }

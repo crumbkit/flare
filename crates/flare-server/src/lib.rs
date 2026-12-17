@@ -86,12 +86,12 @@
 //!
 //! | State | Entered by | Left by |
 //! | --- | --- | --- |
-//! | checking | the command starting | the board program, board directory, config, secret file, sealing key and provider discovery passing; or a coded failure and exit, with nothing bound |
+//! | checking | the command starting | the config, the secret file and provider discovery or the proxy's key set passing, then the stores and the teams; or a coded failure and exit, with nothing bound. No board program or board directory is read |
 //! | bound | [`Listeners::bind_hosted`] on the configured address | serving starting; or a failure, which closes the listener and exits |
 //! | serving | the accept loop starting; no server file is written | Ctrl-C or SIGTERM; a listener error. There is no idle exit |
-//! | draining | either of the above | every request in work finishing; or [`Limits::drain`] passing, which drops the requests still in work and waits until each board child they started has ended |
-//! | stopped | draining ending, then the abort of a running usage count, which `serve` waits for | final; every session and the sealing key are gone with the process |
-//! | killed | SIGKILL, a crash, a host restart | final; nothing on disk to repair, and the next start serves with an empty session table and a new key |
+//! | draining | either of the above | every request in work finishing; or [`Limits::drain`] passing, which drops the requests still in work. A hosted site starts no board child |
+//! | stopped | draining ending, then the abort of a running usage count, which `serve` waits for | final; the sessions and the sealing key stay in DynamoDB, so they outlive the process |
+//! | killed | SIGKILL, a crash, a host restart | final; nothing on disk to repair, and the next start keeps the sessions and the sealing key in DynamoDB, so every reader stays signed in |
 //!
 //! A hosted session (one browser):
 //!
@@ -236,9 +236,12 @@
 //!     at once. A waiting callback holds no in-work slot. A callback that
 //!     finds the queue full, or whose wait runs out, answers 503
 //!     `server::busy` before it takes an in-work slot, on both sites.
-//! 15. A hosted flare runs as one process, because its sessions and
-//!     sealing key live in that process's memory. A second process behind
-//!     the same origin refuses the first one's kept values and sessions.
+//! 15. A hosted site that `flare serve` starts keeps its sessions and its
+//!     sealing key in DynamoDB, so they outlive the process and a restart
+//!     keeps every reader signed in. An embedder's hosted site that passes
+//!     no stores keeps them in its process's memory; it runs as one process,
+//!     because a second process behind the same origin refuses the first
+//!     one's kept values and sessions.
 //! 16. The server never stores a raw token or login code, and never logs
 //!     one: the token store keeps SHA-256 digests, and a token's text
 //!     leaves the process only in the exchange's answer.
@@ -295,7 +298,7 @@ pub use content::ContentHost;
 pub use limits::Limits;
 pub use listen::{BindError, Listeners, ServeError, Stopped};
 pub use metrics::{METRICS_TARGET, Metrics, Totals};
-pub use schemas::Schemas;
+pub use schemas::{NoSchemas, Schemas};
 pub use sharing::{
     BodyRefused, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing, check_html,
     check_html_share, check_html_version, check_share, check_version,

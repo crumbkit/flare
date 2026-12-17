@@ -24,6 +24,7 @@ use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::secret::{self, HOSTED_CLEAR_KEPT, HOSTED_KEPT_COOKIE, KEPT_COOKIE};
 use crate::sign_in::HostedSignIn;
+use crate::site::SiteKind;
 use flare_auth_loopback::ReturnPath;
 use flare_auth_oidc::{Clock as OidcClock, ReturnTo, SignInRefusal, SignedIn};
 use flare_core::{Credential, PageStore, RecordStore};
@@ -182,7 +183,7 @@ where
 fn signed_in_reply(signed_in: &SignedIn) -> Reply {
     let cookie = secret::hosted_session_cookie(signed_in.session_secret(), signed_in.cookie_life());
     let back = signed_in.return_to().as_str();
-    let target = ReturnPath::try_from(back).map_or("/flare/", |_| back);
+    let target = ReturnPath::try_from(back).map_or(SiteKind::Hosted.home(), |_| back);
     Reply::see_other(target.to_owned()).cookie(cookie)
 }
 

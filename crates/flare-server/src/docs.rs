@@ -255,7 +255,8 @@ pub(crate) enum Band<'a> {
 }
 
 impl Band<'_> {
-    fn markup(self, name: &str) -> String {
+    /// The band, whose mark names the site `name` and links to `home`.
+    fn markup(self, name: &str, home: &str) -> String {
         let place = match self {
             Self::Flare => String::new(),
             Self::Page { name, version } => format!(
@@ -275,7 +276,8 @@ impl Band<'_> {
             ),
         };
         format!(
-            "<div class=\"band\"><a class=\"mark-link\" href=\"/flare/\">{MARK}{}</span></a>{place}</div>\n",
+            "<div class=\"band\"><a class=\"mark-link\" href=\"{}\">{MARK}{}</span></a>{place}</div>\n",
+            escape(home),
             escape(name)
         )
     }
@@ -336,7 +338,7 @@ impl<'a> Doc<'a> {
             "<!DOCTYPE html>\n{}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{refresh}{}</head>\n<body class=\"flare\">\n{}<main{code}>\n{}\n</main>\n</body>\n</html>\n",
             look.theme.html(),
             look.head(self.title),
-            self.band.markup(look.brand.name()),
+            self.band.markup(look.brand.name(), look.brand.home()),
             self.main
         )
     }
@@ -364,7 +366,8 @@ pub(crate) struct Entry {
     pub(crate) bindings: Vec<String>,
 }
 
-/// The index at `/flare/`: each page and its bindings as links.
+/// The index at `/flare/`: each page and its bindings as links. Only the
+/// local site shows it empty.
 pub(crate) fn index(entries: &[Entry], look: &Look<'_>) -> String {
     let mut main = String::from("<div class=\"own\"><h1>Pages</h1>");
     if entries.is_empty() {

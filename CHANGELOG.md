@@ -15,14 +15,22 @@ This file records the notable changes to flare. The format follows
   once. The page works for 5 minutes and once on each server of the site,
   and the site takes its form only from its own origin. The form's token
   is sealed under the site's sealing keys, so any server of the site can
-  answer it, and the site stores nothing new for it. Before, any page on another site could send a
-  signed-in browser to `/cli/login` and have a login code sent to a
-  loopback port of its choice.
+  answer it, and the site stores nothing new for it. Before, any page on
+  another site could send a signed-in browser to `/cli/login` and have a
+  login code sent to a loopback port of its choice.
 - `flare login` prints three lines on standard error before it opens the
   browser: the server, the code to compare with the confirmation page, and
   that it waits up to 5 minutes. A wait that runs out says "no response
   came back from the browser within 5 minutes".
-
+- A hosted site now starts without a board: `flare serve` with a `hosted`
+  section reads no board directory and runs no board program, and it logs a
+  warning when it is given `--board` or `--board-program`. A `hosted`
+  section without `stores` is refused with `flare::config::invalid`. A
+  hosted site reads its client secret and reaches its provider or proxy
+  before it checks its table and bucket. The hosted site's `/flare/` and
+  `/pages/<name>` answer 404, and the brand mark on its pages leads to
+  `/`. `flare/serve/v1` leaves out `board` for a hosted site, and
+  its schema types `board` as an optional string.
 - A server address that `flare login` refuses is printed by its scheme and
   host alone, such as `https://flare.example.org`, and text that is no URL
   is printed as "the address". Before, the refusal printed the whole

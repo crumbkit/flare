@@ -3,6 +3,7 @@
 //! cross-site rule, the 404 routes and HSTS. The sign-in itself is in
 //! hosted_sign_in.rs.
 
+use crate::api::Api;
 use crate::fake_provider::HOME;
 use crate::harness::{BINDING, Reply};
 use crate::hosted::{Admits, Hosted, SESSION};
@@ -367,6 +368,64 @@ async fn the_hosted_index_lists_pages_and_links_no_binding() {
     assert_eq!(index.status, 200, "{}", index.body);
     assert!(index.body.contains(&format!("href=\"/pages/{HOME}\"")));
     assert!(!index.body.contains("href=\"/b/"), "{}", index.body);
+    let root = hosted.get("/").cookie(&cookie).send().await;
+    assert_eq!(
+        (root.status, root.header("location")),
+        (303, Some("/flare/"))
+    );
+}
+
+#[tokio::test]
+async fn the_hosted_index_with_no_page_answers_404_and_the_root_still_leads_to_the_inbox() {
+    let api = Api::start().await;
+    api.hosted.switches.no_pages.store(true, Ordering::SeqCst);
+    let alice = api.session("alice").await;
+    let index = api.hosted.get("/flare/").cookie(&alice).send().await;
+    assert_eq!(
+        refused(&index),
+        (404, Some("request::not_found".to_owned()))
+    );
+    assert!(!index.body.contains("flare publish"), "{}", index.body);
+    let root = api.hosted.get("/").cookie(&alice).send().await;
+    assert_eq!(
+        (root.status, root.header("location")),
+        (303, Some("/inbox"))
+    );
+}
+
+/// The appearance form, choosing dark and naming no return path.
+fn dark() -> Vec<(String, String)> {
+    vec![("appearance".to_owned(), "dark".to_owned())]
+}
+
+#[tokio::test]
+async fn the_appearance_form_without_a_return_path_returns_to_the_root_on_either_hosted_app() {
+    // With the share API, the root leads to the Inbox.
+    let api = Api::start().await;
+    let alice = api.session("alice").await;
+    let chosen = api
+        .hosted
+        .request("POST", "/flare/appearance")
+        .same_origin()
+        .form(&dark())
+        .send()
+        .await;
+    assert_eq!((chosen.status, chosen.header("location")), (303, Some("/")));
+    let root = api.hosted.get("/").cookie(&alice).send().await;
+    assert_eq!(
+        (root.status, root.header("location")),
+        (303, Some("/inbox"))
+    );
+    // Without it, the root leads to the index, so the chain has no loop.
+    let hosted = Hosted::start().await;
+    let cookie = hosted.sign_in().await;
+    let chosen = hosted
+        .request("POST", "/flare/appearance")
+        .same_origin()
+        .form(&dark())
+        .send()
+        .await;
+    assert_eq!((chosen.status, chosen.header("location")), (303, Some("/")));
     let root = hosted.get("/").cookie(&cookie).send().await;
     assert_eq!(
         (root.status, root.header("location")),

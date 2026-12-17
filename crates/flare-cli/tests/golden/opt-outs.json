@@ -11,6 +11,15 @@
       "budget": null
     },
     {
+      "rule": "documents/rows-whole",
+      "applies_to": "flare serve",
+      "reason": "The hosted serve document leaves out the board field, because a hosted site does not use a board.",
+      "costs": [
+        "--json prints every field of each row, so the document costs more tokens than the compact columns."
+      ],
+      "budget": null
+    },
+    {
       "rule": "exit-codes/shared-exit",
       "applies_to": "flare search",
       "reason": "the query is the command line's one argument, so a query with an error is a refused command line, and exit code 2 keeps that meaning",

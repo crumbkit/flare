@@ -96,6 +96,39 @@ impl Drop for Guard {
 pub struct Server {
     guard: Guard,
     log: PathBuf,
+    out: PathBuf,
+}
+
+/// What a `flare serve` that SIGTERM stopped left: its exit code, the
+/// document it printed and its log.
+#[derive(Debug)]
+pub struct Stopped {
+    /// The exit code, or `None` when a signal ended it.
+    pub code: Option<i32>,
+    /// The document on standard output.
+    pub document: String,
+    /// The log on standard error.
+    pub log: String,
+}
+
+impl Server {
+    /// Stops the server with SIGTERM and waits for it to end.
+    pub fn stop(mut self) -> Stopped {
+        let id = self.guard.child().id().to_string();
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test stops the built binary with a signal"
+        )]
+        let status = Command::new("kill").args(["-TERM", &id]).status().unwrap();
+        assert!(status.success(), "kill -TERM failed");
+        let code = self.guard.child().wait().unwrap().code();
+        let read = |path: &PathBuf| std::fs::read_to_string(path).unwrap_or_default();
+        Stopped {
+            code,
+            document: read(&self.out),
+            log: read(&self.log),
+        }
+    }
 }
 
 impl Drop for Server {
@@ -134,8 +167,9 @@ pub enum Made {
     Neither,
 }
 
-/// Everything one run needs: the provider, the CA file, a stub board, a
-/// secret file and a config that names a table and a bucket.
+/// Everything one run needs: the provider, the CA file, a secret file and
+/// a config that names a table and a bucket. No board is made: a hosted
+/// site reads none.
 #[derive(Debug)]
 pub struct Rig {
     /// The runtime that runs the provider and the browser's requests.
@@ -154,13 +188,13 @@ pub struct Rig {
     /// The bucket the config names.
     pub bucket: String,
     ca: PathBuf,
-    board: PathBuf,
-    program: PathBuf,
+    secret: PathBuf,
+    admit: &'static str,
 }
 
 impl Rig {
-    /// Starts the provider and writes the CA, the stub board, the secret
-    /// file and the config. The table and bucket are created as `made`
+    /// Starts the provider and writes the CA, the secret file and the
+    /// config. The table and bucket are created as `made`
     /// says.
     pub fn new(made: Made) -> Self {
         Self::configured(made, "", ALLOW_LIST, None)
@@ -193,25 +227,13 @@ impl Rig {
     /// The rig of [`Rig::new`], whose `hosted` object ends with `extra` and
     /// whose `oidc.admit` is `admit`. Its public origin is `front`, when
     /// there is one.
-    fn configured(made: Made, extra: &str, admit: &str, front: Option<TlsFront>) -> Self {
+    fn configured(made: Made, extra: &str, admit: &'static str, front: Option<TlsFront>) -> Self {
         let runtime = Runtime::new().unwrap();
         let provider = runtime.block_on(Provider::start());
         let home = Home::new();
         let ca = home.path().join("ca.pem");
         let front_pem = front.as_ref().map_or("", |front| &front.certificate_pem);
         write(&ca, &format!("{}{front_pem}", provider.ca_pem));
-        let board = home.path().join("board-root");
-        std::fs::create_dir_all(board.join(".board")).unwrap();
-        write(&board.join(".board/board.json"), "{}");
-        // `flare serve` only asks the board program whether it has
-        // `log --at`, and a failure report that is not a usage failure says
-        // so; the share API reads no board.
-        let program = home.script(
-            "board-stub",
-            r#"printf '%s\n' '{"schema":"board/failure/v1","code":"board::not_found","message":"no such path","fields":{}}'
-exit 1
-"#,
-        );
         let secret = home.path().join("client_secret");
         write(&secret, CLIENT_SECRET);
         std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
@@ -231,12 +253,7 @@ exit 1
                 create_bucket(&bucket).await;
             }
         });
-        home.write_config(&format!(
-            r#"{{"hosted":{{"origin":"https://localhost:{public}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
-            issuer = provider.issuer,
-            secret = secret.display(),
-        ));
-        Self {
+        let rig = Self {
             runtime,
             home,
             provider,
@@ -245,9 +262,25 @@ exit 1
             table,
             bucket,
             ca,
-            board,
-            program,
-        }
+            secret,
+            admit,
+        };
+        rig.configure(extra);
+        rig
+    }
+
+    /// Writes the config, whose `hosted` object ends with `extra`.
+    pub fn configure(&self, extra: &str) {
+        self.home.write_config(&format!(
+            r#"{{"hosted":{{"origin":"https://localhost:{public}","listen":"127.0.0.1:{port}","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}{extra}}},"oidc":{{"issuer":"{issuer}","client_id":"{CLIENT_ID}","client_secret_file":"{secret}","admit":{admit}}}}}"#,
+            public = self.public,
+            port = self.port,
+            table = self.table,
+            bucket = self.bucket,
+            issuer = self.provider.issuer,
+            secret = self.secret.display(),
+            admit = self.admit,
+        ));
     }
 
     /// The origin that `flare login` and the commands use.
@@ -282,41 +315,52 @@ exit 1
         command
     }
 
-    fn serve_args(&self) -> Vec<String> {
-        vec![
-            "serve".to_owned(),
-            "--board".to_owned(),
-            self.board.display().to_string(),
-            "--board-program".to_owned(),
-            self.program.display().to_string(),
-        ]
+    /// `flare serve` with `args` after `serve`, run in the home, which
+    /// holds no board, with a `PATH` of one empty directory, so no board
+    /// program can be found. The home's command leaves `FLARE_BOARD` unset.
+    fn serve_command(&self, args: &[&str]) -> Command {
+        let empty = self.home.path().join("empty-bin");
+        std::fs::create_dir_all(&empty).unwrap();
+        let mut all = vec!["serve"];
+        all.extend(args);
+        let mut command = self.command(&all);
+        command.current_dir(self.home.path()).env("PATH", &empty);
+        command
     }
 
     /// Runs `flare serve` to its end, which it reaches only when it
     /// refuses to start.
     pub fn serve_to_end(&self) -> Ran {
-        let args = self.serve_args();
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
         #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
-        let output = self.command(&args).output().unwrap();
+        let output = self.serve_command(&[]).output().unwrap();
         Ran::from(output)
     }
 
     /// Starts `flare serve` and waits until it answers `/up`.
     pub fn serve(&self) -> Server {
-        let args = self.serve_args();
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
+        self.serve_with(&[])
+    }
+
+    /// Starts `flare serve` with `args` after `serve` and waits until it
+    /// answers `/up`.
+    pub fn serve_with(&self, args: &[&str]) -> Server {
         let log = self.home.path().join("serve.log");
+        let out = self.home.path().join("serve.out");
         #[expect(
             clippy::disallowed_methods,
-            reason = "the test writes the server's log to a scratch file"
+            reason = "the test writes the server's log and document to scratch files"
         )]
-        let file = std::fs::File::create(&log).unwrap();
-        let mut command = self.command(&args);
-        command.stdout(Stdio::null()).stderr(Stdio::from(file));
+        let (file, printed) = (
+            std::fs::File::create(&log).unwrap(),
+            std::fs::File::create(&out).unwrap(),
+        );
+        let mut command = self.serve_command(args);
+        command
+            .stdout(Stdio::from(printed))
+            .stderr(Stdio::from(file));
         #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let guard = Guard::new(command.spawn().unwrap());
-        let mut server = Server { guard, log };
+        let mut server = Server { guard, log, out };
         let client = Client::new();
         wait_for("flare serve to answer /up", || {
             if let Some(status) = server.guard.child().try_wait().unwrap() {

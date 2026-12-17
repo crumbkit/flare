@@ -134,7 +134,7 @@ Each choice is a submit button of one form that posts `appearance` and
   then answers 303 to `back`.
 - `back` must be a local path of at most 2,048 bytes that starts with one
   `/` and holds no control character; anything else, such as
-  `https://evil.example/` or `//evil.example`, returns to `/flare/`.
+  `https://evil.example/` or `//evil.example`, returns to `/`.
 - A post from another origin is refused with 403 `request::origin`, as
   every hosted form post is. An `appearance` other than `system`, `light`
   or `dark`, none, or two is refused with 400 `request::bad_query`, and no
