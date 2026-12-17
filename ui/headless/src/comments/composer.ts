@@ -120,10 +120,6 @@ export function showsSendHint<P>(state: ComposerState<P>, target: Target): boole
   return target.kind === "comment" && state.status === "composing";
 }
 
-export function canRetry<P>(state: ComposerState<P>): boolean {
-  return state.status === "failed" && state.failure === "no-answer";
-}
-
 export interface ComposerOptions<P> {
   readonly send: Send<P>;
   readonly newKey: () => DraftKey;

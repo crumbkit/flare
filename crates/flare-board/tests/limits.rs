@@ -254,16 +254,3 @@ fn open_refuses_a_board_whose_configuration_does_not_parse() {
         "{refused:?}"
     );
 }
-
-#[test]
-fn a_board_program_without_log_at_is_refused_with_what_to_do() {
-    let board = ScratchBoard::new();
-    let old = board.script(
-        "old-board",
-        "printf '%s\\n' 'Usage: board log [OPTIONS] [PATH]' '  --limit <N>'\n",
-    );
-    let text = scratch::check_board(&old).unwrap_err();
-    assert!(text.contains("log --at"), "{text}");
-    assert!(text.contains("FLARE_TEST_BOARD"), "{text}");
-    assert!(scratch::check_board(board.program()).is_ok());
-}

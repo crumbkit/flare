@@ -35,17 +35,18 @@ The request carries no message. Flare sends no email or chat notice.
 - `flare requests` lists the live requests on every flare the owner owns,
   newest first, at most 100, each with the `flare grant` command that
   answers it. `--json`, `--long` and `--fields` work as in the other
-  commands. `GET /api/access-requests` answers the same list.
+  commands. `GET /api/access-requests` answers the same requests without
+  the command.
 - Each grant command quotes the flare's id and the requester's address so
   that a POSIX shell reads each as one word, because an address may hold
   characters such as `$`, `|` or a backtick. `flare requests` builds the
-  command itself from the id and the address, and never prints the line
-  the server sent.
+  command from the id and the address that the server sent.
 - Sign-in refuses an address that holds a comma, because
   `flare grant --with` splits its value on commas, so a line naming
-  `everyone,a@corp.example` would grant `everyone`. A request stored
-  before this refusal from such an address is listed with no grant
-  command, and its `grant` field in `GET /api/access-requests` is empty.
+  `everyone,a@corp.example` would grant `everyone`. `flare requests`
+  applies the same rule: when the server sends an id that is not a flare's
+  id, or a requester that is neither an email address nor a username, it
+  prints no list and fails with `flare::network::bad_answer`.
 - Granting access does not remove a request. The request drops out when it
   expires after 30 days.
 

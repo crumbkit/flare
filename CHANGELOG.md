@@ -8,6 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- When `hosted.stores` is set, flare checks its `admit` rule on every
+  request made for a signed-in person: page requests, `/cli/login`,
+  login-code exchange, and every `/api/` route. Under an `emails` rule, a
+  person the list does not name gets the responses described in
+  docs/hosting.md.
 - flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
   hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
   adoption map and index name crumbkit 0.6.10.
@@ -77,9 +82,9 @@ This file records the notable changes to flare. The format follows
   owner, and its button posts a same-origin form to `POST /s/<id>/access`.
   A request lives 30 days, and a second press writes nothing. The owner
   sees who asked on the flare's reading page, and `flare requests` lists
-  the live requests on their flares with the `flare grant` command that
-  answers each, from `GET /api/access-requests`, with each value quoted
-  for a POSIX shell. Without the setting a
+  the live requests on their flares from `GET /api/access-requests` and
+  builds the `flare grant` command that answers each, with each value
+  quoted for a POSIX shell. Without the setting a
   person without access still gets the not-found page. flare-core gains
   `AccessRequests` with a contract suite, flare-aws gains
   `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
@@ -266,9 +271,9 @@ This file records the notable changes to flare. The format follows
 - A team in `GET /api/teams`, `GET /api/teams/<name>` and the team
   replies gains `managed_by`, `flare` or `directory`, and a directory team
   leaves out `owner` and `created`, so a client that reads `owner` must
-  handle its absence. A summary without `managed_by` reads as a flare
-  team. `flare teams list --json` and the other team documents print
-  `managed_by`, and `owner` and `created` are null for a directory team.
+  handle its absence. `flare teams list --json` and the other team
+  documents print `managed_by`, and `owner` and `created` are null for a
+  directory team.
 - `Teams::list` and `Teams::show` in flare-core return `TeamView`, whose
   `owner` and `created` are `None` for a directory team, in place of
   `Team`.
@@ -661,8 +666,7 @@ This file records the notable changes to flare. The format follows
 - The `hangar` command: `hangar serve`, `hangar open`, `hangar publish`
   and `hangar bind`, built on crumbkit.
 - `BoardStore::check_program` in `hangar-board` checks that the board
-  program can read history, and answers `TooOld` for a board older than
-  crumbkit/board e4ee3333.
+  program can read history.
 - Dropping the future of a `hangar-board` call before it resolves stops
   the board child's process group and waits until the child has ended. A
   caller that gives up on a write, such as a request past its deadline,

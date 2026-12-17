@@ -16,18 +16,18 @@ const SERVER_CSS: &str = r#"
 @font-face { font-family: "IBM Plex Sans"; font-style: normal; font-weight: 100 700; font-display: swap; src: url("/flare/assets/ibm-plex-sans-latin-e2291e84.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 @font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 100 800; font-display: swap; src: url("/flare/assets/jetbrains-mono-latin-18be4527.woff2") format("woff2"); unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD; }
 /* flare-server: the band, the mat around the frame, the index */
-body.flare { margin: 0; background: var(--h-chalk); color: var(--h-ink); font-family: var(--font-ui); font-size: 15px; line-height: 1.5; }
-body.flare a { color: var(--h-act); text-underline-offset: 2px; }
+body.flare { margin: 0; background: var(--canvas); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+body.flare a { color: var(--accent); text-underline-offset: 2px; }
 .mono, body.flare :not(pre) > code { font-family: var(--font-mono); font-size: 0.86em; overflow-wrap: anywhere; }
-.band { background: var(--h-tint); border-bottom: 1px solid var(--h-tint-line); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.band { background: var(--surface-2); border-bottom: 1px solid var(--line); padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .mark { font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
 .mark svg { width: 18px; height: 18px; flex: none; }
 .where { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; min-width: 0; flex: 1 1 220px; }
 .where .kind { font-weight: 600; }
-.where .ver { color: var(--h-muted); font-size: 0.86rem; }
+.where .ver { color: var(--muted); font-size: 0.86rem; }
 .mat { padding: 12px 16px 16px; display: grid; gap: 6px; }
-.cap { font-size: 0.74rem; color: var(--h-muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; min-width: 0; }
-.frame { width: 100%; height: 70vh; border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); }
+.cap { font-size: 0.74rem; color: var(--muted); display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; min-width: 0; }
+.frame { width: 100%; height: 70vh; border: 1px solid var(--line); border-radius: 4px; background: var(--app); }
 .own { padding: 20px 16px; display: grid; gap: 14px; max-width: 920px; }
 .tree { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .tree li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }

@@ -11,9 +11,9 @@ use flare_core::memory::{
     MemoryShareStore,
 };
 use flare_core::{
-    ActivityPage, AllAdmitted, DocumentText, FlareError, Flares, MAX_EXAMINED, NewEntry, NewFlare,
-    NewLink, Person, Position, Principal, PrincipalId, Reader, ResponseStore, Revoked,
-    ShareContent, ShareId, ShareTitle, ShareVersion, Timestamp,
+    ActivityItem, ActivityPage, AllAdmitted, DocumentText, FlareError, Flares, MAX_EXAMINED,
+    NewEntry, NewFlare, NewLink, Person, Position, Principal, PrincipalId, Reader, ResponseStore,
+    Revoked, ShareContent, ShareId, ShareTitle, ShareVersion, Timestamp,
 };
 use instrumented_responses::Instrumented;
 use std::sync::atomic::Ordering;
@@ -75,7 +75,7 @@ fn share(flares: &Service, who: &str, n: u16, with: &[&str], re: &[u16]) {
 
 fn grant(flares: &Service, who: &str, n: u16, with: &[&str]) {
     let with: Vec<Person> = with.iter().map(|name| email(name)).collect();
-    block_on(flares.grant(&person(who), &id(n), &with, &[], at(2))).unwrap();
+    block_on(flares.grant_all(&person(who), &id(n), &with, &[], &[], at(2))).unwrap();
 }
 
 fn revoke(flares: &Service, who: &str, n: u16, grantee: &str) -> Result<Revoked, FlareError> {
@@ -120,8 +120,10 @@ fn activity(flares: &Service, who: &str, flare: u16, after: Position) -> Activit
 fn shown(page: &ActivityPage) -> Vec<ShareId> {
     page.items
         .iter()
-        .filter_map(|item| item.as_response())
-        .map(|item| item.response.id().clone())
+        .filter_map(|item| match item {
+            ActivityItem::Response(found) => Some(found.response.id().clone()),
+            _ => None,
+        })
         .collect()
 }
 
@@ -327,12 +329,13 @@ fn a_repeated_share_grant_writes_the_entries_an_index_failure_left_out() {
     ));
     assert!(entries(&flares).is_empty());
     flares.responses().fail_index.store(false, Ordering::SeqCst);
-    block_on(flares.grant(&person("bob"), &id(2), &[], &[id(1)], at(4))).unwrap();
+    block_on(flares.grant_all(&person("bob"), &id(2), &[], &[], &[id(1)], at(4))).unwrap();
     assert_eq!(entries(&flares), expect(&[("alice", 2, 1), ("bob", 2, 1)]));
     // A grant whose index fails is repaired by granting the same person
     // again, though they already hold the grant.
     flares.responses().fail_index.store(true, Ordering::SeqCst);
-    let failed = block_on(flares.grant(&person("bob"), &id(2), &[email("carol")], &[], at(5)));
+    let failed =
+        block_on(flares.grant_all(&person("bob"), &id(2), &[email("carol")], &[], &[], at(5)));
     assert!(failed.is_err());
     flares.responses().fail_index.store(false, Ordering::SeqCst);
     grant(&flares, "bob", 2, &["carol"]);
@@ -351,7 +354,8 @@ fn a_grant_racing_a_link_leaves_an_entry() {
         std::thread::scope(|scope| {
             scope.spawn(|| grant(&flares, "bob", n, &["carol"]));
             scope.spawn(|| {
-                block_on(flares.grant(&person("bob"), &id(n), &[], &[id(1)], at(3))).unwrap();
+                block_on(flares.grant_all(&person("bob"), &id(n), &[], &[], &[id(1)], at(3)))
+                    .unwrap();
             });
         });
         assert!(

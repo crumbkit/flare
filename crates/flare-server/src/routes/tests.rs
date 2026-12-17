@@ -366,3 +366,26 @@ fn the_compare_page_is_a_hosted_get_below_a_share_and_the_reading_page_keeps_its
         Found::Nothing
     ));
 }
+
+/// `tests/server/admit.rs` sends a request to each route that
+/// `hosted_routes.txt` lists, as a person the admit rule does not name. A
+/// new route fails this test until the file lists it.
+#[test]
+fn the_routes_that_the_admit_rule_is_tested_on_are_every_route_of_the_hosted_site() {
+    let listed = include_str!("../../tests/support/hosted_routes.txt");
+    let served: Vec<String> = ROUTES
+        .iter()
+        .filter(|route| route.sites.serves(SiteKind::Hosted))
+        .map(|route| {
+            let need = match route.credential {
+                Need::Nothing => "open",
+                Need::Credential | Need::Session => "session",
+                Need::Bearer | Need::Token => "token",
+                Need::TokenOrCookie => "token-or-cookie",
+                Need::CookieOrJsonToken => "session-or-json-token",
+            };
+            format!("{} {} {need}", route.method, route.pattern)
+        })
+        .collect();
+    assert_eq!(served, listed.lines().collect::<Vec<_>>());
+}

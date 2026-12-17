@@ -252,6 +252,23 @@ async fn the_stylesheet_holds_flare_renders_rules_and_the_bands() {
     assert!(reply.body.contains(".band"));
 }
 
+#[tokio::test]
+async fn each_token_that_a_rule_of_the_served_stylesheet_uses_is_set_in_it() {
+    let server = Server::start().await;
+    let css = server.get("/flare/style.css").send().await.body;
+    let used: Vec<&str> = css
+        .split("var(")
+        .skip(1)
+        .filter_map(|rest| rest.split([',', ')']).next())
+        // Shiki writes this one on each coloured span.
+        .filter(|token| *token != "--shiki-dark")
+        .collect();
+    assert!(used.contains(&"--accent"), "{used:?}");
+    for token in used {
+        assert!(css.contains(&format!("{token}: ")), "{token} is not set");
+    }
+}
+
 /// The rules the cards on page text need: the margin beside the article,
 /// the quote and notes on a card, and the marks on the article's text in
 /// both colour schemes.

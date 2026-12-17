@@ -257,17 +257,15 @@ impl BoardStore {
     /// commit, which every page read needs. It runs one `board log --at`
     /// and changes nothing.
     ///
-    /// `board --version` prints a commit hash, which has no order, so the
-    /// check asks for the capability: a program that refuses `--at` as a
-    /// usage error is older than crumbkit/board e4ee3333. Any other answer
-    /// that is a board report, a refusal included, shows that the program
-    /// read the option.
+    /// Any answer that is a board report shows that the program read the
+    /// call, a refusal included, except `board::cli::usage`, which refuses
+    /// the call itself.
     ///
     /// # Errors
     ///
-    /// Returns [`ProgramError::TooOld`] when the program answers
-    /// `board::cli::usage`, and [`ProgramError::Unavailable`] when it does
-    /// not run, runs past its deadline or prints no board report.
+    /// Returns [`ProgramError::Unavailable`] when the program answers
+    /// `board::cli::usage`, does not run, runs past its deadline or prints
+    /// no board report.
     pub async fn check_program(&self) -> Result<(), ProgramError> {
         match self
             .board
@@ -275,11 +273,8 @@ impl BoardStore {
             .await
         {
             Ok(_) => Ok(()),
-            Err(report::Failure::Board(failure)) if failure.code == "board::cli::usage" => {
-                Err(ProgramError::TooOld)
-            }
-            Err(report::Failure::Board(_)) => Ok(()),
-            Err(report::Failure::Child(_)) => Err(ProgramError::Unavailable),
+            Err(report::Failure::Board(failure)) if failure.code != "board::cli::usage" => Ok(()),
+            Err(_) => Err(ProgramError::Unavailable),
         }
     }
 }
@@ -288,12 +283,9 @@ impl BoardStore {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ProgramError {
-    /// The program has no `board log --at`.
-    #[error("the board program has no `log --at`; flare needs crumbkit/board e4ee3333 or later")]
-    TooOld,
-    /// The program did not run, ran past its deadline or printed no board
-    /// report.
-    #[error("the board program did not answer")]
+    /// The program did not run, ran past its deadline, printed no board
+    /// report or refused `board log --at` as a usage error.
+    #[error("the board program did not answer `board log --at`")]
     Unavailable,
 }
 

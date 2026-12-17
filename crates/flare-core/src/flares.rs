@@ -15,7 +15,7 @@
 //! recipient, and writes the response links and their activity index
 //! entries. A write that fails after the share exists answers
 //! [`FlareError::PartlyShared`], which names the share, so the owner
-//! finishes with [`Flares::grant`]. Each person granted is recorded in
+//! finishes with [`Flares::grant_all`]. Each person granted is recorded in
 //! the caller's list of past recipients right after their grant; a failed
 //! record leaves the grant and is counted in [`Flared::unrecorded`].
 //!

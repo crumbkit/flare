@@ -52,12 +52,19 @@ fn the_stylesheet_holds_no_less_than_sign_and_no_outside_url() {
 }
 
 #[test]
-fn the_stylesheet_has_board_ui_tokens_for_light_and_dark() {
+fn each_token_that_a_rule_uses_is_set_in_the_stylesheet() {
     let css = stylesheet();
-    for token in ["--paper:", "--ink:", "--accent:", "--h-act:", "--h-bad:"] {
-        assert!(css.contains(token), "{token}");
+    let used: Vec<&str> = css
+        .split("var(")
+        .skip(1)
+        .filter_map(|rest| rest.split([',', ')']).next())
+        // Shiki writes this one on each coloured span.
+        .filter(|token| *token != "--shiki-dark")
+        .collect();
+    assert!(used.contains(&"--accent"), "{used:?}");
+    for token in used {
+        assert!(css.contains(&format!("{token}: ")), "{token} is not set");
     }
-    assert!(css.contains("prefers-color-scheme: dark"));
 }
 
 #[test]

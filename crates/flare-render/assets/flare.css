@@ -1,11 +1,10 @@
 /* flare's stylesheet for the page document, the reading page, the edit form
    and the conflict view. The tokens are the light and dark tokens of the
-   signed Flare mockup, in Flightdeck's livery. The older token names, which
-   the edit form and the conflict view use, are set from them. The markup
-   that uses these class names is written in this crate, so the two change
-   together. The fonts are named with system fallbacks. flare-server's
-   stylesheet declares them with @font-face and serves the files from its
-   own origin; a page rendered without it uses the fallbacks. */
+   signed Flare mockup, in Flightdeck's livery. The markup that uses these
+   class names is written in this crate, so the two change together. The
+   fonts are named with system fallbacks. flare-server's stylesheet declares
+   them with @font-face and serves the files from its own origin; a page
+   rendered without it uses the fallbacks. */
 
 :root {
   color-scheme: light dark;
@@ -41,41 +40,6 @@
   --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --radius: 3px;
-
-  /* The older names. */
-  --paper: var(--app);
-  --surface: var(--card);
-  --ink: var(--fg);
-  --ink-muted: var(--muted);
-  --rule: var(--line);
-  --accent-soft: var(--accent-tint);
-  --warn: var(--red-ink);
-  --warn-soft: var(--red-tint);
-  --code-bg: var(--surface-2);
-  --added: var(--green-ink);
-  --added-soft: var(--green-tint);
-  --removed: var(--red-ink);
-  --removed-soft: var(--red-tint);
-  --font-text: var(--font-body);
-  --font-ui: var(--font-body);
-  --measure: 68ch;
-  --h-chalk: var(--canvas);
-  --h-panel: var(--card);
-  --h-tint: var(--surface-2);
-  --h-tint-line: var(--line);
-  --h-ink: var(--fg);
-  --h-muted: var(--muted);
-  --h-line: var(--line);
-  --h-act: var(--accent);
-  --h-act-ink: var(--on-accent);
-  --h-bad: var(--red-ink);
-  --h-bad-soft: var(--red-tint);
-  --h-good: var(--green-ink);
-  --h-good-soft: var(--green-tint);
-  --h-note: var(--amber-ink);
-  --h-note-soft: var(--amber-tint);
-  --r-block: var(--radius);
-  --r-ctl: var(--radius);
 }
 
 /* The dark tokens apply on a dark system unless the reader chose light, and
@@ -219,8 +183,8 @@ figcaption { font-size: 13px; color: var(--muted); }
 .flare-form,
 .conflict {
   box-sizing: border-box;
-  color: var(--h-ink);
-  font-family: var(--font-ui);
+  color: var(--fg);
+  font-family: var(--font-body);
   font-size: 15px;
   line-height: 1.5;
 }
@@ -228,8 +192,8 @@ figcaption { font-size: 13px; color: var(--muted); }
 .flare-form h3, .conflict h3, .flare-form p, .conflict p, .result dl, .result dd { margin: 0; }
 
 .flare-form {
-  background: var(--h-tint);
-  border-top: 1px solid var(--h-tint-line);
+  background: var(--surface-2);
+  border-top: 1px solid var(--line);
   padding: 16px;
   display: grid;
   gap: 14px;
@@ -242,10 +206,10 @@ figcaption { font-size: 13px; color: var(--muted); }
   font: inherit;
   font-weight: 400;
   font-size: 0.95rem;
-  color: var(--h-ink);
-  background: var(--h-panel);
-  border: 1px solid var(--h-tint-line);
-  border-radius: var(--r-ctl);
+  color: var(--fg);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
   padding: 8px 10px;
   width: 100%;
   min-width: 0;
@@ -254,7 +218,7 @@ figcaption { font-size: 13px; color: var(--muted); }
 .field input[type="checkbox"] { width: auto; justify-self: start; }
 .field.readonly .value { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.hint { font-size: 0.84rem; color: var(--h-muted); font-weight: 400; }
+.hint { font-size: 0.84rem; color: var(--muted); font-weight: 400; }
 .go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .go .hint { flex: 1 1 260px; min-width: 0; }
 
@@ -263,42 +227,42 @@ figcaption { font-size: 13px; color: var(--muted); }
   font-size: 0.88rem;
   font-weight: 600;
   padding: 7px 14px;
-  border-radius: var(--r-ctl);
-  border: 1px solid var(--h-act);
-  background: var(--h-act);
-  color: var(--h-act-ink);
+  border-radius: var(--radius);
+  border: 1px solid var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
   cursor: pointer;
   text-decoration: none;
 }
-.btn.quiet { background: transparent; color: var(--h-act); }
-:focus-visible { outline: 2px solid var(--h-act); outline-offset: 2px; }
+.btn.quiet { background: transparent; color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-.msg { border-radius: var(--r-ctl); padding: 8px 12px; font-size: 0.88rem; display: grid; gap: 2px; }
-.msg.bad { background: var(--h-bad-soft); color: var(--h-bad); }
-.msg.good { background: var(--h-good-soft); color: var(--h-good); }
+.msg { border-radius: var(--radius); padding: 8px 12px; font-size: 0.88rem; display: grid; gap: 2px; }
+.msg.bad { background: var(--red-tint); color: var(--red-ink); }
+.msg.good { background: var(--green-tint); color: var(--green-ink); }
 
 /* The conflict view: flare's own document, with no page content. */
-.conflict { background: var(--h-panel); padding: 20px 16px; display: grid; gap: 16px; }
-.cf { display: grid; border: 1px solid var(--h-line); border-radius: var(--r-block); overflow: hidden; }
-.cf .r { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--h-line); }
+.conflict { background: var(--card); padding: 20px 16px; display: grid; gap: 16px; }
+.cf { display: grid; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
+.cf .r { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
 .cf .r:first-child { border-top: 0; }
 .cf .r > * { padding: 10px 12px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
-.cf .r > * + * { border-left: 1px solid var(--h-line); }
-.cf .hd > * { font-size: 0.78rem; color: var(--h-muted); background: var(--h-chalk); }
-.cf .hd b { display: block; color: var(--h-ink); font-size: 0.86rem; }
+.cf .r > * + * { border-left: 1px solid var(--line); }
+.cf .hd > * { font-size: 0.78rem; color: var(--muted); background: var(--canvas); }
+.cf .hd b { display: block; color: var(--fg); font-size: 0.86rem; }
 .cf .f { font-weight: 600; font-size: 0.84rem; }
-.cf .same { color: var(--h-muted); }
-.cf mark { background: var(--h-note-soft); color: var(--h-note); border-radius: 4px; padding: 0 4px; }
-.cf .keep { background: var(--h-good-soft); }
-.cf .sub { display: block; font-size: 0.78rem; color: var(--h-muted); }
-.cf .rest { padding: 10px 12px; border-top: 1px solid var(--h-line); font-size: 0.9rem; color: var(--h-muted); }
+.cf .same { color: var(--muted); }
+.cf mark { background: var(--amber-tint); color: var(--amber-ink); border-radius: 4px; padding: 0 4px; }
+.cf .keep { background: var(--green-tint); }
+.cf .sub { display: block; font-size: 0.78rem; color: var(--muted); }
+.cf .rest { padding: 10px 12px; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
 @media (max-width: 560px) {
   .cf .r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .cf .r > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--h-line); padding-block: 6px; background: var(--h-chalk); }
+  .cf .r > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-block: 6px; background: var(--canvas); }
   .cf .r > :nth-child(2) { border-left: 0; }
   .cf .hd > :first-child { display: none; }
 }
-.result { background: var(--h-tint); border-radius: var(--r-block); padding: 16px; display: grid; gap: 12px; }
+.result { background: var(--surface-2); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
 .result dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 4px 12px; font-size: 0.92rem; }
 .result dt { font-weight: 600; font-size: 0.84rem; }
 .result dd { overflow-wrap: anywhere; white-space: pre-wrap; }

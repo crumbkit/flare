@@ -102,7 +102,7 @@ impl ShareStore for FaultyShares {
 #[derive(Debug, Default)]
 pub struct FaultyTokens {
     /// The store that answers while the switch is off.
-    pub inner: MemoryTokenStore,
+    pub inner: Arc<MemoryTokenStore>,
     /// The switch.
     pub fail: Arc<AtomicBool>,
 }

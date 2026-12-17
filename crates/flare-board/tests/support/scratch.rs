@@ -46,57 +46,8 @@ pub fn board_program() -> PathBuf {
         .find(|candidate| candidate.is_file())
         .expect(
             "the flare-board tests need the board program: set FLARE_TEST_BOARD to its \
-             absolute path, or put a board built from crumbkit/board e4ee3333 or later on PATH",
+             absolute path, or put board v0.1.0 or later on PATH",
         )
-}
-
-/// The board program the tests run, once it has `board log --at`.
-///
-/// # Panics
-///
-/// Panics with what to do when the board program found is older than
-/// crumbkit/board e4ee3333.
-pub fn checked_board_program() -> PathBuf {
-    let program = board_program();
-    if let Err(text) = check_board(&program) {
-        panic!("{text}");
-    }
-    program
-}
-
-/// Answers `Ok` when `program` has `board log --at`, which crumbkit/board
-/// e4ee3333 added with `board get --at`.
-///
-/// # Errors
-///
-/// Returns what to do when `program` does not run or its `log` has no
-/// `--at`.
-pub fn check_board(program: &Path) -> Result<(), String> {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test asks the board program for its usage"
-    )]
-    let help = Command::new(program)
-        .args(["log", "--help"])
-        .env_clear()
-        .env("PATH", search_path())
-        .stdin(Stdio::null())
-        .output()
-        .map_err(|error| {
-            format!(
-                "the board program {} did not run: {error}",
-                program.display()
-            )
-        })?;
-    let usage = String::from_utf8_lossy(&help.stdout);
-    if help.status.success() && usage.contains("--at") {
-        return Ok(());
-    }
-    Err(format!(
-        "the board program {} has no `board log --at`, so it is older than crumbkit/board \
-         e4ee3333; set FLARE_TEST_BOARD to the absolute path of a newer build",
-        program.display()
-    ))
 }
 
 /// The `PATH` that the children get, which must hold `git`.
@@ -148,7 +99,7 @@ impl ScratchBoard {
         let directory = std::fs::canonicalize(directory).unwrap();
         Self {
             directory,
-            program: checked_board_program(),
+            program: board_program(),
         }
     }
 

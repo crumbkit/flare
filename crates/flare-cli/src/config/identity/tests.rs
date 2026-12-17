@@ -25,7 +25,7 @@ fn with(config: &str, extra: &str) -> String {
 fn hosted(text: &str) -> Hosted {
     match parse(text) {
         Ok(config) => match config.site {
-            Site::Hosted(hosted) => hosted,
+            Site::Hosted(hosted) => *hosted,
             Site::Local { .. } => panic!("a local site"),
         },
         Err(Problem::Invalid(problem)) => panic!("refused: {problem}"),
