@@ -6,6 +6,7 @@
 use std::collections::HashMap;
 use std::ffi::{OsStr, OsString};
 use std::path::PathBuf;
+use std::process::Command;
 
 /// Declares [`Var`], its [`Var::ALL`] and its [`Var::name`] from one list,
 /// so a new variable is in `ALL` by construction and the page test covers
@@ -95,12 +96,13 @@ impl Snapshot {
             .filter(|value| !value.is_empty())
     }
 
-    /// Every variable, for a program that the person configured and that
-    /// runs as they would run it.
-    pub(crate) fn vars(&self) -> impl Iterator<Item = (&OsStr, &OsStr)> {
-        self.vars
-            .iter()
-            .map(|(name, value)| (name.as_os_str(), value.as_os_str()))
+    /// Gives `command` exactly the variables of this snapshot, for a
+    /// program that the person configured and that runs as they would run
+    /// it, such as the token command. The variables pass to the program
+    /// without flare reading them, so flare itself still reads only the
+    /// variables that [`Var`] names.
+    pub(crate) fn hand_to<'c>(&self, command: &'c mut Command) -> &'c mut Command {
+        command.env_clear().envs(&self.vars)
     }
 
     /// The working directory, when the process could read it.
