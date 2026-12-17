@@ -42,8 +42,10 @@ This file records the notable changes to flare. The format follows
   and replace `labels.json` or `cursors.json`. Before, two first logins to
   different servers at the same time could drop one server's label, and
   the next login there then did not revoke the earlier token. A command
-  waits up to 5 seconds for the lock and then fails with
-  `flare::state::unusable`.
+  waits up to 5 seconds for the lock. When another flare command still
+  holds it, the command fails with the new code `flare::state::busy`,
+  whose message says another flare command is changing the file and
+  whose recovery is to run the command again when that one finishes.
 - `flare login` gives each connection to its loopback port 5 seconds to
   send its request. Before, a connection that opened first and sent
   nothing held the browser's callback until the 300 seconds of the login

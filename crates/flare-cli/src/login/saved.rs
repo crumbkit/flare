@@ -25,7 +25,7 @@ use crate::board::state_home;
 use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
 use crate::origin::ServerOrigin;
-use crumbkit_durable::{Mode, PathLock, write_atomically};
+use crumbkit_durable::{LockError, Mode, PathLock, write_atomically};
 use flare_auth_loopback::StateError;
 use flare_core::{TokenId, TokenLabel};
 use serde::de::DeserializeOwned;
@@ -238,8 +238,9 @@ impl StateFile {
     ///
     /// # Errors
     ///
-    /// Returns [`Failed::StateUnusable`] when the lock cannot be taken
-    /// within 5 seconds, and the failures of [`StateFile::load`],
+    /// Returns [`Failed::StateBusy`] when another command holds the lock
+    /// for 5 seconds, [`Failed::StateUnusable`] when the lock file cannot be
+    /// used, and the failures of [`StateFile::load`],
     /// [`StateFile::store`] and `change`.
     pub(crate) fn update<T, F>(self, env: &Snapshot, change: F) -> Result<(), Failed>
     where
@@ -252,16 +253,22 @@ impl StateFile {
             std::fs::create_dir_all(directory)
                 .map_err(|error| directory_uncreatable(directory, error))?;
         }
-        let _held = PathLock::acquire(&lock, Instant::now() + LOCK_WAIT).map_err(|error| {
-            Failed::StateUnusable {
-                path: Some(lock.display().to_string()),
-                problem: format!(
-                    "{} {} could not be changed: {error}",
-                    self.name(),
-                    path.display()
-                ),
-            }
-        })?;
+        let _held =
+            PathLock::acquire(&lock, Instant::now() + LOCK_WAIT).map_err(|error| match error {
+                LockError::Busy { .. } => Failed::StateBusy {
+                    file: self.name(),
+                    path: path.display().to_string(),
+                    seconds: LOCK_WAIT.as_secs(),
+                },
+                other => Failed::StateUnusable {
+                    path: Some(lock.display().to_string()),
+                    problem: format!(
+                        "{} {} could not be changed: {other}",
+                        self.name(),
+                        path.display()
+                    ),
+                },
+            })?;
         let mut content = self.load(env)?.unwrap_or_default();
         if change(&mut content)? {
             self.store(env, &content)?;

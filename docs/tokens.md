@@ -62,8 +62,10 @@ command its token from that program instead, and saves nothing;
 `version` is 1. A command that changes `labels.json` or `cursors.json`
 holds the lock file `labels.lock` or `cursors.lock` beside it from its
 read to its write, so two commands that run at once both keep their
-change. It waits up to 5 seconds for another command's lock, then fails
-with `flare::state::unusable`. A command that needs a file it cannot use
+change. It waits up to 5 seconds for another command's lock. When the
+other command still holds it, the command fails with `flare::state::busy`,
+which says another flare command is changing the file, and its recovery is
+to run the command again when that one finishes. A command that needs a file it cannot use
 fails with `flare::state::unusable`, and the failure names the step that
 repairs it:
 

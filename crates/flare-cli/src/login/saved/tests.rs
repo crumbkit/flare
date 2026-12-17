@@ -407,6 +407,30 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
 }
 
 #[test]
+fn a_lock_held_past_the_wait_fails_as_busy_and_asks_for_the_command_again() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    std::fs::create_dir_all(&flare).unwrap();
+    let _held = crumbkit_durable::PathLock::acquire(
+        &flare.join("labels.lock"),
+        std::time::Instant::now() + std::time::Duration::from_secs(1),
+    )
+    .unwrap();
+    let busy = remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap_err();
+    let labels = flare.join("labels.json");
+    assert_eq!(busy.code().as_str(), "flare::state::busy");
+    assert_eq!(busy.recovery(), Recovery::Retry);
+    assert_eq!(
+        busy.to_string(),
+        format!(
+            "another flare command is changing the login labels file {} and did not finish within 5 seconds; run this command again when it finishes",
+            labels.display()
+        )
+    );
+    assert!(!labels.exists());
+}
+
+#[test]
 fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);
