@@ -57,7 +57,7 @@ where
     if !is_form {
         return Err(Code::UnsupportedType.into());
     }
-    let bytes = read_body(ctx, body).await?;
+    let bytes = read_body(ctx, body, Senders::SignedIn).await?;
     let pairs = form_urlencoded::parse(&bytes).into_owned();
     let back = format!("/b/{name}");
     let post = FormPost::from_pairs(pairs)
@@ -165,22 +165,37 @@ where
     Err(Code::RecordsBusy.into())
 }
 
-/// Reads the body through the 1 MiB limit within the read time.
+/// Who may send a body to a route, which decides the group of places its
+/// read takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Senders {
+    /// A route that has checked its caller's sign-in before it reads: the
+    /// places of [`Limits::body_reads`](crate::Limits).
+    SignedIn,
+    /// A route that needs no sign-in: the places of
+    /// [`Limits::open_body_reads`](crate::Limits).
+    Anyone,
+}
+
+/// Reads the body of a route that `senders` may call through the 1 MiB
+/// limit within the read time.
 pub(crate) async fn read_body<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     body: Incoming,
+    senders: Senders,
 ) -> Result<Bytes, Problem> {
     read_limited(
         ctx,
         body,
         (ctx.shared.limits.body_bytes, Code::BodyTooLarge),
+        senders,
     )
     .await
 }
 
 /// Reads a request body of at most `most` bytes, as [`read_body`] does,
 /// and answers a larger one with `too_large`. The request takes one of the
-/// [`Limits::body_reads`](crate::Limits) places, lets its in-work slot go
+/// places of its `senders`' group, lets its in-work slot go
 /// while the body arrives, and takes a slot again once it has, so a body
 /// that arrives slowly keeps no request in work out. With no place free it
 /// answers 503 `server::busy` before it reads the body, and with every
@@ -189,9 +204,14 @@ pub(crate) async fn read_limited<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     body: Incoming,
     (most, too_large): (usize, Code),
+    senders: Senders,
 ) -> Result<Bytes, Problem> {
     let limits = &ctx.shared.limits;
-    let Ok(_reading) = ctx.shared.body_reads.try_acquire() else {
+    let places = match senders {
+        Senders::SignedIn => &ctx.shared.body_reads,
+        Senders::Anyone => &ctx.shared.open_body_reads,
+    };
+    let Ok(_reading) = places.try_acquire() else {
         return Err(Code::ServerBusy.into());
     };
     ctx.slot.release();

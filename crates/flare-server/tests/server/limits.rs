@@ -254,7 +254,7 @@ async fn first_reply<F: std::future::Future<Output = Reply>>(
 #[tokio::test]
 async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken() {
     let api = Api::start_with_limits(limits(|limits| {
-        limits.body_reads = 1;
+        limits.open_body_reads = 1;
         limits.read_time = Duration::from_secs(2);
     }))
     .await;
@@ -280,6 +280,45 @@ async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken(
     assert_eq!(next.header("set-cookie"), None, "nothing was written");
     assert_eq!(hosted.get("/up").send().await.status, 200);
     assert_eq!(answer_of(slow).await, 408);
+}
+
+/// With the default limits, eight slow bodies to `/flare/appearance`, a
+/// route that needs no sign-in, take that route's places. The next such
+/// post answers 503 `server::busy`, and a signed-in share is still
+/// created, because the routes that need a sign-in read bodies in places
+/// of their own.
+#[tokio::test]
+async fn slow_bodies_on_routes_that_need_no_sign_in_leave_the_signed_in_places_free() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.read_time = Duration::from_secs(3);
+    }))
+    .await;
+    let token = api.token_for("alice").await;
+    let hosted = &api.hosted;
+    let form = "application/x-www-form-urlencoded";
+    let mut slow = Vec::new();
+    for _ in 0..8 {
+        slow.push(open_slow_body(hosted, "/flare/appearance", form).await);
+    }
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 503,
+        || {
+            hosted
+                .request("POST", "/flare/appearance")
+                .same_origin()
+                .body(form, b"appearance=dark".to_vec())
+                .send()
+        },
+    )
+    .await;
+    assert_eq!(
+        (next.status, next.code().as_deref()),
+        (503, Some("server::busy"))
+    );
+    api.share_markdown(&token, "Notes", "Text.\n", &["bob@example.com"])
+        .await;
+    drop(slow);
 }
 
 /// Opens a `POST` of `path` on `hosted` whose `content_type` body promises

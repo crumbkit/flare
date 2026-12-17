@@ -337,7 +337,8 @@ Routes:
 | The body breaks off | 400 `flare::requests::unreadable_body` |
 | 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
 | A request's body has finished arriving while all 16 in-work slots are taken | 503 `flare::server::busy`. flare has read the body and has written nothing |
-| A request has a body while 8 other bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
+| A request to a route that needs a sign-in has a body while 8 other such bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
+| A request to `/api/tokens/exchange` or `/flare/appearance` has a body while 2 other such bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
@@ -385,10 +386,11 @@ it:
 - The server decodes one image at a time. One decode of an image at the
   pixel limit takes up to about 400 MiB, so give `flare serve` at least
   1 GiB of memory, for example a Lambda function's memory size of 1024 MB.
-  Request bodies take at most about 130 MiB more: the server reads at most
-  8 bodies at once and holds at most 16 more in requests in work, each at
-  most 4 MiB and 64 KiB, and a body being read can need a second copy
-  while its parts are joined.
+  Request bodies take at most about 135 MiB more. The server reads at most
+  8 bodies of routes that need a sign-in at once, each at most 4 MiB and
+  64 KiB, and at most 2 bodies of routes that need none, each at most
+  1 MiB. It holds at most 16 more in requests in work. A body being read
+  can need a second copy while its parts are joined.
 - Each version keeps a table of its images: the path, a random file id,
   the media type and the size. The reading page shows a path the table
   lists from the file route, and shows any other relative image as its
@@ -534,8 +536,14 @@ forwards plain HTTP to `hosted.listen`.
 - A request holds none of the 16 in-work slots while its body arrives.
   It takes a slot when the request starts, lets it go while it reads the
   body, for up to 10 seconds, and takes a slot again once the whole body
-  has arrived. At most 8 bodies are read at once; the next request with a
-  body answers 503 `server::busy` before its body is read.
+  has arrived. flare reads at most 8 bodies of routes that need a sign-in
+  at once, and at most 2 bodies of `/api/tokens/exchange` and
+  `/flare/appearance`, which need none. The next request with a body in a
+  full group answers 503 `server::busy` before its body is read. The two
+  groups are apart, so slow bodies on the routes that need no sign-in
+  cannot keep uploads, publishes and edits out. Without a proxy that
+  buffers bodies, one client can keep those two routes answering 503 by
+  holding their 2 places with slow bodies.
 - flare closes a connection when the client has taken nothing more of a
   reply for 30 seconds, and the rest of that reply is not sent. A client
   that goes on reading, however slowly, keeps its connection.

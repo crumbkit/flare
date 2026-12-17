@@ -11,8 +11,10 @@ This file records the notable changes to flare. The format follows
 - docs/hosting.md says what happens when 64 connections are open, and
   that without a proxy that buffers bodies and replies one client can
   hold all 64.
-- flare reads at most 8 request bodies at once, `Limits::body_reads`. A
-  request with a body that finds 8 bodies being read answers 503
+- flare reads at most 8 bodies of routes that need a sign-in at once,
+  `Limits::body_reads`, and at most 2 bodies of `/api/tokens/exchange` and
+  `/flare/appearance`, which need none, `Limits::open_body_reads`. A
+  request with a body that finds its group full answers 503
   `server::busy` before its body is read, and writes nothing.
 - A site with a share API refuses a signed-in principal that names no
   person with 403 `auth::not_admitted`, because its `admit` rule names

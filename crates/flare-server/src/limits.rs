@@ -35,14 +35,22 @@ pub struct Limits {
     /// of the reply is not sent. A client that goes on reading, however slowly,
     /// keeps its connection. The default is 30 seconds.
     pub write_time: Duration,
-    /// The most request bodies being read at once. A request takes one of
-    /// these before it lets its in-work slot go to read its body, and gives
-    /// it back once the body has arrived. A request that finds none free
+    /// The most bodies of routes that need a sign-in being read at once,
+    /// such as uploads, publishes and edits. A request takes one of these
+    /// before it lets its in-work slot go to read its body, and gives it
+    /// back once the body has arrived. A request that finds none free
     /// answers 503 `server::busy`, and on a path under `/api/`
     /// `flare::server::busy`, before it reads its body, and writes nothing.
-    /// With the 16 bodies that requests in work hold, the server keeps at
-    /// most 24 bodies in memory at once. The default is 8.
+    /// The default is 8.
     pub body_reads: usize,
+    /// The most bodies of routes that need no sign-in being read at once:
+    /// `/api/tokens/exchange` and `/flare/appearance`. These places are
+    /// apart from [`Limits::body_reads`], so slow bodies on these routes
+    /// cannot keep uploads and edits out. A request that finds none free
+    /// answers as one that finds no place of `body_reads` free. With the 16
+    /// bodies that requests in work hold, the server keeps at most 26
+    /// bodies in memory at once. The default is 2.
+    pub open_body_reads: usize,
     /// The most connections open at once. The next one waits in the accept
     /// queue until one closes. The default is 64.
     pub connections: usize,
@@ -130,6 +138,7 @@ impl Default for Limits {
             read_time: Duration::from_secs(10),
             write_time: Duration::from_secs(30),
             body_reads: 8,
+            open_body_reads: 2,
             connections: 64,
             in_work: 16,
             token_calls: 4,
