@@ -890,9 +890,9 @@ pub fn cookies_told(cookies: &[&str]) -> String {
     cookies
         .iter()
         .map(|cookie| {
-            let (pair, attributes) = cookie.split_once(';').unwrap_or((cookie, ""));
+            let pair = cookie.split(';').next().unwrap_or_default();
             let name = pair.split_once('=').map_or(pair, |(name, _)| name);
-            format!("{name}{attributes}")
+            format!("{name}{}", &cookie[pair.len()..])
         })
         .collect::<Vec<_>>()
         .join(" | ")
