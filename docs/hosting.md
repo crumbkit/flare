@@ -558,10 +558,10 @@ forwards plain HTTP to `hosted.listen`.
   it opens connections and sends each header block slowly, which holds
   each connection for up to 10 seconds, or it asks for large replies and
   reads a few bytes of each every 30 seconds. Every other client then
-  waits in the accept queue. Behind a proxy every connection comes from
-  the proxy's address, so flare cannot limit connections per client
-  itself, and it sets no minimum transfer rate, which would cut off
-  readers on slow networks. The local site of
+  waits in the accept queue. flare offers no limit on connections per
+  client, because behind a proxy every connection comes from the proxy's
+  address. It sets no minimum transfer rate, which would cut off readers
+  on slow networks. The local site of
   `flare serve` listens only on 127.0.0.1, so only programs on the same
   computer reach it.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in

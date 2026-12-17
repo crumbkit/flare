@@ -53,8 +53,11 @@ runs in a sandboxed frame. flare stores the file unchanged.
   `default-src 'none'`, inline script and style, `data:` images and fonts,
   `connect-src 'none'`, `webrtc 'block'` and `frame-ancestors <site
   origin>`. A browser that does not know the `webrtc` directive ignores
-  it. In such a browser an uploaded page can tell its author's server who
-  opened it, when, and from which address.
+  it. In such a browser an uploaded page can tell its author's server
+  that it was opened, when, and from which address. A `preconnect` or
+  `dns-prefetch` link in the page can tell the same in a browser that
+  enforces `webrtc 'block'`, because Chromium does not apply the
+  Content-Security-Policy to those links.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.
