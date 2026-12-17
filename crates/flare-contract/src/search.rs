@@ -72,9 +72,6 @@ pub struct SearchAnswer {
     pub parsed: Vec<SearchPart>,
     /// The matching shares, newest first.
     pub results: Vec<ShareSummary>,
-    /// The cursor of the next page. A search answers one page, so it is
-    /// always null.
-    pub next: Option<String>,
     /// Whether the caller's own shares or the shares granted to the caller
     /// passed the 500 that one search reads, so a match may be missing.
     pub partial: bool,

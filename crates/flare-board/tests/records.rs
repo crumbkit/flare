@@ -379,6 +379,7 @@ fn read_all_answers_unavailable_when_its_files_come_from_two_commits() {
     let log = json!({
         "schema": "board/log-report/v2",
         "data": [{"commit": "1".repeat(40), "blob": "b".repeat(40)}],
+        "truncated": false,
         "summary": {"complete": true},
     });
     let two_sources = board.script(

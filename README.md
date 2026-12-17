@@ -14,7 +14,7 @@ through which `flare share` shares files with named people.
 | `flare-contract` | The share API's request, response and problem types, and their JSON Schema in `schema/`. |
 | `flare-auth-oidc` | An `Authenticator` that signs people in with an OpenID Connect provider such as Google. |
 | `flare-auth-loopback` | An `Authenticator` for the person who runs a local server, with launch codes and per-launch host names. |
-| `flare-board` | `BoardStore`, which keeps pages, bindings and record edits in a board through the board program (crumbkit/board e4ee3333 or later). |
+| `flare-board` | `BoardStore`, which keeps pages, bindings and record edits in a board through the board program (board v0.1.0 or later). |
 | `flare-aws` | The share, grant, file, token and response stores in DynamoDB and S3. |
 | `flare-render` | Pure functions that check and render pages and their edit forms. |
 | `flare-server` | The HTTP server: the routes, the sign-in hand-over, the share API and the publish and bind operations. |

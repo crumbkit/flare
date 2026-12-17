@@ -4,7 +4,7 @@
 use crate::codes::Failed;
 use crate::env::Snapshot;
 use flare_auth_loopback::{StateDir, StateError};
-use flare_board::{BoardConfig, BoardStore, Committer, OpenError, ProgramError};
+use flare_board::{BoardConfig, BoardStore, Committer, OpenError};
 use std::os::unix::fs::DirBuilderExt as _;
 use std::path::{Path, PathBuf};
 
@@ -153,17 +153,16 @@ pub(crate) fn open(root: &Path, program: PathBuf, env: &Snapshot) -> Result<Boar
 ///
 /// # Errors
 ///
-/// Returns [`Failed::TooOld`] or [`Failed::ProgramUnavailable`].
+/// Returns [`Failed::ProgramUnavailable`].
 pub(crate) async fn check(store: &BoardStore, program: &Path) -> Result<(), Failed> {
-    store.check_program().await.map_err(|error| match error {
-        ProgramError::TooOld => Failed::TooOld {
-            program: program.display().to_string(),
-        },
-        _ => Failed::ProgramUnavailable {
+    store
+        .check_program()
+        .await
+        .map_err(|_| Failed::ProgramUnavailable {
             program: Some(program.display().to_string()),
-            problem: "did not answer".to_owned(),
-        },
-    })
+            problem: "did not answer `board log --at`, and flare needs board v0.1.0 or later"
+                .to_owned(),
+        })
 }
 
 /// A store and its program, opened and checked: what `serve`, `publish`

@@ -119,11 +119,6 @@ fn a_person_without_access_asks_on_the_no_access_page_and_the_owner_lists_the_re
         assert_eq!(listed["items"][0]["requester"], ASKER, "{listed}");
         assert_eq!(listed["items"][0]["share"], id.as_str(), "{listed}");
         assert_eq!(listed["items"][0]["title"], TITLE, "{listed}");
-        assert_eq!(
-            listed["items"][0]["grant"],
-            format!("flare grant {id} --with {ASKER}").as_str(),
-            "{listed}"
-        );
         assert_eq!(listed["more"], false, "{listed}");
     });
 

@@ -14,17 +14,20 @@ use flare_board::{Limits, ProgramError};
 use flare_core::contract::block_on;
 use scratch::ScratchBoard;
 
-/// What a board older than crumbkit/board e4ee3333 prints for `log --at`.
+/// What a board program that has no `log --at` prints for it.
 const USAGE_REFUSAL: &str = r#"printf '%s\n' '{"schema":"board/failure/v1","code":"board::cli::usage","message":"unexpected argument '"'"'--at'"'"' found","fields":{"argument":"--at"}}'
 exit 2
 "#;
 
 #[test]
-fn a_board_program_without_log_at_is_too_old() {
+fn a_board_program_that_refuses_log_at_as_a_usage_error_is_unavailable() {
     let board = ScratchBoard::new();
-    let stub = board.script("old-board", USAGE_REFUSAL);
+    let stub = board.script("no-history-board", USAGE_REFUSAL);
     let store = board.store_with(&stub, Limits::default());
-    assert_eq!(block_on(store.check_program()), Err(ProgramError::TooOld));
+    assert_eq!(
+        block_on(store.check_program()),
+        Err(ProgramError::Unavailable)
+    );
 }
 
 #[test]

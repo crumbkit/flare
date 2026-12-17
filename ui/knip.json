@@ -7,8 +7,12 @@
     },
     "headless": {
       "entry": ["src/**/*.test-d.ts"],
-      "project": ["src/**/*.ts", "*.ts"]
+      "project": ["src/**/*.ts", "*.ts"],
+      "includeEntryExports": true
     },
-    "react": { "project": ["src/**/*.{ts,tsx}", "*.ts"] }
+    "react": {
+      "project": ["src/**/*.{ts,tsx}", "*.ts"],
+      "includeEntryExports": true
+    }
   }
 }

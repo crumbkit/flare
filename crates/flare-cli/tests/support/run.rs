@@ -179,7 +179,7 @@ impl Ran {
     }
 
     /// Asserts that the run failed with the failure code `code`, such as
-    /// `flare::board::too_old`, and exit code 1.
+    /// `flare::board::not_found`, and exit code 1.
     pub fn assert_failed(&self, code: &str) {
         assert_eq!(self.code, Some(1), "{code}: {}", self.all());
         assert!(self.all().contains(code), "{code}: {}", self.all());

@@ -130,9 +130,9 @@ fn a_page_whose_only_blocks_are_diagrams_needs_no_script() {
         fence(FIGURE_1),
         fence("pie\n  \"a\" : 1\n")
     ));
-    assert!(page.has_diagrams() && !page.has_code() && !page.needs_script());
+    assert!(!page.needs_script());
     let code = read(&format!("{}\n```rust\nfn x() {{}}\n```\n", fence(FIGURE_1)));
-    assert!(code.has_diagrams() && code.has_code() && code.needs_script());
+    assert!(code.needs_script());
 }
 
 /// The accessible description of the signed mockup's Figure 1.

@@ -141,19 +141,21 @@ async fn pressing_the_button_stores_one_request_and_the_page_then_shows_its_date
 }
 
 #[tokio::test]
-async fn the_owner_lists_the_request_with_its_grant_command_and_sees_the_asked_line() {
+async fn the_owner_lists_the_request_and_sees_the_asked_line() {
     let api = Api::start_asking_owner().await;
     let (alice, id) = shared(&api).await;
     let carol = api.session("carol").await;
     ask(&api, &carol, &id).await;
     let list = requests(&api, &alice).await;
-    let row = &list["items"][0];
-    assert_eq!(row["requester"], "carol@example.com");
-    assert_eq!(row["share"], id.as_str());
-    assert_eq!(row["title"], TITLE);
+    let asked = list["items"][0]["asked"].as_str().unwrap();
     assert_eq!(
-        row["grant"],
-        format!("flare grant {id} --with carol@example.com").as_str()
+        list["items"],
+        serde_json::json!([{
+            "requester": "carol@example.com",
+            "share": id,
+            "title": TITLE,
+            "asked": asked,
+        }])
     );
     assert_eq!(list["more"], false);
     let owner = api.session("alice").await;
