@@ -1,8 +1,8 @@
 # Running flare on a host
 
 `flare serve` serves a hosted site when its config has a `hosted` section,
-which must name its `stores`. A hosted site does not use a board and needs
-no board program. People sign in with Google, or through a single sign-on
+which must name its `stores`. flare serve takes no `--board` or
+`--board-program`. People sign in with Google, or through a single sign-on
 proxy in front of the site. They can read only the shares that are granted
 to them. This page says what the operator sets up around it, and
 [sign-in.md](sign-in.md) describes the proxy sign-in.
@@ -30,8 +30,7 @@ to them. This page says what the operator sets up around it, and
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
   that signs people in through a proxy answers 404 on them.
 - The share API, whose routes the share API section below lists.
-- Every other path answers 404, including bindings and forms, which only
-  the local site serves.
+- The site answers 404 for every other path.
 
 ## The config
 
@@ -57,10 +56,11 @@ to them. This page says what the operator sets up around it, and
   the two keys.
 - `oidc.client_secret_file` is required with a `hosted` section. It is an
   absolute path.
-- `admit` is the same rule the local site uses; the root README describes
-  it. A hosted site also takes `{ "anyone": true, "reach": ... }`, which
-  admits every Google account with a verified address and needs
-  `hosted.creators`.
+- `admit` is `{ "emails": [...] }`, `{ "domain": "example.com", "reach": ... }`
+  or `{ "anyone": true, "reach": ... }`. `reach` is `"everything"` or a list
+  of `{ "page": "<name>" }`, `{ "binding": "<name>" }` and
+  `{ "record": "<path>" }` entries. The `anyone` rule admits every Google
+  account with a verified address and needs `hosted.creators`.
 - An `emails` admit rule with an empty list is refused, because no one
   could sign in. List at least one address, or use a `domain` rule.
 - An `emails` admit rule admits any Google account that says a listed
@@ -375,10 +375,6 @@ The API path `/api/shares`, the `flare shares` command and codes such as
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
-On the local site, where no route is under `/api/`, such a path answers
-from the same list, with 403 `flare::requests::not_this_machine` for a
-request from another machine.
-
 The content host serves no API, so a request with its name for a path under
 `/api/` gets a plain 404 without a code.
 
@@ -594,9 +590,7 @@ forwards plain HTTP to `hosted.listen`.
   waits in the accept queue. flare offers no limit on connections per
   client, because behind a proxy every connection comes from the proxy's
   address. It sets no minimum transfer rate, which would cut off readers
-  on slow networks. The local site of
-  `flare serve` listens only on 127.0.0.1, so only programs on the same
-  computer reach it.
+  on slow networks.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.
