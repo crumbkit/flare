@@ -71,7 +71,7 @@ fn login_help_in_a_custom_build_names_its_default_server() {
 fn login_uses_the_named_server_over_the_built_in_one() {
     let named = parsed(&["https://flare.example.org"], Some(ACME)).unwrap();
     assert_eq!(
-        login_server(named.as_deref(), Some(ACME)).unwrap(),
+        login_server(named.as_deref(), Some(ACME)).unwrap().as_str(),
         "https://flare.example.org"
     );
 }
@@ -80,7 +80,7 @@ fn login_uses_the_named_server_over_the_built_in_one() {
 fn login_uses_the_built_in_server_when_none_is_named() {
     let named = parsed(&[], Some(ACME)).unwrap();
     assert_eq!(named, None);
-    assert_eq!(login_server(None, Some(ACME)).unwrap(), ACME);
+    assert_eq!(login_server(None, Some(ACME)).unwrap().as_str(), ACME);
 }
 
 #[test]

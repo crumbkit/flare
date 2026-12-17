@@ -22,7 +22,7 @@ fn refusal(text: &str) -> String {
 fn a_client_section_names_the_server_and_the_command_with_a_20_second_deadline() {
     let config = parse(&client("")).unwrap();
     let client = config.client.unwrap();
-    assert_eq!(client.server, "https://flare.example.com");
+    assert_eq!(client.server.as_str(), "https://flare.example.com");
     assert_eq!(client.command.program, "/usr/local/bin/sso-token");
     assert_eq!(client.command.args, ["--audience", "flare"]);
     assert_eq!(client.command.deadline, Duration::from_secs(20));

@@ -27,7 +27,7 @@ const MAX_BODY_FILE: u64 = 64 * 1024;
 fn comment_id(api: &Api, text: &str) -> Result<String, Failed> {
     CommentId::try_from(text)
         .map(|id| id.as_str().to_owned())
-        .map_err(|_| Refused::new(ApiCode::CommentNotFound, None, api.origin()).into())
+        .map_err(|_| Refused::new(ApiCode::CommentNotFound, None, api.origin().as_str()).into())
 }
 
 /// The text of a comment, from the argument or the file.
@@ -54,7 +54,7 @@ fn key(api: &Api, given: Option<&str>) -> Result<Key, Failed> {
                 text: key.as_str().to_owned(),
                 drawn: false,
             })
-            .map_err(|_| Refused::new(ApiCode::CommentInvalid, None, api.origin()).into()),
+            .map_err(|_| Refused::new(ApiCode::CommentInvalid, None, api.origin().as_str()).into()),
         None => Nonce::new()
             .map(|nonce| Key {
                 text: nonce.as_str().to_owned(),

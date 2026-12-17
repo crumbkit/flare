@@ -58,12 +58,7 @@ impl Api {
     }
 
     /// The server's origin.
-    pub(crate) fn origin(&self) -> &str {
-        self.origin.as_str()
-    }
-
-    /// The server's origin as the checked type.
-    pub(crate) fn server(&self) -> &ServerOrigin {
+    pub(crate) fn origin(&self) -> &ServerOrigin {
         &self.origin
     }
 

@@ -85,9 +85,3 @@ impl fmt::Display for ServerOrigin {
         formatter.write_str(&self.0)
     }
 }
-
-impl PartialEq<&str> for ServerOrigin {
-    fn eq(&self, other: &&str) -> bool {
-        self.0 == *other
-    }
-}

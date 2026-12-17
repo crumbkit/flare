@@ -102,7 +102,7 @@ pub(crate) async fn requests(
     let rows = list
         .items
         .into_iter()
-        .map(|item| row(item, api.origin(), now, &mut flare))
+        .map(|item| row(item, api.origin().as_str(), now, &mut flare))
         .collect::<Result<Vec<RequestRow>, Failed>>()?;
     let summary = RequestsSummary {
         count: rows.len(),

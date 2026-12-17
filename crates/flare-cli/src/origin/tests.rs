@@ -3,7 +3,7 @@ use super::ServerOrigin;
 #[test]
 fn an_origin_read_from_a_file_is_checked_and_written_back_as_text() {
     let read: ServerOrigin = serde_json::from_str("\"https://flare.example.org\"").unwrap();
-    assert_eq!(read, "https://flare.example.org");
+    assert_eq!(read.as_str(), "https://flare.example.org");
     assert_eq!(
         serde_json::to_string(&read).unwrap(),
         "\"https://flare.example.org\""

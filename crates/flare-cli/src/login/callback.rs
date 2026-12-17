@@ -27,6 +27,9 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::time::{Instant, timeout_at};
 
+#[cfg(test)]
+mod tests;
+
 /// The longest request line the listener reads.
 const MAX_REQUEST: usize = 8 * 1024;
 
@@ -169,9 +172,6 @@ impl Callback {
         }
     }
 }
-
-#[cfg(test)]
-mod tests;
 
 /// The query's pairs. The callback's values are base64url and hex, so
 /// they need no percent-decoding; a value that holds `%` stays as it is and

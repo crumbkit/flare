@@ -130,7 +130,7 @@ fn next_step(flares: &[ShareId], next: &Next) -> Step {
 /// computer's file both key by.
 fn cursor_name(api: &Api, text: &str) -> Result<CursorName, Failed> {
     CursorName::try_from(text)
-        .map_err(|_| Refused::new(ApiCode::BadQuery, None, api.origin()).into())
+        .map_err(|_| Refused::new(ApiCode::BadQuery, None, api.origin().as_str()).into())
 }
 
 /// Runs `flare activity`. With `--all` it follows the cursor until the
@@ -168,12 +168,12 @@ pub(crate) async fn activity(
         .transpose()?;
     let given = match &args.since {
         Some(text) => Some(Cursor::try_from(text.as_str()).map_err(|_| {
-            Refused::new(ApiCode::BadCursor, None, api.origin()).for_flares(&flares)
+            Refused::new(ApiCode::BadCursor, None, api.origin().as_str()).for_flares(&flares)
         })?),
         None => None,
     };
     let kept = match &name {
-        Some(name) => cursors::read(env, api.server(), name.as_str())?,
+        Some(name) => cursors::read(env, api.origin(), name.as_str())?,
         None => None,
     };
     let mut since = given.max(kept).map(|cursor| cursor.to_string());
@@ -227,8 +227,8 @@ async fn save(
     next: &mut Next,
 ) -> Result<Option<String>, Failed> {
     let cursor = Cursor::try_from(next.cursor.as_str())
-        .map_err(|_| Refused::new(ApiCode::BadCursor, None, api.origin()))?;
-    cursors::save(env, api.server(), name.as_str(), cursor)?;
+        .map_err(|_| Refused::new(ApiCode::BadCursor, None, api.origin().as_str()))?;
+    cursors::save(env, api.origin(), name.as_str(), cursor)?;
     next.saved_as = Some(name.to_string());
     let request = NamedCursor {
         cursor: next.cursor.clone(),
