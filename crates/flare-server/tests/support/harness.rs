@@ -815,6 +815,12 @@ impl Call {
         self.header("Content-Type", content_type)
     }
 
+    /// The method and the path, for a failure message. The headers are
+    /// left out, because they can hold a session cookie or a token.
+    pub fn told(&self) -> String {
+        format!("{} {}", self.method, self.path)
+    }
+
     /// The request's bytes.
     pub fn bytes(&self) -> Vec<u8> {
         let mut out = format!("{} {} HTTP/1.1\r\n", self.method, self.path);
@@ -875,6 +881,21 @@ impl Reply {
         let rest = &self.body[start..];
         Some(rest[..rest.find('"')?].to_owned())
     }
+}
+
+/// `cookies`, as `Set-Cookie` values, with each value left out, for a
+/// failure message: the name and the attributes of each. CI's logs are
+/// public, and a value can be a session or a sign-in state.
+pub fn cookies_told(cookies: &[&str]) -> String {
+    cookies
+        .iter()
+        .map(|cookie| {
+            let (pair, attributes) = cookie.split_once(';').unwrap_or((cookie, ""));
+            let name = pair.split_once('=').map_or(pair, |(name, _)| name);
+            format!("{name}{attributes}")
+        })
+        .collect::<Vec<_>>()
+        .join(" | ")
 }
 
 /// The `name=value` pair of the cookie `name` that the reply sets.

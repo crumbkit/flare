@@ -5,7 +5,7 @@
 //! there holds no script, because that job never builds the bundle, so the
 //! journey passes only on the program from the archive.
 
-use crate::hosted::{ASKER, Rig};
+use crate::hosted::{ASKER, Rig, told};
 use crate::run::write;
 use crate::tls_provider::EMAIL;
 use reqwest::Client;
@@ -36,14 +36,13 @@ fn a_browser_draws_comments_an_inbox_row_and_the_share_dialog_from_the_programs_
             (target.as_str(), &owner, "<section id=\"comments\""),
             ("/inbox", &reader, "id=\"inbox\""),
         ] {
-            let page = rig
+            let response = rig
                 .get(&Client::new(), target, Some((COOKIE.as_str(), session)))
                 .await
-                .unwrap()
-                .text()
-                .await
                 .unwrap();
-            assert!(page.contains(place), "{page}");
+            let said = told(&response);
+            let page = response.text().await.unwrap();
+            assert!(page.contains(place), "{said} has no {place}");
         }
         (owner, reader)
     });

@@ -320,7 +320,8 @@ async fn a_hosted_server_answers_404_to_the_local_only_routes_and_reads_nothing_
         assert_eq!(
             refused(&reply),
             (404, Some("request::not_found".to_owned())),
-            "{call:?}"
+            "{}",
+            call.told()
         );
     }
     let mut parallel = tokio::task::JoinSet::new();
