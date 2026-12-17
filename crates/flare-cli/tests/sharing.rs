@@ -1185,6 +1185,29 @@ fn a_login_whose_replaced_server_refuses_the_revocation_says_so_on_one_line_with
 }
 
 #[test]
+fn a_login_whose_replaced_token_is_revoked_but_not_deleted_from_the_keychain_prints_no_line() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        204,
+        &Value::Null,
+    );
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    write(&home.path().join("keychain-refuses-delete"), "");
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert_eq!(
+        first.requests_to(&format!("/api/tokens/{TOKEN_ID}")).len(),
+        1
+    );
+    assert!(home.keychain_calls().contains("delete-generic-password"));
+    assert!(!ran.stderr.contains("could not revoke"), "{}", ran.all());
+}
+
+#[test]
 fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token() {
     let first = FakeApi::start();
     let second = FakeApi::start();

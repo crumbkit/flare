@@ -322,6 +322,7 @@ case "$command" in
     [ -n "$secret" ] || exit 44
     printf '%s\n' "$secret" ;;
   delete-generic-password)
+    [ -f '{refuse_delete}' ] && exit 1
     [ -n "$(mine)" ] || exit 44
     others > "$item.new"
     if [ -s "$item.new" ]; then mv "$item.new" "$item"; else rm -f "$item" "$item.new"; fi ;;
@@ -330,6 +331,7 @@ esac
 "#,
                 item = item.display(),
                 calls = calls.display(),
+                refuse_delete = self.path().join("keychain-refuses-delete").display(),
             ),
         )
     }

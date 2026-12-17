@@ -236,10 +236,20 @@ async fn finish(
     // revoked within its time stays in the Keychain and active on its server
     // until it expires or the next login there revokes it by its label.
     let unrevoked = match replaced {
-        Some(replaced) => match tokio::time::timeout(REPLACED_WAIT, revoke(env, &replaced)).await {
-            Ok(Ok(_)) => None,
-            Ok(Err(_)) | Err(_) => Some(replaced.server),
-        },
+        Some(replaced) => {
+            match tokio::time::timeout(REPLACED_WAIT, revoke_on_server(env, &replaced)).await {
+                Ok(Ok(true)) => {
+                    // The server has revoked the token, so a Keychain item
+                    // that cannot be deleted holds a dead token, and the
+                    // stderr line, which says the token stays active, would
+                    // be false.
+                    let _ = keychain::delete(env, &replaced.server);
+                    None
+                }
+                Ok(Ok(false)) => None,
+                Ok(Err(_)) | Err(_) => Some(replaced.server),
+            }
+        }
         None => None,
     };
     Ok(SignedIn {
@@ -288,6 +298,22 @@ async fn exchange(
 ///
 /// Returns the failure of the Keychain or of the request.
 async fn revoke(env: &Snapshot, saved: &Saved) -> Result<bool, Failed> {
+    let revoked = revoke_on_server(env, saved).await?;
+    if revoked {
+        keychain::delete(env, &saved.server)?;
+    }
+    Ok(revoked)
+}
+
+/// Revokes on its server the token that the Keychain holds for `saved`, and
+/// leaves the Keychain as it is. Returns false when the Keychain holds no
+/// token for that server, and true when the server revoked the token or no
+/// longer knows it.
+///
+/// # Errors
+///
+/// Returns the failure of the Keychain read or of the request.
+async fn revoke_on_server(env: &Snapshot, saved: &Saved) -> Result<bool, Failed> {
     let Some(token) = keychain::read(env, &saved.server)? else {
         return Ok(false);
     };
@@ -308,7 +334,6 @@ async fn revoke(env: &Snapshot, saved: &Saved) -> Result<bool, Failed> {
             ) => {}
         Err(other) => return Err(other),
     }
-    keychain::delete(env, &saved.server)?;
     Ok(true)
 }
 

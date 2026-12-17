@@ -5,10 +5,12 @@
 //! the value as a parameter, so the unit tests cover a stock build and a
 //! custom build in one binary.
 //!
-//! A value that holds `@` fails the build, because an origin never holds
-//! one and a value with a user name or password would put the password in
-//! the binary, in `flare --version` and in `flare login --help`. The
-//! compiler's message names the variable and not its value.
+//! A value that does not start with `https://` or `http://`, or that holds
+//! a user name, password, path, query, fragment or backslash, fails the
+//! build. An origin holds none of them, and a secret in any of them would be
+//! built into the binary, and a user name or password would also show in
+//! `flare --version` and `flare login --help`. The compiler's message names
+//! the variable and not its value.
 
 #[cfg(test)]
 mod tests;
