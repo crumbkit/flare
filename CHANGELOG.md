@@ -712,6 +712,9 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- A comment on text that did not change no longer says on a later version
+  that the text has moved. Before this fix, the words of the banner that an
+  older version shows above its text counted as part of that version's text.
 - A reader who selects text in a page before its comments have loaded gets
   the comment card once they load. The card did not open, and the selection
   was lost when a comment was already on the same text. An open, empty card
