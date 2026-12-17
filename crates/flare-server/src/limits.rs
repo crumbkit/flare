@@ -30,6 +30,11 @@ pub struct Limits {
     /// path under `/api/` `flare::requests::slow_body`; a slower header
     /// block closes the connection. The default is 10 seconds.
     pub read_time: Duration,
+    /// How long a reply's writes may make no progress, because the client
+    /// reads none of it. The connection is then closed, and the rest of the
+    /// reply is not sent. A client that goes on reading, however slowly,
+    /// keeps its connection. The default is 30 seconds.
+    pub write_time: Duration,
     /// The most connections open at once. The next one waits in the accept
     /// queue until one closes. The default is 64.
     pub connections: usize,
@@ -114,6 +119,7 @@ impl Default for Limits {
             body_bytes: 1024 * 1024,
             upload_bytes: flare_core::MAX_UPLOAD_BYTES,
             read_time: Duration::from_secs(10),
+            write_time: Duration::from_secs(30),
             connections: 64,
             in_work: 16,
             token_calls: 4,

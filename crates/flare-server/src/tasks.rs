@@ -11,7 +11,8 @@
 //! answers with 500, so the connection and the server keep serving.
 //! [`blocking`] runs CPU-bound work, an image's strip and decode, on a
 //! blocking thread; that work cannot be aborted, and ends by itself within
-//! its own limits.
+//! its own limits. [`Stall`] times how long a connection's writes make no
+//! progress.
 
 use std::any::Any;
 use std::future::Future;
@@ -149,5 +150,38 @@ impl<F: Future> Future for Caught<F> {
                 Poll::Ready(Err(Panicked))
             }
         }
+    }
+}
+
+/// How long a run of writes that make no progress has lasted. A write
+/// that cannot go on calls [`Stall::poll_passed`], which starts the timer
+/// and is `true` once `limit` has passed; a write that goes on calls
+/// [`Stall::progressed`], which stops it.
+#[derive(Debug)]
+pub(crate) struct Stall {
+    limit: Duration,
+    timer: Option<Pin<Box<tokio::time::Sleep>>>,
+}
+
+impl Stall {
+    /// A stall timer that passes after `limit` with no progress.
+    pub(crate) fn new(limit: Duration) -> Self {
+        Self { limit, timer: None }
+    }
+
+    /// Whether the writes have made no progress for the limit, starting the
+    /// timer when it is not running. While it has not passed, the task is
+    /// woken when it does.
+    pub(crate) fn poll_passed(&mut self, cx: &mut Context<'_>) -> bool {
+        let limit = self.limit;
+        let timer = self
+            .timer
+            .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(TokioInstant::now() + limit)));
+        timer.as_mut().poll(cx).is_ready()
+    }
+
+    /// Stops the timer: a write went on.
+    pub(crate) fn progressed(&mut self) {
+        self.timer = None;
     }
 }

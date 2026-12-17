@@ -8,6 +8,10 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare closes a connection when the client has taken none of a reply for
+  30 seconds, `Limits::write_time`, and does not send the rest of that
+  reply. A client that goes on reading, however slowly, keeps its
+  connection.
 - The reading page renders a Markdown share and its diagrams on a blocking
   thread, as the comparison page renders its comparison. The request's
   30-second deadline therefore bounds the render, and a page that takes

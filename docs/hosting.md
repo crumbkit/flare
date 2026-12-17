@@ -533,6 +533,10 @@ forwards plain HTTP to `hosted.listen`.
   connections, at most 64 of them, and no in-work slot. A proxy that
   buffers request bodies, as nginx does by default, sends flare each body
   whole.
+- flare closes a connection when the client has taken none of a reply for
+  30 seconds, and the rest of that reply is not sent. A client that goes
+  on reading, however slowly, keeps its connection. A proxy that buffers
+  replies, as nginx does by default, takes each reply at once.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.

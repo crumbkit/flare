@@ -255,3 +255,44 @@ async fn a_body_still_arriving_holds_no_in_work_slot_so_the_next_request_is_serv
         assert_eq!(slow, 408, "{path}'s own answer");
     }
 }
+
+/// A client that reads none of a reply loses its connection once the
+/// write time passes, and the rest of the reply is never sent. The page's
+/// frame writes each quote of its template as six bytes, so its reply of
+/// about 6 MiB is more than both sockets' buffers hold.
+#[tokio::test]
+async fn a_client_that_reads_none_of_a_reply_loses_its_connection_after_the_write_time() {
+    let server = with_limits(|limits| limits.write_time = Duration::from_millis(300)).await;
+    server
+        .seed_page_with("quotes", &"\"".repeat(1_000_000), &["title"])
+        .await;
+    let cookie = server.sign_in().await;
+    let call = server.get("/pages/quotes").cookie(&cookie);
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(4096).unwrap();
+    let mut stream = socket
+        .connect((std::net::Ipv4Addr::LOCALHOST, server.port).into())
+        .await
+        .unwrap();
+    stream.write_all(&call.bytes()).await.unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the client reads nothing on purpose for longer than the write time"
+    )]
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut raw = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(30), stream.read_to_end(&mut raw))
+        .await
+        .expect("the connection ends");
+    let split = raw
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("the reply's header block arrived");
+    let reply = parse(&raw[..split + 4]);
+    assert_eq!(reply.status, 200);
+    let length: usize = reply.header("content-length").unwrap().parse().unwrap();
+    assert!(length > 5 * 1024 * 1024, "the reply is {length} bytes");
+    let sent = raw.len() - split - 4;
+    assert!(sent < length, "the whole reply of {length} bytes was sent");
+    assert_next_request_served(&server).await;
+}
