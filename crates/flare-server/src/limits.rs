@@ -31,8 +31,8 @@ pub struct Limits {
     /// block closes the connection. The default is 10 seconds.
     pub read_time: Duration,
     /// How long a reply's writes may make no progress, because the client
-    /// reads none of it. The connection is then closed, and the rest of the
-    /// reply is not sent. A client that goes on reading, however slowly,
+    /// takes nothing more of it. The connection is then closed, and the rest
+    /// of the reply is not sent. A client that goes on reading, however slowly,
     /// keeps its connection. The default is 30 seconds.
     pub write_time: Duration,
     /// The most request bodies being read at once. A request takes one of

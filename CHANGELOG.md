@@ -21,9 +21,9 @@ This file records the notable changes to flare. The format follows
   `X-DNS-Prefetch-Control: off`, and the page's Content-Security-Policy
   holds `webrtc 'block'`, which a browser that does not know the directive
   ignores.
-- flare closes a connection when the client has taken none of a reply for
-  30 seconds, `Limits::write_time`, and does not send the rest of that
-  reply. A client that goes on reading, however slowly, keeps its
+- flare closes a connection when the client has taken nothing more of a
+  reply for 30 seconds, `Limits::write_time`, and does not send the rest
+  of that reply. A client that goes on reading, however slowly, keeps its
   connection.
 - The reading page renders a Markdown share and its diagrams on a blocking
   thread, as the comparison page renders its comparison. The request's

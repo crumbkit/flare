@@ -536,9 +536,9 @@ forwards plain HTTP to `hosted.listen`.
   body, for up to 10 seconds, and takes a slot again once the whole body
   has arrived. At most 8 bodies are read at once; the next request with a
   body answers 503 `server::busy` before its body is read.
-- flare closes a connection when the client has taken none of a reply for
-  30 seconds, and the rest of that reply is not sent. A client that goes
-  on reading, however slowly, keeps its connection.
+- flare closes a connection when the client has taken nothing more of a
+  reply for 30 seconds, and the rest of that reply is not sent. A client
+  that goes on reading, however slowly, keeps its connection.
 - flare keeps at most 64 connections open. When 64 are open, each new
   connection waits in the listener's accept queue until one closes, and
   its request is not read until then.

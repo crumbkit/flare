@@ -1,7 +1,7 @@
 //! [`WriteDeadline`]: a connection whose writes fail once they have made no
 //! progress for [`Limits::write_time`](crate::Limits), so a client that
-//! stops reading a reply loses its connection and the server's slot for
-//! it.
+//! takes nothing more of a reply loses its connection and the server's
+//! place for it among the open connections.
 
 use crate::tasks::Stall;
 use std::io;
@@ -41,7 +41,7 @@ impl<T> WriteDeadline<T> {
             }
             Poll::Pending if self.stall.poll_passed(cx) => Poll::Ready(Err(io::Error::new(
                 io::ErrorKind::TimedOut,
-                "the client read nothing of the reply for the write time",
+                "the client took nothing more of the reply for the write time",
             ))),
             Poll::Pending => Poll::Pending,
         }
