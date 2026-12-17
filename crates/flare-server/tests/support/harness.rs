@@ -1002,3 +1002,70 @@ pub fn value<'a>(pairs: &'a [(String, String)], name: &str) -> &'a str {
         .unwrap_or_else(|| panic!("no {name} in the form"))
         .1
 }
+
+/// The code the tests name as the one `flare login` prints and the
+/// confirmation page shows.
+pub const CLI_CODE: &str = "KPWD-7RQM";
+
+/// The query of the `/cli/login` link with `port` and `state`.
+pub fn cli_query_for(port: u16, state: &str) -> String {
+    format!("port={port}&state={state}&code={CLI_CODE}")
+}
+
+/// Draws the confirmation page of the `/cli/login` link with `query` with
+/// `cookie` through `request`, then posts its form with `answer` (`allow`
+/// or `cancel`) from the same page, as a browser does. Returns the page's
+/// reply and the post's reply.
+pub async fn confirm_at(
+    request: &impl Fn(&str, &str) -> Call,
+    query: &str,
+    cookie: &str,
+    answer: &str,
+) -> (Reply, Reply) {
+    let page = request("GET", &format!("/cli/login?{query}"))
+        .cookie(cookie)
+        .send()
+        .await;
+    assert_eq!(page.status, 200, "the confirmation page's status");
+    let mut pairs = page_form(&page);
+    pairs.push(("answer".to_owned(), answer.to_owned()));
+    let post = request("POST", "/cli/login")
+        .cookie(cookie)
+        .same_origin()
+        .form(&pairs)
+        .send()
+        .await;
+    (page, post)
+}
+
+/// The hidden inputs of the confirmation page's form, which follows the
+/// header's appearance form.
+pub fn page_form(page: &Reply) -> Vec<(String, String)> {
+    let main = page.body.find("<main").expect("a main element");
+    form_pairs(&page.body[main..])
+}
+
+/// The login code in a redirect to the CLI's listener on `port` with
+/// `state`. A failure names the part that is wrong and never prints the
+/// code.
+pub fn code_at(reply: &Reply, port: u16, state: &str) -> String {
+    assert_eq!(reply.status, 303, "the answer to Allow");
+    let location = url::Url::parse(reply.header("location").expect("a Location")).unwrap();
+    assert_eq!(
+        location.host_str(),
+        Some("127.0.0.1"),
+        "the listener's host"
+    );
+    assert_eq!(location.port(), Some(port), "the listener's port");
+    assert_eq!(location.path(), "/callback", "the listener's path");
+    let pairs: Vec<(String, String)> = location.query_pairs().into_owned().collect();
+    assert!(
+        pairs.contains(&("state".to_owned(), state.to_owned())),
+        "the redirect carries the CLI's state"
+    );
+    pairs
+        .into_iter()
+        .find(|(key, _)| key == "code")
+        .map(|(_, value)| value)
+        .expect("the redirect carries a login code")
+}

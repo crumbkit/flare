@@ -53,6 +53,15 @@ pub(crate) fn session_digest(credential: &Credential) -> Option<Digest> {
     }
 }
 
+/// The hidden input that carries `token` in a form the server draws
+/// itself. A token is base64url, so its value needs no escaping.
+pub(crate) fn hidden_token(token: &FormToken) -> String {
+    format!(
+        "<input type=\"hidden\" name=\"token\" value=\"{}\">",
+        token.expose_secret()
+    )
+}
+
 /// A form token that carries `secret`.
 pub(crate) fn form_token(secret: &SecretString) -> FormToken {
     FormToken::new(secret.expose_secret())

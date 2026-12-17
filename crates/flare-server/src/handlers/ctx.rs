@@ -17,6 +17,14 @@ use flare_core::{Access, AuthError, Credential, Decision, PageStore, RecordStore
 use http::{HeaderMap, Uri};
 use std::time::Instant;
 
+/// Whether the share API's admit rule takes a person the sign-in accepts.
+pub(crate) enum Admission {
+    /// The rule admits them.
+    Admitted(Admitted),
+    /// The sign-in accepts them, and the rule does not admit them.
+    NotAdmitted(Admitted),
+}
+
 /// What one request carries into its handler.
 pub(crate) struct Ctx<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) shared: &'a Shared<P, R, S, K, H>,
@@ -66,14 +74,27 @@ where
         &self,
         credential: &Credential,
     ) -> Result<Admitted, HostedRefusal> {
+        match self.admission(credential).await? {
+            Admission::Admitted(admitted) => Ok(admitted),
+            Admission::NotAdmitted(_) => Err(HostedRefusal::NotAdmitted),
+        }
+    }
+
+    /// [`Ctx::signed_in`], which keeps the person whom the sign-in accepts
+    /// and the admit rule refuses, so a page can name the account it
+    /// refuses. A caller that gets [`Admission::NotAdmitted`] must refuse.
+    pub(crate) async fn admission(
+        &self,
+        credential: &Credential,
+    ) -> Result<Admission, HostedRefusal> {
         let admitted = self.shared.site.sign_in(credential).await?;
         let who = &admitted.principal;
-        match self.shared.sharing.as_deref() {
+        Ok(match self.shared.sharing.as_deref() {
             Some(api) if who.person().is_some() && !api.admits(who) => {
-                Err(HostedRefusal::NotAdmitted)
+                Admission::NotAdmitted(admitted)
             }
-            _ => Ok(admitted),
-        }
+            _ => Admission::Admitted(admitted),
+        })
     }
 
     /// Asks the side that admitted the request whether it may do `access`

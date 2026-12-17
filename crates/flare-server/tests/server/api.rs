@@ -2,7 +2,7 @@
 //! named people, responses with `--re`, and activity since a cursor. Each
 //! refusal test also shows the admitted case.
 
-use crate::api::{Api, CLI_PORT, STATE, share_body};
+use crate::api::{Api, CLI_CODE, code_in, share_body};
 use serde_json::{Value, json};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -46,22 +46,30 @@ async fn a_browser_with_no_session_is_sent_to_sign_in_and_returns_to_the_cli_log
         "{location}"
     );
     assert!(location.contains("%2Fcli%2Flogin"), "{location}");
+    assert!(location.contains(CLI_CODE), "{location}");
     let cookie = api.session("alice").await;
     let signed_in = api.cli_login(Some(&cookie)).await;
-    assert_eq!(signed_in.status, 303);
-    let target = signed_in.header("location").unwrap();
-    assert!(target.starts_with(&format!("http://127.0.0.1:{CLI_PORT}/callback?")));
-    assert!(target.contains(STATE));
+    assert_eq!(signed_in.status, 200);
+    assert!(signed_in.header("location").is_none());
+    assert!(signed_in.body.contains(CLI_CODE));
+    let (_, allowed) = api.confirm(&cookie, "allow").await;
+    code_in(&allowed);
 }
 
 #[tokio::test]
-async fn a_cli_login_with_a_malformed_port_or_state_is_refused() {
+async fn a_cli_login_with_a_malformed_port_state_or_code_is_refused() {
     let api = Api::start().await;
     let cookie = api.session("alice").await;
     for query in [
-        "port=0&state=teststate0123456789abcdef",
-        "port=80x&state=s",
-        "port=4000&state=short",
+        "port=0&state=teststate0123456789abcdef&code=KPWD-7RQM",
+        "port=80x&state=s&code=KPWD-7RQM",
+        "port=4000&state=short&code=KPWD-7RQM",
+        "port=4000&state=teststate0123456789abcdef",
+        "port=4000&state=teststate0123456789abcdef&code=kpwd-7rqm",
+        "port=4000&state=teststate0123456789abcdef&code=KPWD7RQM",
+        "port=4000&state=teststate0123456789abcdef&code=KPWO-7RQM",
+        "port=4000&state=teststate0123456789abcdef&code=KPWD-1RQM",
+        "port=4000&state=teststate0123456789abcdef&code=KPWD-7RQM-",
     ] {
         let reply = api
             .hosted
@@ -72,7 +80,7 @@ async fn a_cli_login_with_a_malformed_port_or_state_is_refused() {
         assert_eq!(reply.status, 400, "{query}");
         assert_eq!(reply.code().as_deref(), Some("flare::requests::bad_query"));
     }
-    assert_eq!(api.cli_login(Some(&cookie)).await.status, 303);
+    assert_eq!(api.cli_login(Some(&cookie)).await.status, 200);
 }
 
 #[tokio::test]

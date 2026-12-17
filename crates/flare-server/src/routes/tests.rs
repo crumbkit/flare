@@ -48,10 +48,18 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
             && route.pattern == "/s/<name>/access"
             && route.handler == Handler::Ask
             && route.credential == Need::Credential;
+        // The `/cli/login` confirmation page's form posts with the session
+        // cookie. It writes a login code, and `hosted::check` admits it
+        // only from the site's own origin.
+        let cli = route.method == Method::POST
+            && route.pattern == "/cli/login"
+            && route.handler == Handler::Api(ApiRoute::CliAnswer)
+            && route.credential == Need::Nothing;
         if route.method != Method::GET
             && route.sites.serves(SiteKind::Hosted)
             && !appearance
             && !ask
+            && !cli
         {
             assert!(
                 route.pattern.starts_with("/api/"),

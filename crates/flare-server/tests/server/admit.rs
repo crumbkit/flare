@@ -3,7 +3,7 @@
 //! does not name, and takes those of a person whom it names, on a site with
 //! flare's own sign-in and on one behind a sign-in proxy.
 
-use crate::api::{Api, CLI_PORT, STATE};
+use crate::api::{Api, CLI_PORT, cli_query, code_in, confirm};
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
@@ -24,7 +24,6 @@ use flare_server::Sharing;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use url::Url;
 
 /// Each route of the hosted site as "method pattern need", which
 /// `src/routes/tests.rs` checks against the route table.
@@ -148,13 +147,20 @@ async fn asked(
             ("session", cookie.send().await, API),
             ("token", bearer.send().await, API),
         ],
-        "open" => match pattern {
-            "/cli/login" => {
-                let path = format!("{path}?port={CLI_PORT}&state={STATE}");
+        "open" => match (method, pattern) {
+            ("GET", "/cli/login") => {
+                let path = format!("{path}?{}", cli_query());
                 let call = request(method, &path).cookie(&held.cookie);
                 vec![("session", call.send().await, PAGE)]
             }
-            "/api/tokens/exchange" => {
+            // The post of the confirmation page asks the rule before it
+            // reads the form, so a form with no token shows the refusal.
+            ("POST", "/cli/login") => {
+                let pairs = [("answer".to_owned(), "allow".to_owned())];
+                let call = request(method, &path).cookie(&held.cookie).same_origin();
+                vec![("session", call.form(&pairs).send().await, PAGE)]
+            }
+            (_, "/api/tokens/exchange") => {
                 // A new token ends the owner's older one with the same label,
                 // so this label differs from the held token's.
                 let body = json!({"code": held.code, "label": "exchanged"}).to_string();
@@ -164,12 +170,15 @@ async fn asked(
                 vec![("code", reply.send().await, refused)]
             }
             // These answer the same for every person, or sign one in.
-            "/up"
-            | "/flare/style.css"
-            | "/flare/assets/<name>"
-            | "/flare/appearance"
-            | "/auth/oidc/start"
-            | "/auth/oidc/callback" => Vec::new(),
+            (
+                _,
+                "/up"
+                | "/flare/style.css"
+                | "/flare/assets/<name>"
+                | "/flare/appearance"
+                | "/auth/oidc/start"
+                | "/auth/oidc/callback",
+            ) => Vec::new(),
             _ => panic!("say here what {pattern} answers a person the rule does not name"),
         },
         _ => panic!("{pattern} has the unknown need {need}"),
@@ -369,13 +378,11 @@ impl Kept {
     }
 }
 
-/// The login code that `/cli/login` gives the browser that holds `cookie`.
+/// The login code that Allow on the confirmation page gives the browser
+/// that holds `cookie`.
 async fn code_for(site: &Hosted, cookie: &str) -> String {
-    let path = format!("/cli/login?port={CLI_PORT}&state={STATE}");
-    let reply = site.get(&path).cookie(cookie).send().await;
-    let location = Url::parse(reply.header("location").unwrap()).unwrap();
-    let mut pairs = location.query_pairs();
-    pairs.find(|(key, _)| key == "code").unwrap().1.into_owned()
+    let (_, allowed) = confirm(&|method, path| site.request(method, path), cookie, "allow").await;
+    code_in(&allowed)
 }
 
 /// Sends `body` to `path` with the bearer `token`, when given, and reads the
@@ -449,4 +456,37 @@ async fn a_signed_in_principal_with_no_person_is_not_judged_by_the_share_apis_ad
         let reply = server.get(&path).cookie(&cookie).send().await;
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
     }
+}
+
+#[tokio::test]
+async fn a_cli_login_by_a_person_the_rule_does_not_name_shows_the_refusal_with_the_commands_line() {
+    let api = Api::start_admitting(listing(&["alice"])).await;
+    let rita = api.session("rita").await;
+    let refused = api.cli_login(Some(&rita)).await;
+    assert_eq!(refused.status, 403, "rita's status");
+    assert_eq!(refused.code().as_deref(), Some("auth::not_admitted"));
+    assert!(
+        refused.header("location").is_none(),
+        "rita gets no redirect"
+    );
+    for words in [
+        "You are signed in, and this site does not admit your account.",
+        "The <code>flare</code> command cannot sign in as rita@example.com because this account is not allowed on this site. Press Ctrl-C in your terminal to stop the command, then ask the people who run this site to allow your account.",
+    ] {
+        assert!(refused.body.contains(words), "the refusal lacks {words:?}");
+    }
+    // A page of the site other than the CLI login shows no such line.
+    let inbox = api.hosted.get("/inbox").cookie(&rita).send().await;
+    assert_eq!(inbox.status, 403, "rita's inbox");
+    assert!(
+        !inbox.body.contains("Ctrl-C"),
+        "the inbox's refusal names the command"
+    );
+    // The admitted twin gets the confirmation page.
+    let alice = api.session("alice").await;
+    assert_eq!(
+        api.cli_login(Some(&alice)).await.status,
+        200,
+        "alice's status"
+    );
 }

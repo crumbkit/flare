@@ -1,4 +1,4 @@
-use super::{Forms, Tied, Unusable};
+use super::{Forms, LOGIN_PAGE_LIFE, LoginPage, Tied, Unusable};
 use crate::secret;
 use flare_core::{BindingName, Blob, RecordPath, SlotName};
 use std::time::{Duration, Instant};
@@ -53,4 +53,58 @@ fn a_table_that_a_panic_poisoned_answers_unusable() {
     assert!(poisoned.is_err());
     assert!(matches!(forms.take(&token, now), Err(Unusable)));
     assert!(forms.issue(tied("reader"), now).is_none());
+}
+
+fn login_page(session: &str) -> LoginPage {
+    LoginPage {
+        session: secret::sha256(session.as_bytes()),
+        port: 47_123,
+        state: "teststate0123456789abcdef".to_owned(),
+        code: "KPWD-7RQM".to_owned(),
+    }
+}
+
+#[test]
+fn a_confirmation_pages_token_answers_once() {
+    let forms = Forms::new(16, LIFE);
+    let now = Instant::now();
+    let token = forms.issue_login(login_page("reader"), now).unwrap();
+    assert_eq!(
+        forms.take_login(&token, now).unwrap(),
+        Some(login_page("reader"))
+    );
+    assert_eq!(forms.take_login(&token, now).unwrap(), None);
+}
+
+#[test]
+fn a_confirmation_pages_token_lives_5_minutes_in_a_table_whose_tokens_live_an_hour() {
+    // 64 rows let one session keep 8, so the three tokens all stay.
+    let forms = Forms::new(64, LIFE);
+    let now = Instant::now();
+    let timely = forms.issue_login(login_page("reader"), now).unwrap();
+    let late = forms.issue_login(login_page("reader"), now).unwrap();
+    let edit = forms.issue(tied("reader"), now).unwrap();
+    let before = now + LOGIN_PAGE_LIFE - Duration::from_secs(1);
+    assert_eq!(
+        forms.take_login(&timely, before).unwrap(),
+        Some(login_page("reader"))
+    );
+    forms.expire(now + LOGIN_PAGE_LIFE);
+    assert_eq!(forms.take_login(&late, now).unwrap(), None);
+    assert_eq!(
+        forms.take(&edit, now + LOGIN_PAGE_LIFE).unwrap(),
+        Some(tied("reader"))
+    );
+}
+
+#[test]
+fn an_edit_forms_token_is_no_confirmation_pages_token_and_is_spent_by_the_attempt() {
+    let forms = Forms::new(16, LIFE);
+    let now = Instant::now();
+    let edit = forms.issue(tied("reader"), now).unwrap();
+    assert_eq!(forms.take_login(&edit, now).unwrap(), None);
+    assert_eq!(forms.take(&edit, now).unwrap(), None);
+    let page = forms.issue_login(login_page("reader"), now).unwrap();
+    assert_eq!(forms.take(&page, now).unwrap(), None);
+    assert_eq!(forms.take_login(&page, now).unwrap(), None);
 }

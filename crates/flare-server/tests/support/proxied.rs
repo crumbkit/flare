@@ -19,7 +19,6 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
-use url::Url;
 
 /// The proxy's sign-in page that a reader with no cookie is linked to.
 pub const SIGN_IN: &str = "https://sso.example.com/sign-in";
@@ -124,18 +123,11 @@ impl Proxied {
     /// `flare login` gets one: `/cli/login` with the proxy's cookie, then
     /// the code exchange.
     pub async fn flare_token(&self, token: &str) -> String {
-        let reply = self
-            .get(&format!("/cli/login?port={CLI_PORT}&state={STATE}"))
-            .cookie(&Self::cookie(token))
-            .send()
-            .await;
-        assert_eq!(reply.status, 303, "{}", reply.body);
-        let location = Url::parse(reply.header("location").unwrap()).unwrap();
-        let code = location
-            .query_pairs()
-            .find(|(key, _)| key == "code")
-            .map(|(_, value)| value.into_owned())
-            .unwrap();
+        let request = |method: &str, path: &str| self.request(method, path);
+        let query = crate::harness::cli_query_for(CLI_PORT, STATE);
+        let (_, allowed) =
+            crate::harness::confirm_at(&request, &query, &Self::cookie(token), "allow").await;
+        let code = crate::harness::code_at(&allowed, CLI_PORT, STATE);
         let body = json!({ "code": code, "label": "test" }).to_string();
         let exchanged = self
             .request("POST", "/api/tokens/exchange")

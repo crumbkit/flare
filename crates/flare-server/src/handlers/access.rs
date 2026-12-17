@@ -57,7 +57,8 @@ body.access { background: var(--app); color: var(--fg); font-family: var(--font-
 .share-meta .asked b { color: inherit; }
 "#;
 
-const NAV: &str = "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>";
+/// The header's links to the Inbox and Shared by me.
+pub(crate) const NAV: &str = "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>";
 
 /// The months, as the page names them in full.
 const MONTHS: [&str; 12] = [
@@ -88,7 +89,7 @@ pub(crate) enum Gate {
 
 /// The date of `seconds` since 1970, such as "13 December 2026", and as an
 /// RFC 3339 time.
-fn long_date(seconds: u64) -> (String, String) {
+pub(crate) fn long_date(seconds: u64) -> (String, String) {
     let stamp = flare_contract::utc(seconds);
     let mut parts = stamp.get(..10).unwrap_or_default().split('-');
     let (Some(year), Some(month), Some(day)) = (parts.next(), parts.next(), parts.next()) else {
