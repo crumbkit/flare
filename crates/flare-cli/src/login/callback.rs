@@ -1,9 +1,11 @@
 //! The loopback listener that takes the login code from the browser.
 //!
 //! `flare login` listens on a free port of 127.0.0.1 and sends the browser
-//! to the server's `/cli/login` with that port and a random state. The
-//! server sends the signed-in browser back to
-//! `http://127.0.0.1:<port>/callback?code=<code>&state=<state>`. The
+//! to the server's `/cli/login` with that port and a random state. After
+//! Allow on the server's confirmation page, the server sends the browser
+//! back to `http://127.0.0.1:<port>/callback?code=<code>&state=<state>`.
+//! After Cancel, it sends it back with `state=<state>&cancelled=1` and no
+//! code, and the listener ends the login at once. The
 //! listener answers every other path with 404 and keeps waiting, because a
 //! browser may ask for `/favicon.ico`. A callback whose state differs is
 //! refused at once, because only the server that this login opened knows
@@ -39,8 +41,28 @@ const CODE_CHARS: usize = 43;
 /// How long one connection may take to send its request line.
 const READ_WAIT: Duration = Duration::from_secs(5);
 
-/// The page the browser shows after a callback.
-const SIGNED_IN: &str = "flare is signed in. You can close this tab.\n";
+/// The page the browser shows after a callback with a login code.
+const SIGNED_IN: &str =
+    "The flare command is signed in. You can close this tab and return to your terminal.\n";
+
+/// The page the browser shows after Cancel.
+const CANCELLED: &str = "The flare command was not signed in. You can close this tab and run flare login in your terminal to try again.\n";
+
+/// `wait` as the login's words name it: whole minutes in minutes, and any
+/// other wait in seconds.
+pub(crate) fn waited(wait: Duration) -> String {
+    let seconds = wait.as_secs();
+    let (count, unit) = if seconds >= 60 && seconds % 60 == 0 {
+        (seconds / 60, "minute")
+    } else {
+        (seconds, "second")
+    };
+    if count == 1 {
+        format!("1 {unit}")
+    } else {
+        format!("{count} {unit}s")
+    }
+}
 
 fn failed(server: &str, problem: impl Into<String>) -> Failed {
     SharingFailed::LoginFailed {
@@ -97,7 +119,7 @@ impl Callback {
     /// # Errors
     ///
     /// Returns [`SharingFailed::LoginFailed`] when the wait ends, the state
-    /// differs, or the callback holds no code.
+    /// differs, the person pressed Cancel, or the callback holds no code.
     pub(crate) async fn code(
         &self,
         server: &str,
@@ -123,7 +145,10 @@ impl Callback {
                 .map_err(|_| {
                     failed(
                         server,
-                        format!("no browser came back within {} seconds", wait.as_secs()),
+                        format!(
+                            "no response came back from the browser within {}",
+                            waited(wait)
+                        ),
                     )
                 })?;
             let Ok((mut stream, _)) = accepted else {
@@ -155,6 +180,10 @@ impl Callback {
                     server,
                     "the browser came back with another login's state",
                 ));
+            }
+            if value("cancelled") == Some("1") && value("code").is_none() {
+                answer(&mut stream, 200, CANCELLED).await;
+                return Err(failed(server, "you pressed Cancel in the browser"));
             }
             let code = value("code").filter(|code| {
                 code.len() == CODE_CHARS

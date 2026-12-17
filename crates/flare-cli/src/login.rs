@@ -1,9 +1,13 @@
 //! `flare login` and `flare logout`.
 //!
 //! `flare login <server>` checks that the Keychain program runs, listens on
-//! a loopback port, opens the browser at the server's `/cli/login`, takes
-//! the login code that the signed-in browser brings back, exchanges it for a
-//! token, saves the token in the Keychain and saves the login. The label is `--label`, else the label of
+//! a loopback port, picks a code such as `KPWD-7RQM` and prints it with two
+//! more lines on standard error, and opens the browser at the server's
+//! `/cli/login` with the code. The server's confirmation page shows the
+//! code, and its Allow brings the browser back with a login code. The
+//! command exchanges that for a token, saves the token in the Keychain and
+//! saves the login. Cancel on the page brings the browser back with a
+//! cancel mark, and the command stops at once. The label is `--label`, else the label of
 //! the last login to that server, else a new `flare-cli-<8 hex>`, and it is
 //! recorded before the exchange, so a second login on this computer makes
 //! the server revoke the first login's token, even one the first login
@@ -36,8 +40,20 @@ use secrecy::{ExposeSecret as _, SecretString};
 use std::io::Write as _;
 use std::time::Duration;
 
-/// How long `flare login` waits for the browser to come back.
+/// How long `flare login` waits for the browser to come back. The server's
+/// confirmation page works for the same 5 minutes.
 const LOGIN_WAIT: Duration = Duration::from_secs(300);
+
+/// The characters of the code that `flare login` prints: letters and
+/// digits with no 0, O, 1, I or L, so no two look alike.
+const CODE_ALPHABET: &[u8] = b"23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+
+/// The characters of a code, in two groups of half as many.
+const CODE_CHARS: usize = 8;
+
+/// The largest multiple of the alphabet's length below 256. A random byte
+/// below it picks each character of the alphabet equally often.
+const CODE_BYTES_BELOW: u8 = 248;
 
 /// How long a login waits for the server of the login it replaces to revoke
 /// that login's token. The new login is already saved, so a server that
@@ -82,6 +98,54 @@ fn checked_label(label: &str) -> Result<TokenLabel, Failed> {
         }
         .into()
     })
+}
+
+/// A new code of [`CODE_CHARS`] characters of [`CODE_ALPHABET`] in two
+/// groups of 4, such as `KPWD-7RQM`. The command prints it and the
+/// confirmation page shows it, so the person can see that the page belongs
+/// to this command.
+pub(crate) fn new_code() -> Result<String, Failed> {
+    let mut picked = String::with_capacity(CODE_CHARS + 1);
+    let mut count = 0;
+    while count < CODE_CHARS {
+        let hex = random_hex("the confirmation code")?;
+        let bytes = hex
+            .as_bytes()
+            .chunks(2)
+            .filter_map(|pair| std::str::from_utf8(pair).ok())
+            .filter_map(|pair| u8::from_str_radix(pair, 16).ok())
+            .filter(|byte| *byte < CODE_BYTES_BELOW);
+        for byte in bytes {
+            let Some(&character) = CODE_ALPHABET.get(usize::from(byte) % CODE_ALPHABET.len())
+            else {
+                continue;
+            };
+            if count == CODE_CHARS {
+                break;
+            }
+            if count == CODE_CHARS / 2 {
+                picked.push('-');
+            }
+            picked.push(char::from(character));
+            count += 1;
+        }
+    }
+    Ok(picked)
+}
+
+/// The three lines that `flare login` prints on standard error before it
+/// opens the browser at `origin`'s confirmation page, which shows `code`.
+pub(crate) fn waiting_lines(origin: &ServerOrigin, code: &str) -> [String; 3] {
+    [
+        format!("Opening your browser to sign in to {origin}."),
+        format!(
+            "Sign in in the browser if asked. On the confirmation page, press Allow only if its code matches {code}."
+        ),
+        format!(
+            "Waiting up to {}. Press Ctrl-C to stop.",
+            callback::waited(LOGIN_WAIT)
+        ),
+    ]
 }
 
 /// A new label, `flare-cli-<8 hex>`.
@@ -162,8 +226,24 @@ async fn signing_in(
     // the Keychain refuses is revoked by the next login with this label.
     saved::remember_label(env, origin, &label)?;
     let state = random_hex("the login state")?;
+    let code = new_code()?;
     let callback = Callback::bind().await?;
-    let url = format!("{origin}/cli/login?port={}&state={state}", callback.port());
+    let url = format!(
+        "{origin}/cli/login?port={}&state={state}&code={code}",
+        callback.port()
+    );
+    {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the person must read these lines before the browser opens, whatever format the result takes, and standard output carries only the result (CLI-1)"
+        )]
+        let mut stderr = std::io::stderr();
+        for line in waiting_lines(origin, &code) {
+            // A closed standard error loses the lines and leaves the login
+            // running.
+            let _ = writeln!(stderr, "{line}");
+        }
+    }
     let mut opening = {
         let env = env.clone();
         #[expect(

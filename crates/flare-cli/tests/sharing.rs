@@ -101,6 +101,110 @@ fn login_saves_the_token_in_the_keychain_through_standard_input_and_never_on_a_c
     assert!(!home.keychain_calls().contains(TOKEN));
 }
 
+/// The code in `line`: two groups of 4 characters with no 0, O, 1, I or L.
+fn printed_code(line: &str) -> Option<String> {
+    const ALPHABET: &str = "23456789ABCDEFGHJKMNPQRSTUVWXYZ";
+    let words =
+        line.split(|character: char| !character.is_ascii_alphanumeric() && character != '-');
+    words
+        .filter(|word| {
+            word.len() == 9
+                && word.char_indices().all(|(at, character)| {
+                    if at == 4 {
+                        character == '-'
+                    } else {
+                        ALPHABET.contains(character)
+                    }
+                })
+        })
+        .map(ToOwned::to_owned)
+        .next()
+}
+
+#[test]
+fn login_prints_three_lines_with_its_code_on_standard_error_and_opens_the_page_with_that_code() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.issue();
+    let ran = home.sharing(&["login", &api.origin]);
+    ran.assert_ok();
+    let lines: Vec<&str> = ran.stderr.lines().collect();
+    assert_eq!(lines.len(), 3, "standard error's lines: {}", ran.stderr);
+    assert_eq!(
+        lines[0],
+        format!("Opening your browser to sign in to {}.", api.origin)
+    );
+    let code = printed_code(lines[1]).expect("the second line holds a code");
+    assert_eq!(
+        lines[1],
+        format!(
+            "Sign in in the browser if asked. On the confirmation page, press Allow only if its code matches {code}."
+        )
+    );
+    assert_eq!(lines[2], "Waiting up to 5 minutes. Press Ctrl-C to stop.");
+    assert!(
+        !ran.stdout.contains("Opening your browser"),
+        "{}",
+        ran.stdout
+    );
+    let opened = std::fs::read_to_string(home.path().join("opened.txt")).unwrap();
+    assert!(
+        opened.trim_end().ends_with(&format!("&code={code}")),
+        "{opened}"
+    );
+    assert_eq!(
+        home.listener_answer(),
+        "The flare command is signed in. You can close this tab and return to your terminal.\n"
+    );
+}
+
+#[test]
+fn two_logins_print_different_codes() {
+    let codes: Vec<String> = (0..2)
+        .map(|_| {
+            let api = FakeApi::start();
+            let home = Home::new();
+            api.issue();
+            let ran = home.sharing(&["login", &api.origin]);
+            ran.assert_ok();
+            ran.stderr.lines().find_map(printed_code).expect("a code")
+        })
+        .collect();
+    assert_ne!(codes[0], codes[1]);
+}
+
+#[test]
+fn cancel_in_the_browser_stops_the_login_at_once_and_says_so() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    home.cancelling_opener();
+    let started = std::time::Instant::now();
+    let ran = home.sharing(&["login", &api.origin]);
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(60),
+        "the login waited {:?}",
+        started.elapsed()
+    );
+    ran.assert_failed("flare::login::failed");
+    assert!(
+        ran.stderr
+            .contains("the browser sign-in did not finish: you pressed Cancel in the browser"),
+        "{}",
+        ran.stderr
+    );
+    assert!(
+        ran.stderr.contains(&format!("flare login {}", api.origin)),
+        "{}",
+        ran.stderr
+    );
+    assert!(api.requests_to("/api/tokens/exchange").is_empty());
+    assert_eq!(home.keychain_item(), None);
+    assert_eq!(
+        home.listener_answer(),
+        "The flare command was not signed in. You can close this tab and run flare login in your terminal to try again.\n"
+    );
+}
+
 #[test]
 fn login_fails_with_login_failed_when_the_callback_carries_another_state() {
     let api = FakeApi::start();
