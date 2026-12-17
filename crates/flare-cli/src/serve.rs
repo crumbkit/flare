@@ -27,7 +27,7 @@ use flare_auth_oidc::{
 use flare_aws::{DynamoSealingKeys, DynamoSessionStore};
 use flare_core::{PageStore, RecordStore};
 use flare_server::{App, BindError, HostedSignIn, Listeners, Metrics, Schemas};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use tokio::signal::unix::{SignalKind, signal};
 
@@ -117,24 +117,38 @@ impl Signals {
     }
 }
 
+/// The refusal of a config that has no `hosted` section. A missing default
+/// file is refused as unreadable, as a missing `--config` file is.
+fn no_site(path: Option<PathBuf>) -> Failed {
+    let Some(path) = path else {
+        return Failed::ConfigUnreadable {
+            path: "$XDG_CONFIG_HOME/flare/config.json".to_owned(),
+            problem: "neither XDG_CONFIG_HOME nor HOME is an absolute path".to_owned(),
+        };
+    };
+    let shown = path.display().to_string();
+    match std::fs::metadata(&path) {
+        Ok(_) => Failed::NoHostedSection { path: shown },
+        Err(error) => Failed::ConfigUnreadable {
+            path: shown,
+            problem: error.to_string(),
+        },
+    }
+}
+
 /// Runs `flare serve` and returns why it stopped.
 ///
 /// # Errors
 ///
-/// Returns the failure that stopped it before or while it served, and
-/// [`Failed::ConfigInvalid`] for a config without a `hosted` section,
-/// before anything binds.
+/// Returns the failure that stopped it before or while it served. Before
+/// anything binds, it returns [`Failed::ConfigUnreadable`] when no config
+/// file exists, and [`Failed::NoHostedSection`] for a config without a
+/// `hosted` section.
 pub(crate) async fn run(args: &ServeArgs, env: &Snapshot) -> Result<(Served, Stop), Failed> {
     // A config failure names no held port.
     let config = config::load(args.config.as_deref(), env)?;
     let Some(site) = config.site else {
-        return Err(Failed::ConfigInvalid {
-            path: config::path(args.config.as_deref(), env).map_or_else(
-                || "the config".to_owned(),
-                |path| path.display().to_string(),
-            ),
-            problem: "the config has no hosted section, so flare serve has nothing to serve: flare serve runs only a hosted site".to_owned(),
-        });
+        return Err(no_site(config::path(args.config.as_deref(), env)));
     };
     let metrics = Metrics::new(config.metrics);
     hosted::hosted(site, metrics)

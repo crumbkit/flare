@@ -74,6 +74,19 @@ pub enum Failed {
         /// What is wrong.
         problem: String,
     },
+    /// The config file has no `hosted` section, which `flare serve` needs.
+    #[error(
+        "the config file {path} has no hosted section, so flare serve has nothing to serve: flare serve runs only a hosted site"
+    )]
+    #[failure(
+        code = CONFIG_INVALID,
+        hint = "fix the config file as the problem says; docs/hosting.md describes each key",
+        field(path = path)
+    )]
+    NoHostedSection {
+        /// The file.
+        path: String,
+    },
     /// The client secret file could not be read or is not safe to read.
     #[error("the client secret file {path} could not be used: {problem}")]
     #[failure(

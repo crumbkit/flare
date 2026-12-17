@@ -23,8 +23,8 @@ pub mod run;
 use run::{Home, Ran};
 use std::os::unix::fs::PermissionsExt as _;
 
-/// The refusal of `flare serve` without a hosted section.
-const NO_HOSTED: &str = "the config has no hosted section, so flare serve has nothing to serve: flare serve runs only a hosted site";
+/// The end of the refusal of a config without a `hosted` section.
+const NO_HOSTED: &str = "flare serve has nothing to serve: flare serve runs only a hosted site";
 
 /// The entries under `<state>/flare/` that are not the usage log, which
 /// every command writes.
@@ -43,15 +43,41 @@ fn serve_refuses_a_config_without_a_hosted_section() {
     let home = Home::new();
     let client =
         r#"{"client":{"server":"https://flare.example.com","token_command":["/bin/echo"]}}"#;
-    for config in [None, Some(client)] {
-        if let Some(text) = config {
-            home.write_config(text);
-        }
-        let ran = home.run(&["serve"]);
-        ran.assert_failed("flare::config::invalid");
-        assert!(ran.all().contains(NO_HOSTED), "{config:?}: {}", ran.all());
-        assert_eq!(state_written(&home), Vec::<String>::new(), "{config:?}");
-    }
+    home.write_config(client);
+    let ran = home.run(&["serve"]);
+    ran.assert_failed("flare::config::invalid");
+    assert!(
+        ran.all().contains(&format!(
+            "config.json has no hosted section, so {NO_HOSTED}"
+        )),
+        "{}",
+        ran.all()
+    );
+    assert!(
+        !ran.all().contains("is not a flare config"),
+        "{}",
+        ran.all()
+    );
+    assert_eq!(state_written(&home), Vec::<String>::new());
+}
+
+#[test]
+fn serve_without_a_config_file_says_the_default_file_could_not_be_read() {
+    let home = Home::new();
+    let ran = home.run(&["serve"]);
+    ran.assert_failed("flare::config::unreadable");
+    assert!(
+        ran.all()
+            .contains("config.json could not be read: No such file or directory"),
+        "{}",
+        ran.all()
+    );
+    assert!(
+        !ran.all().contains("is not a flare config"),
+        "{}",
+        ran.all()
+    );
+    assert_eq!(state_written(&home), Vec::<String>::new());
 }
 
 #[test]
