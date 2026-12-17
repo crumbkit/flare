@@ -264,7 +264,12 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
     let ran = home.sharing(&["comment-delete", COMMENT, "--yes", "--json"]);
     ran.assert_ok();
     let document: Value = serde_json::from_str(&ran.stdout).unwrap();
-    assert_eq!(document["data"]["body"], Value::Null, "{}", ran.all());
+    assert_eq!(
+        document["data"].get("body"),
+        Some(&Value::Null),
+        "{}",
+        ran.all()
+    );
     assert!(document["data"].get("deleted").is_none(), "{}", ran.all());
     assert_eq!(api.requests_to(&path)[1].method, "DELETE");
 }

@@ -215,7 +215,6 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
     }
 }
 
-/// Runs one `flare recipients` command.
 /// Runs `flare comment-edit` once the person has confirmed, because flare
 /// keeps no earlier text of a comment.
 fn run_comment_edit(mut run: crumbkit::Run, args: &CommentEditArgs, env: &Snapshot) -> ExitCode {
@@ -228,6 +227,7 @@ fn run_comment_edit(mut run: crumbkit::Run, args: &CommentEditArgs, env: &Snapsh
     crumbkit::finish(run, documents::COMMENT_EDIT, result)
 }
 
+/// Runs one `flare recipients` command.
 fn run_recipients(mut run: crumbkit::Run, command: RecipientsVerb, env: &Snapshot) -> ExitCode {
     use documents::recipients::{RECIPIENTS_FORGET, RECIPIENTS_LIST};
     match command {

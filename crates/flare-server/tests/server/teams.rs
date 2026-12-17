@@ -308,6 +308,11 @@ async fn a_grant_or_revoke_body_with_an_everyone_field_is_refused_and_changes_no
     assert_eq!(status, 400, "{refused}");
     let path = format!("/api/shares/{id}");
     assert_eq!(api.read("GET", &path, Some(&carol)).await.0, 404);
+    let (status, granted) = api
+        .json("POST", &grants, Some(&alice), json!({"with": ["everyone"]}))
+        .await;
+    assert_eq!(status, 200, "{granted}");
+    assert_eq!(api.read("GET", &path, Some(&carol)).await.0, 200);
     let (status, refused) = api
         .json(
             "DELETE",
@@ -317,6 +322,16 @@ async fn a_grant_or_revoke_body_with_an_everyone_field_is_refused_and_changes_no
         )
         .await;
     assert_eq!(status, 400, "{refused}");
+    assert_eq!(api.read("GET", &path, Some(&carol)).await.0, 200);
+    let (_, listed) = api.read("GET", &grants, Some(&alice)).await;
+    assert!(
+        listed["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|entry| entry["kind"] == "everyone"),
+        "{listed}"
+    );
     // An older flare revoke always sends everyone, false when the person
     // named only --with. The server refuses it, and the grant stays.
     let (status, refused) = api

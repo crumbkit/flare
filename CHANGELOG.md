@@ -70,7 +70,6 @@ This file records the notable changes to flare. The format follows
   comment` or `flare reply` it repeats the command with the key it sent.
 - The server and the `flare` commands that use it are upgraded together,
   because a command of an earlier build does not know the new codes.
-
 - `flare comment-edit` asks before it replaces a comment's text, and
   `--yes` answers in advance, as for `flare comment-delete`. Its help
   declares the command destructive, because flare keeps no earlier text. A
@@ -84,7 +83,6 @@ This file records the notable changes to flare. The format follows
   inside each team's entry.
 - `flare logout --json` prints `"label": null` when no login was saved, in
   place of an empty label.
-
 - The API schema gives a listed grant's `role` as `admin` or `reader`, the
   two roles that flare sends. It allowed `owner` too, which no grant has.
 - The API schema says that a team that flare keeps always has `owner` and

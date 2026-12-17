@@ -36,8 +36,9 @@ The request carries no message. Flare sends no email or chat notice.
   newest first, at most 100, each with the `flare grant` command that
   answers it. Its `asked` column shows how long ago each request was made,
   such as `3d`, and its JSON holds the time in RFC 3339 UTC. `--json`,
-  `--long` and `--fields` work as in the other commands. `GET /api/access-requests` answers the same requests without
-  the command.
+  `--long` and `--fields` work as in the other commands.
+  `GET /api/access-requests` answers the same requests without the
+  command.
 - Each grant command quotes the flare's id and the requester's address so
   that a POSIX shell reads each as one word, because an address may hold
   characters such as `$`, `|` or a backtick. `flare requests` builds the
