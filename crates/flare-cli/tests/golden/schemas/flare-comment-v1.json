@@ -34,7 +34,7 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text, or null once its author deleted it.",
+          "description": "This field contains the text of the comment or reply, or null if its author deleted it.",
           "type": [
             "string",
             "null"

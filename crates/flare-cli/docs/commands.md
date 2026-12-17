@@ -223,7 +223,7 @@ flare logout
 ### Columns
 
 - `server`: The server's origin.
-- `label`: The label of the saved login, or null when no login was saved.
+- `label`: This field contains the saved login's label, or null if no login was saved.
 - `revoked`: Whether a saved token was revoked and deleted. It is false when no token was saved, as with a token command and no earlier login.
 
 Effects: destructive, not idempotent, closed-world.
@@ -331,7 +331,7 @@ Grant a share to readers
 ### Arguments
 
 - `<ID>`: The share to grant. Required.
-- `--with <WHO>`: Who to grant Reader, repeated or separated by commas: an address, team:\<name\> for a team you belong to, or everyone for everyone signed in whom the server's sign-in rule covers, which only the share's owner may grant. Takes more than one value.
+- `--with <WHO>`: This flag names the people or groups who receive Reader access. You can repeat it or separate values with commas. Use an address, team:\<name\> with the name of a team you belong to, or everyone for the people that the server's sign-in rule allows. Only the share's owner can grant access to everyone. Takes more than one value.
 - `--re <ID>`: The flares the share responds to, repeated or separated by commas; only its owner may add them, and the flares' owners become Readers of it. Takes more than one value.
 
 ### Examples
@@ -371,7 +371,7 @@ End grants on a share
 ### Arguments
 
 - `<ID>`: The share whose grants end. Required.
-- `--with <WHO>`: Whose grant ends, repeated or separated by commas: an address, team:\<name\> or everyone; only the share's owner may end the grant to everyone. Required. Takes more than one value.
+- `--with <WHO>`: This flag names the people or groups whose grants end. You can repeat it or separate values with commas. Use an address, team:\<name\> with a team's name, or everyone. Only the share's owner can end an everyone grant. Required. Takes more than one value.
 - `--yes`: Proceed without asking for confirmation
 
 ### Examples
@@ -422,7 +422,7 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 
 - `granted_by`: Who wrote the grant's current role.
 - `created`: When the grant was first written, in RFC 3339 UTC.
-- `audience`: For an everyone grant, the mail domain it opens to, `admitted` for the server's email list, or `signed-in` for every person with an account.
+- `audience`: This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.
 
 Effects: read-only, closed-world.
 
@@ -443,7 +443,7 @@ flare requests
 ### Columns
 
 - `requester`: Who asked for access.
-- `asked`: When they asked: how long ago in text, such as `3d`, and the time in RFC 3339 UTC in JSON.
+- `asked`: This field shows when the person asked, as elapsed text such as `3d`; JSON also gives the time in RFC 3339 UTC.
 - `title`: The flare's title.
 
 ### Columns that `--long` adds
@@ -602,7 +602,7 @@ flare teams show design
 
 Effects: read-only, closed-world.
 
-Children: Each team is followed by its members in address order, one on each line, each with owner or member.
+Children: The output follows each team with its members in address order, one per line, and labels each member as owner or member.
 
 ## `flare teams transfer`
 
@@ -847,7 +847,7 @@ flare comments 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC.
 - `quote`: The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
-- `body`: Its text, or null once its author deleted it.
+- `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: read-only, closed-world.
 
@@ -884,7 +884,7 @@ flare comment 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body-file note.txt --key note-1
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `body`: Its text, or null once its author deleted it.
+- `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: additive, not idempotent, closed-world.
 
@@ -916,7 +916,7 @@ flare reply 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --flare 3f9c0a17e2b44d6f8a1c5b7e9d2
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `body`: Its text, or null once its author deleted it.
+- `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: additive, not idempotent, closed-world.
 
@@ -933,7 +933,7 @@ Edit a comment or reply you wrote
 
 ### Examples
 
-Replace the text of your comment without a question; its earlier text is not kept.
+Replace your comment's text without a question. Its earlier text is not kept.
 
 ```sh
 flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
@@ -947,7 +947,7 @@ flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a 
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `body`: Its text, or null once its author deleted it.
+- `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: destructive, not idempotent, closed-world.
 
@@ -976,7 +976,7 @@ flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
 - `author`: The author's identifier.
 - `at`: When it was written, in RFC 3339 UTC.
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
-- `body`: Its text, or null once its author deleted it.
+- `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: destructive, not idempotent, closed-world.
 

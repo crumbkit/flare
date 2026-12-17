@@ -146,7 +146,7 @@ pub(super) const EDIT_LEAF: Leaf = Leaf::new(&["comment-edit"])
             "Is this final, or a draft?",
             "--yes",
         ],
-        "Replace the text of your comment without a question; its earlier text is not kept",
+        "Replace your comment's text without a question. Its earlier text is not kept",
     )
     .needs(&["server"])])
     .effects(Effects::destructive())

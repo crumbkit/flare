@@ -84,14 +84,15 @@ pub enum GrantState {
     Dormant,
 }
 
-/// The role that a grant gives. The owner holds no grant, so a grant is
-/// never `owner`.
+/// This field names the role that a grant gives. The owner has no grant,
+/// so `owner` is never a grant role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
 pub enum GrantRole {
-    /// Reads the share, lists its grants, and grants and revokes readers.
+    /// An admin can read the share, list its grants, and grant or revoke
+    /// reader access.
     Admin,
-    /// Reads the share.
+    /// A reader can read the share.
     Reader,
 }
 
@@ -112,9 +113,9 @@ pub struct GrantEntry {
     pub granted_by: String,
     /// When the grant was first written, in RFC 3339 UTC.
     pub created: String,
-    /// For an everyone grant, its audience: the mail domain it opens to,
+    /// This field gives the audience of an everyone grant: a mail domain,
     /// `admitted` for the deployment's email list, or `signed-in` for
-    /// every person with an account.
+    /// every account holder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[schemars(with = "Option<Audience>")]
     pub audience: Option<String>,
@@ -170,9 +171,10 @@ pub enum TeamRole {
 pub enum TeamManagedBy {
     /// flare keeps the team, and its owner changes it.
     Flare {
-        /// The owner's identifier.
+        /// This field holds the owner's identifier.
         owner: String,
-        /// When flare created the team, in RFC 3339 UTC.
+        /// This field gives the time when flare created the team, in RFC
+        /// 3339 UTC.
         created: String,
     },
     /// The deployment's directory keeps the team. It has no owner and no

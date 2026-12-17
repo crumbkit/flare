@@ -129,7 +129,7 @@ pub(crate) struct LoggedOut {
     /// The server's origin.
     #[row(column)]
     pub(crate) server: String,
-    /// The label of the saved login, or null when no login was saved.
+    /// This field contains the saved login's label, or null if no login was saved.
     #[row(column)]
     pub(crate) label: Option<String>,
     /// Whether a saved token was revoked and deleted. It is false when no
@@ -285,7 +285,7 @@ pub(crate) struct CommentOut {
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
     #[row(column)]
     pub(crate) edited: Option<String>,
-    /// Its text, or null once its author deleted it.
+    /// This field contains the text of the comment or reply, or null if its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }
@@ -345,7 +345,7 @@ pub(crate) struct CommentRow {
     /// comment.
     #[row(column)]
     pub(crate) quote: Option<String>,
-    /// Its text, or null once its author deleted it.
+    /// This field contains the text of the comment or reply, or null if its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }

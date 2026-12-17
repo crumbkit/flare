@@ -116,7 +116,7 @@
       "type": "object",
       "properties": {
         "asked": {
-          "description": "When they asked: how long ago in text, such as `3d`, and the time in\nRFC 3339 UTC in JSON.",
+          "description": "This field shows when the person asked, as elapsed text such as\n`3d`; JSON also gives the time in RFC 3339 UTC.",
           "type": "string",
           "format": "date-time"
         },

@@ -33,7 +33,7 @@ Options:
 
 Examples:
   flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
-          Replace the text of your comment without a question; its earlier text is not kept
+          Replace your comment's text without a question. Its earlier text is not kept
 
 Columns:
   id      The comment's or reply's id.
@@ -42,6 +42,6 @@ Columns:
   author  The author's identifier.
   at      When it was written, in RFC 3339 UTC.
   edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
-  body    Its text, or null once its author deleted it.
+  body    This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: destructive, not idempotent, closed-world.

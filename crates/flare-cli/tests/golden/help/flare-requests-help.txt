@@ -29,7 +29,7 @@ Examples:
 
 Columns:
   requester  Who asked for access.
-  asked      When they asked: how long ago in text, such as `3d`, and the time in RFC 3339 UTC in JSON.
+  asked      This field shows when the person asked, as elapsed text such as `3d`; JSON also gives the time in RFC 3339 UTC.
   title      The flare's title.
 
 Columns that --long adds:

@@ -25,8 +25,8 @@ pub(crate) struct RequestRow {
     /// Who asked for access.
     #[row(column)]
     pub(crate) requester: String,
-    /// When they asked: how long ago in text, such as `3d`, and the time in
-    /// RFC 3339 UTC in JSON.
+    /// This field shows when the person asked, as elapsed text such as
+    /// `3d`; JSON also gives the time in RFC 3339 UTC.
     #[row(column)]
     pub(crate) asked: Age,
     /// The flare's title.

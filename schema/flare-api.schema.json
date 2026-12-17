@@ -807,7 +807,7 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text. A comment that its author deleted has none, and the\nfield is left out; that absence alone says the comment is deleted.",
+          "description": "This field contains the comment's text. If its author deleted the\ncomment, the field is absent, and that absence means the comment\nwas deleted.",
           "type": [
             "string",
             "null"
@@ -914,14 +914,14 @@
       "type": "object"
     },
     "EveryoneChoice": {
-      "description": "What the share's owner may choose about everyone signed in, which\n`GET /api/grants/{id}` adds for the owner alone: an object tagged by\n`kind`.",
+      "description": "This object tells the share's owner whether they may grant the share\nto everyone signed in. `GET /api/grants/{id}` includes it only in an\nanswer to the owner, and `kind` names each case.",
       "oneOf": [
         {
-          "description": "This deployment lets the owner grant the share to everyone signed\nin.",
+          "description": "The owner can grant this share to everyone signed in on this\ndeployment.",
           "properties": {
             "audience": {
               "$ref": "#/$defs/Audience",
-              "description": "The audience an everyone grant would record: a mail domain,\n`admitted` for the deployment's email list, or `signed-in`."
+              "description": "This field gives the audience that an everyone grant would\nrecord: a mail domain, `admitted` for the deployment's email\nlist, or `signed-in`."
             },
             "kind": {
               "const": "available",
@@ -947,7 +947,7 @@
                   "type": "string"
                 }
               ],
-              "description": "The code of the refusal that an everyone grant would get, such\nas `flare::grants::everyone_unbounded`."
+              "description": "This field gives the code of the refusal that an everyone grant\nwould get, such as `flare::grants::everyone_unbounded`."
             },
             "kind": {
               "const": "refused",
@@ -1041,7 +1041,7 @@
               "type": "null"
             }
           ],
-          "description": "For an everyone grant, its audience: the mail domain it opens to,\n`admitted` for the deployment's email list, or `signed-in` for\nevery person with an account."
+          "description": "This field gives the audience of an everyone grant: a mail domain,\n`admitted` for the deployment's email list, or `signed-in` for\nevery account holder."
         },
         "created": {
           "description": "When the grant was first written, in RFC 3339 UTC.",
@@ -1134,16 +1134,16 @@
       "type": "object"
     },
     "GrantRole": {
-      "description": "The role that a grant gives. The owner holds no grant, so a grant is\nnever `owner`.",
+      "description": "This field names the role that a grant gives. The owner has no grant,\nso `owner` is never a grant role.",
       "oneOf": [
         {
           "const": "admin",
-          "description": "Reads the share, lists its grants, and grants and revokes readers.",
+          "description": "An admin can read the share, list its grants, and grant or revoke\nreader access.",
           "type": "string"
         },
         {
           "const": "reader",
-          "description": "Reads the share.",
+          "description": "A reader can read the share.",
           "type": "string"
         }
       ]
@@ -1205,7 +1205,7 @@
       "type": "object"
     },
     "InboxNew": {
-      "description": "What is new on a row since the caller last opened its flare, an object\ntagged by `kind`.",
+      "description": "This object says what is new on a row since the caller last opened\nits flare, and `kind` names each case.",
       "oneOf": [
         {
           "description": "The caller has never opened the flare.",
@@ -1237,7 +1237,7 @@
           "description": "Comments or replies by others arrived.",
           "properties": {
             "count": {
-              "description": "The comments and replies by others since the caller last opened\nthe flare, counted to 51.",
+              "description": "This field counts the comments and replies by other people since\nthe caller last opened the flare, up to 51.",
               "format": "uint32",
               "minimum": 0,
               "type": "integer"
@@ -1659,7 +1659,7 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text. A reply that its author deleted has none, and the field\nis left out; that absence alone says the reply is deleted.",
+          "description": "This field contains the reply's text. If its author deleted the\nreply, the field is absent, and that absence means the reply was\ndeleted.",
           "type": [
             "string",
             "null"
@@ -2344,7 +2344,7 @@
           "description": "flare keeps the team, and its owner changes it.",
           "properties": {
             "created": {
-              "description": "When flare created the team, in RFC 3339 UTC.",
+              "description": "This field gives the time when flare created the team, in RFC\n3339 UTC.",
               "type": "string"
             },
             "managed_by": {
@@ -2352,7 +2352,7 @@
               "type": "string"
             },
             "owner": {
-              "description": "The owner's identifier.",
+              "description": "This field holds the owner's identifier.",
               "type": "string"
             }
           },

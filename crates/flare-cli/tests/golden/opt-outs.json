@@ -216,7 +216,7 @@
     {
       "declaration": "children",
       "applies_to": "flare teams show",
-      "declares": "The text prints lines under each row for its members, and help describes them as: Each team is followed by its members in address order, one on each line, each with owner or member."
+      "declares": "The text prints lines under each row for its members, and help describes them as: The output follows each team with its members in address order, one per line, and labels each member as owner or member."
     },
     {
       "declaration": "example-precondition",

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "flare/teams-show/v1",
-  "description": "Each named team you belong to, in the order of the names, with its members in address order. Each name that failed is under failures, with its code.",
+  "description": "This output lists each named team you belong to in the order of the names, with its members in address order. It lists each name that failed under failures, with the failure code, and still lists the other teams.",
   "type": "object",
   "properties": {
     "data": {

@@ -7,8 +7,8 @@ use crate::wire::{FlareRef, Format};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-/// What is new on a row since the caller last opened its flare, an object
-/// tagged by `kind`.
+/// This object says what is new on a row since the caller last opened
+/// its flare, and `kind` names each case.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum InboxNew {
@@ -18,8 +18,8 @@ pub enum InboxNew {
     Response,
     /// Comments or replies by others arrived.
     Comments {
-        /// The comments and replies by others since the caller last opened
-        /// the flare, counted to 51.
+        /// This field counts the comments and replies by other people since
+        /// the caller last opened the flare, up to 51.
         count: u32,
     },
     /// A version newer than the one the caller opened exists.

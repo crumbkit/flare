@@ -26,7 +26,7 @@
       "type": "object",
       "properties": {
         "label": {
-          "description": "The label of the saved login, or null when no login was saved.",
+          "description": "This field contains the saved login's label, or null if no login was saved.",
           "type": [
             "string",
             "null"

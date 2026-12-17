@@ -8,7 +8,7 @@ Arguments:
 
 Options:
       --with <WHO>
-          Whose grant ends, repeated or separated by commas: an address, team:<name> or everyone; only the share's owner may end the grant to everyone
+          This flag names the people or groups whose grants end. You can repeat it or separate values with commas. Use an address, team:<name> with a team's name, or everyone. Only the share's owner can end an everyone grant
 
       --yes
           Proceed without asking for confirmation

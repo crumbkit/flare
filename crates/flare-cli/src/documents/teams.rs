@@ -93,7 +93,7 @@ pub(crate) struct ShownTeam {
     /// The team's members, in address order.
     #[row(children(
         lines = member_lines,
-        help = "Each team is followed by its members in address order, one on each line, each with owner or member."
+        help = "The output follows each team with its members in address order, one per line, and labels each member as owner or member."
     ))]
     pub(crate) members: Vec<TeamMember>,
 }
@@ -111,7 +111,7 @@ pub(crate) const TEAMS_SHOW: Document<Batch<ShownTeam, Failed>> = Document::new(
     "flare",
     "teams-show",
     1,
-    "Each named team you belong to, in the order of the names, with its members in address order. Each name that failed is under failures, with its code.",
+    "This output lists each named team you belong to in the order of the names, with its members in address order. It lists each name that failed under failures, with the failure code, and still lists the other teams.",
 );
 
 /// What `flare teams delete` did to one team.

@@ -45,6 +45,6 @@ Columns:
   author  The author's identifier.
   at      When it was written, in RFC 3339 UTC.
   edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
-  body    Its text, or null once its author deleted it.
+  body    This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: additive, not idempotent, closed-world.

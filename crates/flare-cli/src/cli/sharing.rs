@@ -80,7 +80,7 @@ pub(crate) struct GrantArgs {
     /// The share to grant
     #[arg(value_name = "ID")]
     pub(crate) id: String,
-    /// Who to grant Reader, repeated or separated by commas: an address, team:<name> for a team you belong to, or everyone for everyone signed in whom the server's sign-in rule covers, which only the share's owner may grant
+    /// This flag names the people or groups who receive Reader access. You can repeat it or separate values with commas. Use an address, team:<name> with the name of a team you belong to, or everyone for the people that the server's sign-in rule allows. Only the share's owner can grant access to everyone.
     #[arg(long, value_name = "WHO", value_delimiter = ',')]
     pub(crate) with: Vec<String>,
     /// The flares the share responds to, repeated or separated by commas; only its owner may add them, and the flares' owners become Readers of it
@@ -128,7 +128,7 @@ pub(crate) struct RevokeArgs {
     /// The share whose grants end
     #[arg(value_name = "ID")]
     pub(crate) id: String,
-    /// Whose grant ends, repeated or separated by commas: an address, team:<name> or everyone; only the share's owner may end the grant to everyone
+    /// This flag names the people or groups whose grants end. You can repeat it or separate values with commas. Use an address, team:<name> with a team's name, or everyone. Only the share's owner can end an everyone grant.
     #[arg(long, value_name = "WHO", value_delimiter = ',', required = true)]
     pub(crate) with: Vec<String>,
     /// The confirmation that `--yes` gives without a question.

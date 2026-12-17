@@ -33,8 +33,9 @@ pub struct Comment {
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edited: Option<String>,
-    /// Its text. A comment that its author deleted has none, and the
-    /// field is left out; that absence alone says the comment is deleted.
+    /// This field contains the comment's text. If its author deleted the
+    /// comment, the field is absent, and that absence means the comment
+    /// was deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
     /// The page text it is about; absent for a comment on the whole flare
@@ -61,8 +62,9 @@ pub struct Reply {
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub edited: Option<String>,
-    /// Its text. A reply that its author deleted has none, and the field
-    /// is left out; that absence alone says the reply is deleted.
+    /// This field contains the reply's text. If its author deleted the
+    /// reply, the field is absent, and that absence means the reply was
+    /// deleted.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub body: Option<String>,
 }
