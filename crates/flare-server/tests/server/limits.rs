@@ -1,7 +1,9 @@
 //! Plan test 7 (threat 21): each limit answers its code, and the next
 //! request is served.
 
-use crate::harness::{Options, PAGE, Server, exchange, limits, parse};
+use crate::api::Api;
+use crate::harness::{Call, Options, PAGE, Server, exchange, first_reply, limits, parse};
+use crate::hosted::Hosted;
 use flare_server::Limits;
 use std::sync::Arc;
 use std::time::Duration;
@@ -192,4 +194,259 @@ async fn a_request_past_its_deadline_answers_503_and_the_next_request_is_served(
         .send()
         .await;
     assert_eq!(page.status, 200);
+}
+
+/// Opens a `POST` of `path` on `hosted` whose `content_type` body
+/// promises 100 bytes and sends 7, and returns its connection.
+async fn open_slow_body(hosted: &Hosted, path: &str, content_type: &str) -> TcpStream {
+    let call = hosted
+        .request("POST", path)
+        .header("Origin", &hosted.origin)
+        .header("Sec-Fetch-Site", "same-origin")
+        .body(content_type, Vec::new());
+    open_slow_call(hosted, call).await
+}
+
+/// Sends `call`, whose body is empty, as a request whose body promises
+/// 100 bytes and sends 7, and returns its connection.
+async fn open_slow_call(hosted: &Hosted, call: Call) -> TcpStream {
+    let head = String::from_utf8(call.bytes())
+        .unwrap()
+        .replace("Content-Length: 0", "Content-Length: 100");
+    let mut slow = TcpStream::connect(("127.0.0.1", hosted.port))
+        .await
+        .unwrap();
+    slow.write_all(head.as_bytes()).await.unwrap();
+    slow.write_all(b"choice=").await.unwrap();
+    slow
+}
+
+/// The status of the reply that the server writes on `slow` once it has
+/// closed the connection.
+async fn answer_of(mut slow: TcpStream) -> u16 {
+    let mut raw = Vec::new();
+    tokio::time::timeout(Duration::from_secs(10), slow.read_to_end(&mut raw))
+        .await
+        .unwrap()
+        .unwrap();
+    parse(&raw).status
+}
+
+/// With one place to read a body of a route that needs no sign-in, a
+/// request whose body is still arriving holds it. The next request with a
+/// body to such a route answers 503 `server::busy` before its body is
+/// read and sets no cookie, and a request with no body is served.
+#[tokio::test]
+async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.open_body_reads = 1;
+        limits.read_time = Duration::from_secs(2);
+    }))
+    .await;
+    let hosted = &api.hosted;
+    let form = "application/x-www-form-urlencoded";
+    let slow = open_slow_body(hosted, "/flare/appearance", form).await;
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 503,
+        || {
+            hosted
+                .request("POST", "/flare/appearance")
+                .same_origin()
+                .body(form, b"appearance=dark".to_vec())
+                .send()
+        },
+    )
+    .await;
+    assert_eq!(
+        (next.status, next.code().as_deref()),
+        (503, Some("server::busy"))
+    );
+    assert_eq!(next.header("set-cookie"), None, "nothing was written");
+    assert_eq!(hosted.get("/up").send().await.status, 200);
+    assert_eq!(answer_of(slow).await, 408);
+}
+
+/// With the default limits, eight slow bodies go to each route that needs
+/// no sign-in. Eight is the size of the signed-in group, so if these routes
+/// read in that group they would take all of its places. The next post to
+/// the route answers 503 `server::busy`, `flare::server::busy` under
+/// `/api/`, and a signed-in share is still created, because the routes
+/// that need a sign-in read bodies in places of their own.
+#[tokio::test]
+async fn slow_bodies_on_routes_that_need_no_sign_in_leave_the_signed_in_places_free() {
+    for (path, content_type, whole, busy) in [
+        (
+            "/flare/appearance",
+            "application/x-www-form-urlencoded",
+            &b"appearance=dark"[..],
+            "server::busy",
+        ),
+        (
+            "/api/tokens/exchange",
+            "application/json",
+            &br#"{"code":"none","label":"test"}"#[..],
+            "flare::server::busy",
+        ),
+    ] {
+        let api = Api::start_with_limits(limits(|limits| {
+            limits.read_time = Duration::from_secs(3);
+        }))
+        .await;
+        let token = api.token_for("alice").await;
+        let hosted = &api.hosted;
+        let mut slow = Vec::new();
+        for _ in 0..8 {
+            slow.push(open_slow_body(hosted, path, content_type).await);
+        }
+        let next = first_reply(
+            Duration::from_secs(1),
+            |reply| reply.status == 503,
+            || {
+                hosted
+                    .request("POST", path)
+                    .same_origin()
+                    .body(content_type, whole.to_vec())
+                    .send()
+            },
+        )
+        .await;
+        assert_eq!(
+            (next.status, next.code().as_deref()),
+            (503, Some(busy)),
+            "{path}"
+        );
+        api.share_markdown(&token, "Notes", "Text.\n", &["bob@example.com"])
+            .await;
+        drop(slow);
+    }
+}
+
+/// With one place to read a body of a route that needs a sign-in, a share
+/// creation whose body is still arriving holds it. The next share creation
+/// answers 503 `flare::server::busy` before its body is read, and the slow
+/// one answers 408 when the read time passes.
+#[tokio::test]
+async fn a_signed_in_body_answers_503_while_every_signed_in_body_read_place_is_taken() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.body_reads = 1;
+        limits.read_time = Duration::from_secs(2);
+    }))
+    .await;
+    let token = api.token_for("alice").await;
+    let json = "application/json";
+    let slow = open_slow_call(
+        &api.hosted,
+        api.call("POST", "/api/shares", Some(&token))
+            .body(json, Vec::new()),
+    )
+    .await;
+    let share = serde_json::json!({
+        "title": "Notes",
+        "format": "markdown",
+        "content": "Text.\n",
+        "with": ["bob@example.com"],
+        "re": [],
+    })
+    .to_string();
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 503,
+        || {
+            api.call("POST", "/api/shares", Some(&token))
+                .body(json, share.clone().into_bytes())
+                .send()
+        },
+    )
+    .await;
+    assert_eq!(
+        (next.status, next.code().as_deref()),
+        (503, Some("flare::server::busy"))
+    );
+    assert_eq!(answer_of(slow).await, 408);
+}
+
+/// Opens a `POST` of `path` on `hosted` whose `content_type` body promises
+/// 100 bytes and sends 7, then asks `/up` until it is served, for at most
+/// one second, while the body is still arriving. Returns the status and
+/// code of the last `/up` and the status of the unfinished request's own
+/// answer.
+async fn up_while_a_body_arrives(
+    hosted: &Hosted,
+    path: &str,
+    content_type: &str,
+) -> ((u16, Option<String>), u16) {
+    let slow = open_slow_body(hosted, path, content_type).await;
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 200,
+        || hosted.get("/up").send(),
+    )
+    .await;
+    ((next.status, next.code()), answer_of(slow).await)
+}
+
+/// With one in-work slot, a request to a route that needs no sign-in whose
+/// body is still arriving lets the slot go, so the next request is served,
+/// and the unfinished request answers 408 when the read time passes.
+#[tokio::test]
+async fn a_body_still_arriving_holds_no_in_work_slot_so_the_next_request_is_served() {
+    let api = Api::start_with_limits(limits(|limits| {
+        limits.in_work = 1;
+        limits.read_time = Duration::from_secs(2);
+    }))
+    .await;
+    for (path, content_type) in [
+        ("/flare/appearance", "application/x-www-form-urlencoded"),
+        ("/api/tokens/exchange", "application/json"),
+    ] {
+        let (next, slow) = up_while_a_body_arrives(&api.hosted, path, content_type).await;
+        assert_eq!(
+            next,
+            (200, None),
+            "the request that came while {path}'s body arrived"
+        );
+        assert_eq!(slow, 408, "{path}'s own answer");
+    }
+}
+
+/// A client that reads none of a reply loses its connection once the
+/// write time passes, and the rest of the reply is never sent. The page's
+/// frame writes each quote of its template as six bytes, so its reply of
+/// about 6 MiB is more than both sockets' buffers hold.
+#[tokio::test]
+async fn a_client_that_reads_none_of_a_reply_loses_its_connection_after_the_write_time() {
+    let server = with_limits(|limits| limits.write_time = Duration::from_millis(300)).await;
+    server
+        .seed_page_with("quotes", &"\"".repeat(1_000_000), &["title"])
+        .await;
+    let cookie = server.sign_in().await;
+    let call = server.get("/pages/quotes").cookie(&cookie);
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    socket.set_recv_buffer_size(4096).unwrap();
+    let mut stream = socket
+        .connect((std::net::Ipv4Addr::LOCALHOST, server.port).into())
+        .await
+        .unwrap();
+    stream.write_all(&call.bytes()).await.unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the client reads nothing on purpose for longer than the write time"
+    )]
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    let mut raw = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(30), stream.read_to_end(&mut raw))
+        .await
+        .expect("the connection ends");
+    let split = raw
+        .windows(4)
+        .position(|window| window == b"\r\n\r\n")
+        .expect("the reply's header block arrived");
+    let reply = parse(&raw[..split + 4]);
+    assert_eq!(reply.status, 200);
+    let length: usize = reply.header("content-length").unwrap().parse().unwrap();
+    assert!(length > 5 * 1024 * 1024, "the reply is {length} bytes");
+    let sent = raw.len() - split - 4;
+    assert!(sent < length, "the whole reply of {length} bytes was sent");
+    assert_next_request_served(&server).await;
 }

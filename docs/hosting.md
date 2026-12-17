@@ -332,6 +332,30 @@ Routes:
   of the other scope, answers 400 `flare::shares::bad_cursor`, and two
   `cursor` values answer 400 `flare::requests::bad_query`.
 
+### Names in the JSON
+
+The answers of the share API give each of these things the same name in
+every route:
+
+- An object that describes a flare itself gives the flare's id as `id`. An
+  object that belongs to a flare, such as a comment, a grant list or an
+  access request, gives that flare's id as `flare`. An answer that holds a
+  whole flare, with its title and dates, holds it under `share`, so a field
+  named `flare` always holds an id.
+- A response is a flare that answers another flare. An object that names
+  both gives the answered flare as `flare` and the answering one as
+  `response`.
+- A flare's owner is `owner`. The person who wrote or did something, such
+  as the writer of a comment, is `by`, beside the time `at`.
+- A route that lists things, such as the Inbox, a search, a flare's
+  responses or its comments, gives that list as `items`. Every other list
+  keeps its own name: a comment's `replies`, a team's `members`, and
+  `revoked`, `granted`, `changed`, `parsed` and `errors` in the answers
+  that hold them.
+
+The API path `/api/shares`, the `flare shares` command and codes such as
+`flare::shares::not_found` keep `share` in their names.
+
 ### Refusals of any route
 
 | The request or the server | Refusal |
@@ -347,6 +371,9 @@ Routes:
 | The body takes longer than 10 seconds to arrive | 408 `flare::requests::slow_body` |
 | The body breaks off | 400 `flare::requests::unreadable_body` |
 | 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
+| A request's body has finished arriving while all 16 in-work slots are taken | 503 `flare::server::busy`. flare has read the body and has written nothing |
+| A request to a route that needs a sign-in has a body while 8 other such bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
+| A request to `/api/tokens/exchange` or `/flare/appearance` has a body while 2 other such bodies are being read | 503 `flare::server::busy`. flare has not read the body and has written nothing |
 | The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
 | The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
 
@@ -394,6 +421,11 @@ it:
 - The server decodes one image at a time. One decode of an image at the
   pixel limit takes up to about 400 MiB, so give `flare serve` at least
   1 GiB of memory, for example a Lambda function's memory size of 1024 MB.
+  Request bodies take at most about 135 MiB more. The server reads at most
+  8 bodies of routes that need a sign-in at once, each at most 4 MiB and
+  64 KiB, and at most 2 bodies of routes that need none, each at most
+  1 MiB. It holds at most 16 more in requests in work. A body being read
+  can need a second copy while its parts are joined.
 - Each version keeps a table of its images: the path, a random file id,
   the media type and the size. The reading page shows a path the table
   lists from the file route, and shows any other relative image as its
@@ -522,8 +554,9 @@ forwards plain HTTP to `hosted.listen`.
   `/flare/usage` requests that ask for JSON, through unchanged and must not
   add one to any request. flare refuses an Authorization header anywhere
   else with 401 `auth::bad_credential`.
-- flare reads no `X-Forwarded-*` or `Forwarded` header, and it does not
-  use the peer address.
+- flare reads no `X-Forwarded-*` or `Forwarded` header. The hosted site
+  makes no decision on a connection's peer address, because behind the
+  proxy every connection comes from the proxy's address.
 - Only the proxy may reach `hosted.listen`. Bind it to a loopback or
   private address, or firewall it. A client that reaches it directly
   skips the proxy's rate limits.
@@ -536,15 +569,47 @@ forwards plain HTTP to `hosted.listen`.
   therefore waits behind the callbacks already queued, and a client that
   keeps more than 20 callbacks open at once can still make sign-ins fail
   until the proxy limits it.
+- A request holds none of the 16 in-work slots while its body arrives.
+  It takes a slot when the request starts, lets it go while it reads the
+  body, for up to 10 seconds, and takes a slot again once the whole body
+  has arrived. flare reads at most 8 bodies of routes that need a sign-in
+  at once, and at most 2 bodies of `/api/tokens/exchange` and
+  `/flare/appearance`, which need none. The next request with a body in a
+  full group answers 503 `server::busy` before its body is read. The two
+  groups are apart, so slow bodies on the routes that need no sign-in
+  cannot keep uploads, publishes and edits out. Without a proxy that
+  buffers bodies, one client can keep those two routes answering 503 by
+  holding their 2 places with slow bodies.
+- flare closes a connection when the client has taken nothing more of a
+  reply for 30 seconds, and the rest of that reply is not sent. A client
+  that goes on reading, however slowly, keeps its connection.
+- flare keeps at most 64 connections open. When 64 are open, each new
+  connection waits in the listener's accept queue until one closes, and
+  its request is not read until then.
+- Run flare behind a proxy that buffers request bodies and replies, as
+  nginx does by default. Such a proxy sends flare each body whole and
+  takes each reply at once, so a slow client holds only the proxy's
+  connection. Without such a proxy one client can hold all 64 connections:
+  it opens connections and sends each header block slowly, which holds
+  each connection for up to 10 seconds, or it asks for large replies and
+  reads a few bytes of each every 30 seconds. Every other client then
+  waits in the accept queue. flare offers no limit on connections per
+  client, because behind a proxy every connection comes from the proxy's
+  address. It sets no minimum transfer rate, which would cut off readers
+  on slow networks. The local site of
+  `flare serve` listens only on 127.0.0.1, so only programs on the same
+  computer reach it.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.
 - Point the proxy's health check at `/up`.
 
 nginx sends its own upstream name as Host unless told otherwise. This
-example also limits each client address to 10 sign-in requests a minute,
-with a burst of 10, and answers 429 past that. `limit_req_zone` belongs in
-the `http` block, which a file in `conf.d` is included into:
+example also limits each client address to 10 requests a minute, counted
+together across the sign-in routes and `/api/tokens/exchange`, with a
+burst of 10. nginx answers 429 when a client passes that limit.
+`limit_req_zone` belongs in the `http` block, which a file in `conf.d` is
+included into:
 
 ```nginx
 limit_req_zone $binary_remote_addr zone=flare_sign_in:10m rate=10r/m;
@@ -558,6 +623,12 @@ server {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
     }
+    location = /api/tokens/exchange {
+        limit_req zone=flare_sign_in burst=10 nodelay;
+        limit_req_status 429;
+        proxy_pass http://127.0.0.1:8080;
+        proxy_set_header Host $host;
+    }
     location / {
         proxy_pass http://127.0.0.1:8080;
         proxy_set_header Host $host;
@@ -565,13 +636,25 @@ server {
 }
 ```
 
-Caddy passes Host through and adds no Authorization header by default:
+Caddy passes Host through and adds no Authorization header by default.
+It streams request bodies to flare unless `request_buffers` is set, and it
+buffers replies only in part unless `response_buffers` is set. This example
+reads up to 5 MiB of each body and each reply into a buffer, which holds
+every request body flare accepts:
 
 ```text
 flare.example.com {
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:8080 {
+		request_buffers 5MiB
+		response_buffers 5MiB
+	}
 }
 ```
+
+Caddy's documentation does not say what Caddy does with the part of a
+reply past the buffer's size. A client that reads a reply larger than
+5 MiB slowly may therefore still hold one of flare's connections. Caddy's
+documentation advises against both settings for performance reasons.
 
 Stock Caddy has no per-client rate limit, so this example sets none. To
 add one, build Caddy with the third-party `rate_limit` module from
@@ -583,9 +666,12 @@ On fly.io, the edge proxy terminates TLS and passes Host through. Set
 `0.0.0.0` or `[::]` so the edge can reach it. That address is also
 reachable from every other machine in the same fly.io organisation over
 its private network, without the edge proxy, so run flare in an
-organisation that holds no machine you do not trust. The configuration
-below sets no per-client rate limit, so on fly.io flare's callback queue
-is the only limit on sign-in requests:
+organisation that holds no machine you do not trust. It is not known
+whether fly.io's edge proxy buffers request bodies and replies, so it is
+not known whether one client can hold flare's connections there with slow
+bodies or slow reads. The configuration below sets no per-client rate
+limit, so on fly.io flare's callback queue is the only limit on sign-in
+requests:
 
 ```toml
 [http_service]

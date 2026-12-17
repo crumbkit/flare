@@ -94,7 +94,7 @@ describe("the grant list loader", () => {
   it("reads a flare's grants and the owner's everyone choice", async () => {
     const fetch = vi.fn(async () =>
       json(200, {
-        share: "f1",
+        flare: "f1",
         items: [
           {
             grantee: "everyone",
@@ -133,7 +133,7 @@ describe("the grant list loader", () => {
   it("reads a refused everyone choice as unavailable with its code", async () => {
     vi.stubGlobal("fetch", async () =>
       json(200, {
-        share: "f1",
+        flare: "f1",
         items: [],
         everyone: { kind: "refused", code: "flare::grants::everyone_unbounded" },
       }),
@@ -195,7 +195,7 @@ describe("the granter", () => {
 
 describe("the revoker", () => {
   it("deletes one grant and answers whether Flare did", async () => {
-    const fetch = vi.fn(async () => json(200, { share: "f1", revoked: ["ana@example.org"] }));
+    const fetch = vi.fn(async () => json(200, { flare: "f1", revoked: ["ana@example.org"] }));
     vi.stubGlobal("fetch", fetch);
     expect(await revoker("f1")({ with: ["ana@example.org"] })).toEqual({
       kind: "revoked",

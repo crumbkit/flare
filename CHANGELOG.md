@@ -45,6 +45,40 @@ This file records the notable changes to flare. The format follows
   `CheckError::Unavailable` is replaced by `TableUnavailable` and
   `BucketUnavailable`, which each hold a `CallFailure`. A
   `CallFailure::Code` holds an `ErrorCode`, which only flare-aws builds.
+- docs/hosting.md says what happens when 64 connections are open, and
+  that without a proxy that buffers bodies and replies one client can
+  hold all 64.
+- The Caddy example in docs/hosting.md buffers request bodies and replies
+  up to 5 MiB each.
+- Every reply of flare's main host carries `X-DNS-Prefetch-Control: off`,
+  as the content host's replies do.
+- flare reads at most 8 bodies of routes that need a sign-in at once,
+  `Limits::body_reads`, and at most 2 bodies of `/api/tokens/exchange` and
+  `/flare/appearance`, which need none, `Limits::open_body_reads`. A
+  request with a body that finds its group full answers 503
+  `server::busy` before its body is read, and writes nothing.
+- A site with a share API refuses a signed-in principal that names no
+  person with 403 `auth::not_admitted`, because its `admit` rule names
+  people. Every sign-in of flare's hosted site names a person.
+- The content host serves an uploaded HTML page with
+  `X-DNS-Prefetch-Control: off`. No current browser offers a control that a
+  server can send to stop an uploaded page's scripts from opening WebRTC
+  peer connections, so that route stays open. Through it the page's
+  scripts can send a server of the author's choosing anything the page
+  holds, such as what the reader types into it. docs/html.md names the
+  routes.
+- flare closes a connection when the client has taken nothing more of a
+  reply for 30 seconds, `Limits::write_time`, and does not send the rest
+  of that reply. A client that goes on reading, however slowly, keeps its
+  connection.
+- The reading page renders a Markdown share and its diagrams on a blocking
+  thread, as the comparison page renders its comparison. The request's
+  30-second deadline therefore bounds the render, and a page that takes
+  longer answers 503 `server::deadline`.
+- A request holds none of the server's 16 in-work slots while its
+  body arrives. It takes a slot again once the whole body has arrived, and
+  answers 503 `server::busy` when none is free then. The nginx example in
+  docs/hosting.md also rate-limits `/api/tokens/exchange`.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a
@@ -130,6 +164,86 @@ This file records the notable changes to flare. The format follows
   audience and does not check it against the three. The JSON is unchanged,
   and flare-contract still reads an audience as text, so a client reads an
   audience that a later server adds.
+- A flare's id has one name in the JSON. An object that describes the flare
+  itself gives the id as `id`, and an object that belongs to a flare, such
+  as a grant list or an access request, gives the flare's id as `flare`. An
+  activity item of a response gives the answered flare as `flare` and the
+  answering one as `response`. An answer that holds a whole flare, with its
+  title and dates, keeps it under `share`. These fields are renamed:
+
+  | Where | Earlier field | Field |
+  | --- | --- | --- |
+  | A row of `GET /api/inbox` | `share` | `id` |
+  | A row of `GET /api/shares/<id>/responses` | `share` | `id` |
+  | A `response` item of `GET /api/activity` | `share` | `response` |
+  | A row of `GET /api/access-requests` | `share` | `flare` |
+  | `GET /api/grants/<id>` | `share` | `flare` |
+  | The answer to `DELETE /api/grants/<id>` | `share` | `flare` |
+  | The problem document of `flare::shares::partly_shared` | `share` | `flare` |
+  | The failure document of `flare::shares::partly_shared` that the command prints | `share` | `flare` |
+  | `flare activity` | the `share` column | the `response` column |
+  | `flare requests --long` | the `share` column | the `flare` column |
+  | `flare revoke` | the `id` column | the `flare` column |
+
+  Request body fields, query parameters and flags keep their names.
+  flare-contract's `ProblemDocument::with_share` is now `with_flare`.
+- A flare's owner is `owner` in every answer of the API. A row of
+  `GET /api/inbox`, a row of `GET /api/shares/<id>/responses` and a
+  `response` item of `GET /api/activity` gave the owner as `by`, and give
+  it as `owner` now. The `by` column of `flare activity` keeps its name,
+  because it names the person who responded, wrote, edited or deleted.
+- The person who wrote a comment or a reply is `by`, as in an activity
+  item. A comment and a reply in `GET /api/comments` and in the answers
+  of `POST /api/comments`, `PATCH /api/comments/<id>` and
+  `DELETE /api/comments/<id>` gave that person as `author`, and give them
+  as `by` now. `flare comments`, `flare comment`, `flare reply`, `flare
+  comment-edit` and `flare comment-delete` print the `by` column in place
+  of the `author` column.
+- Every route of the API that lists things gives that list as `items`.
+  These lists are renamed:
+
+  | Answer | Earlier field | Field |
+  | --- | --- | --- |
+  | `GET /api/inbox` | `rows` | `items` |
+  | `GET /api/shares/<id>/responses` | `responses` | `items` |
+  | `GET /api/search` | `results` | `items` |
+  | `GET /api/comments` | `comments` | `items` |
+  | `GET /api/search/fields` | `fields` | `items` |
+
+  Every other list keeps its own name: a comment's `replies`, a team's
+  `members`, and `revoked`, `granted`, `changed`, `parsed` and `errors` in
+  the answers that hold them. The `flare` command's own JSON keeps its
+  lists under `data`, as every crumbkit tool does.
+- The server, every installed `flare` command and every open reading page
+  are upgraded together past these renames. A command of one build and a
+  server of the other behave as follows, in both directions:
+  - `flare comments`, `flare search`, `flare requests` when the server
+    lists at least one request, and `flare activity` on a page that holds
+    a response cannot read the answer and fail with
+    `flare::network::bad_answer`.
+  - `flare comment`, `flare reply`, `flare comment-edit` and `flare
+    comment-delete` make their change on the server and then fail with
+    `flare::network::bad_answer`, which says that the change may have
+    happened. So does a `flare revoke` that the server accepts: it ends
+    the grants and then fails. A `flare revoke` of a build before the
+    removal of `--everyone` is refused, as that entry says.
+  - `flare grants` works, because it reads only the grants.
+  - A command that gets `flare::shares::partly_shared` does not name the
+    flare that the server created.
+
+  A reading page that was open during the upgrade cannot load its Inbox,
+  its responses, its comments or the grant list of its sharing dialog
+  again until it is reloaded. It keeps the comments that it had already
+  loaded. A comment or reply written on such a page is stored by the new
+  server, but the page cannot read the answer and offers Retry. A retry
+  sends the same key, so the server stores the comment once, and each
+  retry fails the same way until the page is reloaded. Request body
+  fields, query parameters and flags keep their names, but `--fields`
+  takes column names. A script passes
+  `--fields by` to a comment command in place of `--fields author`,
+  `--fields response` to `flare activity` and `--fields flare` to `flare
+  requests` in place of `--fields share`, and `--fields flare` to `flare
+  revoke` in place of `--fields id`.
 
 ### Removed
 
@@ -502,8 +616,8 @@ This file records the notable changes to flare. The format follows
   the server the browser sign-in was for. `flare::keychain::unavailable` gives
   `action`, the Keychain command that failed: `save`, `read` or `delete`.
   Every refusal of the share API gives `server`, and
-  `flare::shares::partly_shared` also gives `share`, the share that the
-  server created, when the server names a valid share id.
+  `flare::shares::partly_shared` also gives `flare`, the id of the flare
+  that the server created, when the server names a valid flare id.
 - `flare::shares::not_found` now recovers with the hint "check the flare
   id" and lists "ask the flare's owner to share it with you" as an
   alternative, in place of one hint that offered both repairs.

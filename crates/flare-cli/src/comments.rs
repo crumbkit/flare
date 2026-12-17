@@ -89,7 +89,7 @@ fn out(answer: CommentOrReply) -> Result<CommentOut, Failed> {
             id: comment.id,
             flare: comment.flare,
             parent: None,
-            author: comment.author,
+            by: comment.by,
             at: comment.at,
             edited: comment.edited,
             body: comment.body,
@@ -98,7 +98,7 @@ fn out(answer: CommentOrReply) -> Result<CommentOut, Failed> {
             id: reply.id,
             flare: reply.flare,
             parent: Some(reply.parent),
-            author: reply.author,
+            by: reply.by,
             at: reply.at,
             edited: reply.edited,
             body: reply.body,
@@ -117,7 +117,7 @@ fn comment_row(comment: Comment) -> CommentRow {
     CommentRow {
         id: comment.id,
         parent: None,
-        author: comment.author,
+        by: comment.by,
         at: comment.at,
         edited: comment.edited,
         quote: comment.anchor.map(|anchor| anchor.quote),
@@ -129,7 +129,7 @@ fn reply_row(reply: Reply) -> CommentRow {
     CommentRow {
         id: reply.id,
         parent: Some(reply.parent),
-        author: reply.author,
+        by: reply.by,
         at: reply.at,
         edited: reply.edited,
         quote: None,
@@ -151,7 +151,7 @@ pub(crate) async fn comments(
     let target = format!("/api/comments?flare={}", flare.as_str());
     let answer: Option<CommentThread> = api.send(Method::GET, &target, None::<&()>).await?;
     let mut rows = Vec::new();
-    for mut comment in body(&api, answer)?.comments {
+    for mut comment in body(&api, answer)?.items {
         let replies = std::mem::take(&mut comment.replies);
         rows.push(comment_row(comment));
         rows.extend(replies.into_iter().map(reply_row));

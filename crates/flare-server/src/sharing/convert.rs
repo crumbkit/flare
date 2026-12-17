@@ -72,10 +72,10 @@ pub(super) fn item(item: &ActivityItem) -> Option<WireItem> {
 fn response_item(item: &ResponseActivity) -> WireItem {
     WireItem::Response {
         flare: item.flare.as_str().to_owned(),
-        share: item.response.id().as_str().to_owned(),
+        response: item.response.id().as_str().to_owned(),
         title: item.response.title().as_str().to_owned(),
         format: format_of(&item.response),
-        by: item.response.owner().as_str().to_owned(),
+        owner: item.response.owner().as_str().to_owned(),
         version: item.version.get(),
         at: utc(item.at.as_secs()),
         also: also(item),
@@ -97,10 +97,10 @@ fn also(item: &ResponseActivity) -> Vec<FlareRef> {
 /// `comments` top-level comments.
 pub(super) fn response_row(item: &ResponseActivity, comments: u32) -> ResponseRow {
     ResponseRow {
-        share: item.response.id().as_str().to_owned(),
+        id: item.response.id().as_str().to_owned(),
         title: item.response.title().as_str().to_owned(),
         format: format_of(&item.response),
-        by: item.response.owner().as_str().to_owned(),
+        owner: item.response.owner().as_str().to_owned(),
         version: item.version.get(),
         at: utc(item.at.as_secs()),
         also: also(item),

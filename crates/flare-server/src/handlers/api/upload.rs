@@ -4,7 +4,7 @@
 //! Markdown wrote it.
 
 use super::super::Ctx;
-use super::super::edit::read_limited;
+use super::super::edit::{Senders, read_limited};
 use super::ApiRoute;
 use super::multipart::{self, Part};
 use crate::metrics::Event;
@@ -124,7 +124,7 @@ pub(super) async fn run<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
     // form with no HTML file is held to `upload_bytes` after it is read.
     let most = ctx.shared.limits.upload_bytes;
     let limit = (most.saturating_add(HTML_FRAMING), Code::UploadTooLarge);
-    let bytes = read_limited(ctx, body, limit).await?;
+    let bytes = read_limited(ctx, body, limit, Senders::SignedIn).await?;
     let Some(parts) = multipart::parse(&bytes, boundary) else {
         return Ok(Err(bad_form("the body is not a form this server reads")));
     };

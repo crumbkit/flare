@@ -60,8 +60,8 @@ async fn an_anchored_comment_answers_and_reads_back_with_its_anchor_and_a_repeat
     let (_, whole) = post(&api, &alice, comment(&flare, "two", None)).await;
     assert!(whole.get("anchor").is_none(), "{whole}");
     let read = thread(&api, &alice, &flare).await;
-    assert_eq!(read["comments"][0]["anchor"], sent);
-    assert!(read["comments"][1].get("anchor").is_none(), "{read}");
+    assert_eq!(read["items"][0]["anchor"], sent);
+    assert!(read["items"][1].get("anchor").is_none(), "{read}");
 }
 
 #[tokio::test]
@@ -88,7 +88,7 @@ async fn an_anchor_on_a_reply_is_refused_and_the_same_reply_without_one_is_admit
     let (status, admitted) = post(&api, &alice, reply).await;
     assert_eq!(status, 201, "{admitted}");
     let read = thread(&api, &alice, &flare).await;
-    assert_eq!(read["comments"][0]["replies"].as_array().unwrap().len(), 1);
+    assert_eq!(read["items"][0]["replies"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -121,7 +121,7 @@ async fn an_anchor_outside_its_limits_is_refused_and_writes_nothing_and_one_at_i
             "{refused}"
         );
     }
-    assert_eq!(thread(&api, &alice, &flare).await["comments"], json!([]));
+    assert_eq!(thread(&api, &alice, &flare).await["items"], json!([]));
     let mut longest = anchor(&"x".repeat(500));
     longest["prefix"] = json!("x".repeat(64));
     let (status, admitted) = post(&api, &alice, comment(&flare, "one", Some(longest))).await;
@@ -181,7 +181,7 @@ async fn a_delete_erases_the_anchor_with_the_text_and_keeps_the_reply() {
     assert_eq!(status, 200, "{deleted}");
     assert!(deleted.get("anchor").is_none(), "{deleted}");
     let read = thread(&api, &alice, &flare).await;
-    let held = &read["comments"][0];
+    let held = &read["items"][0];
     assert!(held.get("anchor").is_none(), "{read}");
     assert!(held.get("body").is_none(), "{read}");
     assert_eq!(held["replies"].as_array().unwrap().len(), 1);

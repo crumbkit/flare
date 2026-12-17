@@ -47,10 +47,27 @@ runs in a sandboxed frame. flare stores the file unchanged.
 - The reply is `text/html; charset=utf-8` with `nosniff`, `Cache-Control:
   private, no-store`, `Referrer-Policy: no-referrer`, a `Permissions-Policy`
   that gives an empty allowlist to each of 20 features, such as `camera=()`
-  and `sync-xhr=()`, `Cross-Origin-Opener-Policy: same-origin`,
-  `Strict-Transport-Security`, and a Content-Security-Policy that begins
-  `sandbox allow-scripts` with `default-src 'none'`, inline script and style, `data:`
-  images and fonts, `connect-src 'none'` and `frame-ancestors <site origin>`.
+  and `sync-xhr=()`, `X-DNS-Prefetch-Control: off`,
+  `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security`,
+  and a Content-Security-Policy that begins `sandbox allow-scripts` with
+  `default-src 'none'`, inline script and style, `data:` images and fonts,
+  `connect-src 'none'` and `frame-ancestors <site origin>`. No current
+  browser offers a control that a server can send to stop the page's
+  scripts from opening WebRTC peer connections, so that route stays open.
+  Through it the page's scripts can send a server of the author's choosing
+  anything the page holds, such as what the reader types into it,
+  together with the reader's address and the time. A `preconnect`
+  link in the page tells the author's server that the page was opened,
+  when, and from which address. A `dns-prefetch` link, which the page's
+  scripts can also add at run time, tells the author's DNS server that the
+  page was opened and when, and any data the scripts put in the host name.
+  It also exposes the address of the reader's DNS resolver. Chromium opens
+  `preconnect` and `dns-prefetch` links without checking the
+  Content-Security-Policy, and its `dns-prefetch` path checks only the
+  browser's own setting, so `X-DNS-Prefetch-Control: off` does not stop a
+  `dns-prefetch` link (`PreloadHelper` in Chromium's
+  `third_party/blink/renderer/core/loader/preload_helper.cc`). Other
+  browsers may differ.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.

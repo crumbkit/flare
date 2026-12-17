@@ -35,12 +35,9 @@ where
     let credential = credential.ok_or(ApiCode::SignInNeeded)?;
     if matches!(credential, Credential::Session(_)) {
         // `hosted::check` passes a cookie only to the routes that take one.
-        return signed_in(ctx, credential)
-            .await
-            .and_then(|who| match who.person() {
-                Some(_) => Ok(who),
-                None => Err(ApiCode::SignInNeeded.into()),
-            });
+        // The share API's admit rule refuses a principal with no person, so
+        // the principal `signed_in` gives always names a person.
+        return signed_in(ctx, credential).await;
     }
     let token = bearer_of(credential).ok_or(ApiCode::SignInNeeded)?;
     match api.authenticate(token, now).await {

@@ -16,30 +16,30 @@ function json(status: number, body: unknown): Response {
 }
 
 const review = {
-  share: "r1",
+  id: "r1",
   title: "Review: weather holds, with the deck plans",
   format: "markdown",
-  by: "jonas.weber@example.com",
+  owner: "jonas.weber@example.com",
   version: 3,
   at: "2026-11-22T08:01:00Z",
   also: [],
   comments: 2,
 };
 const counter = {
-  share: "r2",
+  id: "r2",
   title: "Counter-proposal: hold by wave height as well as gust",
   format: "markdown",
-  by: "mei.tanaka@example.com",
+  owner: "mei.tanaka@example.com",
   version: 2,
   at: "2026-11-20T14:48:00Z",
   also: [{ id: "f2", title: "Winter timetable draft" }],
   comments: 5,
 };
 const gusts = {
-  share: "r3",
+  id: "r3",
   title: "Gusts at mid-channel, October 2026",
   format: "html",
-  by: "tomas.rivera@example.com",
+  owner: "tomas.rivera@example.com",
   version: 1,
   at: "2026-11-19T10:12:00Z",
   also: [],
@@ -64,7 +64,7 @@ function show(...answers: Response[]) {
 const page = (responses: unknown[], before?: string) =>
   json(200, {
     flare: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
-    responses,
+    items: responses,
     ...(before ? { before } : {}),
   });
 

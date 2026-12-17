@@ -13,7 +13,7 @@ fn code(body: &Value) -> &str {
 }
 
 fn titles(answer: &Value) -> Vec<&str> {
-    answer["results"]
+    answer["items"]
         .as_array()
         .unwrap()
         .iter()
@@ -73,7 +73,7 @@ async fn a_search_answers_the_canonical_query_its_parts_and_the_shares_the_calle
         .iter()
         .find(|share| share["title"] == "Budget review")
         .unwrap();
-    assert_eq!(&answer["results"][1], review);
+    assert_eq!(&answer["items"][1], review);
 }
 
 #[tokio::test]
@@ -181,11 +181,11 @@ async fn the_fields_route_lists_type_with_its_values_and_from() {
     let (api, bob) = shared().await;
     let (status, fields) = api.read("GET", "/api/search/fields", Some(&bob)).await;
     assert_eq!(status, 200, "{fields}");
-    assert_eq!(fields["fields"][0]["name"], "type");
-    assert_eq!(fields["fields"][0]["kind"], "keyword");
-    assert_eq!(fields["fields"][0]["values"], json!(["markdown", "html"]));
-    assert_eq!(fields["fields"][1]["name"], "from");
-    assert_eq!(fields["fields"][1]["kind"], "person");
+    assert_eq!(fields["items"][0]["name"], "type");
+    assert_eq!(fields["items"][0]["kind"], "keyword");
+    assert_eq!(fields["items"][0]["values"], json!(["markdown", "html"]));
+    assert_eq!(fields["items"][1]["name"], "from");
+    assert_eq!(fields["items"][1]["kind"], "person");
 }
 
 /// A site that admits example.com where alice shared one flare with bob

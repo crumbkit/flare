@@ -30,13 +30,13 @@ pub enum InboxNew {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct InboxRow {
     /// The flare's id.
-    pub share: String,
+    pub id: String,
     /// Its title.
     pub title: String,
     /// Its markup.
     pub format: Format,
     /// Its owner's identifier.
-    pub by: String,
+    pub owner: String,
     /// Its latest version.
     pub version: u32,
     /// The team it was shared with the caller through, absent when a grant
@@ -60,7 +60,7 @@ pub struct InboxRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct InboxList {
     /// The rows, newest activity first.
-    pub rows: Vec<InboxRow>,
+    pub items: Vec<InboxRow>,
     /// Whether more flares are shared with the caller than the 500 most
     /// recently shared that the list holds.
     pub more: bool,

@@ -94,10 +94,10 @@ fn row(row: &InboxRow) -> WireRow {
     });
     let new = fresh(row.new);
     WireRow {
-        share: row.share.id().as_str().to_owned(),
+        id: row.share.id().as_str().to_owned(),
         title: row.share.title().as_str().to_owned(),
         format: format_of(&row.share),
-        by: row.share.owner().as_str().to_owned(),
+        owner: row.share.owner().as_str().to_owned(),
         version: row.share.latest().get(),
         team,
         new,
@@ -145,7 +145,7 @@ where
         json(
             200,
             &InboxList {
-                rows: inbox.rows.iter().map(row).collect(),
+                items: inbox.rows.iter().map(row).collect(),
                 more: inbox.more,
             },
         )

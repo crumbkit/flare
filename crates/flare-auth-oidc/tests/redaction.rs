@@ -22,10 +22,16 @@ use flare_auth_oidc::{
 use secrecy::ExposeSecret;
 use serde_json::json;
 
-fn assert_hidden(shown: &str, secrets: &[&str]) {
-    for secret in secrets {
-        assert!(!shown.contains(secret), "{secret:?} appears in {shown}");
-    }
+/// Fails, naming `place` and the kind of each secret that `shown` holds,
+/// when `shown` holds one of `secrets`, each a `(kind, value)` pair. The
+/// message never prints a value or `shown`: CI's logs are public.
+fn assert_hidden(place: &str, shown: &str, secrets: &[(&str, &str)]) {
+    let held: Vec<&str> = secrets
+        .iter()
+        .filter(|(_, value)| shown.contains(value))
+        .map(|(kind, _)| *kind)
+        .collect();
+    assert!(held.is_empty(), "{place} holds {}", held.join(", "));
 }
 
 #[tokio::test]
@@ -56,25 +62,34 @@ async fn debug_output_of_the_config_authenticator_start_and_sign_in_hides_every_
         panic!("a session credential");
     };
     let secrets = [
-        CLIENT_SECRET,
-        EMAIL,
-        state.as_str(),
-        code.as_str(),
-        nonce.as_str(),
-        session.expose_secret(),
+        ("the client secret", CLIENT_SECRET),
+        ("the email", EMAIL),
+        ("the state", state.as_str()),
+        ("the code", code.as_str()),
+        ("the nonce", nonce.as_str()),
+        ("the session", session.expose_secret()),
     ];
-    for shown in [
-        format!("{:?}", config(&fake)),
-        format!("{authenticator:?}"),
-        format!("{start:?}"),
-        format!("{:?}", start.kept()),
-        format!("{:?}", KeptState::from_cookie(&state)),
-        format!("{signed_in:?}"),
-        format!("{:?}", secret()),
-        format!("{:?}", Email::try_from(EMAIL).unwrap()),
-        format!("{:?}", FixedSecret::new(CLIENT_SECRET.into())),
+    for (place, shown) in [
+        ("the config's Debug", format!("{:?}", config(&fake))),
+        ("the authenticator's Debug", format!("{authenticator:?}")),
+        ("the start's Debug", format!("{start:?}")),
+        ("the kept state's Debug", format!("{:?}", start.kept())),
+        (
+            "the Debug of a kept state read from a cookie",
+            format!("{:?}", KeptState::from_cookie(&state)),
+        ),
+        ("the sign-in's Debug", format!("{signed_in:?}")),
+        ("the secret's Debug", format!("{:?}", secret())),
+        (
+            "the email's Debug",
+            format!("{:?}", Email::try_from(EMAIL).unwrap()),
+        ),
+        (
+            "the fixed secret's Debug",
+            format!("{:?}", FixedSecret::new(CLIENT_SECRET.into())),
+        ),
     ] {
-        assert_hidden(&shown, &secrets);
+        assert_hidden(place, &shown, &secrets);
     }
 }
 
@@ -103,18 +118,41 @@ fn every_refusal_formats_without_a_secret_or_an_email() {
         ConnectError::Metadata(MetadataFault::NoTokenEndpoint),
         ConnectError::Keys,
     ];
-    let mut shown: Vec<String> = refusals
+    // Each output is named by its position in the list, never by its own
+    // text, which is what the test checks.
+    let mut shown: Vec<(String, String)> = refusals
         .iter()
-        .flat_map(|refusal| [format!("{refusal:?}"), refusal.to_string()])
+        .enumerate()
+        .flat_map(|(number, refusal)| {
+            [
+                (
+                    format!("the Debug of refusal {number}"),
+                    format!("{refusal:?}"),
+                ),
+                (
+                    format!("the Display of refusal {number}"),
+                    refusal.to_string(),
+                ),
+            ]
+        })
         .collect();
-    shown.extend(
-        errors
-            .iter()
-            .flat_map(|error| [format!("{error:?}"), error.to_string()]),
-    );
-    for text in shown {
-        assert!(!text.is_empty());
-        assert_hidden(&text, &[CLIENT_SECRET, EMAIL, "@"]);
+    shown.extend(errors.iter().enumerate().flat_map(|(number, error)| {
+        [
+            (format!("the Debug of error {number}"), format!("{error:?}")),
+            (format!("the Display of error {number}"), error.to_string()),
+        ]
+    }));
+    for (place, text) in shown {
+        assert!(!text.is_empty(), "{place} is empty");
+        assert_hidden(
+            &place,
+            &text,
+            &[
+                ("the client secret", CLIENT_SECRET),
+                ("the email", EMAIL),
+                ("an @", "@"),
+            ],
+        );
     }
 }
 
@@ -125,9 +163,21 @@ fn the_two_hosted_domain_refusals_format_without_an_email_or_an_hd_value() {
         SignInRefusal::OtherHostedDomain,
     ] {
         assert!(!refusal.is_temporary());
-        for text in [format!("{refusal:?}"), refusal.to_string()] {
-            assert!(!text.is_empty());
-            assert_hidden(&text, &[EMAIL, DOMAIN, "@", "example"]);
+        for (place, text) in [
+            ("a hosted-domain refusal's Debug", format!("{refusal:?}")),
+            ("a hosted-domain refusal's Display", refusal.to_string()),
+        ] {
+            assert!(!text.is_empty(), "{place} is empty");
+            assert_hidden(
+                place,
+                &text,
+                &[
+                    ("the email", EMAIL),
+                    ("the domain", DOMAIN),
+                    ("an @", "@"),
+                    ("the word example", "example"),
+                ],
+            );
         }
     }
 }
@@ -140,11 +190,18 @@ async fn debug_output_of_a_domain_config_and_a_domain_sign_in_hides_the_email_an
     let signed_in = sign_in(&authenticator, &fake).await.unwrap();
     // The principal itself names the email: the admitted value is there.
     assert_eq!(signed_in.principal().id().as_str(), EMAIL);
-    for shown in [
-        format!("{:?}", domain_config(&fake)),
-        format!("{authenticator:?}"),
-        format!("{signed_in:?}"),
+    for (place, shown) in [
+        (
+            "the domain config's Debug",
+            format!("{:?}", domain_config(&fake)),
+        ),
+        ("the authenticator's Debug", format!("{authenticator:?}")),
+        ("the sign-in's Debug", format!("{signed_in:?}")),
     ] {
-        assert_hidden(&shown, &[EMAIL, DOMAIN]);
+        assert_hidden(
+            place,
+            &shown,
+            &[("the email", EMAIL), ("the domain", DOMAIN)],
+        );
     }
 }

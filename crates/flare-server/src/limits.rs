@@ -30,6 +30,27 @@ pub struct Limits {
     /// path under `/api/` `flare::requests::slow_body`; a slower header
     /// block closes the connection. The default is 10 seconds.
     pub read_time: Duration,
+    /// How long a reply's writes may make no progress, because the client
+    /// takes nothing more of it. The connection is then closed, and the rest
+    /// of the reply is not sent. A client that goes on reading, however slowly,
+    /// keeps its connection. The default is 30 seconds.
+    pub write_time: Duration,
+    /// This limit sets how many bodies for routes that need a sign-in flare
+    /// reads at once, such as uploads, publishes and edits. A request takes
+    /// one of these places before it lets its in-work slot go to read its
+    /// body, and gives it back once the body has arrived. A request that
+    /// finds none free answers 503 `server::busy`, and on a path under
+    /// `/api/` `flare::server::busy`, before it reads its body, and writes
+    /// nothing. The default is 8.
+    pub body_reads: usize,
+    /// The most bodies of routes that need no sign-in being read at once:
+    /// `/api/tokens/exchange` and `/flare/appearance`. These places are
+    /// apart from [`Limits::body_reads`], so slow bodies on these routes
+    /// cannot keep uploads and edits out. A request that finds none free
+    /// answers as one that finds no place of `body_reads` free. With the 16
+    /// bodies that requests in work hold, the server keeps at most 26
+    /// bodies in memory at once. The default is 2.
+    pub open_body_reads: usize,
     /// The most connections open at once. The next one waits in the accept
     /// queue until one closes. The default is 64.
     pub connections: usize,
@@ -37,8 +58,12 @@ pub struct Limits {
     /// `server::busy`, and on a path under `/api/` `flare::server::busy`. A
     /// usage page request that waits for a first usage
     /// count gives its slot back before it waits, and does not take it back
-    /// to draw its reply, so it holds none from then until it answers. The
-    /// default is 16.
+    /// to draw its reply, so it holds none from then until it answers.
+    /// After a request takes an in-work slot, it lets the slot go while its
+    /// body arrives. Once the whole body has arrived, the request takes a
+    /// slot again. If all 16 slots are taken then, it answers 503
+    /// `server::busy`. A body that arrives slowly therefore holds no
+    /// in-work slot. The default is 16.
     pub in_work: usize,
     /// The most `/auth/oidc/callback` requests in work at once, each of
     /// which may hold a token request to the provider for up to its
@@ -111,6 +136,9 @@ impl Default for Limits {
             body_bytes: 1024 * 1024,
             upload_bytes: flare_core::MAX_UPLOAD_BYTES,
             read_time: Duration::from_secs(10),
+            write_time: Duration::from_secs(30),
+            body_reads: 8,
+            open_body_reads: 2,
             connections: 64,
             in_work: 16,
             token_calls: 4,

@@ -46,14 +46,14 @@ fn logged_in(api: &FakeApi) -> Home {
 
 fn comment(id: &str, body: &str) -> Value {
     json!({
-        "kind": "comment", "id": id, "flare": FLARE, "author": "jo@example.org",
+        "kind": "comment", "id": id, "flare": FLARE, "by": "jo@example.org",
         "at": "2026-11-23T11:00:00Z", "body": body, "replies": [],
     })
 }
 
 fn reply_to(id: &str, parent: &str, body: &str) -> Value {
     json!({
-        "id": id, "flare": FLARE, "parent": parent, "author": "ana@example.org",
+        "id": id, "flare": FLARE, "parent": parent, "by": "ana@example.org",
         "at": "2026-11-23T12:00:00Z", "body": body,
     })
 }
@@ -72,7 +72,7 @@ fn comments_prints_each_comment_then_its_replies_and_asks_for_the_flares_thread(
         "GET",
         "/api/comments",
         200,
-        &json!({"flare": FLARE, "comments": [first]}),
+        &json!({"flare": FLARE, "items": [first]}),
     );
     let ran = home.sharing(&["comments", FLARE]);
     ran.assert_ok();
@@ -96,7 +96,7 @@ fn comments_prints_the_quote_before_the_body_of_an_anchored_comment_and_none_for
         "suffix": " and passengers", "version": 2,
     });
     let whole = comment(REPLY, "Looks good");
-    let thread = json!({"flare": FLARE, "comments": [anchored, whole]});
+    let thread = json!({"flare": FLARE, "items": [anchored, whole]});
     api.route("GET", "/api/comments", 200, &thread);
     api.route("GET", "/api/comments", 200, &thread);
     let ran = home.sharing(&["comments", FLARE]);
@@ -222,7 +222,7 @@ fn comment_reads_its_text_from_a_file_and_refuses_both_sources_or_neither() {
 fn reply_names_its_comment_and_flare_and_a_refused_reply_keeps_the_servers_code() {
     let api = FakeApi::start();
     let home = logged_in(&api);
-    api.route("POST", "/api/comments", 201, &json!({"kind": "reply", "id": REPLY, "flare": FLARE, "parent": COMMENT, "author": "ana@example.org", "at": "2026-11-23T12:00:00Z", "body": "ok"}));
+    api.route("POST", "/api/comments", 201, &json!({"kind": "reply", "id": REPLY, "flare": FLARE, "parent": COMMENT, "by": "ana@example.org", "at": "2026-11-23T12:00:00Z", "body": "ok"}));
     home.sharing(&[
         "reply", COMMENT, "--flare", FLARE, "--body", "ok", "--key", "r1",
     ])
@@ -260,7 +260,7 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
     let declined = home.sharing(&["comment-delete", COMMENT]);
     assert_eq!(declined.code, Some(1), "{}", declined.all());
     assert_eq!(api.requests_to(&path).len(), 1);
-    api.route("DELETE", &path, 200, &json!({"kind": "comment", "id": COMMENT, "flare": FLARE, "author": "ana@example.org", "at": "2026-11-23T11:00:00Z", "replies": []}));
+    api.route("DELETE", &path, 200, &json!({"kind": "comment", "id": COMMENT, "flare": FLARE, "by": "ana@example.org", "at": "2026-11-23T11:00:00Z", "replies": []}));
     let ran = home.sharing(&["comment-delete", COMMENT, "--yes", "--json"]);
     ran.assert_ok();
     let document: Value = serde_json::from_str(&ran.stdout).unwrap();

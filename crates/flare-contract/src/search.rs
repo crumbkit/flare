@@ -71,7 +71,7 @@ pub struct SearchAnswer {
     /// The query's parts, in the order they were typed.
     pub parsed: Vec<SearchPart>,
     /// The matching shares, newest first.
-    pub results: Vec<ShareSummary>,
+    pub items: Vec<ShareSummary>,
     /// Whether the caller's own shares or the shares granted to the caller
     /// passed the 500 that one search reads, so a match may be missing.
     pub partial: bool,
@@ -104,7 +104,7 @@ pub struct SearchField {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct SearchFields {
     /// The fields, in the order a builder offers them.
-    pub fields: Vec<SearchField>,
+    pub items: Vec<SearchField>,
 }
 
 /// One error in a search's text, which a problem document lists.
