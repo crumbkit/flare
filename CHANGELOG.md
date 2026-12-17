@@ -25,6 +25,12 @@ This file records the notable changes to flare. The format follows
   with its purpose, its form, and what happens when it is unset, empty or
   not usable. A test fails when the command reads a variable that the page
   does not list.
+- When `flare serve` or `flare files sweep` cannot read the table or the
+  bucket at start, the `flare::stores::unavailable` message names the one
+  that failed, and gives the AWS error code, such as
+  `AccessDeniedException`, the HTTP status, or says that no answer came.
+  flare-aws's `CheckError::Unavailable` is replaced by `TableUnavailable`
+  and `BucketUnavailable`, which each hold a `CallFailure`.
 
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,

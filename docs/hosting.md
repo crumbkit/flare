@@ -143,7 +143,9 @@ The share API lets people share Markdown files with named people from the
   the environment, a profile or an instance role. They are never in the
   config.
 - `flare serve` checks the table and the bucket at start and exits with
-  `flare::stores::unavailable` when it cannot read them.
+  `flare::stores::unavailable` when it cannot read them. The message names
+  the table or the bucket, and gives the AWS error code, the HTTP status,
+  or says that no answer came.
 - `creators` says who may share, respond and create a team. Who may
   create is a rule that each app adopting flare supplies: flare-core's
   `Creators` trait, which `Flares::new` takes. The default rule,

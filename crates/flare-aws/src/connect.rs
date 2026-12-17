@@ -12,6 +12,8 @@ use crate::dynamodb::{
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
+use aws_sdk_dynamodb::config::http::HttpResponse;
+use aws_sdk_dynamodb::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_dynamodb::types::{KeyType, ScalarAttributeType};
 use std::time::Duration;
 
@@ -56,7 +58,7 @@ pub struct Stores {
 }
 
 /// What [`Stores::check`] found wrong. Each names the part to fix.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum CheckError {
     /// The table does not exist.
@@ -71,12 +73,55 @@ pub enum CheckError {
     /// The bucket does not exist.
     #[error("the S3 bucket does not exist; create it from infra/flare-stores.template.json")]
     BucketMissing,
-    /// The table or the bucket could not be read, such as for a refused
-    /// request or a network failure.
-    #[error(
-        "the DynamoDB table or the S3 bucket could not be read; check the credentials and the network"
-    )]
-    Unavailable,
+    /// The table could not be read, such as for a refused request or a
+    /// network failure.
+    #[error("the DynamoDB table could not be read: {0}")]
+    TableUnavailable(CallFailure),
+    /// The bucket could not be read, such as for a refused request or a
+    /// network failure.
+    #[error("the S3 bucket could not be read: {0}")]
+    BucketUnavailable(CallFailure),
+}
+
+/// How one call of [`Stores::check`] failed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum CallFailure {
+    /// AWS answered with this error code, such as `AccessDeniedException`.
+    #[error("AWS answered with the error code {0}")]
+    Code(String),
+    /// AWS answered with this HTTP status and no error code that flare
+    /// prints. S3 sends no error code in the answer to a `HEAD` request.
+    #[error("AWS answered with the HTTP status {0}")]
+    Status(u16),
+    /// No answer came, such as for a network failure, a wrong region or a
+    /// call that ran past its deadline.
+    #[error("no answer came; check the network and the region")]
+    NoAnswer,
+}
+
+/// The longest error code that [`CallFailure::Code`] holds, in bytes.
+const MAX_CODE: usize = 128;
+
+impl CallFailure {
+    /// How the call that gave `error` failed. An error code is kept only
+    /// when it is 1 to 128 ASCII letters, digits, dots, colons, hyphens,
+    /// underscores and `#` signs, so a message never prints other text
+    /// from the answer.
+    fn of<E: ProvideErrorMetadata>(error: &SdkError<E, HttpResponse>) -> Self {
+        let plain = |code: &&str| {
+            !code.is_empty()
+                && code.len() <= MAX_CODE
+                && code.bytes().all(|byte| {
+                    byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b':' | b'-' | b'_' | b'#')
+                })
+        };
+        match (error.code().filter(plain), error.raw_response()) {
+            (Some(code), _) => Self::Code(code.to_owned()),
+            (None, Some(raw)) => Self::Status(raw.status().as_u16()),
+            (None, None) => Self::NoAnswer,
+        }
+    }
 }
 
 impl Stores {
@@ -198,7 +243,7 @@ impl Stores {
             {
                 return Err(CheckError::TableMissing);
             }
-            Err(_) => return Err(CheckError::Unavailable),
+            Err(error) => return Err(CheckError::TableUnavailable(CallFailure::of(&error))),
         };
         let keys: Vec<(&str, &KeyType)> = table
             .key_schema()
@@ -230,7 +275,7 @@ impl Stores {
             {
                 Err(CheckError::BucketMissing)
             }
-            Err(_) => Err(CheckError::Unavailable),
+            Err(error) => Err(CheckError::BucketUnavailable(CallFailure::of(&error))),
         }
     }
 }
