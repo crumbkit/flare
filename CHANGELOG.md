@@ -8,6 +8,12 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare reads the token id in `login.json` as 32 lower-case hexadecimal
+  characters and refuses any other id with `flare::state::unusable`, whose
+  recovery is to sign in again. Before, `flare logout` put the id into the
+  path of its request as it stood in the file. `flare login` refuses a
+  server answer whose token id is not one with
+  `flare::network::bad_answer`, and saves nothing.
 - `flare login` and `flare activity --since-last` hold a lock file,
   `labels.lock` or `cursors.lock` in `<state home>/flare`, while they read
   and replace `labels.json` or `cursors.json`. Before, two first logins to

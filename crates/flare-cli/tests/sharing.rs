@@ -1613,6 +1613,35 @@ fn a_login_whose_browser_opener_or_keychain_save_fails_hands_the_sign_in_to_a_pe
 }
 
 #[test]
+fn a_login_whose_exchange_answers_a_token_id_that_is_not_one_saves_nothing() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.route(
+        "POST",
+        "/api/tokens/exchange",
+        201,
+        &json!({
+            "id": "../shares",
+            "token": TOKEN,
+            "owner": "ana@example.org",
+            "label": "ignored",
+            "expires": "2027-02-21T10:00:00Z",
+        }),
+    );
+    let ran = home.sharing(&["login", &api.origin, "--json"]);
+    let printed = failure(&ran, "flare::network::bad_answer");
+    assert!(
+        printed["message"]
+            .as_str()
+            .unwrap()
+            .contains("the exchange answered with a token id that is not one"),
+        "{printed}"
+    );
+    assert_eq!(home.keychain_item(), None);
+    assert!(!home.state().join("flare").join("login.json").exists());
+}
+
+#[test]
 fn a_listing_whose_token_store_is_unavailable_keeps_retry() {
     let api = FakeApi::start();
     let home = logged_in(&api);

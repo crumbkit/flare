@@ -26,7 +26,7 @@ use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
 use crumbkit_durable::{Mode, PathLock, write_atomically};
 use flare_auth_loopback::StateError;
-use flare_core::TokenLabel;
+use flare_core::{TokenId, TokenLabel};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -62,12 +62,33 @@ struct Versioned<'a, T> {
 pub(crate) struct Saved {
     /// The server's origin.
     pub(crate) server: String,
-    /// The token's id, which `flare logout` revokes.
-    pub(crate) token_id: String,
+    /// The token's id, which `flare logout` revokes. A file whose id is not
+    /// 32 lower-case hexadecimal characters is refused when it is read, so
+    /// no other text reaches the path of the revoke.
+    #[serde(with = "token_id")]
+    pub(crate) token_id: TokenId,
     /// The token's label.
     pub(crate) label: String,
     /// The address the token signs in as.
     pub(crate) owner: String,
+}
+
+/// A [`TokenId`] in `login.json`, as its text.
+mod token_id {
+    use flare_core::TokenId;
+    use serde::de::Error as _;
+    use serde::{Deserialize as _, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(id: &TokenId, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(id.as_str())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<TokenId, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        TokenId::try_from(text.as_str()).map_err(D::Error::custom)
+    }
 }
 
 /// The files that flare keeps in its state directory: this module's two,

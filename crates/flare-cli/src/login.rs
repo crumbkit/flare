@@ -26,7 +26,7 @@ use crate::{keychain, opener};
 use callback::Callback;
 use flare_auth_loopback::Nonce;
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued};
-use flare_core::TokenLabel;
+use flare_core::{TokenId, TokenLabel};
 use reqwest::{Method, Url};
 use saved::Saved;
 use secrecy::{ExposeSecret as _, SecretString};
@@ -184,13 +184,20 @@ async fn finish(
 ) -> Result<LoggedIn, Failed> {
     let origin = origin.to_owned();
     let issued = exchange(&origin, code, label).await?;
+    let token_id = TokenId::try_from(issued.id.as_str()).map_err(|error| {
+        Failed::from(SharingFailed::BadAnswer {
+            server: origin.clone(),
+            problem: format!("the exchange answered with a token id that is not one: {error}"),
+            next: NextRun::MaybeDone,
+        })
+    })?;
     let token = SecretString::from(issued.token);
     keychain::save(env, &origin, &token)?;
     saved::store(
         env,
         &Saved {
             server: origin.clone(),
-            token_id: issued.id,
+            token_id,
             label: label.as_str().to_owned(),
             owner: issued.owner.clone(),
         },
@@ -252,7 +259,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
     let mut revoked = false;
     if let Some(token) = keychain::read(env, &saved.server)? {
         let api = Api::new(&saved.server, Some(token))?;
-        let target = format!("/api/tokens/{}", saved.token_id);
+        let target = format!("/api/tokens/{}", saved.token_id.as_str());
         match api
             .send::<serde_json::Value>(Method::DELETE, &target, None::<&()>)
             .await

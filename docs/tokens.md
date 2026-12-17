@@ -62,7 +62,7 @@ repairs it:
 | The file | The step |
 | --- | --- |
 | Any of the three has a version above 1 | Upgrade flare |
-| `login.json` has no version, is not JSON, is longer than 4 KiB or holds other fields | Sign in again with `flare login <server>` |
+| `login.json` has no version, is not JSON, is longer than 4 KiB, holds other fields, or holds a `token_id` that is not 32 lower-case hexadecimal characters | Sign in again with `flare login <server>` |
 | A sign-in would make `login.json` longer than 4 KiB | Check that the server runs flare, because a flare server's answer fits |
 | `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
 | `labels.json` has no version, is not JSON, passes 64 KiB or holds other fields | Note the label it gives for the server, delete the file and run `flare login <server> --label <label>` |

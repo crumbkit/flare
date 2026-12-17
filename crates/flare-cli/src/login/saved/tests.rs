@@ -4,7 +4,7 @@ use super::{
 use crate::codes::Failed;
 use crate::env::Snapshot;
 use crumbkit::{Failure as _, Field, Recovery, Then};
-use flare_core::TokenLabel;
+use flare_core::{TokenId, TokenLabel};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
@@ -49,7 +49,7 @@ fn good(text: &str) -> TokenLabel {
 fn saved() -> super::Saved {
     super::Saved {
         server: "https://flare.example".to_owned(),
-        token_id: "token".to_owned(),
+        token_id: TokenId::try_from("0123456789abcdef0123456789abcdef").unwrap(),
         label: "label".to_owned(),
         owner: "owner@example.com".to_owned(),
     }
@@ -465,4 +465,43 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
             .unwrap()
             .is_some()
     );
+}
+
+#[test]
+fn a_login_file_whose_token_id_is_not_one_is_refused_and_signing_in_repairs_it() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    let file = flare.join("login.json");
+    for id in ["../../shares/3f9c0a17e2b44d6f8a1c5b7e9d20f4a6", "token", ""] {
+        put(
+            &file,
+            serde_json::json!({
+                "version": 1,
+                "server": "https://flare.example",
+                "token_id": id,
+                "label": "label",
+                "owner": "owner@example.com",
+            })
+            .to_string()
+            .as_bytes(),
+        );
+        let refused = load(&env).unwrap_err();
+        assert!(
+            refused.to_string().starts_with(&format!(
+                "the saved login {} could not be used: token id",
+                file.display()
+            )),
+            "{id}: {refused}"
+        );
+        assert!(
+            matches!(
+                refused,
+                Failed::StateFileRefused {
+                    repair: crate::codes::StateRepair::SignIn,
+                    ..
+                }
+            ),
+            "{id}: {refused:?}"
+        );
+    }
 }
