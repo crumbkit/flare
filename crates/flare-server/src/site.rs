@@ -51,6 +51,19 @@ pub(crate) enum SiteKind {
     Hosted,
 }
 
+impl SiteKind {
+    /// The site's home: `/` on the hosted site, which leads a reader to
+    /// their shares, and the index `/flare/` on the local site. The brand
+    /// mark links here, and a return path that is missing or refused falls
+    /// back to it.
+    pub(crate) const fn home(self) -> &'static str {
+        match self {
+            Self::Local => "/flare/",
+            Self::Hosted => "/",
+        }
+    }
+}
+
 impl<K: OidcClock, H: HostedSignIn<K>> Site<K, H> {
     pub(crate) fn kind(&self) -> SiteKind {
         match self {
