@@ -28,12 +28,12 @@
           "description": "When the person asked, in RFC 3339 UTC.",
           "type": "string"
         },
-        "requester": {
-          "description": "The identifier of the person who asked.",
+        "flare": {
+          "description": "The id of the flare the person asked to read.",
           "type": "string"
         },
-        "share": {
-          "description": "The flare's id.",
+        "requester": {
+          "description": "The identifier of the person who asked.",
           "type": "string"
         },
         "title": {
@@ -43,7 +43,7 @@
       },
       "required": [
         "requester",
-        "share",
+        "flare",
         "title",
         "asked"
       ],
@@ -82,8 +82,8 @@
               "const": "response",
               "type": "string"
             },
-            "share": {
-              "description": "The responding share's id.",
+            "response": {
+              "description": "The id of the response: the flare that answers `flare`.",
               "type": "string"
             },
             "title": {
@@ -100,7 +100,7 @@
           "required": [
             "kind",
             "flare",
-            "share",
+            "response",
             "title",
             "format",
             "by",
@@ -1092,20 +1092,20 @@
           ],
           "description": "What the owner may choose about everyone signed in. Only the share's\nowner gets it; an admin's list leaves it out."
         },
+        "flare": {
+          "description": "The id of the flare the grants are on.",
+          "type": "string"
+        },
         "items": {
           "description": "The grants, oldest first.",
           "items": {
             "$ref": "#/$defs/GrantEntry"
           },
           "type": "array"
-        },
-        "share": {
-          "description": "The share.",
-          "type": "string"
         }
       },
       "required": [
-        "share",
+        "flare",
         "items"
       ],
       "type": "object"
@@ -1289,6 +1289,10 @@
           "$ref": "#/$defs/Format",
           "description": "Its markup."
         },
+        "id": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
         "new": {
           "anyOf": [
             {
@@ -1306,10 +1310,6 @@
             "$ref": "#/$defs/FlareRef"
           },
           "type": "array"
-        },
-        "share": {
-          "description": "The flare's id.",
-          "type": "string"
         },
         "team": {
           "description": "The team it was shared with the caller through, absent when a grant\nnames the caller.",
@@ -1330,7 +1330,7 @@
         }
       },
       "required": [
-        "share",
+        "id",
         "title",
         "format",
         "by",
@@ -1489,6 +1489,13 @@
           },
           "type": "array"
         },
+        "flare": {
+          "description": "The id of the flare that a partly finished share created.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "recovery": {
           "anyOf": [
             {
@@ -1499,13 +1506,6 @@
             }
           ],
           "description": "What the caller does next."
-        },
-        "share": {
-          "description": "The share that a partly finished share created.",
-          "type": [
-            "string",
-            "null"
-          ]
         },
         "status": {
           "description": "The HTTP status.",
@@ -1750,8 +1750,8 @@
           "$ref": "#/$defs/Format",
           "description": "Its markup."
         },
-        "share": {
-          "description": "The responding share's id.",
+        "id": {
+          "description": "The response's id.",
           "type": "string"
         },
         "title": {
@@ -1766,7 +1766,7 @@
         }
       },
       "required": [
-        "share",
+        "id",
         "title",
         "format",
         "by",
@@ -1795,20 +1795,20 @@
     "Revoked": {
       "description": "The answer to `DELETE /api/grants/{id}`.",
       "properties": {
+        "flare": {
+          "description": "The id of the flare whose grants ended.",
+          "type": "string"
+        },
         "revoked": {
           "description": "The addresses, `team:<name>` and `everyone` whose grant ended. One\nthat held no grant is left out.",
           "items": {
             "type": "string"
           },
           "type": "array"
-        },
-        "share": {
-          "description": "The share.",
-          "type": "string"
         }
       },
       "required": [
-        "share",
+        "flare",
         "revoked"
       ],
       "type": "object"

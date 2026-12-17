@@ -163,8 +163,8 @@ pub enum ActivityItem {
     Response {
         /// The flare it responds to.
         flare: String,
-        /// The responding share's id.
-        share: String,
+        /// The id of the response: the flare that answers `flare`.
+        response: String,
         /// Its title.
         title: String,
         /// Its markup.
@@ -241,8 +241,8 @@ pub enum ActivityItem {
 /// One share that responds to a flare, as the flare's page lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ResponseRow {
-    /// The responding share's id.
-    pub share: String,
+    /// The response's id.
+    pub id: String,
     /// Its title.
     pub title: String,
     /// Its markup.

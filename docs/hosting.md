@@ -321,6 +321,23 @@ Routes:
   of the other scope, answers 400 `flare::shares::bad_cursor`, and two
   `cursor` values answer 400 `flare::requests::bad_query`.
 
+### Names in the JSON
+
+The answers of the share API give each of these things the same name in
+every route:
+
+- An object that describes a flare itself gives the flare's id as `id`. An
+  object that belongs to a flare, such as a comment, a grant list or an
+  access request, gives that flare's id as `flare`. An answer that holds a
+  whole flare, with its title and dates, holds it under `share`, so a field
+  named `flare` always holds an id.
+- A response is a flare that answers another flare. An object that names
+  both gives the answered flare as `flare` and the answering one as
+  `response`.
+
+The path `/api/shares`, the command `flare shares` and codes such as
+`flare::shares::not_found` keep the word "share".
+
 ### Refusals of any route
 
 | The request or the server | Refusal |

@@ -93,6 +93,29 @@ This file records the notable changes to flare. The format follows
   audience and does not check it against the three. The JSON is unchanged,
   and flare-contract still reads an audience as text, so a client reads an
   audience that a later server adds.
+- A flare's id has one name in the JSON. An object that describes the flare
+  itself gives the id as `id`, and an object that belongs to a flare, such
+  as a grant list or an access request, gives the flare's id as `flare`. An
+  activity item of a response gives the answered flare as `flare` and the
+  answering one as `response`. An answer that holds a whole flare, with its
+  title and dates, keeps it under `share`. These fields are renamed:
+
+  | Where | Earlier field | Field |
+  | --- | --- | --- |
+  | A row of `GET /api/inbox` | `share` | `id` |
+  | A row of `GET /api/shares/<id>/responses` | `share` | `id` |
+  | A `response` item of `GET /api/activity` | `share` | `response` |
+  | A row of `GET /api/access-requests` | `share` | `flare` |
+  | `GET /api/grants/<id>` | `share` | `flare` |
+  | The answer to `DELETE /api/grants/<id>` | `share` | `flare` |
+  | The problem document of `flare::shares::partly_shared` | `share` | `flare` |
+  | The failure document of `flare::shares::partly_shared` that the command prints | `share` | `flare` |
+  | `flare activity` | the `share` column | the `response` column |
+  | `flare requests --long` | the `share` column | the `flare` column |
+  | `flare revoke` | the `id` column | the `flare` column |
+
+  A request body, a query parameter and a flag keep their names.
+  flare-contract's `ProblemDocument::with_share` is now `with_flare`.
 
 ### Removed
 
@@ -465,8 +488,8 @@ This file records the notable changes to flare. The format follows
   the server the browser sign-in was for. `flare::keychain::unavailable` gives
   `action`, the Keychain command that failed: `save`, `read` or `delete`.
   Every refusal of the share API gives `server`, and
-  `flare::shares::partly_shared` also gives `share`, the share that the
-  server created, when the server names a valid share id.
+  `flare::shares::partly_shared` also gives `flare`, the id of the flare
+  that the server created, when the server names a valid flare id.
 - `flare::shares::not_found` now recovers with the hint "check the flare
   id" and lists "ask the flare's owner to share it with you" as an
   alternative, in place of one hint that offered both repairs.

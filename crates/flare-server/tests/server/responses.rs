@@ -16,7 +16,7 @@ fn shares(list: &Value) -> Vec<&str> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|row| row["share"].as_str().unwrap())
+        .map(|row| row["id"].as_str().unwrap())
         .collect()
 }
 

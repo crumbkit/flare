@@ -204,9 +204,9 @@ pub(crate) struct ActivityRow {
     /// What happened: `response`, `comment`, `reply`, `edited` or `deleted`.
     #[row(column)]
     pub(crate) kind: String,
-    /// The responding share's id, for a response.
+    /// The id of the response, the flare that answers `flare`, for a response.
     #[row(column)]
-    pub(crate) share: Option<String>,
+    pub(crate) response: Option<String>,
     /// The responding share's title, for a response.
     #[row(column)]
     pub(crate) title: Option<String>,

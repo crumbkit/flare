@@ -30,7 +30,7 @@ pub enum InboxNew {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct InboxRow {
     /// The flare's id.
-    pub share: String,
+    pub id: String,
     /// Its title.
     pub title: String,
     /// Its markup.

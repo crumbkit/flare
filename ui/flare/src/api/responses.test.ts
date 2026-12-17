@@ -25,7 +25,7 @@ const list = {
   flare: "f1",
   responses: [
     {
-      share: "r1",
+      id: "r1",
       title: "Counter-proposal: hold by wave height as well as gust",
       format: "markdown",
       by: "mei.tanaka@example.com",

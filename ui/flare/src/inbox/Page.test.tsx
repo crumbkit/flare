@@ -18,7 +18,7 @@ function json(status: number, body: unknown): Response {
 const base = { comments: 0, responds_to: [], version: 1, format: "markdown" };
 const weather = {
   ...base,
-  share: "f1",
+  id: "f1",
   title: "Weather holds for the island ferry",
   by: "ana.okafor@example.com",
   version: 3,
@@ -29,7 +29,7 @@ const weather = {
 };
 const review = {
   ...base,
-  share: "f2",
+  id: "f2",
   title: "Review: winter timetable, Sunday gaps",
   by: "jonas.weber@example.com",
   new: { kind: "response" },
@@ -38,7 +38,7 @@ const review = {
 };
 const flight = {
   ...base,
-  share: "f3",
+  id: "f3",
   title: "Flight plan: replace the Sandpiper's ramp sensor",
   by: "mei.tanaka@example.com",
   new: { kind: "share" },
@@ -46,7 +46,7 @@ const flight = {
 };
 const gusts = {
   ...base,
-  share: "f4",
+  id: "f4",
   title: "Gusts at mid-channel, October 2026",
   format: "html",
   by: "tomas.rivera@example.com",
@@ -55,7 +55,7 @@ const gusts = {
 };
 const roster = {
   ...base,
-  share: "f5",
+  id: "f5",
   title: "Crew roster rules for held sailings",
   by: "ana.okafor@example.com",
   comments: 4,

@@ -44,7 +44,7 @@ const wireEveryoneChoice = z.discriminatedUnion("kind", [
 ]);
 
 export const wireGrantList = z.object({
-  share: z.string(),
+  flare: z.string(),
   items: z.array(wireGrantEntry),
   everyone: wireEveryoneChoice.optional(),
 });

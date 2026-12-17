@@ -17,7 +17,7 @@ const wireInboxNew = z.discriminatedUnion("kind", [
 ]);
 
 export const wireInboxRow = z.object({
-  share: z.string(),
+  id: z.string(),
   title: z.string(),
   format: z.enum(["markdown", "html"]),
   by: z.string(),
@@ -41,7 +41,7 @@ export const wireSeenMarker = z.object({
 
 function row(wire: z.infer<typeof wireInboxRow>): InboxRow {
   return {
-    id: wire.share,
+    id: wire.id,
     title: wire.title,
     format: wire.format,
     owner: wire.by,

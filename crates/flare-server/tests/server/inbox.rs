@@ -73,7 +73,7 @@ async fn a_flare_shared_with_the_reader_is_a_new_share_until_its_page_is_opened(
     assert_eq!(status, 200, "{list}");
     assert_eq!(list["more"], false);
     let row = &list["rows"][0];
-    assert_eq!(row["share"], flare.as_str());
+    assert_eq!(row["id"], flare.as_str());
     assert_eq!(row["title"], "Plan");
     assert_eq!(row["format"], "markdown");
     assert_eq!(row["by"], "alice@example.com");
@@ -159,7 +159,7 @@ async fn the_inbox_lists_a_team_share_by_its_team_and_leaves_out_one_open_to_eve
     assert_eq!(status, 200, "{list}");
     let rows = list["rows"].as_array().unwrap();
     assert_eq!(rows.len(), 1, "{list}");
-    assert_eq!(rows[0]["share"], team.as_str());
+    assert_eq!(rows[0]["id"], team.as_str());
     assert_eq!(rows[0]["team"], "design");
 }
 

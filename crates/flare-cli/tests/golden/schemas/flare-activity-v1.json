@@ -159,8 +159,8 @@
             "null"
           ]
         },
-        "share": {
-          "description": "The responding share's id, for a response.",
+        "response": {
+          "description": "The id of the response, the flare that answers `flare`, for a response.",
           "type": [
             "string",
             "null"
@@ -186,7 +186,7 @@
       "required": [
         "flare",
         "kind",
-        "share",
+        "response",
         "title",
         "comment",
         "parent",

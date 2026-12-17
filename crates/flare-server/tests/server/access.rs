@@ -152,7 +152,7 @@ async fn the_owner_lists_the_request_and_sees_the_asked_line() {
         list["items"],
         serde_json::json!([{
             "requester": "carol@example.com",
-            "share": id,
+            "flare": id,
             "title": TITLE,
             "asked": asked,
         }])

@@ -125,7 +125,7 @@ fn refused(refusal: Refusal, origin: &str) -> Reply {
         document = document.with_detail(detail);
     }
     if let Some(share) = refusal.share {
-        document = document.with_share(share);
+        document = document.with_flare(share);
     }
     document_reply(&document.with_errors(refusal.errors))
 }

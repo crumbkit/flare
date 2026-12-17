@@ -23,7 +23,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
     let row = |kind: &str, flare, comment, parent, by, body, at| ActivityRow {
         kind: kind.to_owned(),
         flare,
-        share: None,
+        response: None,
         title: None,
         comment,
         parent,
@@ -36,7 +36,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
     match item {
         ActivityItem::Response {
             flare,
-            share,
+            response,
             title,
             by,
             version,
@@ -44,7 +44,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             also,
             ..
         } => Some(ActivityRow {
-            share: Some(share),
+            response: Some(response),
             title: Some(title),
             version: Some(version),
             also: also.into_iter().map(|other| other.id).collect(),

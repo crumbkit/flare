@@ -9,7 +9,7 @@ import { ApiError, request } from "./client.ts";
 const wireFlareRef = z.object({ id: z.string(), title: z.string() });
 
 export const wireResponseRow = z.object({
-  share: z.string(),
+  id: z.string(),
   title: z.string(),
   format: z.enum(["markdown", "html"]),
   by: z.string(),
@@ -27,7 +27,7 @@ export const wireResponseList = z.object({
 
 function row(wire: z.infer<typeof wireResponseRow>): ResponseRow {
   return {
-    id: wire.share,
+    id: wire.id,
     title: wire.title,
     format: wire.format,
     owner: wire.by,

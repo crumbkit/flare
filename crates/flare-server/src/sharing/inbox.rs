@@ -94,7 +94,7 @@ fn row(row: &InboxRow) -> WireRow {
     });
     let new = fresh(row.new);
     WireRow {
-        share: row.share.id().as_str().to_owned(),
+        id: row.share.id().as_str().to_owned(),
         title: row.share.title().as_str().to_owned(),
         format: format_of(&row.share),
         by: row.share.owner().as_str().to_owned(),

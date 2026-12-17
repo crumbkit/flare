@@ -24,7 +24,7 @@ function json(status: number, body: unknown): Response {
 const list = {
   rows: [
     {
-      share: "f1",
+      id: "f1",
       title: "Weather holds for the island ferry",
       format: "markdown",
       by: "ana.okafor@example.com",
@@ -36,7 +36,7 @@ const list = {
       at: "2026-11-22T11:27:00Z",
     },
     {
-      share: "f2",
+      id: "f2",
       title: "Review: winter timetable, Sunday gaps",
       format: "html",
       by: "jonas.weber@example.com",

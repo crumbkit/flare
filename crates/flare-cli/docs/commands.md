@@ -390,7 +390,7 @@ flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone --yes
 
 ### Columns
 
-- `id`: The share's id.
+- `flare`: The id of the flare whose grants ended.
 - `revoked`: The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
 
 Effects: destructive, not idempotent, closed-world.
@@ -448,7 +448,7 @@ flare requests
 
 ### Columns that `--long` adds
 
-- `share`: The flare's id.
+- `flare`: The id of the flare the person asked to read.
 
 Effects: read-only, closed-world.
 
@@ -809,7 +809,7 @@ flare activity 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --since-last inbox
 
 - `flare`: The flare it responds to.
 - `kind`: What happened: `response`, `comment`, `reply`, `edited` or `deleted`.
-- `share`: The responding share's id, for a response.
+- `response`: The id of the response, the flare that answers `flare`, for a response.
 - `title`: The responding share's title, for a response.
 - `comment`: The comment or reply the event is about, for a comment event.
 - `parent`: The comment a reply answers, or an edited or deleted reply is on.

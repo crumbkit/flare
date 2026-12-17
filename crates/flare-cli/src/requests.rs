@@ -32,9 +32,9 @@ pub(crate) struct RequestRow {
     /// The flare's title.
     #[row(column)]
     pub(crate) title: String,
-    /// The flare's id.
+    /// The id of the flare the person asked to read.
     #[row(long)]
-    pub(crate) share: String,
+    pub(crate) flare: String,
     /// The `flare grant` command that grants them the flare, which flare
     /// builds from the share and the requester with each value quoted for a
     /// POSIX shell.
@@ -140,10 +140,10 @@ fn row(
         problem,
         next: NextRun::MaybeDone,
     };
-    let share = ShareId::try_from(item.share.as_str()).map_err(|_| {
+    let share = ShareId::try_from(item.flare.as_str()).map_err(|_| {
         bad(format!(
             "an access request names the flare {:?}, which is not a flare id",
-            item.share
+            item.flare
         ))
     })?;
     let requester = Person::try_from(item.requester.as_str()).map_err(|_| {
@@ -167,7 +167,7 @@ fn row(
         grant: grant_call(&share, &requester, flare),
         requester: requester.as_str().to_owned(),
         title: item.title,
-        share: share.to_string(),
+        flare: share.to_string(),
         asked: Age::since(asked, now),
     })
 }
