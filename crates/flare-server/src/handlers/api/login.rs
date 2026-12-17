@@ -58,10 +58,9 @@ where
         },
         _ => None,
     };
-    let Some(principal) = signed_in
-        .map(|admitted| admitted.principal)
-        .filter(|principal| principal.person().is_some())
-    else {
+    // The share API's admit rule refuses a principal with no person with
+    // the not-admitted page above, so a principal here names a person.
+    let Some(principal) = signed_in.map(|admitted| admitted.principal) else {
         // A sign-in that is not flare's own sends the browser to its own
         // address, which the proxy in front of the site serves.
         if let Some(Unsigned::SignInAt(at)) =
