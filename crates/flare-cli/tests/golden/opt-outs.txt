@@ -1,8 +1,12 @@
-flare has 4 opt-outs from the conventions and sets 2 budgets.
+flare has 5 opt-outs from the conventions and sets 2 budgets.
 
 listings/show-ids: flare show
   Reason: flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id
   Cost: An agent runs the command once for each id.
+
+documents/rows-whole: flare serve
+  Reason: The hosted serve document leaves out the board field, because a hosted site does not use a board.
+  Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
 
 exit-codes/shared-exit: flare search
   Reason: the query is the command line's one argument, so a query with an error is a refused command line, and exit code 2 keeps that meaning

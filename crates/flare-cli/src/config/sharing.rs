@@ -1,11 +1,11 @@
 //! The hosted section's share API settings: `stores`, which names the
 //! DynamoDB table and the S3 bucket, `creators`, which says who may share,
 //! `names`, which maps names to people for `--with`, and
-//! `everyone_signed_in`, which lets an everyone grant under an `anyone`
-//! rule open to every signed-in person, and `teams`, which config/teams.rs
-//! reads. Without `stores` the hosted site
-//! serves no share API. Under the username kind, `names` and `creators`
-//! hold usernames where the email kind holds addresses.
+//! `everyone_signed_in`, which lets an everyone grant under an `anyone` rule
+//! open to every signed-in person, and `teams`, which config/teams.rs reads.
+//! A hosted section without `stores` is refused, because the share API is
+//! all that a hosted site serves. Under the username kind, `names` and
+//! `creators` hold usernames where the email kind holds addresses.
 //!
 //! `creators` is a list of addresses and `@domain` entries, which selects
 //! flare-core's [`CreatorList`], or the value `"anyone admitted"`, which
@@ -141,10 +141,14 @@ pub(crate) struct Sharing {
     pub(crate) no_access: NoAccess,
 }
 
+/// The refusal of a hosted section without `stores`. It names the key and
+/// repeats no value from the file.
+pub(crate) const NO_STORES: &str = "the hosted section has no stores: add hosted.stores, which names the DynamoDB table and the S3 bucket that hold a hosted site's shares";
+
 /// The hosted section's share API keys, as the file gave them.
 pub(crate) struct Keys<'a> {
     /// `hosted.stores`.
-    pub(crate) stores: Option<HostedConfig>,
+    pub(crate) stores: HostedConfig,
     /// `hosted.creators`.
     pub(crate) creators: Option<CreatorsSection>,
     /// `hosted.names`.
@@ -169,11 +173,7 @@ pub(crate) struct Keys<'a> {
 /// # Errors
 ///
 /// Returns the problem, naming the key.
-pub(crate) fn sharing(
-    keys: Keys<'_>,
-    anyone: bool,
-    kind: IdentityKind,
-) -> Result<Option<Sharing>, String> {
+pub(crate) fn sharing(keys: Keys<'_>, anyone: bool, kind: IdentityKind) -> Result<Sharing, String> {
     let Keys {
         stores,
         creators,
@@ -185,28 +185,6 @@ pub(crate) fn sharing(
         teams,
         no_access,
     } = keys;
-    let Some(stores) = stores else {
-        let orphan = if creators.is_some() {
-            "hosted.creators"
-        } else if names.is_some() {
-            "hosted.names"
-        } else if get_flare.is_some() {
-            "hosted.get_flare"
-        } else if content_origin.is_some() {
-            "hosted.content_origin"
-        } else if everyone_signed_in.is_some() {
-            "hosted.everyone_signed_in"
-        } else if teams.is_some() {
-            "hosted.teams"
-        } else if no_access.is_some() {
-            "hosted.no_access"
-        } else {
-            return Ok(None);
-        };
-        return Err(format!(
-            "{orphan} needs hosted.stores, the table and bucket that the share API keeps its shares in"
-        ));
-    };
     let creators = match creators {
         Some(section) => creators_from(&section, kind)?,
         None if anyone => {
@@ -230,7 +208,7 @@ pub(crate) fn sharing(
         .map(|text| content_origin_from(&text, origin))
         .transpose()?;
     let no_access = NoAccess::from_section(no_access.as_ref())?;
-    Ok(Some(Sharing {
+    Ok(Sharing {
         stores,
         creators,
         recipients,
@@ -240,7 +218,7 @@ pub(crate) fn sharing(
         content_origin,
         teams,
         no_access,
-    }))
+    })
 }
 
 /// The content origin that `text` names, which must be an https origin on

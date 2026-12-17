@@ -4,17 +4,21 @@
 //! and reads it back over the API and through `flare shares`. Another test
 //! shares a Markdown file with an image and reads the image back from the
 //! file route. The tests read the table and the bucket directly to show
-//! that the stores were reached.
+//! that the stores were reached. Every `flare serve` here runs in a
+//! directory that holds no board, with no board program on its `PATH` and
+//! `FLARE_BOARD` unset, which shows that a hosted site needs neither.
 //!
 //! The flare command's build holds no `testing` feature. The stand-ins are
 //! reached through the AWS SDK's own environment variables, which the
 //! shipped `Stores::connect` reads, and the fake sign-in provider serves
 //! TLS with a certificate authority that the test generates and gives to
 //! the children in `SSL_CERT_FILE`. rustls-platform-verifier reads that
-//! variable on Linux only, so the tests that sign in run on Linux and pass
-//! with a message elsewhere. The tests of `flare files sweep`, in
-//! `hosted_stores/files.rs`, and of a start whose `hosted.teams` changed,
-//! in `hosted_stores/teams.rs`, sign nobody in and run on every system.
+//! variable on Linux only, so the tests that start `flare serve` run on
+//! Linux and pass with a message elsewhere, because a hosted site connects
+//! its sign-in before it checks its stores. That includes the tests of a
+//! start whose `hosted.teams` changed, in `hosted_stores/teams.rs`. The
+//! tests of `flare files sweep`, in `hosted_stores/files.rs`, start no
+//! server and run on every system.
 //!
 //! `hosted_stores/access.rs` runs a request for access through the
 //! no-access page on a config with `hosted.no_access = "ask_owner"`.
@@ -93,6 +97,7 @@ mod printed;
 #[cfg(target_os = "linux")]
 #[path = "hosted_stores/scripts.rs"]
 mod scripts;
+#[cfg(target_os = "linux")]
 #[path = "hosted_stores/teams.rs"]
 mod teams;
 
@@ -271,6 +276,51 @@ mod linux {
         let rig = Rig::new(Made::TableOnly);
         rig.serve_to_end()
             .assert_failed("flare::stores::unavailable");
+    }
+
+    #[test]
+    fn a_hosted_site_starts_without_a_board_or_a_board_program() {
+        let rig = Rig::new(Made::Both);
+        let stopped = rig.serve_with(&["--json"]).stop();
+        assert_eq!(
+            stopped.code,
+            Some(0),
+            "flare serve did not exit 0 after SIGTERM"
+        );
+        let document: Value =
+            serde_json::from_str(stopped.document.trim()).expect("a flare/serve/v1 document");
+        assert_eq!(document["schema"], "flare/serve/v1", "another schema");
+        assert_eq!(document["data"]["stopped"], "shutdown", "another stop");
+        assert!(
+            document["data"].get("board").is_none(),
+            "the hosted document names a board"
+        );
+        assert!(
+            !stopped.log.contains("--board"),
+            "the log warns of board flags that were not given"
+        );
+    }
+
+    #[test]
+    fn a_hosted_site_ignores_board_flags_with_one_warning() {
+        let rig = Rig::new(Made::Both);
+        let flags = ["--board", "/nonexistent", "--board-program", "/nonexistent"];
+        let stopped = rig.serve_with(&flags).stop();
+        assert_eq!(
+            stopped.code,
+            Some(0),
+            "flare serve did not exit 0 after SIGTERM"
+        );
+        let warning = "a hosted site does not use a board, so flare serve ignores --board and --board-program";
+        assert_eq!(
+            stopped.log.matches(warning).count(),
+            1,
+            "the warning is not in the log exactly once"
+        );
+        assert!(
+            !stopped.log.contains("/nonexistent"),
+            "the log names the ignored path"
+        );
     }
 }
 

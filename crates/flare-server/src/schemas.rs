@@ -21,6 +21,18 @@ pub trait Schemas: Send + Sync {
     ) -> impl Future<Output = Result<String, ReadError>> + Send;
 }
 
+/// Schemas for an app that serves no edit form: every type answers
+/// [`ReadError::NotFound`]. The hosted site of `flare serve` uses it, because
+/// no hosted route draws or checks an edit form.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct NoSchemas;
+
+impl Schemas for NoSchemas {
+    async fn schema(&self, _record_type: &RecordType) -> Result<String, ReadError> {
+        Err(ReadError::NotFound)
+    }
+}
+
 impl Schemas for BoardStore {
     fn schema(
         &self,

@@ -1,16 +1,17 @@
 # Running flare on a host
 
-`flare serve` serves a board's pages as a hosted site when its config has a
-`hosted` section. People sign in with Google, or through a single sign-on
-proxy in front of the site, and read the pages that the config's `admit`
-rule lets them reach. This page says what the operator sets up around it,
-and [sign-in.md](sign-in.md) describes the proxy sign-in.
+`flare serve` serves a hosted site when its config has a `hosted` section,
+which must name its `stores`. A hosted site does not use a board and needs
+no board program. People sign in with Google, or through a single sign-on
+proxy in front of the site. They can read only the shares that are granted
+to them. This page says what the operator sets up around it, and
+[sign-in.md](sign-in.md) describes the proxy sign-in.
 
 ## What the hosted site serves
 
 - `/up`, for health checks. It answers 200 with no sign-in.
-- The stylesheet, `/` and `/flare/`, the index of pages.
-- `/pages/<name>`, the newest version of a page.
+- The site serves its stylesheet and `/`, which leads to the Inbox.
+- `/flare/` and `/pages/<name>` answer 404.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
@@ -28,8 +29,7 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   one year.
 - `/auth/oidc/start` and `/auth/oidc/callback`, the Google sign-in. A site
   that signs people in through a proxy answers 404 on them.
-- The share API, when the config has `hosted.stores`. The share API
-  section below lists its routes.
+- The share API, whose routes the share API section below lists.
 - Every other path answers 404, including bindings and forms, which only
   the local site serves.
 
@@ -91,16 +91,16 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
 - A hosted config takes exactly one of the `oidc` section and a `proxy`
   section. [sign-in.md](sign-in.md) describes the `proxy` section.
 - `hosted.usage` turns on the usage page at `/flare/usage`, for everyone
-  signed in or only for the people `hosted.admins` lists. It needs
-  `hosted.stores`, and under an admit rule of `anyone` it must be the
-  admins. [usage.md](usage.md) describes both keys.
+  signed in or only for the people `hosted.admins` lists. Under an admit
+  rule of `anyone` it must be the admins. [usage.md](usage.md) describes
+  both keys.
 - A config error exits with `flare::config::invalid` and names the key.
 
 ## The share API
 
 The share API lets people share Markdown files with named people from the
-`flare` command. The site serves it when the config's `hosted` section has
-`stores`.
+`flare` command. Every hosted site serves it, so the config's `hosted`
+section must have `stores`.
 
 ```json
 "hosted": {
@@ -143,7 +143,8 @@ The share API lets people share Markdown files with named people from the
 - flare reads AWS credentials from the AWS SDK's default chain, such as
   the environment, a profile or an instance role. They are never in the
   config.
-- `flare serve` checks the table and the bucket at start and exits with
+- `flare serve` reads its client secret and reaches its provider or proxy
+  at start, then checks the table and the bucket, and exits with
   `flare::stores::unavailable` when it cannot read them. The message says
   whether the DynamoDB table or the S3 bucket could not be read, and does
   not print its name. It then gives the AWS error code, the HTTP status,
@@ -172,15 +173,15 @@ The share API lets people share Markdown files with named people from the
   start when the config has this combination. A domain entry such as
   `@gmail.com` likewise admits every address at that public domain.
   Without `creators`, everyone a `domain` or `emails` rule admits may.
-  `creators` without `stores` is refused, and an `anyone` admit rule needs
-  `creators` written out, so that letting every signed-in person share is a
-  choice. Anything else in `creators` is refused naming `hosted.creators`.
+  An `anyone` admit rule needs `creators` written out, so that letting
+  every signed-in person share is a choice. Anything else in `creators` is
+  refused naming `hosted.creators`.
 - `names` maps usernames, written in lower-case letters, digits, dots,
   hyphens and underscores, to addresses, such as
   `{ "ana": "ana@example.com" }`, so that `flare share --with ana` resolves
   to `ana@example.com`. A full address still resolves as itself, and a name
-  that is not listed is refused as not an email address. `names` without
-  `stores` is refused, and a bad entry is refused naming `hosted.names`.
+  that is not listed is refused as not an email address. A bad entry is
+  refused naming `hosted.names`.
 - `identity` says how people are named: `"email"`, the default, or
   `{"username_claim": "<claim>"}`, which names them by the username in
   that claim of the sign-in's token. Under a username claim, `creators`
@@ -195,7 +196,6 @@ The share API lets people share Markdown files with named people from the
   `anyone` admit rule open the share to every signed-in person. Such a
   grant stores the audience `signed-in` and opens to no one while the
   setting is off; the grant stays until its owner revokes it.
-  `everyone_signed_in` without `stores` is refused.
 - `no_access` says what a signed-in person sees at a flare they cannot
   open. `"not_found"`, the default, gives the same not-found page as a
   missing flare. `"ask_owner"` gives a page that says a flare is at the
@@ -204,7 +204,7 @@ The share API lets people share Markdown files with named people from the
   a flare exists at an id they hold, so a deployment turns it on by
   choice. [access-requests.md](access-requests.md) describes it. Any
   other value stops `flare serve` with `flare::config::invalid` naming
-  `hosted.no_access`, and `no_access` without `stores` is refused.
+  `hosted.no_access`.
 - `teams` says where the share API's teams come from. Left out, or
   `"stored"`, flare keeps them in the table and people manage them with
   `flare teams`. `{"file": "<absolute path>"}` reads a teams document from
@@ -216,7 +216,7 @@ The share API lets people share Markdown files with named people from the
   `flare serve` reads the document before it listens and exits with
   `flare::teams::document_refused` when it cannot read or use it. A bad
   value stops `flare serve` with `flare::config::invalid` naming
-  `hosted.teams`, and `teams` without `stores` is refused. The table
+  `hosted.teams`. The table
   records whether its team grants are made under stored or directory
   teams, and `flare serve` exits with `flare::config::teams_changed`,
   writing nothing, when `teams` names the other ones while a team grant
@@ -230,9 +230,8 @@ The share API lets people share Markdown files with named people from the
   (`docs/reading.md`). It must be an `https` URL with a host and no user
   name or password; anything else stops `flare serve` with
   `flare::config::invalid` naming `hosted.get_flare` before it listens.
-  Without `get_flare`, the reading page shows no link to anyone.
-  `get_flare` without `stores` is refused. flare sends nothing to the
-  address and counts no clicks.
+  Without `get_flare`, the reading page shows no link to anyone. flare
+  sends nothing to the address and counts no clicks.
 - `content_origin` is the https origin of the content host, which serves the
   HTML file of an uploaded HTML share to a frame of the reading page
   ([html.md](html.md)). It must be on a separate domain from `origin`:
@@ -248,8 +247,7 @@ The share API lets people share Markdown files with named people from the
   operator must avoid that shape. The deployment supplies a hostname, a TLS
   certificate and a route that sends both hostnames to the same listener.
   Without `content_origin`, an HTML upload is refused with 422
-  `flare::html::no_content_host`. `content_origin` without `stores` is
-  refused.
+  `flare::html::no_content_host`.
 - A person who is not a creator gets 403 `flare::shares::not_a_creator`.
 - A share granted to everyone signed in opens to the people the `admit`
   rule admitted when the grant was made. Under a `domain` rule the grant
@@ -684,13 +682,9 @@ requests:
 
 ## More than one process
 
-- When `hosted.stores` is set, sessions and the keys that seal pending
-  sign-ins live in the table, so any number of processes behind one origin
-  honour each other's sessions and sign-ins, and a restart or a deploy
-  signs nobody out.
-- Without `hosted.stores`, sessions and keys live in the memory of one
-  process. Run exactly one process, and expect a restart to sign everyone
-  out and void every sign-in in progress.
+- Sessions and the keys that seal pending sign-ins live in the table, so any
+  number of processes behind one origin honour each other's sessions and
+  sign-ins, and a restart or a deploy signs nobody out.
 - Shares, login codes and CLI tokens live in the table and the bucket, so
   a restart keeps them.
 - The table's TTL deletes expired sessions and old keys. Every read
@@ -703,13 +697,12 @@ requests:
   request extends it only when 10 minutes of the 12 hours are used, so a
   busy page costs a few writes an hour. No session lives longer than 7 days
   after sign-in. A person keeps at most 8 sessions; a ninth sign-in ends the
-  one that expires first. Without `hosted.stores` the process holds at most
-  1,024 sessions.
-- When `hosted.stores` is set, flare checks its `admit` rule on every
-  request made for a signed-in person. Under an `emails` rule, a person the
-  list does not name gets 403 `auth::not_admitted` on a page or
-  `/cli/login`, and 401 `flare::tokens::sign_in_needed` on an `/api/`
-  route. Their login code cannot be exchanged for a token.
+  one that expires first.
+- flare checks its `admit` rule on every request made for a signed-in
+  person. Under an `emails` rule, a person the list does not name gets 403
+  `auth::not_admitted` on a page or `/cli/login`, and 401
+  `flare::tokens::sign_in_needed` on an `/api/` route. Their login code
+  cannot be exchanged for a token.
 - Flare's own sign-in treats every live session as admitted under a
   `domain` or `anyone` rule. Under a `domain` rule, a person who leaves the
   Workspace domain cannot sign in again, but their live session can last up
@@ -717,9 +710,8 @@ requests:
   flare token with `flare login`. Under either rule, that token works until
   revoked or expired, up to 90 days after issue, as
   [The share API](#the-share-api) says.
-- With `hosted.stores`, ending every session of one person means
-  deleting the items under `SESSOF#<person id>` and the sessions they
-  name; without it, restarting the process ends every session.
+- Ending every session of one person means deleting the items under
+  `SESSOF#<person id>` and the sessions they name.
 
 ## The domain name
 

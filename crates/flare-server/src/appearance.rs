@@ -4,8 +4,9 @@
 //! `POST /flare/appearance`, on the hosted site, takes a form with
 //! `appearance`, one of `system`, `light` and `dark`, and `back`, the page
 //! to return to. It sets the cookie to `light` or `dark` for a year, or
-//! clears it for System, and answers 303 to `back`, or to `/flare/` when
-//! `back` is not a local path of at most 2,048 bytes. The cookie is not
+//! clears it for System, and answers 303 to `back`, or to the site's home
+//! when `back` is not a local path of at most 2,048 bytes: `/` on the hosted
+//! site and `/flare/` on the local site. The cookie is not
 //! signed: it holds only a display choice, and any value but `light` or
 //! `dark` is ignored, so the page follows the system. Like every cookie the
 //! hosted site sets, it is a `__Host-` cookie, bound to the site's exact
@@ -26,6 +27,7 @@ use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
+use crate::site::SiteKind;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::HeaderMap;
@@ -39,9 +41,6 @@ const MAX_BACK: usize = 2048;
 
 /// The largest form body: the return path, encoded, and the choice.
 const MAX_BODY: usize = 3 * MAX_BACK + 64;
-
-/// Where the browser returns when the form names no local path.
-const INDEX: &str = "/flare/";
 
 /// How long the cookie lasts: a year, in seconds.
 const YEAR: u32 = 365 * 24 * 60 * 60;
@@ -139,21 +138,22 @@ pub(crate) fn set_cookie(choice: Choice) -> String {
     format!("{COOKIE}={value}; Path=/; Max-Age={age}; SameSite=Lax; HttpOnly; Secure")
 }
 
-/// `path` when it is a local path of at most 2,048 bytes, and `/flare/`
-/// otherwise. A local path starts with one `/`, is not `//` or `/\`, which
-/// browsers read as another host, and holds no control character.
-pub(crate) fn back(path: &str) -> &str {
+/// `path` when it is a local path of at most 2,048 bytes, and the home of
+/// `site` otherwise. A local path starts with one `/`, is not `//` or `/\`,
+/// which browsers read as another host, and holds no control character.
+pub(crate) fn back(path: &str, site: SiteKind) -> &str {
     let local = path.len() <= MAX_BACK
         && path.starts_with('/')
         && !path.starts_with("//")
         && !path.starts_with("/\\")
         && !path.chars().any(char::is_control);
-    if local { path } else { INDEX }
+    if local { path } else { site.home() }
 }
 
 /// The choice and the return path in a form body: exactly one
-/// `appearance` of the three values, and at most one `back`.
-pub(crate) fn choice(body: &[u8]) -> Result<(Choice, String), Code> {
+/// `appearance` of the three values, and at most one `back`. Without a
+/// `back`, the return path is the home of `site`.
+pub(crate) fn choice(body: &[u8], site: SiteKind) -> Result<(Choice, String), Code> {
     let mut appearance = None;
     let mut path = None;
     for (key, value) in form_urlencoded::parse(body) {
@@ -172,7 +172,10 @@ pub(crate) fn choice(body: &[u8]) -> Result<(Choice, String), Code> {
         Some("dark") => Choice::Dark,
         _ => return Err(Code::BadQuery),
     };
-    let path = path.as_deref().map_or(INDEX, back).to_owned();
+    let path = path
+        .as_deref()
+        .map_or(site.home(), |path| back(path, site))
+        .to_owned();
     Ok((choice, path))
 }
 
@@ -191,7 +194,7 @@ where
 {
     let limit = (MAX_BODY, Code::BodyTooLarge);
     let bytes = crate::handlers::read_limited(ctx, body, limit, Senders::Anyone).await?;
-    let (choice, path) = choice(&bytes)?;
+    let (choice, path) = choice(&bytes, ctx.shared.site.kind())?;
     Ok(Reply::see_other(path).cookie(set_cookie(choice)))
 }
 

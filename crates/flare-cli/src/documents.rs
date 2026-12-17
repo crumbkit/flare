@@ -16,11 +16,18 @@ use schemars::JsonSchema;
 use serde::Serialize;
 
 /// What `flare serve` reports when it stops.
+// `whole` prints the row as it serializes, so a hosted site's document
+// leaves `board` out.
 #[derive(Debug, Serialize, JsonSchema, Row)]
+#[row(whole)]
 pub(crate) struct Served {
-    /// The board's directory.
+    /// The board's directory. Hosted sites do not use a board, so their documents omit this field.
     #[row(column)]
-    pub(crate) board: String,
+    // The field is a string when present and absent otherwise; it is never
+    // null, so the schema types it as an optional string.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "String")]
+    pub(crate) board: Option<String>,
     /// Why the server stopped: `shutdown` after SIGTERM, `interrupted`
     /// after Ctrl-C or `idle` after the idle period.
     #[row(column)]

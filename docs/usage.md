@@ -28,7 +28,7 @@ the signed Flare page mockups. It is off unless the config turns it on.
   `hosted.admins` lists.
 - `hosted.admins` lists 1 to 100 people, as addresses under the email
   identifier kind and as usernames under the username kind.
-- The page counts the table, so `hosted.usage` needs `hosted.stores`.
+- The page counts the table that `hosted.stores` names.
 - `flare serve` refuses a config that breaks one of these rules with
   `flare::config::invalid` and names the key. The refusal never repeats a
   value from the config.

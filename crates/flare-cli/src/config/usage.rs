@@ -4,7 +4,7 @@
 //! everyone who can sign in, or `{"readers": "admins"}`, which opens it
 //! only to the people `hosted.admins` lists. Left out, the page is off and
 //! `GET /flare/usage` answers the not-found page of any unknown path. The
-//! page counts the stores, so it needs `hosted.stores`. An admit rule of
+//! page counts the stores that `hosted.stores` names. An admit rule of
 //! anyone admits every verified account, so on such a site the page needs
 //! `"admins"`, as the share API there needs `hosted.creators` written out.
 //!
@@ -79,12 +79,6 @@ pub(super) fn usage(
     let Some(usage) = &section.usage else {
         return Ok(None);
     };
-    if section.stores.is_none() {
-        return Err(
-            "hosted.usage needs hosted.stores, the table and bucket whose contents the usage page counts"
-                .to_owned(),
-        );
-    }
     let readers = match usage {
         UsageSection::Readers(ReadersSection { readers }) => Some(readers),
         UsageSection::Other(_) => None,
