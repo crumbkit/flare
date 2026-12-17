@@ -3,6 +3,7 @@
 //! the share commands run the command for every call and read neither the
 //! saved login nor the Keychain. It holds no secret.
 
+use crate::origin::ServerOrigin;
 use serde::Deserialize;
 use std::time::Duration;
 
@@ -23,7 +24,7 @@ pub(super) struct ClientSection {
 #[derive(Debug, Clone)]
 pub(crate) struct Client {
     /// The server's origin, such as `https://flare.example.com`.
-    pub(crate) server: String,
+    pub(crate) server: ServerOrigin,
     /// The token command.
     pub(crate) command: TokenCommand,
 }

@@ -17,6 +17,59 @@ This file records the notable changes to flare. The format follows
   `/pages/<name>` answer 404, and the brand mark on its pages leads to
   `/`. `flare/serve/v1` leaves out `board` for a hosted site, and
   its schema types `board` as an optional string.
+- A server address that `flare login` refuses is printed by its scheme and
+  host alone, such as `https://flare.example.org`, and text that is no URL
+  is printed as "the address". Before, the refusal printed the whole
+  address with any user name, password, path or query in it. A refused
+  server in `login.json` is not printed at all.
+- flare checks the server in `login.json` when it reads the file, as it
+  checks a server named on the command line, and refuses a server that is
+  not an `https` origin or a loopback `http` origin with
+  `flare::state::unusable`, whose recovery is to sign in again. Before, a
+  server edited into the file reached the Keychain and every request
+  unchecked.
+- A `flare login` that replaces a saved login to another server revokes
+  that server's token and deletes it from the Keychain once the new login
+  is saved. Before, the earlier token stayed active for up to 90 days and
+  no flare command could reach it. The login waits up to 5 seconds for the
+  earlier server. When that server refuses the revocation or does not
+  answer in time, the login still succeeds, the earlier token stays as
+  before, and the command prints one line on standard error that names the
+  earlier server by its scheme, host and port and says its token could not
+  be revoked and stays active until it expires or the next flare login to
+  that server revokes it. The line holds no token, code or path.
+- `flare logout` revokes the id at the start of the token that the
+  Keychain holds, and the id in `login.json` only when the token holds
+  none. Before, after a `flare login` that stopped between saving the new
+  token and writing `login.json`, logout revoked the earlier token, which
+  was revoked already, deleted the new token from the Keychain and left
+  it active on the server for up to 90 days.
+- flare reads the token id in `login.json` as 32 lower-case hexadecimal
+  characters and refuses any other id with `flare::state::unusable`, whose
+  recovery is to sign in again. Before, `flare logout` put the id into the
+  path of its request as it stood in the file. `flare login` refuses a
+  server answer whose token id is not one with
+  `flare::network::bad_answer`, and saves nothing.
+- `flare login` and `flare activity --since-last` hold a lock file,
+  `labels.lock` or `cursors.lock` in `<state home>/flare`, while they read
+  and replace `labels.json` or `cursors.json`. Before, two first logins to
+  different servers at the same time could drop one server's label, and
+  the next login there then did not revoke the earlier token. A command
+  waits up to 5 seconds for the lock. When another flare command still
+  holds it, the command fails with the new code `flare::state::busy`,
+  whose message says another flare command is changing the file and
+  whose recovery is to run the command again when that one finishes.
+- `flare login` gives each connection to its loopback port 5 seconds to
+  send its request. Before, a connection that opened first and sent
+  nothing held the browser's callback until the 300 seconds of the login
+  had passed, by which time the login code had expired.
+- `flare login --label` checks the label before it records the label or
+  opens the browser. A label must be 1 to 64 visible ASCII characters and
+  spaces, and any other label is refused with
+  `flare::login::invalid_label`. Before, the command saved the label, the
+  server refused it after the whole browser sign-in, and every later login
+  sent it again. A label that an earlier build saved and that breaks the
+  rule counts as none, so the next login draws a new label.
 - Every flare command that reads the config file, such as `flare serve`,
   `flare login`, the share commands and `flare files sweep`, refuses a file
   that gives one key twice in one object, at any depth, with
@@ -310,7 +363,10 @@ This file records the notable changes to flare. The format follows
 
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server
   when `flare login` is run without a server argument, and shows that server
-  in `--version`.
+  in `--version`. A value that does not start with `https://` or
+  `http://`, or that holds a user name, a password, a path, a query or a
+  fragment, fails the build with a message that names the variable and
+  does not print the value.
 - A hosted site can turn on `/flare/usage`, a page of counts read from its
   table: documents, versions published, people who have shared, documents
   shared with everyone signed in, comments, responses and active teams,
@@ -680,13 +736,16 @@ This file records the notable changes to flare. The format follows
   These recoveries were `run` recoveries before.
 - `flare::network::bad_answer` recovers with a repair and then a retry:
   check that the server runs flare with the share API, then run the same
-  command again. In JSON its recovery is of kind `after`. After `flare
-  login`'s token exchange, every step that would run the login again is a
+  command again. In JSON its recovery is of kind `after`. Once `flare
+  login` knows its server, every step that would run the login again is a
   `terminal` recovery for `flare login <server>`, because only a person
   can finish the new sign-in. That covers the step after the check of
   `flare::network::bad_answer`, and `flare::network::unreachable`,
   `flare::tokens::unavailable` and `flare::system::unavailable` from the
-  exchange, which recovered with a retry before.
+  exchange, a browser opener that fails with `flare::opener::failed`, and
+  a Keychain that refuses to save the token with
+  `flare::keychain::unavailable`, all of which recovered with a retry
+  before.
 - A `flare::shares::partly_shared` refusal names `flare grant` as a call
   with the share the server named, and a `flare::activity::bad_cursor`
   refusal names `flare activity` with the flare ids the command was given

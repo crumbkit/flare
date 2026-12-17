@@ -11,7 +11,11 @@
 //! holds at most 64 KiB, and a login that would pass that fails with
 //! `flare::state::unusable`, which deleting the file clears.
 //!
-//! [`StateFile`] reads and writes these two files and the cursors file.
+//! [`StateFile`] reads and writes these two files and the cursors file. A
+//! change to `labels.json` or `cursors.json` reads the file and replaces
+//! it while it holds the lock file `labels.lock` or `cursors.lock` beside
+//! it, so two commands that change one file at once both keep their
+//! change. A command waits up to 5 seconds for the lock.
 //! Each file is a JSON object whose `version` is 1. A higher version is
 //! refused with the words of [`StateError::Newer`], and a file with no
 //! version is refused too. The refusal names the one step that repairs the
@@ -20,12 +24,15 @@
 use crate::board::state_home;
 use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
-use crumbkit_durable::{Mode, write_atomically};
+use crate::origin::ServerOrigin;
+use crumbkit_durable::{LockError, Mode, PathLock, write_atomically};
 use flare_auth_loopback::StateError;
+use flare_core::{TokenId, TokenLabel};
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 #[cfg(test)]
 mod tests;
@@ -35,6 +42,9 @@ const MAX_BYTES: u64 = 4096;
 
 /// The largest labels file flare reads or writes, in bytes.
 const MAX_LABEL_BYTES: u64 = 64 * 1024;
+
+/// How long a change waits for another command's lock on the same file.
+const LOCK_WAIT: Duration = Duration::from_secs(5);
 
 /// The version of every file that [`StateFile`] names.
 const VERSION: u64 = 1;
@@ -51,14 +61,35 @@ struct Versioned<'a, T> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Saved {
-    /// The server's origin.
-    pub(crate) server: String,
-    /// The token's id, which `flare logout` revokes.
-    pub(crate) token_id: String,
+    /// The server's origin, which is checked when the file is read.
+    pub(crate) server: ServerOrigin,
+    /// The token's id, which `flare logout` revokes. A file whose id is not
+    /// 32 lower-case hexadecimal characters is refused when it is read, so
+    /// no other text reaches the path of the revoke.
+    #[serde(with = "token_id")]
+    pub(crate) token_id: TokenId,
     /// The token's label.
     pub(crate) label: String,
     /// The address the token signs in as.
     pub(crate) owner: String,
+}
+
+/// A [`TokenId`] in `login.json`, as its text.
+mod token_id {
+    use flare_core::TokenId;
+    use serde::de::Error as _;
+    use serde::{Deserialize as _, Deserializer, Serializer};
+
+    pub(super) fn serialize<S: Serializer>(id: &TokenId, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(id.as_str())
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<TokenId, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        TokenId::try_from(text.as_str()).map_err(D::Error::custom)
+    }
 }
 
 /// The files that flare keeps in its state directory: this module's two,
@@ -201,6 +232,50 @@ impl StateFile {
         write(&path, self, &bytes)
     }
 
+    /// Reads the file, lets `change` change its content, and replaces the
+    /// file when `change` returns true, all while it holds the file's lock.
+    /// A missing file reads as the default content.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failed::StateBusy`] when another command holds the lock
+    /// for 5 seconds, [`Failed::StateUnusable`] when the lock file cannot be
+    /// used, and the failures of [`StateFile::load`],
+    /// [`StateFile::store`] and `change`.
+    pub(crate) fn update<T, F>(self, env: &Snapshot, change: F) -> Result<(), Failed>
+    where
+        T: DeserializeOwned + Serialize + Default,
+        F: FnOnce(&mut T) -> Result<bool, Failed>,
+    {
+        let path = self.path(env)?;
+        let lock = path.with_extension("lock");
+        if let Some(directory) = lock.parent() {
+            std::fs::create_dir_all(directory)
+                .map_err(|error| directory_uncreatable(directory, error))?;
+        }
+        let _held =
+            PathLock::acquire(&lock, Instant::now() + LOCK_WAIT).map_err(|error| match error {
+                LockError::Busy { .. } => Failed::StateBusy {
+                    file: self.name(),
+                    path: path.display().to_string(),
+                    seconds: LOCK_WAIT.as_secs(),
+                },
+                other => Failed::StateUnusable {
+                    path: Some(lock.display().to_string()),
+                    problem: format!(
+                        "{} {} could not be changed: {other}",
+                        self.name(),
+                        path.display()
+                    ),
+                },
+            })?;
+        let mut content = self.load(env)?.unwrap_or_default();
+        if change(&mut content)? {
+            self.store(env, &content)?;
+        }
+        Ok(())
+    }
+
     /// [`Failed::StateFileRefused`] for a value in the file that is not
     /// what flare wrote there.
     pub(crate) fn bad_value(self, env: &Snapshot, problem: impl std::fmt::Display) -> Failed {
@@ -266,7 +341,7 @@ struct Labels {
 }
 
 /// The labels file, for a login to `server`.
-fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
+fn labels(env: &Snapshot, server: &ServerOrigin) -> Result<Labels, Failed> {
     let labels = StateFile::Labels.load(env);
     Ok(labels
         .map_err(|failed| keeping_the_label(failed, server))?
@@ -275,7 +350,7 @@ fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
 
 /// `failed` of the labels file in a login to `server`. A repair that deletes
 /// the file also says how the sign-in keeps the server's label.
-fn keeping_the_label(failed: Failed, server: &str) -> Failed {
+fn keeping_the_label(failed: Failed, server: &ServerOrigin) -> Failed {
     match failed {
         Failed::StateFileRefused {
             path,
@@ -285,35 +360,48 @@ fn keeping_the_label(failed: Failed, server: &str) -> Failed {
             path,
             problem,
             repair: StateRepair::DeleteLabels {
-                server: server.to_owned(),
+                server: server.to_string(),
             },
         },
         other => other,
     }
 }
 
-/// The label of the last login to `server`, or `None`.
+/// The label of the last login to `server`, or `None`. A saved label that
+/// no token can have counts as none: an earlier build saved such a label
+/// before the server refused it, so no token has it, and the login draws a
+/// new one.
 ///
 /// # Errors
 ///
 /// Returns the failures of [`StateFile::load`].
-pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Failed> {
-    Ok(labels(env, server)?.labels.remove(server))
+pub(crate) fn label(env: &Snapshot, server: &ServerOrigin) -> Result<Option<TokenLabel>, Failed> {
+    Ok(labels(env, server)?
+        .labels
+        .remove(server.as_str())
+        .and_then(|label| TokenLabel::try_from(label.as_str()).ok()))
 }
 
 /// Records `label` as the label of the last login to `server`.
 ///
 /// # Errors
 ///
-/// Returns the failures of [`StateFile::load`] and [`StateFile::store`].
-pub(crate) fn remember_label(env: &Snapshot, server: &str, label: &str) -> Result<(), Failed> {
-    let mut labels = labels(env, server)?;
-    if labels.labels.get(server).map(String::as_str) == Some(label) {
-        return Ok(());
-    }
-    labels.labels.insert(server.to_owned(), label.to_owned());
+/// Returns the failures of [`StateFile::update`].
+pub(crate) fn remember_label(
+    env: &Snapshot,
+    server: &ServerOrigin,
+    label: &TokenLabel,
+) -> Result<(), Failed> {
     StateFile::Labels
-        .store(env, &labels)
+        .update(env, |labels: &mut Labels| {
+            if labels.labels.get(server.as_str()).map(String::as_str) == Some(label.as_str()) {
+                return Ok(false);
+            }
+            labels
+                .labels
+                .insert(server.to_string(), label.as_str().to_owned());
+            Ok(true)
+        })
         .map_err(|failed| keeping_the_label(failed, server))
 }
 

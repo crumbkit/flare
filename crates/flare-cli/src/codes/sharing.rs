@@ -26,6 +26,8 @@ pub const LOGIN_NEEDED: Code<'static> = Code::from_spelling("flare::login::neede
 pub const LOGIN_FAILED: Code<'static> = Code::from_spelling("flare::login::failed");
 /// The server is not an `https` origin or a loopback `http` origin.
 pub const LOGIN_INVALID_SERVER: Code<'static> = Code::from_spelling("flare::login::invalid_server");
+/// The label of `flare login --label` is not one that a token can have.
+pub const LOGIN_INVALID_LABEL: Code<'static> = Code::from_spelling("flare::login::invalid_label");
 /// The config's token command did not start or exited with a status other
 /// than 0.
 pub const LOGIN_TOKEN_COMMAND_FAILED: Code<'static> =
@@ -95,8 +97,23 @@ pub enum SharingFailed {
         field(server = server)
     )]
     InvalidServer {
-        /// The server as given.
+        /// The server's scheme and host, without its user name, password,
+        /// path or query, or "the address" for text that is no URL.
         server: String,
+        /// What is wrong with it.
+        problem: String,
+    },
+    /// The label of `flare login --label` is not one that a token can have.
+    /// The login checks it before it saves it or opens the browser.
+    #[error("the label {label} cannot name a flare token: {problem}")]
+    #[failure(
+        code = LOGIN_INVALID_LABEL,
+        hint = "name a label of 1 to 64 visible ASCII characters and spaces, such as --label \"work laptop\"",
+        field(label = label)
+    )]
+    InvalidLabel {
+        /// The label as given, with its control characters escaped.
+        label: String,
         /// What is wrong with it.
         problem: String,
     },

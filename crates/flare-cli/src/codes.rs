@@ -27,7 +27,7 @@ pub use spelled::{
     METRICS_UNREADABLE, OIDC_PROVIDER_UNAVAILABLE, OIDC_SECRET_UNAVAILABLE, OPENER_FAILED,
     PAGES_INVALID, PAGES_NOT_FOUND, PAGES_TEMPLATE_FLAWS, PAGES_UNKNOWN_FORMAT, PAGES_UNREADABLE,
     PROXY_KEYS_UNAVAILABLE, SERVER_ALREADY_RUNNING, SERVER_NOT_RUNNING, SERVER_PORT_IN_USE,
-    STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
+    STATE_BUSY, STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
 };
 pub use state::StateRepair;
 pub use teams::TeamsFailed;
@@ -286,6 +286,21 @@ pub enum Failed {
         program: Option<String>,
         /// What went wrong.
         problem: String,
+    },
+    /// Another flare command held the lock of a state file for longer than
+    /// this command waits. Nothing is wrong with the file, so the command
+    /// runs again once the other one finishes.
+    #[error(
+        "another flare command is changing {file} {path} and did not finish within {seconds} seconds; run this command again when it finishes"
+    )]
+    #[failure(code = STATE_BUSY, recovery = Recovery::Retry, field(path = path))]
+    StateBusy {
+        /// What the message calls the file, such as "the login labels file".
+        file: &'static str,
+        /// The file.
+        path: String,
+        /// How long the command waited.
+        seconds: u64,
     },
     /// A file or directory in the state directory cannot be used.
     #[error("{problem}")]

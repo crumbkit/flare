@@ -59,6 +59,9 @@ pub const BINDINGS_RECORD_NOT_FOUND: Code<'static> =
 pub const BINDINGS_INVALID: Code<'static> = Code::from_spelling("flare::bindings::invalid");
 /// The program that opens the browser failed.
 pub const OPENER_FAILED: Code<'static> = Code::from_spelling("flare::opener::failed");
+/// Another flare command held the lock of a state file for longer than a
+/// command waits for it.
+pub const STATE_BUSY: Code<'static> = Code::from_spelling("flare::state::busy");
 /// A file or directory in flare's state directory cannot be used.
 pub const STATE_UNUSABLE: Code<'static> = Code::from_spelling("flare::state::unusable");
 /// The share API's table or bucket is missing or cannot be read.

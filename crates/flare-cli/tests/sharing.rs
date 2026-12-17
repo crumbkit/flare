@@ -30,7 +30,7 @@ pub mod run;
 
 use api::{CODE, FLARE, FakeApi, Fakes as _, TOKEN, TOKEN_ID, problem};
 use flare_contract::{ApiCode, ProblemDocument};
-use run::{Home, write};
+use run::{Home, Ran, write};
 use serde_json::{Value, json};
 
 /// A home whose person is logged in to `api`.
@@ -121,6 +121,25 @@ fn login_refuses_a_server_that_is_not_an_https_or_loopback_origin() {
 }
 
 #[test]
+fn a_refused_server_is_printed_without_its_user_name_password_path_or_query() {
+    let home = Home::new();
+    let ran = home.sharing(&[
+        "login",
+        "https://ana:hunter2@flare.example.org/key?token=abc",
+        "--json",
+    ]);
+    let printed = failure(&ran, "flare::login::invalid_server");
+    assert_eq!(
+        printed["message"],
+        "https://flare.example.org is not a flare server's origin: it holds a user name or password",
+        "{printed}"
+    );
+    for secret in ["ana", "hunter2", "key", "abc"] {
+        assert!(!ran.all().contains(secret), "{secret}: {}", ran.all());
+    }
+}
+
+#[test]
 fn a_refused_login_code_keeps_the_servers_code_and_names_flare_login_with_the_server() {
     let api = FakeApi::start();
     let home = Home::new();
@@ -153,6 +172,62 @@ fn a_second_login_keeps_the_first_logins_label_so_the_server_revokes_the_old_tok
         .collect();
     assert_eq!(labels.len(), 2);
     assert_eq!(labels[0], labels[1]);
+}
+
+#[test]
+fn a_login_refuses_a_label_that_no_token_can_have_before_it_saves_it_or_opens_the_browser() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.issue();
+    for label in ["Jos\u{e9}\u{2019}s Mac", "", &"x".repeat(65), "tab\there"] {
+        let ran = home.sharing(&["login", &api.origin, "--label", label, "--json"]);
+        let printed = failure(&ran, "flare::login::invalid_label");
+        assert_eq!(
+            printed["recovery"],
+            json!({"kind": "hint", "text": "name a label of 1 to 64 visible ASCII characters and spaces, such as --label \"work laptop\""}),
+            "{}",
+            ran.all()
+        );
+    }
+    let ran = home.sharing(&["login", &api.origin, "--label", "tab\there", "--json"]);
+    let printed = failure(&ran, "flare::login::invalid_label");
+    assert_eq!(
+        printed["message"],
+        "the label \"tab\\there\" cannot name a flare token: token label must be visible ASCII characters and spaces",
+        "{printed}"
+    );
+    assert!(
+        !home.path().join("opened.txt").exists(),
+        "the browser opened"
+    );
+    assert!(api.requests().is_empty(), "{:?}", api.requests());
+    assert!(!home.state().join("flare").join("labels.json").exists());
+
+    // The same login with a good label signs in and sends it.
+    home.sharing(&["login", &api.origin, "--label", "work laptop"])
+        .assert_ok();
+    let exchanged = api.requests_to("/api/tokens/exchange");
+    assert_eq!(exchanged[0].json()["label"], "work laptop");
+}
+
+#[test]
+fn a_login_whose_saved_label_no_token_can_have_draws_a_new_label() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let flare = home.state().join("flare");
+    std::fs::create_dir_all(&flare).unwrap();
+    write(
+        &flare.join("labels.json"),
+        &json!({"version": 1, "labels": {api.origin.clone(): "Jos\u{e9}'s Mac"}}).to_string(),
+    );
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+    let exchanged = api.requests_to("/api/tokens/exchange");
+    let label = exchanged[0].json()["label"].as_str().unwrap().to_owned();
+    assert!(label.starts_with("flare-cli-"), "{label}");
+    let saved: Value =
+        serde_json::from_str(&std::fs::read_to_string(flare.join("labels.json")).unwrap()).unwrap();
+    assert_eq!(saved["labels"][&api.origin], label);
 }
 
 #[test]
@@ -983,6 +1058,184 @@ fn logout_revokes_the_token_and_forgets_it() {
 }
 
 #[test]
+fn logout_after_a_login_that_stopped_after_the_keychain_save_revokes_the_keychains_token() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    // A later login saved this token in the Keychain and stopped before it
+    // wrote login.json, which still names the earlier token.
+    let newer_id = "fedcba9876543210fedcba9876543210";
+    let newer = format!("flare_{newer_id}_NEWERnewerNEWERnewerNEWERnewerNEWERnewer123");
+    write(
+        &home.path().join("keychain-item"),
+        &format!("{} {newer}\n", api.origin),
+    );
+    api.route(
+        "DELETE",
+        &format!("/api/tokens/{newer_id}"),
+        204,
+        &Value::Null,
+    );
+    home.sharing(&["logout", "--yes"]).assert_ok();
+    let revoked = api.requests_to(&format!("/api/tokens/{newer_id}"));
+    assert_eq!(revoked.len(), 1, "{:?}", api.requests());
+    assert_eq!(revoked[0].method, "DELETE");
+    assert!(
+        api.requests_to(&format!("/api/tokens/{TOKEN_ID}"))
+            .is_empty()
+    );
+    assert_eq!(home.keychain_item(), None);
+}
+
+/// The token that a second fake server issues, and its id.
+const SECOND_TOKEN_ID: &str = "fedcba9876543210fedcba9876543210";
+const SECOND_TOKEN: &str =
+    "flare_fedcba9876543210fedcba9876543210_SECONDsecondSECONDsecondSECONDsecond12345";
+
+#[test]
+fn a_login_to_another_server_revokes_the_replaced_logins_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        204,
+        &Value::Null,
+    );
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert!(!ran.stderr.contains("could not revoke"), "{}", ran.all());
+    let revoked = first.requests_to(&format!("/api/tokens/{TOKEN_ID}"));
+    assert_eq!(revoked.len(), 1, "{:?}", first.requests());
+    assert_eq!(revoked[0].method, "DELETE");
+    assert_eq!(
+        revoked[0].headers.get("authorization").map(String::as_str),
+        Some(format!("Bearer {TOKEN}").as_str())
+    );
+    // The first server's token goes to the first server alone.
+    for request in second.requests() {
+        assert!(
+            !format!("{:?}{}", request.headers, request.body).contains(TOKEN),
+            "{request:?}"
+        );
+    }
+    assert_eq!(
+        home.keychain_item(),
+        Some(format!("{} {SECOND_TOKEN}", second.origin))
+    );
+
+    // A login to the same server revokes nothing itself: the server
+    // revokes the earlier token by its label.
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    home.sharing(&["login", &second.origin]).assert_ok();
+    assert!(
+        second
+            .requests()
+            .iter()
+            .all(|request| request.method != "DELETE")
+    );
+}
+
+/// Checks that `ran` printed on standard error the one line that says the
+/// token of the login to `first` could not be revoked, and that the line
+/// holds no token, code or path.
+fn assert_unrevoked_line(ran: &Ran, home: &Home, first: &FakeApi) {
+    let line = format!(
+        "flare could not revoke the token of the earlier login to {}, so that token stays active there until it expires or the next flare login to that server revokes it",
+        first.origin
+    );
+    let printed: Vec<&str> = ran
+        .stderr
+        .lines()
+        .filter(|printed| printed.contains("could not revoke"))
+        .collect();
+    assert_eq!(printed, [line.as_str()], "{}", ran.all());
+    for secret in [TOKEN, TOKEN_ID, SECOND_TOKEN, SECOND_TOKEN_ID, CODE] {
+        assert!(!ran.all().contains(secret), "{}", ran.all());
+    }
+    assert!(
+        !ran.stderr.contains(home.path().to_str().unwrap()),
+        "{}",
+        ran.all()
+    );
+}
+
+#[test]
+fn a_login_whose_replaced_server_refuses_the_revocation_says_so_on_one_line_with_no_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        500,
+        &server_problem(&first, ApiCode::ServerFault),
+    );
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert_unrevoked_line(&ran, &home, &first);
+    // The token that could not be revoked stays in the Keychain.
+    let items = home.keychain_item().unwrap();
+    assert!(
+        items.contains(&format!("{} {TOKEN}", first.origin)),
+        "{items}"
+    );
+}
+
+#[test]
+fn a_login_whose_replaced_token_is_revoked_but_not_deleted_from_the_keychain_prints_no_line() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        204,
+        &Value::Null,
+    );
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    write(&home.path().join("keychain-refuses-delete"), "");
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert_eq!(
+        first.requests_to(&format!("/api/tokens/{TOKEN_ID}")).len(),
+        1
+    );
+    assert!(home.keychain_calls().contains("delete-generic-password"));
+    assert!(!ran.stderr.contains("could not revoke"), "{}", ran.all());
+}
+
+#[test]
+fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route_hanging("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    let started = std::time::Instant::now();
+    let ran = home.sharing(&["login", &second.origin]);
+    let took = started.elapsed();
+    ran.assert_ok();
+    assert_unrevoked_line(&ran, &home, &first);
+    assert!(took < std::time::Duration::from_secs(20), "{took:?}");
+    assert_eq!(
+        first.requests_to(&format!("/api/tokens/{TOKEN_ID}")).len(),
+        1
+    );
+    let items = home.keychain_item().unwrap();
+    assert!(
+        items.contains(&format!("{} {TOKEN}", first.origin)),
+        "{items}"
+    );
+    assert!(
+        items.contains(&format!("{} {SECOND_TOKEN}", second.origin)),
+        "{items}"
+    );
+}
+
+#[test]
 fn a_server_that_does_not_answer_fails_with_network_unreachable() {
     let api = FakeApi::start();
     let home = logged_in(&api);
@@ -1518,6 +1771,71 @@ fn a_login_whose_token_store_is_unavailable_hands_the_sign_in_to_a_person() {
         "{}",
         ran.all()
     );
+}
+
+#[test]
+fn a_login_whose_browser_opener_or_keychain_save_fails_hands_the_sign_in_to_a_person() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let terminal = json!({"kind": "terminal", "call": format!("flare login {}", api.origin)});
+
+    let failing = home.script("failing-opener", "exit 3\n");
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let output = home
+        .command(&["login", &api.origin, "--json"])
+        .env("FLARE_KEYCHAIN", home.keychain())
+        .env("FLARE_OPENER", failing)
+        .output()
+        .unwrap();
+    let ran = run::Ran::from(output);
+    let printed = failure(&ran, "flare::opener::failed");
+    assert_eq!(printed["recovery"], terminal, "{}", ran.all());
+
+    let refusing = home.script(
+        "refusing-security",
+        "[ \"$1\" = \"-i\" ] && exit 51\nexit 44\n",
+    );
+    api.issue();
+    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
+    let output = home
+        .command(&["login", &api.origin, "--json"])
+        .env("FLARE_KEYCHAIN", refusing)
+        .env("FLARE_OPENER", home.login_opener(None))
+        .output()
+        .unwrap();
+    let ran = run::Ran::from(output);
+    let printed = failure(&ran, "flare::keychain::unavailable");
+    assert_eq!(printed["fields"], json!({"action": "save"}), "{printed}");
+    assert_eq!(printed["recovery"], terminal, "{}", ran.all());
+}
+
+#[test]
+fn a_login_whose_exchange_answers_a_token_id_that_is_not_one_saves_nothing() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.route(
+        "POST",
+        "/api/tokens/exchange",
+        201,
+        &json!({
+            "id": "../shares",
+            "token": TOKEN,
+            "owner": "ana@example.org",
+            "label": "ignored",
+            "expires": "2027-02-21T10:00:00Z",
+        }),
+    );
+    let ran = home.sharing(&["login", &api.origin, "--json"]);
+    let printed = failure(&ran, "flare::network::bad_answer");
+    assert!(
+        printed["message"]
+            .as_str()
+            .unwrap()
+            .contains("the exchange answered with a token id that is not one"),
+        "{printed}"
+    );
+    assert_eq!(home.keychain_item(), None);
+    assert!(!home.state().join("flare").join("login.json").exists());
 }
 
 #[test]

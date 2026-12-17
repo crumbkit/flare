@@ -107,7 +107,7 @@ pub(crate) fn session(env: &Snapshot) -> Result<Api, Failed> {
     }
     let saved = saved::required(env)?;
     let token = keychain::read(env, &saved.server)?.ok_or_else(|| SharingFailed::LoginNeeded {
-        server: Some(saved.server.clone()),
+        server: Some(saved.server.to_string()),
     })?;
     Api::new(&saved.server, Some(token))
 }
@@ -117,7 +117,7 @@ pub(crate) fn session(env: &Snapshot) -> Result<Api, Failed> {
 pub(crate) fn body<T>(api: &Api, answer: Option<T>) -> Result<T, Failed> {
     answer.ok_or_else(|| {
         SharingFailed::BadAnswer {
-            server: api.origin().to_owned(),
+            server: api.origin().as_str().to_owned(),
             problem: "the answer has no body".to_owned(),
             next: NextRun::MaybeDone,
         }
@@ -129,7 +129,7 @@ pub(crate) fn body<T>(api: &Api, answer: Option<T>) -> Result<T, Failed> {
 /// the server would answer.
 pub(crate) fn share_id(api: &Api, text: &str) -> Result<ShareId, Failed> {
     ShareId::try_from(text)
-        .map_err(|_| Refused::new(ApiCode::ShareNotFound, None, api.origin()).into())
+        .map_err(|_| Refused::new(ApiCode::ShareNotFound, None, api.origin().as_str()).into())
 }
 
 fn shared_out(shared: Shared) -> SharedOut {
