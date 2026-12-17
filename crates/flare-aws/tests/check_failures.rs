@@ -148,14 +148,17 @@ async fn an_error_code_with_other_characters_is_not_printed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_call_without_credentials_is_named_as_not_sent_and_names_the_credentials() {
+async fn a_call_without_credentials_is_named_with_the_usual_cause_credentials() {
     let stores = Stores::connect_at_with_fault(
         &config(),
         &Endpoints::new(good_table(), closed()),
         Fault::NoCredentials,
     );
     let failed = stores.check().await.unwrap_err();
-    assert_eq!(failed, CheckError::TableUnavailable(CallFailure::NotSent));
+    assert_eq!(
+        failed,
+        CheckError::TableUnavailable(CallFailure::DispatchFailed)
+    );
     let message = failed.to_string();
     assert!(message.contains("DynamoDB table"), "{message}");
     assert!(message.contains("credentials"), "{message}");

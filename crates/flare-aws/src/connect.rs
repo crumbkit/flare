@@ -94,13 +94,16 @@ pub enum CallFailure {
     /// prints. S3 sends no error code in the answer to a `HEAD` request.
     #[error("AWS answered with the HTTP status {0}")]
     Status(u16),
-    /// The call was not sent. The SDK gives this when it finds no
-    /// credentials, when they have expired, or when it cannot sign the
-    /// request for another reason.
+    /// The SDK reported a dispatch failure that is neither a network
+    /// failure nor a timeout, and no answer came back. The usual cause is
+    /// AWS credentials that the SDK could not find or that have expired,
+    /// because the SDK resolves them before it sends the call. An
+    /// interceptor or endpoint failure, or rarely an answer cut off
+    /// partway, gives it too.
     #[error(
-        "the call was not sent, which happens when flare finds no AWS credentials or they have expired; check the credentials that the host gives flare"
+        "no answer came back from the call; the usual cause is AWS credentials that flare could not find or that have expired, so check the credentials that the host gives flare"
     )]
-    NotSent,
+    DispatchFailed,
     /// No answer came, such as for a network failure, a wrong region or a
     /// call that ran past its deadline.
     #[error("no answer came; check the network and the region")]
@@ -150,7 +153,7 @@ impl CallFailure {
             && !failure.is_io()
             && !failure.is_timeout()
         {
-            return Self::NotSent;
+            return Self::DispatchFailed;
         }
         match (
             error.code().and_then(ErrorCode::plain),
