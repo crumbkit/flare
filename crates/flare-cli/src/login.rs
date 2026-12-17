@@ -1,9 +1,9 @@
 //! `flare login` and `flare logout`.
 //!
-//! `flare login <server>` listens on a loopback port, opens the browser at
-//! the server's `/cli/login`, takes the login code that the signed-in
-//! browser brings back, exchanges it for a token, saves the token in the
-//! Keychain and saves the login. The label is `--label`, else the label of
+//! `flare login <server>` checks that the Keychain program runs, listens on
+//! a loopback port, opens the browser at the server's `/cli/login`, takes
+//! the login code that the signed-in browser brings back, exchanges it for a
+//! token, saves the token in the Keychain and saves the login. The label is `--label`, else the label of
 //! the last login to that server, else a new `flare-cli-<8 hex>`, and it is
 //! recorded before the exchange, so a second login on this computer makes
 //! the server revoke the first login's token, even one the first login
@@ -87,6 +87,10 @@ fn random_hex(env_problem: &str) -> Result<String, Failed> {
 /// Returns the failure that stopped it.
 pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
     let origin = login_server(args.server.as_deref(), BUILT_IN)?;
+    // Checked first, so a computer with no Keychain program, such as one
+    // that runs Linux, opens no browser and gets no token it cannot keep.
+    keychain::check(env, &origin)?;
+    saved::refuse_newer(env)?;
     let label = match (&args.label, saved::label(env, &origin)?) {
         (Some(label), _) => label.clone(),
         (None, Some(earlier)) => earlier,

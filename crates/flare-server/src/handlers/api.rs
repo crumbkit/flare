@@ -2,22 +2,21 @@
 //! hands a signed-in browser's login code to the `flare` command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
-//! comment routes, `/api/activity`, a flare's responses, the Inbox, the
-//! seen marker and the sharing dialog's routes (the grant routes,
-//! `GET /api/teams` and the past recipient routes) also take the session
-//! cookie when the request has no Authorization header, after
-//! `hosted::check` has required the headers that a page of this site
-//! sends. No other `/api/` path reads a cookie, so a page on another site
+//! routes whose row in the route table (routes/table.rs) needs
+//! `Need::TokenOrCookie` also take the session cookie when the request has
+//! no Authorization header, after `hosted::check` has required the headers
+//! that a page of this site sends. No other `/api/` path reads a cookie, so a page on another site
 //! cannot make a browser act through them. A token that is not a flare
 //! token goes to the deployment's authenticator, which may accept bearer
 //! tokens of its own.
-//! Every refusal is an RFC 9457 problem document with a
-//! `flare::<area>::<kind>` code.
+//! Every refusal of an `/api/` path is an RFC 9457 problem document whose
+//! code is an [`ApiCode`], the refusals that `app.rs` and `handlers.rs`
+//! answer before or around a route included.
 
 use super::Ctx;
 use super::edit::read_body;
 use crate::metrics::Event;
-use crate::problem::{Code, Problem};
+use crate::problem::{Code, Problem, document_reply};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{Api, Call, Refusal, search_call};
@@ -128,10 +127,7 @@ fn refused(refusal: Refusal, origin: &str) -> Reply {
     if let Some(share) = refusal.share {
         document = document.with_share(share);
     }
-    document = document.with_errors(refusal.errors);
-    let status = StatusCode::from_u16(refusal.code.status()).unwrap_or(StatusCode::BAD_REQUEST);
-    let body = serde_json::to_string(&document).unwrap_or_default();
-    Reply::with_body(status, "application/problem+json", body)
+    document_reply(&document.with_errors(refusal.errors))
 }
 
 /// The server's wall-clock time as a [`Timestamp`].
@@ -185,7 +181,7 @@ where
     };
     let reply = answer(ctx, api, route, name, credential, body)
         .await
-        .unwrap_or_else(|problem| problem.reply(ctx.headers, &ctx.shared.brand));
+        .unwrap_or_else(|problem| ctx.shared.refuse(ctx.uri.path(), ctx.headers, &problem));
     if let Some(event) = token_event(route, reply.status()) {
         ctx.shared.count(event);
     }

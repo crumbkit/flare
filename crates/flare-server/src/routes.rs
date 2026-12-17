@@ -9,6 +9,12 @@ use crate::site::SiteKind;
 use flare_core::{Access, Credential};
 use http::Method;
 
+/// Whether `path` is one of the share API's, whose refusals are all
+/// problem documents with an [`ApiCode`](flare_contract::ApiCode).
+pub(crate) fn is_api(path: &str) -> bool {
+    path.starts_with("/api/")
+}
+
 /// The sites that serve a route.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Sites {

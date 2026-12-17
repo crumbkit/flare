@@ -22,11 +22,13 @@
 //! For a path under `/api/`, checks 2 and 3 are replaced. A request with an
 //! Authorization header, or for a route that takes no cookie, has at most
 //! one `Authorization: Bearer <token>` header as its credential, or 401
-//! `auth::bad_credential`, and no cookie is read. A page on another site
-//! can make a browser send cookies, and never an Authorization header, so
-//! those routes cannot be driven through a signed-in browser. The comment
-//! routes and `/api/activity`, when the request has no Authorization
-//! header, read the session cookie as `page_request` says.
+//! `flare::tokens::bad_credential`, and no cookie is read. A page on
+//! another site can make a browser send cookies, and never an Authorization
+//! header, so those routes cannot be driven through a signed-in browser.
+//! The routes whose row in the route table (routes/table.rs) needs
+//! `Need::TokenOrCookie` read the session cookie as `page_request` says,
+//! when the request has no Authorization header.
+//! Check 1 refuses such a path with `flare::requests::wrong_host`.
 //!
 //! The checks read no `X-Forwarded-*` or `Forwarded` header, no
 //! `Remote-User` or other unsigned identity header, and take no peer
@@ -65,7 +67,7 @@ pub(crate) fn check(
     if one(headers, &HOST) != Some(origin.authority().as_bytes()) {
         return Err(Code::Host);
     }
-    if path.starts_with("/api/") {
+    if routes::is_api(path) {
         if headers.contains_key(AUTHORIZATION) || !takes_cookie(method, path, usage) {
             return bearer(headers);
         }
@@ -110,7 +112,7 @@ fn needs(method: &Method, path: &str, usage: bool) -> Option<Need> {
 /// request that carries the cookie must say it comes from this site with
 /// `Sec-Fetch-Site: same-origin`, and a write must also carry the exact
 /// Origin and `Content-Type: application/json`, which a cross-site form
-/// cannot send; otherwise it is refused as `request::origin`.
+/// cannot send; otherwise it is refused as `flare::requests::wrong_origin`.
 fn page_request(
     origin: &PublicOrigin,
     session: &str,

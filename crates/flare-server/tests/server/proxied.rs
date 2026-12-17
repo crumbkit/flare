@@ -170,7 +170,10 @@ async fn a_script_on_the_site_reads_activity_with_the_proxy_cookie_only_from_the
     let path = format!("/api/activity?flare={flare}");
     let cross = site.get(&path).cookie(&cookie).send().await;
     assert_eq!(cross.status, 403, "{}", cross.body);
-    assert_eq!(code(&cross).as_deref(), Some("request::origin"));
+    assert_eq!(
+        code(&cross).as_deref(),
+        Some("flare::requests::wrong_origin")
+    );
     let same = site.get(&path).cookie(&cookie).same_origin().send().await;
     assert_eq!(same.status, 200, "{}", same.body);
 }

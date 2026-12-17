@@ -522,10 +522,10 @@ fn a_since_last_call_names_the_next_call_with_the_saved_name_and_a_plain_call_wi
 /// The server's answer to a request that failed while it ran.
 fn fault() -> Value {
     json!({
-        "type": "https://flare.dev/problems/server::fault",
-        "title": "The server failed while answering. The failure is logged.",
+        "type": "about:blank",
+        "title": "The server failed while answering. The failure is in its log.",
         "status": 500,
-        "code": "server::fault",
+        "code": "flare::server::fault",
     })
 }
 
@@ -538,12 +538,36 @@ fn sent_key(api: &FakeApi, index: usize) -> String {
 }
 
 #[test]
+fn a_comment_a_5xx_answered_without_a_known_code_recovers_by_repeating_the_command_with_its_key() {
+    let unknown = json!({
+        "type": "about:blank",
+        "title": "Something new.",
+        "status": 500,
+        "code": "flare::future::thing",
+    });
+    for answer in [json!("lost"), unknown] {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        api.route("POST", "/api/comments", 500, &answer);
+        let ran = home.sharing(&["comment", FLARE, "--body", "Looks good", "--json"]);
+        ran.assert_failed("flare::network::bad_answer");
+        let key = sent_key(&api, 0);
+        let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+        assert_eq!(
+            printed["recovery"],
+            json!({"kind": "run", "call": format!("flare comment {FLARE} --body <TEXT> --key {key}")}),
+            "{answer}: {printed}"
+        );
+    }
+}
+
+#[test]
 fn a_comment_the_server_failed_on_recovers_by_repeating_the_command_with_the_key_it_drew() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route("POST", "/api/comments", 500, &fault());
     let ran = home.sharing(&["comment", FLARE, "--body", "Looks good", "--json"]);
-    ran.assert_failed("flare::network::server_error");
+    ran.assert_failed("flare::server::fault");
     let key = sent_key(&api, 0);
     let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
     assert_eq!(
@@ -563,7 +587,7 @@ fn a_comment_the_server_failed_on_recovers_by_repeating_the_command_with_the_key
         "run1",
         "--json",
     ]);
-    ran.assert_failed("flare::network::server_error");
+    ran.assert_failed("flare::server::fault");
     let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
     assert_eq!(
         printed["recovery"],
@@ -618,14 +642,14 @@ fn a_comment_the_server_refused_before_it_ran_keeps_its_own_recovery() {
         "/api/comments",
         503,
         &json!({
-            "type": "https://flare.dev/problems/server::busy",
-            "title": "The server is busy. Try again.",
+            "type": "about:blank",
+            "title": "The server is busy, so it did not start the request.",
             "status": 503,
-            "code": "server::busy",
+            "code": "flare::server::busy",
         }),
     );
     let ran = home.sharing(&["comment", FLARE, "--body", "Looks good", "--json"]);
-    ran.assert_failed("flare::network::server_error");
+    ran.assert_failed("flare::server::busy");
     let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
     assert_eq!(
         printed["recovery"],

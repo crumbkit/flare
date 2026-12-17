@@ -58,4 +58,4 @@ session cookie of a page on the same site, as the comment routes do. A
 browser's request must carry `Sec-Fetch-Site: same-origin`, and a write
 must also carry the site's exact Origin and `Content-Type:
 application/json`, or the server answers 403 with
-`request::origin`. A request with a bearer token reads no cookie.
+`flare::requests::wrong_origin`. A request with a bearer token reads no cookie.

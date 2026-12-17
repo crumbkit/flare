@@ -36,10 +36,14 @@ impl super::Refused {
     /// `flare teams list` call that a missing team recovers with, the
     /// `flare teams add` call that a transfer to a non-member recovers with,
     /// and the `flare teams delete` call an owner who cannot leave runs. A
-    /// file the server refuses as too large or not UTF-8 makes its repair
-    /// and then runs the same command again, and a share or comment thread
-    /// that is full moves to a new `flare share`, where the API's hints say
-    /// "share again" in prose. Every other code gives `None`. crumbkit
+    /// file the server refuses as too large, too slow to arrive or not UTF-8
+    /// makes its repair and then runs the same command again, and a share or
+    /// comment thread that is full moves to a new `flare share`, where the
+    /// API's hints say "share again" in prose. A server that lacks the
+    /// command's path or method is checked first, and after a passed
+    /// deadline or a fault the same command runs again, unless
+    /// `Failed::after_a_write` or `Failed::after_a_keyed_write` marked it as
+    /// a write that must not run twice. Every other code gives `None`. crumbkit
     /// renders the call against flare's commands, so a renamed command or
     /// flag fails the tests in place of printing a stale command.
     pub(super) fn typed_call(&self) -> Option<Recovery> {
@@ -67,6 +71,19 @@ impl super::Refused {
                 "make the file smaller, such as by inlining fewer or smaller assets",
                 Then::Retry,
             )),
+            ApiCode::UploadTooLarge => Some(Recovery::after(
+                "make the file or its images smaller",
+                Then::Retry,
+            )),
+            ApiCode::SlowBody => Some(Recovery::after(
+                "use a faster connection, or make the file or its images smaller",
+                Then::Retry,
+            )),
+            ApiCode::NotFound | ApiCode::MethodNotAllowed => Some(Recovery::after(
+                "check that the server runs flare with the share API, in a version no older than this flare",
+                Then::Retry,
+            )),
+            ApiCode::ServerDeadline | ApiCode::ServerFault => Some(Recovery::Retry),
             ApiCode::HtmlNotUtf8 => Some(Recovery::after("save the file as UTF-8", Then::Retry)),
             ApiCode::TooManyVersions | ApiCode::VersionKindChanged | ApiCode::TooManyComments => {
                 Some(Recovery::Run(Call::new(&["share"]).arg("file")))

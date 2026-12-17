@@ -57,6 +57,30 @@ describe("the sharing schemas", () => {
   });
 });
 
+describe("the contract's schema of a code", () => {
+  const $defs = z.record(z.string(), z.any()).parse(contract.$defs);
+  const checker = (name: string) => z.fromJSONSchema({ $ref: `#/$defs/${name}`, $defs });
+
+  it("passes a problem with a known code and one with a code that a newer server added", () => {
+    const problems = checker("ProblemDocument");
+    for (const code of ["flare::requests::slow_body", "flare::future::kind"]) {
+      expect(problems.safeParse(problem(code, 408)).success, code).toBe(true);
+    }
+    const { code: _, ...none } = problem("", 408);
+    expect(problems.safeParse(none).success).toBe(false);
+    expect(problems.safeParse({ ...none, code: 408 }).success).toBe(false);
+  });
+
+  it("passes an everyone choice with a known refusal, a newer one and none", () => {
+    const choices = checker("EveryoneChoice");
+    for (const refusal of ["flare::grants::everyone_unbounded", "flare::future::kind", null]) {
+      const choice = { available: refusal === null, audience: null, refusal };
+      expect(choices.safeParse(choice).success, `${refusal}`).toBe(true);
+    }
+    expect(choices.safeParse({ available: false, refusal: 1 }).success).toBe(false);
+  });
+});
+
 describe("the grant list loader", () => {
   it("reads a flare's grants and the owner's everyone choice", async () => {
     const fetch = vi.fn(async () =>

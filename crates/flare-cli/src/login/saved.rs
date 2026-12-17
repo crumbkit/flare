@@ -10,11 +10,19 @@
 //! keeps one entry per server ever logged in to and never drops one; it
 //! holds at most 64 KiB, and a login that would pass that fails with
 //! `flare::state::unusable`, which deleting the file clears.
+//!
+//! [`StateFile`] reads and writes these two files and the cursors file.
+//! Each file is a JSON object whose `version` is 1. A higher version is
+//! refused with the words of [`StateError::Newer`], and a file with no
+//! version is refused too. The refusal names the one step that repairs the
+//! file: upgrading flare, signing in again, or deleting the file.
 
 use crate::board::state_home;
-use crate::codes::{Failed, SharingFailed};
+use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
 use crumbkit_durable::{Mode, write_atomically};
+use flare_auth_loopback::StateError;
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -27,6 +35,17 @@ const MAX_BYTES: u64 = 4096;
 
 /// The largest labels file flare reads or writes, in bytes.
 const MAX_LABEL_BYTES: u64 = 64 * 1024;
+
+/// The version of every file that [`StateFile`] names.
+const VERSION: u64 = 1;
+
+/// A state file as it is written: its version, then its content's fields.
+#[derive(Serialize)]
+struct Versioned<'a, T> {
+    version: u64,
+    #[serde(flatten)]
+    content: &'a T,
+}
 
 /// What `flare login` saves.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -57,7 +76,7 @@ pub(crate) enum StateFile {
 
 impl StateFile {
     /// The file's path under the state home that `env` names.
-    pub(crate) fn path(self, env: &Snapshot) -> Result<PathBuf, Failed> {
+    fn path(self, env: &Snapshot) -> Result<PathBuf, Failed> {
         let name = match self {
             Self::Login => "login.json",
             Self::Labels => "labels.json",
@@ -67,7 +86,7 @@ impl StateFile {
     }
 
     /// The most bytes flare reads from the file or writes to it.
-    pub(crate) const fn limit(self) -> u64 {
+    const fn limit(self) -> u64 {
         match self {
             Self::Login => MAX_BYTES,
             Self::Labels | Self::Cursors => MAX_LABEL_BYTES,
@@ -83,44 +102,142 @@ impl StateFile {
         }
     }
 
-    /// [`Failed::StateUnusable`] for this file at `path`, whose message
-    /// names the file and starts with its path.
-    pub(crate) fn unusable(self, path: &Path, problem: impl std::fmt::Display) -> Failed {
+    /// [`Failed::StateUnusable`] for this file at `path`, which the
+    /// operating system did not read, write or remove. The message names the
+    /// file and starts with its path.
+    fn unusable(self, path: &Path, problem: impl std::fmt::Display) -> Failed {
         Failed::StateUnusable {
             path: Some(path.display().to_string()),
-            problem: format!(
-                "{} {} could not be used: {problem}",
-                self.name(),
-                path.display()
-            ),
+            problem: self.problem(path, problem),
+        }
+    }
+
+    /// [`Failed::StateFileRefused`] for this file at `path`, whose content
+    /// is not one that flare reads. Signing in again writes a new login
+    /// file, and a labels or cursors file starts again once it is deleted.
+    fn refused(self, path: &Path, problem: impl std::fmt::Display) -> Failed {
+        let repair = match self {
+            Self::Login => StateRepair::SignIn,
+            Self::Labels | Self::Cursors => StateRepair::Delete,
+        };
+        self.repaired_by(repair, path, problem)
+    }
+
+    /// [`Failed::StateFileRefused`] for this file at `path`, which `repair`
+    /// repairs.
+    fn repaired_by(
+        self,
+        repair: StateRepair,
+        path: &Path,
+        problem: impl std::fmt::Display,
+    ) -> Failed {
+        Failed::StateFileRefused {
+            path: path.display().to_string(),
+            problem: self.problem(path, problem),
+            repair,
+        }
+    }
+
+    /// What a failure says of this file at `path`.
+    fn problem(self, path: &Path, problem: impl std::fmt::Display) -> String {
+        format!(
+            "{} {} could not be used: {problem}",
+            self.name(),
+            path.display()
+        )
+    }
+
+    /// The file's content, or `None` when there is no file.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failed::StateUnusable`] for a file that cannot be read, and
+    /// [`Failed::StateFileRefused`] for one that is too long, is not JSON,
+    /// has a version other than 1 or has none, or does not hold a `T`.
+    pub(crate) fn load<T: DeserializeOwned>(self, env: &Snapshot) -> Result<Option<T>, Failed> {
+        let path = self.path(env)?;
+        let Some(text) = read_capped(self, &path)? else {
+            return Ok(None);
+        };
+        let refused = |error: serde_json::Error| self.refused(&path, error);
+        let mut content: serde_json::Value = serde_json::from_str(&text).map_err(refused)?;
+        let version = content
+            .as_object_mut()
+            .and_then(|fields| fields.remove("version"))
+            .and_then(|version| version.as_u64());
+        match version {
+            Some(VERSION) => serde_json::from_value(content).map(Some).map_err(refused),
+            Some(version) if version > VERSION => Err(Failed::StateFileRefused {
+                path: path.display().to_string(),
+                problem: StateError::Newer { path, version }.to_string(),
+                repair: StateRepair::Upgrade,
+            }),
+            _ => Err(self.refused(&path, "it has no version that flare reads")),
+        }
+    }
+
+    /// Replaces the file with `content` under version 1.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`Failed::StateUnusable`] for a file that cannot be written,
+    /// and [`Failed::StateFileRefused`] when it would pass its limit.
+    pub(crate) fn store<T: Serialize>(self, env: &Snapshot, content: &T) -> Result<(), Failed> {
+        let path = self.path(env)?;
+        let versioned = Versioned {
+            version: VERSION,
+            content,
+        };
+        let bytes =
+            serde_json::to_vec_pretty(&versioned).map_err(|error| self.unusable(&path, error))?;
+        if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > self.limit() {
+            let problem = format!("it would pass {} bytes", self.limit());
+            return Err(match self {
+                // The server gave the content, so signing in again fails too.
+                Self::Login => self.repaired_by(StateRepair::CheckServer, &path, problem),
+                Self::Labels | Self::Cursors => self.refused(&path, problem),
+            });
+        }
+        write(&path, self, &bytes)
+    }
+
+    /// [`Failed::StateFileRefused`] for a value in the file that is not
+    /// what flare wrote there.
+    pub(crate) fn bad_value(self, env: &Snapshot, problem: impl std::fmt::Display) -> Failed {
+        match self.path(env) {
+            Ok(path) => self.refused(&path, problem),
+            Err(failed) => failed,
         }
     }
 }
 
 /// The text of `file` at `path`, at most its limit in bytes, or `None`
 /// when there is no file.
-pub(crate) fn read_capped(file: StateFile, path: &Path) -> Result<Option<String>, Failed> {
-    use std::io::Read as _;
+fn read_capped(file: StateFile, path: &Path) -> Result<Option<String>, Failed> {
+    use std::io::{ErrorKind, Read as _};
     let limit = file.limit();
     let opened = match std::fs::File::open(path) {
         Ok(opened) => opened,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
         Err(error) => return Err(file.unusable(path, error)),
     };
     let mut text = String::new();
     opened
         .take(limit + 1)
         .read_to_string(&mut text)
-        .map_err(|error| file.unusable(path, error))?;
+        .map_err(|error| match error.kind() {
+            ErrorKind::InvalidData => file.refused(path, error),
+            _ => file.unusable(path, error),
+        })?;
     if u64::try_from(text.len()).unwrap_or(u64::MAX) > limit {
-        return Err(file.unusable(path, format!("it is longer than {limit} bytes")));
+        return Err(file.refused(path, format!("it is longer than {limit} bytes")));
     }
     Ok(Some(text))
 }
 
 /// Replaces `file` at `path` with `bytes`, mode 0600, creating its
 /// directory first.
-pub(crate) fn write(path: &Path, file: StateFile, bytes: &[u8]) -> Result<(), Failed> {
+fn write(path: &Path, file: StateFile, bytes: &[u8]) -> Result<(), Failed> {
     if let Some(directory) = path.parent() {
         std::fs::create_dir_all(directory)
             .map_err(|error| directory_uncreatable(directory, error))?;
@@ -140,12 +257,38 @@ fn directory_uncreatable(directory: &Path, error: std::io::Error) -> Failed {
     }
 }
 
-fn labels(env: &Snapshot) -> Result<BTreeMap<String, String>, Failed> {
-    let file = StateFile::Labels;
-    let path = file.path(env)?;
-    match read_capped(file, &path)? {
-        Some(text) => serde_json::from_str(&text).map_err(|error| file.unusable(&path, error)),
-        None => Ok(BTreeMap::new()),
+/// The content of `labels.json`.
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Labels {
+    /// The label of the last login to each server, by the server's origin.
+    labels: BTreeMap<String, String>,
+}
+
+/// The labels file, for a login to `server`.
+fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
+    let labels = StateFile::Labels.load(env);
+    Ok(labels
+        .map_err(|failed| keeping_the_label(failed, server))?
+        .unwrap_or_default())
+}
+
+/// `failed` of the labels file in a login to `server`. A repair that deletes
+/// the file also says how the sign-in keeps the server's label.
+fn keeping_the_label(failed: Failed, server: &str) -> Failed {
+    match failed {
+        Failed::StateFileRefused {
+            path,
+            problem,
+            repair: StateRepair::Delete,
+        } => Failed::StateFileRefused {
+            path,
+            problem,
+            repair: StateRepair::DeleteLabels {
+                server: server.to_owned(),
+            },
+        },
+        other => other,
     }
 }
 
@@ -153,45 +296,52 @@ fn labels(env: &Snapshot) -> Result<BTreeMap<String, String>, Failed> {
 ///
 /// # Errors
 ///
-/// Returns [`Failed::StateUnusable`] for a labels file that cannot be read.
+/// Returns the failures of [`StateFile::load`].
 pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Failed> {
-    Ok(labels(env)?.remove(server))
+    Ok(labels(env, server)?.labels.remove(server))
 }
 
 /// Records `label` as the label of the last login to `server`.
 ///
 /// # Errors
 ///
-/// Returns [`Failed::StateUnusable`], also when the file would pass 64 KiB.
+/// Returns the failures of [`StateFile::load`] and [`StateFile::store`].
 pub(crate) fn remember_label(env: &Snapshot, server: &str, label: &str) -> Result<(), Failed> {
-    let mut labels = labels(env)?;
-    if labels.get(server).map(String::as_str) == Some(label) {
+    let mut labels = labels(env, server)?;
+    if labels.labels.get(server).map(String::as_str) == Some(label) {
         return Ok(());
     }
-    labels.insert(server.to_owned(), label.to_owned());
-    let file = StateFile::Labels;
-    let path = file.path(env)?;
-    let bytes = serde_json::to_vec_pretty(&labels).map_err(|error| file.unusable(&path, error))?;
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > file.limit() {
-        return Err(file.unusable(&path, format!("it would pass {MAX_LABEL_BYTES} bytes")));
-    }
-    write(&path, file, &bytes)
+    labels.labels.insert(server.to_owned(), label.to_owned());
+    StateFile::Labels
+        .store(env, &labels)
+        .map_err(|failed| keeping_the_label(failed, server))
 }
 
 /// The saved login, or `None` when there is none.
 ///
 /// # Errors
 ///
-/// Returns [`Failed::StateUnusable`] for a file that cannot be read or is
-/// not a saved login.
+/// Returns the failures of [`StateFile::load`].
 pub(crate) fn load(env: &Snapshot) -> Result<Option<Saved>, Failed> {
-    let file = StateFile::Login;
-    let path = file.path(env)?;
-    match read_capped(file, &path)? {
-        Some(text) => serde_json::from_str(&text)
-            .map(Some)
-            .map_err(|error| file.unusable(&path, error)),
-        None => Ok(None),
+    StateFile::Login.load(env)
+}
+
+/// Refuses a login file of a later version, which signing in would
+/// overwrite. Any other file that flare cannot read passes, because signing
+/// in is what repairs it.
+///
+/// # Errors
+///
+/// Returns [`Failed::StateFileRefused`].
+pub(crate) fn refuse_newer(env: &Snapshot) -> Result<(), Failed> {
+    match load(env) {
+        Err(
+            failed @ Failed::StateFileRefused {
+                repair: StateRepair::Upgrade,
+                ..
+            },
+        ) => Err(failed),
+        _ => Ok(()),
     }
 }
 
@@ -208,12 +358,9 @@ pub(crate) fn required(env: &Snapshot) -> Result<Saved, Failed> {
 ///
 /// # Errors
 ///
-/// Returns [`Failed::StateUnusable`].
+/// Returns the failures of [`StateFile::store`].
 pub(crate) fn store(env: &Snapshot, saved: &Saved) -> Result<(), Failed> {
-    let file = StateFile::Login;
-    let path = file.path(env)?;
-    let bytes = serde_json::to_vec_pretty(saved).map_err(|error| file.unusable(&path, error))?;
-    write(&path, file, &bytes)
+    StateFile::Login.store(env, saved)
 }
 
 /// Removes the saved login. A missing file counts as removed.

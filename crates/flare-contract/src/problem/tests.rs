@@ -1,5 +1,6 @@
 use super::*;
 use crate::{SearchError, SearchSpan};
+use std::collections::BTreeSet;
 
 #[test]
 fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
@@ -22,6 +23,7 @@ fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
         "inbox",
         "markers",
         "suggestions",
+        "server",
     ];
     for code in ApiCode::ALL {
         let parts: Vec<&str> = code.text().split("::").collect();
@@ -38,6 +40,96 @@ fn every_code_parses_back_from_its_text_and_an_unknown_text_does_not() {
         assert_eq!(ApiCode::from_text(code.text()), Some(*code));
     }
     assert_eq!(ApiCode::from_text("flare::shares::nonsense"), None);
+}
+
+#[test]
+fn every_code_has_its_own_spelling() {
+    let spellings: BTreeSet<&str> = ApiCode::ALL.iter().map(|code| code.text()).collect();
+    assert_eq!(spellings.len(), ApiCode::ALL.len());
+}
+
+#[test]
+fn the_schema_of_a_problem_lists_each_code_with_its_title_beside_any_newer_code() {
+    let schema = schemars::schema_for!(ProblemDocument).to_value();
+    assert_eq!(
+        schema["properties"]["code"]["anyOf"],
+        serde_json::json!([
+            {"$ref": "#/$defs/ApiCode"},
+            {"type": "string", "description": "A code that a newer server added."},
+        ])
+    );
+    let listed: Vec<(&str, &str)> = schema["$defs"]["ApiCode"]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|code| {
+            (
+                code["const"].as_str().unwrap(),
+                code["description"].as_str().unwrap(),
+            )
+        })
+        .collect();
+    let codes: Vec<(&str, &str)> = ApiCode::ALL
+        .iter()
+        .map(|code| (code.text(), code.title()))
+        .collect();
+    assert_eq!(listed, codes);
+}
+
+#[test]
+fn a_problem_whose_code_this_flare_does_not_know_still_parses() {
+    let problem: ProblemDocument = serde_json::from_str(
+        r#"{"type":"about:blank","title":"t","status":400,"code":"flare::future::kind"}"#,
+    )
+    .unwrap();
+    assert_eq!(problem.code, "flare::future::kind");
+    assert_eq!(ApiCode::from_text(&problem.code), None);
+}
+
+#[test]
+fn the_refusals_of_the_request_itself_carry_the_statuses_the_server_answers() {
+    for (code, text, status) in [
+        (ApiCode::NotFound, "flare::requests::not_found", 404),
+        (
+            ApiCode::MethodNotAllowed,
+            "flare::requests::method_not_allowed",
+            405,
+        ),
+        (ApiCode::WrongHost, "flare::requests::wrong_host", 403),
+        (
+            ApiCode::NotThisMachine,
+            "flare::requests::not_this_machine",
+            403,
+        ),
+        (ApiCode::WrongOrigin, "flare::requests::wrong_origin", 403),
+        (
+            ApiCode::HeadersTooLarge,
+            "flare::requests::headers_too_large",
+            431,
+        ),
+        (
+            ApiCode::BodyTooLarge,
+            "flare::requests::body_too_large",
+            413,
+        ),
+        (
+            ApiCode::UploadTooLarge,
+            "flare::requests::upload_too_large",
+            413,
+        ),
+        (ApiCode::SlowBody, "flare::requests::slow_body", 408),
+        (
+            ApiCode::UnreadableBody,
+            "flare::requests::unreadable_body",
+            400,
+        ),
+        (ApiCode::BadCredential, "flare::tokens::bad_credential", 401),
+        (ApiCode::ServerBusy, "flare::server::busy", 503),
+        (ApiCode::ServerDeadline, "flare::server::deadline", 503),
+        (ApiCode::ServerFault, "flare::server::fault", 500),
+    ] {
+        assert_eq!((code.text(), code.status()), (text, status));
+    }
 }
 
 #[test]

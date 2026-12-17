@@ -221,7 +221,7 @@ async fn a_page_takes_the_session_cookie_only_with_the_headers_a_page_of_this_si
         let reply = call.send().await;
         assert_eq!(
             (reply.status, reply.code()),
-            (403, Some("request::origin".to_owned())),
+            (403, Some("flare::requests::wrong_origin".to_owned())),
             "{site:?}"
         );
     }

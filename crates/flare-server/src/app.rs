@@ -10,6 +10,8 @@ use crate::handover::Handover;
 use crate::limits::Limits;
 use crate::metrics::{Event, Metrics, StatusClass};
 use crate::problem::{Code, Problem};
+use crate::reply::Reply;
+use crate::routes;
 use crate::schemas::Schemas;
 use crate::sharing::{Api, Sharing};
 use crate::sign_in::HostedSignIn;
@@ -22,6 +24,7 @@ use flare_core::{
     Recipients, ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
 };
 use flare_core::{PageStore, RecordStore};
+use http::HeaderMap;
 use hyper::body::Incoming;
 use hyper::{Request, Response};
 use slot::Slot;
@@ -276,36 +279,29 @@ where
         let started = Instant::now();
         let method = request.method().clone();
         let headers = request.headers().clone();
+        let uri = request.uri().clone();
         let shared = &self.shared;
+        let refuse = |code: Code| shared.refuse(uri.path(), &headers, &code.into());
         // A callback holds a token request for up to its deadline, so it
         // takes a slot of the callback budget before an in-work slot, and
         // anonymous callbacks cannot take every reader's slot.
-        let budget = if request.uri().path() == CALLBACK {
+        let budget = if uri.path() == CALLBACK {
             shared.callback_slot().await.map(Some)
         } else {
             Some(None)
         };
         let held = budget.and_then(|budget| Some((budget, Slot::take(&shared.in_work)?)));
         let (reply, route) = match held {
-            None => (
-                Problem::from(Code::ServerBusy).reply(&headers, &shared.brand),
-                "-",
-            ),
+            None => (refuse(Code::ServerBusy), "-"),
             Some((_budget, slot)) => {
                 let work = tasks::caught(handlers::handle(shared, &slot, kind, peer, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {
                         tracing::error!(request = id, "a handler panicked; answered 500");
-                        (
-                            Problem::from(Code::Fault).reply(&headers, &shared.brand),
-                            "-",
-                        )
+                        (refuse(Code::Fault), "-")
                     }
-                    None => (
-                        Problem::from(Code::Deadline).reply(&headers, &shared.brand),
-                        "-",
-                    ),
+                    None => (refuse(Code::Deadline), "-"),
                 }
             }
         };
@@ -339,6 +335,19 @@ impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Shared<P, R, S, K, H> {
     /// Writes the metric line of `event`, when metrics are on.
     pub(crate) fn count(&self, event: Event) {
         self.metrics.record(event, self.clock.wall());
+    }
+
+    /// The reply of `problem` to a request for `path` with `headers`: the
+    /// share API's problem document on a path under `/api/`, and the page's
+    /// refusal on any other. Every [`Problem`] of a request whose path may
+    /// be under `/api/` becomes a reply here, so one place decides which
+    /// list of codes the path answers from.
+    pub(crate) fn refuse(&self, path: &str, headers: &HeaderMap, problem: &Problem) -> Reply {
+        if routes::is_api(path) {
+            let origin = self.site.origin().map_or("", |origin| origin.as_str());
+            return problem.api_reply(origin);
+        }
+        problem.reply(headers, &self.brand)
     }
 
     /// The sign-in host's origin, when it listens.

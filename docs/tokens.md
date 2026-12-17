@@ -9,17 +9,22 @@ command its token from that program instead, and saves nothing;
 
 ## How a login runs
 
-1. The command picks the label and records it in
+1. The command runs the Keychain program once, to look up the server's item
+   without its secret. A program that does not start ends the login with
+   `flare::keychain::unavailable`. A `login.json` of a later version
+   ends the login too, unless it is longer than 4 KiB: flare does not read
+   such a file, and the login replaces it.
+2. The command picks the label and records it in
    `<state home>/flare/labels.json` under the server's origin.
-2. The command listens on a free port of 127.0.0.1 and opens
+3. The command listens on a free port of 127.0.0.1 and opens
    `<server>/cli/login?port=<port>&state=<random>` in the browser.
-3. The browser signs in with Google. The server issues a login code and
+4. The browser signs in with Google. The server issues a login code and
    sends the browser to `http://127.0.0.1:<port>/callback` with the code and
    the state.
-4. The command checks the state and posts the code and a label to
+5. The command checks the state and posts the code and a label to
    `POST /api/tokens/exchange`. The server marks the code used and answers
    a new token.
-5. The command saves the token in the Keychain, as the generic password of
+6. The command saves the token in the Keychain, as the generic password of
    the service `flare-cli` and the account that is the server's origin. It
    writes the server, the token's id, the label and the owner to
    `<state home>/flare/login.json`, with mode 0600.
@@ -34,6 +39,37 @@ command its token from that program instead, and saves nothing;
   saved.
 - The token is written to the Keychain program's standard input, never on
   a command line.
+
+## The files on this computer
+
+`login.json`, `labels.json` and the `cursors.json` of
+[comments.md](comments.md) are JSON objects in `<state home>/flare` whose
+`version` is 1. A command that needs a file it cannot use fails with
+`flare::state::unusable`, and the failure names the step that repairs it:
+
+| The file | The step |
+| --- | --- |
+| Any of the three has a version above 1 | Upgrade flare |
+| `login.json` has no version, is not JSON, is longer than 4 KiB or holds other fields | Sign in again with `flare login <server>` |
+| A sign-in would make `login.json` longer than 4 KiB | Check that the server runs flare, because a flare server's answer fits |
+| `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
+| `labels.json` has no version, is not JSON, passes 64 KiB or holds other fields | Note the label it gives for the server, delete the file and run `flare login <server> --label <label>` |
+
+- A login after `labels.json` is deleted gets a new label unless `--label`
+  gives the earlier one. With a new label the server does not revoke the
+  token of the login before it, and that token stays valid until it expires
+  or `DELETE /api/tokens/{id}` revokes it. With the earlier label, the same
+  person's login revokes that token.
+- A computer whose three files an earlier build wrote needs these steps, in
+  this order:
+  1. Note the label that `labels.json` gives for each server.
+  2. Delete `labels.json` and `cursors.json`.
+  3. Run `flare login <server> --label <label>`, which replaces
+     `login.json`. If `labels.json` gave labels for several servers, repeat
+     this step for each server with its own label, and do the server that
+     your commands use last.
+- `flare activity --since-last` after `cursors.json` is deleted starts from
+  the cursor that the server keeps under the same name.
 
 ## Login code
 

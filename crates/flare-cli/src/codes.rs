@@ -10,6 +10,7 @@ pub mod server;
 pub mod sharing;
 pub mod sign_in;
 mod spelled;
+mod state;
 pub mod teams;
 
 #[cfg(test)]
@@ -28,6 +29,7 @@ pub use spelled::{
     PROXY_KEYS_UNAVAILABLE, SERVER_ALREADY_RUNNING, SERVER_NOT_RUNNING, SERVER_PORT_IN_USE,
     STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
 };
+pub use state::StateRepair;
 pub use teams::TeamsFailed;
 
 /// Why a `flare` command failed.
@@ -298,6 +300,17 @@ pub enum Failed {
         path: Option<String>,
         /// The whole message, which names the path where flare prints it.
         problem: String,
+    },
+    /// A state file holds content flare does not read, or would pass its size.
+    #[error("{problem}")]
+    #[failure(code = STATE_UNUSABLE, recovery = repair.recovery(path), field(path = path))]
+    StateFileRefused {
+        /// The file.
+        path: String,
+        /// The whole message, which names the path.
+        problem: String,
+        /// The step that repairs the file.
+        repair: StateRepair,
     },
     /// The share API's table or bucket is missing or cannot be read.
     #[error("the share API's stores cannot be used: {problem}")]

@@ -192,7 +192,7 @@ async fn the_dialogs_routes_take_the_session_cookie_only_with_the_headers_a_page
             let reply = call.send().await;
             assert_eq!(
                 (reply.status, reply.code()),
-                (403, Some("request::origin".to_owned())),
+                (403, Some("flare::requests::wrong_origin".to_owned())),
                 "{method} {path} {site:?}"
             );
         }

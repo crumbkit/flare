@@ -1,5 +1,7 @@
+use super::next_run::check_shares;
 use super::{NextRun, Refused, SharingFailed};
 use crate::cli::Cli;
+use crate::codes::Failed;
 use clap::CommandFactory as _;
 use crumbkit::{Call, Failure as _, Recovery, Then};
 use flare_contract::{ApiCode, Recovery as ApiRecovery};
@@ -128,6 +130,14 @@ fn a_share_api_refusal_that_asks_for_a_smaller_or_re_saved_file_repairs_then_ret
             "make the file smaller, such as by inlining fewer or smaller assets",
         ),
         (ApiCode::HtmlNotUtf8, "save the file as UTF-8"),
+        (
+            ApiCode::UploadTooLarge,
+            "make the file or its images smaller",
+        ),
+        (
+            ApiCode::SlowBody,
+            "use a faster connection, or make the file or its images smaller",
+        ),
     ];
     for (code, repair) in cases {
         assert_eq!(
@@ -177,26 +187,76 @@ fn no_share_api_hint_that_says_to_share_again_reaches_the_cli_as_a_hint() {
 }
 
 #[test]
-fn a_sign_in_needed_refusal_of_a_token_commands_token_signs_in_its_way_then_retries() {
-    let refused = Refused::new(ApiCode::SignInNeeded, None, SERVER)
-        .with_helper(Some("/usr/local/bin/sso-token"));
-    assert_eq!(
-        refused.recovery(),
-        Recovery::after(
-            "sign in the way the token command /usr/local/bin/sso-token expects; client.token_command in flare's config file names it",
-            Then::Retry,
-        )
-    );
+fn a_refusal_of_a_token_commands_token_signs_in_its_way_then_retries() {
+    for code in [ApiCode::SignInNeeded, ApiCode::BadCredential] {
+        let refused =
+            Refused::new(code, None, SERVER).with_helper(Some("/usr/local/bin/sso-token"));
+        assert_eq!(
+            refused.recovery(),
+            Recovery::after(
+                "sign in the way the token command /usr/local/bin/sso-token expects; client.token_command in flare's config file names it",
+                Then::Retry,
+            ),
+            "{}",
+            code.text()
+        );
+    }
 }
 
 #[test]
-fn a_sign_in_needed_refusal_with_no_token_command_still_hands_flare_login_to_a_person() {
-    let refused = Refused::new(ApiCode::SignInNeeded, None, SERVER);
-    assert!(
-        matches!(refused.recovery(), Recovery::Terminal(_)),
-        "{:?}",
-        refused.recovery()
-    );
+fn a_refusal_of_a_saved_token_hands_flare_login_to_a_person() {
+    for code in [ApiCode::SignInNeeded, ApiCode::BadCredential] {
+        let refused = Refused::new(code, None, SERVER);
+        assert!(
+            matches!(refused.recovery(), Recovery::Terminal(_)),
+            "{}: {:?}",
+            code.text(),
+            refused.recovery()
+        );
+    }
+}
+
+/// `code` as the answer to a read, to a write of a share and to a comment
+/// that sent a key: the recovery of each.
+fn read_write_and_keyed(code: ApiCode) -> [Recovery; 3] {
+    let refused = || Failed::from(Refused::new(code, None, SERVER));
+    [
+        refused().recovery(),
+        refused().after_a_write().recovery(),
+        refused().after_a_keyed_write(again()).recovery(),
+    ]
+}
+
+/// The comment command with the key it drew.
+fn again() -> Call {
+    Call::new(&["comment"]).arg("flare").value("key", "k1")
+}
+
+#[test]
+fn a_passed_deadline_or_a_fault_repeats_a_read_and_never_repeats_a_write_that_may_have_happened() {
+    for code in [ApiCode::ServerDeadline, ApiCode::ServerFault] {
+        let [read, write, keyed] = read_write_and_keyed(code);
+        assert_eq!(read, Recovery::Retry, "{}", code.text());
+        assert_eq!(write, check_shares(), "{}", code.text());
+        assert_eq!(keyed, Recovery::Run(again()), "{}", code.text());
+    }
+}
+
+#[test]
+fn a_refusal_that_the_server_gives_before_a_write_starts_recovers_as_a_read_does() {
+    for code in [
+        ApiCode::ServerBusy,
+        ApiCode::SlowBody,
+        ApiCode::UnreadableBody,
+        ApiCode::UploadTooLarge,
+        ApiCode::NotFound,
+        ApiCode::MethodNotAllowed,
+        ApiCode::BadCredential,
+    ] {
+        let [read, write, keyed] = read_write_and_keyed(code);
+        assert_eq!(write, read, "{}", code.text());
+        assert_eq!(keyed, read, "{}", code.text());
+    }
 }
 
 #[test]
