@@ -86,13 +86,13 @@ example-precondition: flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with mei@ex
 example-precondition: flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with team:design
   Declares: The example runs only in a test run that provides server.
 
-example-precondition: flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone
+example-precondition: flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with mei@example.org --yes
   Declares: The example runs only in a test run that provides server.
 
-example-precondition: flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone --yes
+example-precondition: flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone --yes
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6

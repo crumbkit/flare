@@ -274,8 +274,9 @@ Routes:
 - `GET /api/shares/<id>/versions/<n>/files/<file>` serves one image of
   version `n`.
 - `POST /api/grants/<id>` grants a share to more addresses, to teams as
-  `team:<name>`, or to everyone signed in with `everyone: true`.
-- `DELETE /api/grants/<id>` ends the grants it names.
+  `team:<name>`, or to everyone signed in as `everyone`, each in `with`.
+- `DELETE /api/grants/<id>` ends the grants that its `with` names, in the
+  same three forms.
 - `GET /api/grants/<id>` lists a share's grants, with the dormant grants
   of teams being deleted first.
 - `POST /api/teams`, `GET /api/teams`, `GET /api/teams/<name>`,

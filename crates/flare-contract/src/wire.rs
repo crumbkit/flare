@@ -76,24 +76,10 @@ pub struct GrantRequest {
     /// team the caller belongs to, or `everyone`.
     #[serde(default)]
     pub with: Vec<String>,
-    /// Grant Reader to everyone signed in whom the deployment's admit rule
-    /// covers. Only the share's owner may. A body without it grants no
-    /// everyone grant.
-    #[serde(default, skip_serializing_if = "is_false")]
-    pub everyone: bool,
     /// The ids of more flares the share responds to. Only its owner names
     /// them.
     #[serde(default)]
     pub re: Vec<String>,
-}
-
-/// Whether `value` is false, so a false flag is left out of a body.
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's skip_serializing_if passes the field by reference"
-)]
-fn is_false(value: &bool) -> bool {
-    !*value
 }
 
 /// One share as a list or a reply shows it.

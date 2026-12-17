@@ -58,7 +58,7 @@ where
 {
     async fn create(&self, who: &Principal, request: ShareRequest, now: Timestamp) -> Answer {
         let (title, text) = check_share(&request)?;
-        let (with, groups) = self.named(&request.with, false).await?;
+        let (with, groups) = self.named(&request.with).await?;
         let re = request
             .re
             .iter()

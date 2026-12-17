@@ -19,7 +19,6 @@ pub(crate) async fn revoke(args: &RevokeArgs, env: &Snapshot) -> Result<RevokedO
     let id = share_id(&api, &args.id)?;
     let request = RevokeRequest {
         with: args.with.clone(),
-        everyone: args.everyone,
     };
     let target = format!("/api/grants/{}", id.as_str());
     let answer: Option<Revoked> = api.send(Method::DELETE, &target, Some(&request)).await?;

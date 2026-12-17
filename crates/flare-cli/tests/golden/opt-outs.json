@@ -165,7 +165,7 @@
     },
     {
       "declaration": "example-precondition",
-      "applies_to": "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone",
+      "applies_to": "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone",
       "declares": "The example runs only in a test run that provides server."
     },
     {
@@ -175,7 +175,7 @@
     },
     {
       "declaration": "example-precondition",
-      "applies_to": "flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone --yes",
+      "applies_to": "flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone --yes",
       "declares": "The example runs only in a test run that provides server."
     },
     {

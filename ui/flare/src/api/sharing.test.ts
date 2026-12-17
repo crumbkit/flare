@@ -128,17 +128,17 @@ describe("the grant list loader", () => {
 });
 
 describe("the granter", () => {
-  it("posts the picks and everyone as JSON from this origin", async () => {
+  it("posts the picks, everyone among them, as JSON from this origin", async () => {
     const fetch = vi.fn(async () => json(200, { share: "f1" }));
     vi.stubGlobal("fetch", fetch);
-    expect(await granter("f1")({ with: ["ana@example.org"], everyone: true })).toEqual({
+    expect(await granter("f1")({ with: ["ana@example.org", "everyone"] })).toEqual({
       kind: "granted",
     });
     expect(fetch).toHaveBeenCalledWith("/api/grants/f1", {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ with: ["ana@example.org"], everyone: true }),
+      body: JSON.stringify({ with: ["ana@example.org", "everyone"] }),
     });
   });
 
@@ -146,7 +146,7 @@ describe("the granter", () => {
     vi.stubGlobal("fetch", async () =>
       json(400, problem("flare::recipients::not_an_address", 400, "an is not an email address")),
     );
-    expect(await granter("f1")({ with: ["an"], everyone: false })).toEqual({
+    expect(await granter("f1")({ with: ["an"] })).toEqual({
       kind: "refused",
       code: "flare::recipients::not_an_address",
       detail: "an is not an email address",
@@ -157,9 +157,9 @@ describe("the granter", () => {
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("offline");
     });
-    expect(await granter("f1")({ with: ["a"], everyone: false })).toEqual({ kind: "no-answer" });
+    expect(await granter("f1")({ with: ["a"] })).toEqual({ kind: "no-answer" });
     vi.stubGlobal("fetch", async () => new Response("bad gateway", { status: 502 }));
-    expect(await granter("f1")({ with: ["a"], everyone: false })).toEqual({ kind: "no-answer" });
+    expect(await granter("f1")({ with: ["a"] })).toEqual({ kind: "no-answer" });
   });
 });
 
@@ -167,17 +167,17 @@ describe("the revoker", () => {
   it("deletes one grant and answers whether Flare did", async () => {
     const fetch = vi.fn(async () => json(200, { share: "f1", revoked: ["ana@example.org"] }));
     vi.stubGlobal("fetch", fetch);
-    expect(await revoker("f1")({ with: ["ana@example.org"], everyone: false })).toEqual({
+    expect(await revoker("f1")({ with: ["ana@example.org"] })).toEqual({
       kind: "revoked",
     });
     expect(fetch).toHaveBeenCalledWith("/api/grants/f1", {
       method: "DELETE",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ with: ["ana@example.org"], everyone: false }),
+      body: JSON.stringify({ with: ["ana@example.org"] }),
     });
     vi.stubGlobal("fetch", async () => json(503, {}));
-    expect(await revoker("f1")({ with: ["a"], everyone: false })).toEqual({ kind: "failed" });
+    expect(await revoker("f1")({ with: ["a"] })).toEqual({ kind: "failed" });
   });
 });
 

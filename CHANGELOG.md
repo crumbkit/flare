@@ -73,6 +73,15 @@ This file records the notable changes to flare. The format follows
 
 ### Removed
 
+- `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
+  grants and ends the grant to everyone signed in, as it does for `flare
+  share`. `flare shares --everyone` and `flare search --everyone` stay,
+  because they filter a list. `POST /api/grants/<id>` and
+  `DELETE /api/grants/<id>` refuse a body with an `everyone` field with
+  `flare::requests::bad_body` (400) and change nothing; such a body names
+  everyone as `"with": ["everyone"]`. A `flare revoke` of an earlier build
+  always sends that field, so the server and every `flare` command are
+  upgraded together.
 - `flare::network::server_error`. A busy, stopped or failed server gives
   `flare::server::busy`, `flare::server::deadline` or
   `flare::server::fault`, and the failure document has no `answer` field.

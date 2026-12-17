@@ -199,7 +199,7 @@ describe("useSharingDialog", () => {
     await user.type(screen.getByRole("combobox"), "ana@example.org{Enter}team:planning{Enter}");
     await user.click(await screen.findByRole("checkbox"));
     await user.click(screen.getByRole("button", { name: "Share with 2 and everyone" }));
-    expect(sent).toEqual([{ with: ["ana@example.org", "team:planning"], everyone: true }]);
+    expect(sent).toEqual([{ with: ["ana@example.org", "team:planning", "everyone"] }]);
     expect(await screen.findByText("Shared with 2 picks and everyone.")).toBeInTheDocument();
   });
 
@@ -241,7 +241,7 @@ describe("useSharingDialog", () => {
     expect(
       await within(list).findByText(/Removed. ana@example.org can no longer open this flare./),
     ).toBeInTheDocument();
-    expect(removed).toEqual([{ with: ["ana@example.org"], everyone: false }]);
+    expect(removed).toEqual([{ with: ["ana@example.org"] }]);
   });
 
   it("keeps focus in the dialog after a confirmed Remove, on the row's status line", async () => {

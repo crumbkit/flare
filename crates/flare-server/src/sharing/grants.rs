@@ -16,7 +16,7 @@ use flare_core::{
 fn nobody() -> Refusal {
     Refusal {
         code: ApiCode::BadBody,
-        detail: Some("name a person or a team in with, or set everyone".to_owned()),
+        detail: Some("name a person, a team or everyone in with".to_owned()),
         share: None,
         errors: Vec::new(),
     }
@@ -54,15 +54,14 @@ where
     K: Creators,
     P: RecipientStore,
 {
-    /// The people and the groups that the identifiers name, with
-    /// everyone added when `everyone` is set. `team:<name>` names a team
-    /// and `everyone` names everyone; the directory resolves every other
+    /// The people and the groups that the identifiers name.
+    /// `team:<name>` names a team and `everyone` names everyone signed
+    /// in; the directory resolves every other
     /// identifier to a person. A malformed team name answers the same
     /// refusal as a team the caller is not in.
     pub(super) async fn named(
         &self,
         with: &[String],
-        everyone: bool,
     ) -> Result<(Vec<Person>, Vec<Group>), Refusal> {
         let mut people = Vec::new();
         let mut groups = Vec::new();
@@ -78,9 +77,6 @@ where
                 ),
             }
         }
-        if everyone {
-            groups.push(Group::Everyone);
-        }
         Ok((people, groups))
     }
 
@@ -92,7 +88,7 @@ where
         now: Timestamp,
     ) -> Answer {
         let id = share_id(id)?;
-        let (with, groups) = self.named(&request.with, request.everyone).await?;
+        let (with, groups) = self.named(&request.with).await?;
         let re = request
             .re
             .iter()
@@ -148,11 +144,11 @@ where
         id: &str,
         request: RevokeRequest,
     ) -> Answer {
-        if request.with.is_empty() && !request.everyone {
+        if request.with.is_empty() {
             return Err(nobody());
         }
         let id = share_id(id)?;
-        let (with, groups) = self.named(&request.with, request.everyone).await?;
+        let (with, groups) = self.named(&request.with).await?;
         let revoked = self
             .flares
             .revoke(who, &id, &with, &groups)

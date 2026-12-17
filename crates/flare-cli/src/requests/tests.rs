@@ -168,7 +168,6 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
             "{name}: {}",
             lines[0]
         );
-        assert!(!grant.everyone, "{name}: {}", lines[0]);
         assert!(grant.re.is_empty(), "{name}: {}", lines[0]);
     }
 }

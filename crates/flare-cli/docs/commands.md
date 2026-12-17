@@ -331,8 +331,7 @@ Grant a share to readers
 ### Arguments
 
 - `<ID>`: The share to grant. Required.
-- `--with <WHO>`: Who to grant Reader, repeated or separated by commas: an address, team:\<name\> for a team you belong to, or everyone. Takes more than one value.
-- `--everyone`: Grant Reader to everyone signed in whom the server's sign-in rule covers; only the share's owner may
+- `--with <WHO>`: Who to grant Reader, repeated or separated by commas: an address, team:\<name\> for a team you belong to, or everyone for everyone signed in whom the server's sign-in rule covers, which only the share's owner may grant. Takes more than one value.
 - `--re <ID>`: The flares the share responds to, repeated or separated by commas; only its owner may add them, and the flares' owners become Readers of it. Takes more than one value.
 
 ### Examples
@@ -352,7 +351,7 @@ flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with team:design
 Open a share you own to everyone signed in.
 
 ```sh
-flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone
+flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone
 ```
 
 ### Columns
@@ -372,8 +371,7 @@ End grants on a share
 ### Arguments
 
 - `<ID>`: The share whose grants end. Required.
-- `--with <WHO>`: Whose grant ends, repeated or separated by commas: an address, team:\<name\> or everyone. Required, or give `--everyone` in its place. Takes more than one value.
-- `--everyone`: End the grant to everyone signed in; only the share's owner may. Required, or give `--with` in its place.
+- `--with <WHO>`: Whose grant ends, repeated or separated by commas: an address, team:\<name\> or everyone; only the share's owner may end the grant to everyone. Required. Takes more than one value.
 - `--yes`: Proceed without asking for confirmation
 
 ### Examples
@@ -387,7 +385,7 @@ flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with mei@example.org --yes
 Close a share you own to everyone signed in.
 
 ```sh
-flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone --yes
+flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone --yes
 ```
 
 ### Columns

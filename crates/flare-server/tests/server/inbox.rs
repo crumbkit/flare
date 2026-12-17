@@ -147,7 +147,7 @@ async fn the_inbox_lists_a_team_share_by_its_team_and_leaves_out_one_open_to_eve
             "POST",
             &format!("/api/grants/{open_to_all}"),
             Some(&alice),
-            json!({"everyone": true}),
+            json!({"with": ["everyone"]}),
         )
         .await;
     assert_eq!(status, 200, "{granted}");

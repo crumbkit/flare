@@ -84,7 +84,7 @@ where
         cleanup_failed: &mut bool,
     ) -> Answer {
         let title = check_html_share(&request, &bytes)?;
-        let (with, groups) = self.named(&request.with, false).await?;
+        let (with, groups) = self.named(&request.with).await?;
         let re = request
             .re
             .iter()

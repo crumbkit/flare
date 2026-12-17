@@ -8,10 +8,7 @@ Arguments:
 
 Options:
       --with <WHO>
-          Who to grant Reader, repeated or separated by commas: an address, team:<name> for a team you belong to, or everyone
-
-      --everyone
-          Grant Reader to everyone signed in whom the server's sign-in rule covers; only the share's owner may
+          Who to grant Reader, repeated or separated by commas: an address, team:<name> for a team you belong to, or everyone for everyone signed in whom the server's sign-in rule covers, which only the share's owner may grant
 
       --re <ID>
           The flares the share responds to, repeated or separated by commas; only its owner may add them, and the flares' owners become Readers of it
@@ -38,7 +35,7 @@ Examples:
   flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with team:design
           Grant a share to the members of a team you belong to
 
-  flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --everyone
+  flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone
           Open a share you own to everyone signed in
 
 Columns:

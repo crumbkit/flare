@@ -213,7 +213,7 @@ fn teams_delete_without_yes_and_without_input_asks_and_sends_nothing() {
 fn revoke_and_teams_remove_without_yes_and_without_input_send_nothing() {
     let api = FakeApi::start();
     let home = logged_in(&api);
-    let ran = home.sharing(&["revoke", FLARE, "--everyone", "--no-input"]);
+    let ran = home.sharing(&["revoke", FLARE, "--with", "everyone", "--no-input"]);
     assert_ne!(ran.code, Some(0), "{}", ran.all());
     let ran = home.sharing(&[
         "teams",
@@ -229,7 +229,7 @@ fn revoke_and_teams_remove_without_yes_and_without_input_send_nothing() {
 }
 
 #[test]
-fn grant_everyone_sends_everyone_and_a_team_goes_in_with() {
+fn grant_with_everyone_sends_everyone_in_with_beside_a_team() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route(
@@ -246,13 +246,24 @@ fn grant_everyone_sends_everyone_and_a_team_goes_in_with() {
             "responds_to": [],
         }),
     );
-    home.sharing(&["grant", FLARE, "--with", "team:design", "--everyone"])
+    home.sharing(&["grant", FLARE, "--with", "team:design,everyone"])
         .assert_ok();
     let sent = &api.requests_to(&format!("/api/grants/{FLARE}"))[0];
     assert_eq!(
         sent.json(),
-        json!({"with": ["team:design"], "everyone": true, "re": []})
+        json!({"with": ["team:design", "everyone"], "re": []})
     );
+}
+
+#[test]
+fn grant_and_revoke_refuse_an_everyone_flag_before_any_request() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let granted = home.sharing(&["grant", FLARE, "--everyone"]);
+    assert_eq!(granted.code, Some(2), "{}", granted.all());
+    let revoked = home.sharing(&["revoke", FLARE, "--everyone", "--yes"]);
+    assert_eq!(revoked.code, Some(2), "{}", revoked.all());
+    assert!(api.requests_to(&format!("/api/grants/{FLARE}")).is_empty());
 }
 
 #[test]
@@ -271,17 +282,15 @@ fn revoke_sends_people_teams_and_everyone_to_the_grants_route() {
         FLARE,
         "--with",
         "jo@example.org",
-        "--everyone",
+        "--with",
+        "everyone",
         "--yes",
     ]);
     ran.assert_ok();
     assert!(ran.stdout.contains("everyone"), "{}", ran.all());
     let sent = &api.requests_to(&path)[0];
     assert_eq!(sent.method, "DELETE");
-    assert_eq!(
-        sent.json(),
-        json!({"with": ["jo@example.org"], "everyone": true})
-    );
+    assert_eq!(sent.json(), json!({"with": ["jo@example.org", "everyone"]}));
 }
 
 #[test]
@@ -297,7 +306,7 @@ fn revoke_with_nobody_named_is_refused_before_any_request_and_one_name_is_admitt
         200,
         &json!({"share": FLARE, "revoked": []}),
     );
-    home.sharing(&["revoke", FLARE, "--everyone", "--yes"])
+    home.sharing(&["revoke", FLARE, "--with", "everyone", "--yes"])
         .assert_ok();
 }
 

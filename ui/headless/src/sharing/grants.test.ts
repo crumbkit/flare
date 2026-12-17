@@ -62,15 +62,13 @@ describe("rowsOf", () => {
 });
 
 describe("revokeBody", () => {
-  it("names a person or a team in with, and sets everyone for an everyone grant", () => {
-    expect(revokeBody(entry({}))).toEqual({ with: ["ana@example.org"], everyone: false });
+  it("names a person, a team or everyone in with", () => {
+    expect(revokeBody(entry({}))).toEqual({ with: ["ana@example.org"] });
     expect(revokeBody(entry({ grantee: "team:planning", kind: "team" }))).toEqual({
       with: ["team:planning"],
-      everyone: false,
     });
     expect(revokeBody(entry({ grantee: "everyone", kind: "everyone" }))).toEqual({
-      with: [],
-      everyone: true,
+      with: ["everyone"],
     });
   });
 });
@@ -128,7 +126,7 @@ describe("grantList", () => {
     gate.settle({ kind: "revoked" });
     await flush();
     expect(list.removal("ana@example.org")).toBe("removed");
-    expect(sent).toEqual([{ with: ["ana@example.org"], everyone: false }]);
+    expect(sent).toEqual([{ with: ["ana@example.org"] }]);
   });
 
   it("marks a removal that failed, and keeps the row", async () => {

@@ -1086,10 +1086,6 @@
       "additionalProperties": false,
       "description": "`POST /api/grants/{id}`: more people, teams or everyone, or more flares\nthe share responds to.",
       "properties": {
-        "everyone": {
-          "description": "Grant Reader to everyone signed in whom the deployment's admit rule\ncovers. Only the share's owner may. A body without it grants no\neveryone grant.",
-          "type": "boolean"
-        },
         "re": {
           "default": [],
           "description": "The ids of more flares the share responds to. Only its owner names\nthem.",
@@ -1715,11 +1711,6 @@
       "additionalProperties": false,
       "description": "`DELETE /api/grants/{id}`: the grants to end.",
       "properties": {
-        "everyone": {
-          "default": false,
-          "description": "End the grant to everyone signed in.",
-          "type": "boolean"
-        },
         "with": {
           "default": [],
           "description": "Whose grant to end: each a person's identifier, which the deployment\nresolves, or `team:<name>`, or `everyone`.",

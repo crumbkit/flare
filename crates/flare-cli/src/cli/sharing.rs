@@ -80,12 +80,9 @@ pub(crate) struct GrantArgs {
     /// The share to grant
     #[arg(value_name = "ID")]
     pub(crate) id: String,
-    /// Who to grant Reader, repeated or separated by commas: an address, team:<name> for a team you belong to, or everyone
+    /// Who to grant Reader, repeated or separated by commas: an address, team:<name> for a team you belong to, or everyone for everyone signed in whom the server's sign-in rule covers, which only the share's owner may grant
     #[arg(long, value_name = "WHO", value_delimiter = ',')]
     pub(crate) with: Vec<String>,
-    /// Grant Reader to everyone signed in whom the server's sign-in rule covers; only the share's owner may
-    #[arg(long)]
-    pub(crate) everyone: bool,
     /// The flares the share responds to, repeated or separated by commas; only its owner may add them, and the flares' owners become Readers of it
     #[arg(long, value_name = "ID", value_delimiter = ',')]
     pub(crate) re: Vec<String>,
@@ -127,17 +124,13 @@ pub(crate) struct ActivityArgs {
 
 /// The arguments of `flare revoke`.
 #[derive(Debug, Args)]
-#[command(group(clap::ArgGroup::new("who").required(true).multiple(true).args(["with", "everyone"])))]
 pub(crate) struct RevokeArgs {
     /// The share whose grants end
     #[arg(value_name = "ID")]
     pub(crate) id: String,
-    /// Whose grant ends, repeated or separated by commas: an address, team:<name> or everyone
-    #[arg(long, value_name = "WHO", value_delimiter = ',')]
+    /// Whose grant ends, repeated or separated by commas: an address, team:<name> or everyone; only the share's owner may end the grant to everyone
+    #[arg(long, value_name = "WHO", value_delimiter = ',', required = true)]
     pub(crate) with: Vec<String>,
-    /// End the grant to everyone signed in; only the share's owner may
-    #[arg(long)]
-    pub(crate) everyone: bool,
     /// The confirmation that `--yes` gives without a question.
     #[command(flatten)]
     pub(crate) yes: Yes,
@@ -192,7 +185,7 @@ pub(super) const GRANT_LEAF: Leaf = Leaf::new(&["grant"])
         )
         .needs(&["server"]),
         Example::new(
-            &["3f9c0a17e2b44d6f8a1c5b7e9d20f4a6", "--everyone"],
+            &["3f9c0a17e2b44d6f8a1c5b7e9d20f4a6", "--with", "everyone"],
             "Open a share you own to everyone signed in",
         )
         .needs(&["server"]),
@@ -214,7 +207,12 @@ pub(super) const REVOKE_LEAF: Leaf = Leaf::new(&["revoke"])
         )
         .needs(&["server"]),
         Example::new(
-            &["3f9c0a17e2b44d6f8a1c5b7e9d20f4a6", "--everyone", "--yes"],
+            &[
+                "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
+                "--with",
+                "everyone",
+                "--yes",
+            ],
             "Close a share you own to everyone signed in",
         )
         .needs(&["server"]),

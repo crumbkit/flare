@@ -128,7 +128,8 @@ export function useGrantList(options: GrantListOptions): GrantListView {
       loadGrants,
       async (body) => {
         const result = await revoke(body);
-        const name = body.everyone ? everyoneLabel(undefined) : (body.with[0] ?? "");
+        const named = body.with[0] ?? "";
+        const name = named === "everyone" ? everyoneLabel(undefined) : named;
         onAnnounce(result.kind === "revoked" ? removedLine(name) : removeFailedText);
         return result;
       },

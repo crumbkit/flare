@@ -14,9 +14,6 @@ pub struct RevokeRequest {
     /// resolves, or `team:<name>`, or `everyone`.
     #[serde(default)]
     pub with: Vec<String>,
-    /// End the grant to everyone signed in.
-    #[serde(default)]
-    pub everyone: bool,
 }
 
 /// The answer to `DELETE /api/grants/{id}`.
