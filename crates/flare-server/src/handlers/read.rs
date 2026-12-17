@@ -8,8 +8,10 @@
 //! The Markdown and its diagrams are rendered on a blocking thread, as the
 //! comparison page renders its comparison, so the request's deadline,
 //! [`Limits::request_time`](crate::Limits), bounds a slow render: the page
-//! answers 503 `server::deadline` and the render ends by itself within the
-//! limits of `flare_render::article`.
+//! answers 503 `server::deadline`, and the render goes on to its end on its
+//! thread within the limits of `flare_render::article`. A panic in the
+//! render is logged as an error and answers 500 `server::fault`, as a
+//! panic in a handler does.
 
 use super::Ctx;
 use super::access;
@@ -78,10 +80,12 @@ where
         return framed(ctx, admitted, &reading).await;
     }
     let (markdown, images) = (reading.markdown.clone(), reading.images.clone());
-    let article = tasks::blocking(move || flare_render::article(&markdown, &images))
-        .await
-        .ok_or(Code::CannotRender)?
-        .map_err(|_| Code::CannotRender)?;
+    let Some(rendered) = tasks::blocking(move || flare_render::article(&markdown, &images)).await
+    else {
+        tracing::error!("a reading page's render panicked; answered 500");
+        return Err(Code::Fault.into());
+    };
+    let article = rendered.map_err(|_| Code::CannotRender)?;
     let reader = admitted.principal.email().map_or_else(
         || admitted.principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),

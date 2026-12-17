@@ -92,7 +92,8 @@ layout places nodes differently, and its edge labels and attributes are
   it out. To show it, split it into smaller diagrams.
 - The server renders the page and its diagrams again on each view, away
   from the threads that answer requests. A page that takes longer than the
-  request's 30 seconds answers 503 `server::deadline`.
+  request's 30 seconds answers 503 `server::deadline`. The render goes on
+  to its end after that answer, and its result is dropped.
 
 ## The foot
 
