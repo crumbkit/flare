@@ -11,11 +11,13 @@
 //!
 //! `POST /cli/login` is the page's form. `hosted::check` admits it only with
 //! the site's exact Origin and `Sec-Fetch-Site: same-origin`, so a page on
-//! another site cannot post it. The form carries a token from the form
-//! table, tied to the session that drew the page and to the command's
-//! port, state and code. The post spends the token, so each page answers
-//! once, and a token older than 5 minutes, or one that another session
-//! drew, gets the expired page. Allow then issues a login code and sends
+//! another site cannot post it. The form carries a token sealed under the
+//! site's sealing keys, which `login_page.rs` describes. It names the
+//! session that drew the page and the command's port, state and code, so
+//! any instance of the site can answer the post, and the port, state and
+//! code of the answer come only from it. A token older than 5 minutes, one
+//! that another session drew, or one that this instance already took gets
+//! the expired page. Allow then issues a login code and sends
 //! the browser to the command's listener with it. Cancel sends the browser
 //! to the listener with `cancelled=1` and no code, so the command stops at
 //! once.
@@ -28,9 +30,9 @@ use super::super::Ctx;
 use super::super::ctx::Admission;
 use crate::assets;
 use crate::auth::Admitted;
-use crate::forms::LoginPage;
 use crate::handlers::access::reader;
 use crate::handlers::edit::{Senders, read_body};
+use crate::login_page::{LoginPage, PageFailure};
 use crate::problem::{Code, Help, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
@@ -44,6 +46,7 @@ use flare_render::FormToken;
 use http::StatusCode;
 use hyper::body::Incoming;
 use page::Confirm;
+use secrecy::ExposeSecret as _;
 
 /// The shortest and longest state that `flare login` sends.
 const STATE_CHARS: std::ops::RangeInclusive<usize> = 16..=128;
@@ -198,9 +201,14 @@ where
         state: link.state.clone(),
         code: link.code.clone(),
     };
-    let Some(token) = ctx.shared.forms.issue_login(tied, ctx.now) else {
+    let sealed = match &ctx.shared.login_pages {
+        Some(pages) => pages.seal(&tied, now.as_secs()).await.ok(),
+        None => None,
+    };
+    let Some(sealed) = sealed else {
         return Ok(Problem::from(Code::FormsUnavailable).reply(ctx.headers, &ctx.shared.brand));
     };
+    let token = FormToken::new(sealed);
     let sign_out = ctx
         .shared
         .site
@@ -300,12 +308,17 @@ where
     };
     let bytes = read_body(ctx, body, Senders::SignedIn).await?;
     let (token, answer) = posted(&bytes)?;
+    let pages = ctx
+        .shared
+        .login_pages
+        .as_ref()
+        .ok_or(Code::FormsUnavailable)?;
     let page = match token {
-        Some(token) => ctx
-            .shared
-            .forms
-            .take_login(&token, ctx.now)
-            .map_err(|_| Code::FormsUnavailable)?,
+        Some(token) => match pages.take(token.expose_secret(), now.as_secs()).await {
+            Ok(page) => Some(page),
+            Err(PageFailure::Spent) => None,
+            Err(PageFailure::Unavailable) => return Err(Code::FormsUnavailable.into()),
+        },
         None => None,
     };
     let Some(page) = page.filter(|page| secret::same(&page.session, &session)) else {

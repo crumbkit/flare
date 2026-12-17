@@ -25,7 +25,7 @@
 mod serve;
 #[cfg(test)]
 mod tests;
-mod token;
+pub(crate) mod token;
 
 pub(crate) use serve::serve;
 pub(crate) use token::Claims;
@@ -44,7 +44,7 @@ use token::Refused;
 type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// [`SealingKeys`] as a trait object, so the app keeps its type parameters.
-trait ViewKeys: Send + Sync {
+pub(crate) trait ViewKeys: Send + Sync {
     fn current<'a>(
         &'a self,
         fresh: KeyBytes,

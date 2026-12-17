@@ -10,7 +10,8 @@ use crate::harness::{
 };
 use flare_auth_oidc::{Admit, ProxyAuthenticator, ProxyConfig, ProxyLink, TestClock};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryTokenStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemorySealingKeys, MemoryTokenStore,
 };
 use flare_core::{CreatorList, Email, Flares};
 use flare_server::{App, Limits, Listeners, PublicOrigin, ServeError, Sharing, Site, Stopped};
@@ -84,7 +85,9 @@ impl Proxied {
         };
         let app: ProxiedApp = App::new(pages, records, schemas(), site, Limits::default());
         let tokens = Arc::new(MemoryTokenStore::default());
-        let app = app.with_sharing(share_api(admit, Arc::clone(&tokens)));
+        let app = app
+            .with_sharing(share_api(admit, Arc::clone(&tokens)))
+            .with_sealing_keys(MemorySealingKeys::new());
         let (sender, receiver) = oneshot::channel::<()>();
         #[expect(
             clippy::disallowed_methods,

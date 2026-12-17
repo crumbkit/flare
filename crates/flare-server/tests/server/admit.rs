@@ -3,7 +3,7 @@
 //! does not name, and takes those of a person whom it names, on a site with
 //! flare's own sign-in and on one behind a sign-in proxy.
 
-use crate::api::{Api, CLI_PORT, cli_query, code_in, confirm};
+use crate::api::{Api, CLI_PORT, STATE, cli_query, code_at, code_in, confirm, page_form};
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
@@ -17,8 +17,9 @@ use flare_core::memory::{
     MemorySealingKeys, MemorySessionStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, Digest, Email, Flares, LoginCode, NewSession, NewToken, Principal, PrincipalId,
-    SessionRule, SessionStore, SessionStoreError, Timestamp, TokenId, TokenLabel, TokenStore as _,
+    AllAdmitted, Digest, Email, Flares, KeyBytes, KeyId, LoginCode, NewSession, NewToken,
+    Principal, PrincipalId, SealingKey, SealingKeys, SealingKeysError, SessionRule, SessionStore,
+    SessionStoreError, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use flare_server::Sharing;
 use serde_json::{Value, json};
@@ -325,11 +326,35 @@ impl SessionStore for KeptSessions {
     }
 }
 
+/// Sealing keys that every server of one site reads.
+struct KeptKeys(Arc<MemorySealingKeys>);
+
+impl SealingKeys for KeptKeys {
+    async fn current(
+        &self,
+        fresh: KeyBytes,
+        now: Timestamp,
+    ) -> Result<SealingKey, SealingKeysError> {
+        self.0.current(fresh, now).await
+    }
+    async fn get(&self, id: KeyId, now: Timestamp) -> Result<Option<SealingKey>, SealingKeysError> {
+        self.0.get(id, now).await
+    }
+    async fn rotate(
+        &self,
+        fresh: KeyBytes,
+        now: Timestamp,
+    ) -> Result<SealingKey, SealingKeysError> {
+        self.0.rotate(fresh, now).await
+    }
+}
+
 /// What outlasts a server: its stores, the provider and the clock.
 struct Kept {
     fake: Fake,
     clock: TestClock,
     sessions: Arc<MemorySessionStore>,
+    keys: Arc<MemorySealingKeys>,
     tokens: Arc<MemoryTokenStore>,
     shares: FaultyShares,
     grants: MemoryGrantStore,
@@ -341,6 +366,7 @@ impl Kept {
             fake: Fake::start().await,
             clock: TestClock::new(),
             sessions: Arc::new(MemorySessionStore::new()),
+            keys: Arc::new(MemorySealingKeys::new()),
             tokens: Arc::new(MemoryTokenStore::default()),
             shares: FaultyShares::default(),
             grants: MemoryGrantStore::new(),
@@ -374,7 +400,11 @@ impl Kept {
         let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), listing(names))
             .with_seen(FaultySeen::default());
         let (fake, clock) = (self.fake.clone(), self.clock.clone());
-        Hosted::serve(oidc, fake, clock, None, |app, _| app.with_sharing(sharing)).await
+        let keys = KeptKeys(Arc::clone(&self.keys));
+        Hosted::serve(oidc, fake, clock, None, |app, _| {
+            app.with_sharing(sharing).with_sealing_keys(keys)
+        })
+        .await
     }
 }
 
@@ -397,6 +427,36 @@ async fn created(site: &Hosted, path: &str, token: Option<&str>, body: &Value) -
     let reply = call.send().await;
     assert_eq!(reply.status, 201, "{path}: {}", reply.body);
     serde_json::from_str(&reply.body).unwrap()
+}
+
+#[tokio::test]
+async fn a_confirmation_page_drawn_by_one_server_is_answered_by_another_that_shares_its_keys() {
+    let kept = Kept::new().await;
+    let drawer = kept.serve(&["alice"]).await;
+    let answerer = kept.serve(&["alice"]).await;
+    let cookie = drawer.sign_in_as("alice").await;
+    let page = drawer
+        .request("GET", &format!("/cli/login?{}", cli_query()))
+        .cookie(&cookie)
+        .send()
+        .await;
+    assert_eq!(page.status, 200, "the confirmation page's status");
+    let mut pairs = page_form(&page);
+    pairs.push(("answer".to_owned(), "allow".to_owned()));
+    let post = |site: &Hosted| {
+        site.request("POST", "/cli/login")
+            .cookie(&cookie)
+            .browser_post_under(page.header("referrer-policy"))
+            .form(&pairs)
+            .send()
+    };
+    let allowed = post(&answerer).await;
+    let code = code_at(&allowed, CLI_PORT, STATE);
+    let body = json!({"code": code, "label": "test"});
+    created(&drawer, "/api/tokens/exchange", None, &body).await;
+    // The server that took the page refuses it a second time.
+    let again = post(&answerer).await;
+    assert_eq!(again.status, 410, "a second post to the same server");
 }
 
 #[tokio::test]

@@ -48,11 +48,11 @@ pub(crate) enum Refused {
     Expired,
 }
 
-/// The key that seals view tokens, derived from `key`.
-fn derived(key: &SealingKey) -> Option<LessSafeKey> {
+/// The key that seals tokens labelled `label`, derived from `key`.
+fn derived(key: &SealingKey, label: &[u8]) -> Option<LessSafeKey> {
     let mut bytes = [0_u8; 32];
     let prk = Salt::new(HKDF_SHA256, &[]).extract(key.bytes.expose());
-    prk.expand(&[LABEL], HKDF_SHA256)
+    prk.expand(&[label], HKDF_SHA256)
         .ok()?
         .fill(&mut bytes)
         .ok()?;
@@ -79,13 +79,20 @@ fn plain(claims: &Claims, issued: u64) -> Vec<u8> {
 
 /// Seals `claims`, issued at `issued` seconds since 1970, under `key`.
 pub(crate) fn seal(key: &SealingKey, claims: &Claims, issued: u64) -> Option<String> {
-    let aead = derived(key)?;
+    seal_with(key, LABEL, plain(claims, issued))
+}
+
+/// Seals `plain` under the key that `key` and `label` derive, with `label`
+/// as the associated data: `<key id>.<base64url of the nonce and the
+/// ciphertext>`. A token sealed with one label does not open with another.
+pub(crate) fn seal_with(key: &SealingKey, label: &[u8], plain: Vec<u8>) -> Option<String> {
+    let aead = derived(key, label)?;
     let mut nonce = [0_u8; NONCE_LEN];
     rand::fill(&mut nonce).ok()?;
-    let mut sealed = plain(claims, issued);
+    let mut sealed = plain;
     aead.seal_in_place_append_tag(
         Nonce::assume_unique_for_key(nonce),
-        Aad::from(LABEL),
+        Aad::from(label),
         &mut sealed,
     )
     .ok()?;
@@ -98,6 +105,17 @@ pub(crate) fn seal(key: &SealingKey, claims: &Claims, issued: u64) -> Option<Str
     ))
 }
 
+/// The plain text of `body`, the text after a token's key id, sealed by
+/// [`seal_with`] under `key` and `label`, or `None` when it does not open.
+pub(crate) fn open_with(key: &SealingKey, label: &[u8], body: &str) -> Option<Vec<u8>> {
+    let mut bytes = URL_SAFE_NO_PAD.decode(body).ok()?;
+    let aead = derived(key, label)?;
+    let (nonce, sealed) = bytes.split_at_mut_checked(NONCE_LEN)?;
+    let nonce = Nonce::try_assume_unique_for_key(nonce).ok()?;
+    let plain = aead.open_in_place(nonce, Aad::from(label), sealed).ok()?;
+    Some(plain.to_vec())
+}
+
 /// The key id that `token` names, and the text after it.
 pub(crate) fn split(token: &str) -> Option<(u32, &str)> {
     let (id, body) = token.split_once('.')?;
@@ -106,16 +124,8 @@ pub(crate) fn split(token: &str) -> Option<(u32, &str)> {
 
 /// Opens the text after the key id under `key`, at `now` seconds since 1970.
 pub(crate) fn open(key: &SealingKey, body: &str, now: u64) -> Result<Claims, Refused> {
-    let mut bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| Refused::Invalid)?;
-    let aead = derived(key).ok_or(Refused::Invalid)?;
-    let (nonce, sealed) = bytes
-        .split_at_mut_checked(NONCE_LEN)
-        .ok_or(Refused::Invalid)?;
-    let nonce = Nonce::try_assume_unique_for_key(nonce).map_err(|_| Refused::Invalid)?;
-    let plain = aead
-        .open_in_place(nonce, Aad::from(LABEL), sealed)
-        .map_err(|_| Refused::Invalid)?;
-    let value: Value = serde_json::from_slice(plain).map_err(|_| Refused::Invalid)?;
+    let plain = open_with(key, LABEL, body).ok_or(Refused::Invalid)?;
+    let value: Value = serde_json::from_slice(&plain).map_err(|_| Refused::Invalid)?;
     let number = |name: &str| value.get(name).and_then(Value::as_u64);
     let text = |name: &str| value.get(name).and_then(Value::as_str);
     let (issued, expires) = number("i").zip(number("x")).ok_or(Refused::Invalid)?;

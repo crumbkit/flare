@@ -14,8 +14,8 @@ use crate::log;
 use flare_auth_oidc::{Admit, OidcAuthenticator, ProxyAuthenticator, ProxyConfig};
 use flare_aws::{
     DynamoAccessRequests, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
-    DynamoRecipientStore, DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore,
-    IdentityError, S3FileStore, Stores, TeamsKindError,
+    DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
+    DynamoShareStore, DynamoTokenStore, IdentityError, S3FileStore, Stores, TeamsKindError,
 };
 use flare_board::BoardStore;
 use flare_core::{Flares, IdentityKind, NamedRecipients};
@@ -72,6 +72,7 @@ pub(super) async fn hosted(
         );
     }
     let mut content = None;
+    let mut sealing = None;
     let mut usage_page = None;
     let sharing = match (sharing, stores, teams) {
         (Some(config), Some(stores), Some(teams)) => {
@@ -83,6 +84,9 @@ pub(super) async fn hosted(
                     TeamsSource::File(_) | TeamsSource::Object(_) => page.without_teams(),
                 }
             });
+            // The `/cli/login` confirmation page seals its token under the
+            // same keys, so any instance of the site can answer its post.
+            sealing = Some(stores.keys.clone());
             content = config
                 .content_origin
                 .clone()
@@ -99,6 +103,7 @@ pub(super) async fn hosted(
         metrics,
         sharing,
         content,
+        sealing,
         usage: usage_page,
         brand,
     };
@@ -179,6 +184,7 @@ struct Start<'a> {
     metrics: Metrics,
     sharing: Option<HostedApi>,
     content: Option<ContentHost>,
+    sealing: Option<DynamoSealingKeys>,
     usage: Option<UsagePage>,
     brand: Box<Brand>,
 }
@@ -211,6 +217,10 @@ impl Start<'_> {
         };
         let app = match self.content {
             Some(content) => app.with_content_host(content),
+            None => app,
+        };
+        let app = match self.sealing {
+            Some(keys) => app.with_sealing_keys(keys),
             None => app,
         };
         let app = match self.usage {

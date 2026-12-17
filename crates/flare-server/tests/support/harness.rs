@@ -7,7 +7,7 @@ use flare_auth_loopback::{Loopback, ReturnPath, Served, StateDir, local_principa
 use flare_auth_oidc::{Admit, OidcAuthenticator, TestClock};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryPageStore, MemoryRecordStore,
-    MemoryResponseStore, MemoryShareStore, MemoryTokenStore,
+    MemoryResponseStore, MemorySealingKeys, MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
     AllAdmitted, Binding, BindingName, Blob, ByIdentity, ContentFormat, FieldName, Fills, Flares,
@@ -438,6 +438,7 @@ impl Server {
                 let recipients = ByIdentity(IdentityKind::Email);
                 let tokens = MemoryTokenStore::default();
                 app.with_sharing(Sharing::new(flares, tokens, recipients, admit))
+                    .with_sealing_keys(MemorySealingKeys::new())
             }
             None => app,
         };

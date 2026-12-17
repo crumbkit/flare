@@ -431,6 +431,7 @@ impl Api {
             } else {
                 app.with_sharing(sharing)
             };
+            let app = app.with_sealing_keys(MemorySealingKeys::new());
             let app = match readers {
                 Some(readers) => app.with_usage(UsagePage::new(counter, readers)),
                 None => app,
