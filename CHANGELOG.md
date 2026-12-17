@@ -135,6 +135,10 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- The page list and a page's bindings leave out a name under `/pages` or
+  `/bindings` that board cannot make a path of, such as a name that holds
+  a tab. Before, one such name made `flare serve`'s index and readiness
+  check answer that the board was unavailable.
 - `flare share --dry-run --out` refuses a path that is the file being shared
   or one of its images with `flare::files::same_file`, so it does not
   overwrite those files. It compares files rather than path strings, so

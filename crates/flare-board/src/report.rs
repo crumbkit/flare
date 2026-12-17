@@ -173,7 +173,11 @@ pub(crate) struct LogReport {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct LsRow {
     pub(crate) kind: String,
-    pub(crate) logical: String,
+    /// The entry's logical path, or `None` when board lists a name that is
+    /// not a valid path segment, such as one holding a tab. Board prints
+    /// such a row with `"logical": null` and the code
+    /// `board::path::malformed`.
+    pub(crate) logical: Option<String>,
 }
 
 /// `board/ls-report/v2`.

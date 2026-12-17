@@ -279,3 +279,36 @@ exec "{real}" "$@"
     assert_eq!(block_on(store.versions(&home())).unwrap(), [recovered]);
     assert_eq!(previous_in_tree(&board), serde_json::Value::Null);
 }
+
+/// Puts `text` at `relative` in the board's working tree and commits it, as
+/// another tool that writes files by hand would.
+fn write_by_hand(board: &ScratchBoard, relative: &str, text: &str) {
+    let file = board.root().join(relative);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test writes a file that board cannot name"
+    )]
+    std::fs::write(file, text).unwrap();
+    board.commit_all("a name board cannot make a path of");
+}
+
+#[test]
+fn the_page_list_skips_a_folder_whose_name_board_cannot_make_a_path_of() {
+    let board = ScratchBoard::new();
+    let store = board.store();
+    publish(&store, ContentFormat::Html, "one");
+    write_by_hand(&board, "pages/tab\tname/page.html", "<p>odd</p>");
+
+    assert_eq!(block_on(store.pages()).unwrap(), [home()]);
+}
+
+#[test]
+fn the_bindings_of_a_page_skip_a_file_whose_name_board_cannot_make_a_path_of() {
+    let board = ScratchBoard::new();
+    let store = board.store();
+    publish(&store, ContentFormat::Html, "one");
+    write_by_hand(&board, "bindings/tab\tname.json", "{}");
+
+    assert_eq!(block_on(store.bindings_of(&home())).unwrap(), []);
+}

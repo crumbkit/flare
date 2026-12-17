@@ -96,10 +96,13 @@ fn the_child_gets_only_the_configured_environment_and_the_paths_after_a_separato
     std::fs::remove_dir_all(&directory).unwrap();
     let row = answer.first().unwrap();
     assert_eq!(
-        row.logical,
-        format!(
-            "ls --json --all -- /tasks|{}|flare@example.invalid|1|unset",
-            directory.display()
+        row.logical.as_deref(),
+        Some(
+            format!(
+                "ls --json --all -- /tasks|{}|flare@example.invalid|1|unset",
+                directory.display()
+            )
+            .as_str()
         )
     );
 }

@@ -151,7 +151,8 @@ pub(crate) async fn exists(board: &Arc<Board>, name: &PageName) -> Result<(), Pa
     }
 }
 
-/// The names of the directories under `/pages` that parse as page names.
+/// The names of the directories under `/pages` that parse as page names. A
+/// directory whose name board cannot make a path of is left out.
 pub(crate) async fn pages(board: &Arc<Board>) -> Result<Vec<PageName>, PageStoreError> {
     let rows = board
         .ls("/pages")
@@ -161,7 +162,7 @@ pub(crate) async fn pages(board: &Arc<Board>) -> Result<Vec<PageName>, PageStore
     Ok(rows
         .iter()
         .filter(|row| row.kind == "directory")
-        .filter_map(|row| row.logical.strip_prefix("/pages/"))
+        .filter_map(|row| row.logical.as_deref()?.strip_prefix("/pages/"))
         .filter_map(|name| PageName::try_from(name).ok())
         .collect())
 }

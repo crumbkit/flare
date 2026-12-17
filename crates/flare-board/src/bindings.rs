@@ -163,7 +163,9 @@ pub(crate) async fn of_page(
         .unwrap_or_default();
     let mut names = Vec::new();
     for row in rows.iter().filter(|row| row.kind == "record") {
-        let Some(found) = row.logical.strip_prefix("/bindings/") else {
+        let Some(found) =
+            (row.logical.as_deref()).and_then(|logical| logical.strip_prefix("/bindings/"))
+        else {
             continue;
         };
         if let Ok(binding) = BindingName::try_from(found) {

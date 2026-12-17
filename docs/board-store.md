@@ -38,6 +38,8 @@ No event deletes a binding.
 | At blob B | `write` with a body the schema refuses | board put | unchanged; answers `Rejected`, and no edit record exists |
 | At blob B | `write` with a body equal to the current value | flare-board | unchanged; answers B; no commit and no edit record |
 
+`pages` and `bindings_of` read the folders `/pages` and `/bindings` with `board ls`. They leave out a name that board lists with no logical path, such as a name that holds a tab, because no page or binding can have that name.
+
 ## Crash points
 
 1. **flare-board stops after its read and before the put starts.** Nothing is written. The caller sees no answer and may repeat the call.
