@@ -403,6 +403,41 @@ fn share_without_a_login_fails_with_login_needed_and_names_flare_login() {
     assert!(ran.all().contains("flare login"), "{}", ran.all());
 }
 
+/// A config with only a `client` section, the usual config of a person who
+/// shares, has no site for `flare serve`. The share commands, `flare login`
+/// and `flare logout` still load it.
+#[test]
+fn the_share_commands_load_a_config_with_only_a_client_section() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let helper = home.script("sso-token", &format!("echo '{TOKEN}'\n"));
+    home.write_config(
+        &json!({ "client": {
+            "server": api.origin,
+            "token_command": [helper.display().to_string()],
+        }})
+        .to_string(),
+    );
+    let file = home.path().join("review.md");
+    write(&file, "# Review\n");
+    api.route(
+        "POST",
+        "/api/shares",
+        201,
+        &json!({
+            "share": summary("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "review"),
+            "granted": ["ana@example.org"],
+            "responds_to": [],
+        }),
+    );
+    home.sharing(&["share", file.to_str().unwrap(), "--with", "ana@example.org"])
+        .assert_ok();
+    assert_eq!(api.requests_to("/api/shares").len(), 1);
+    home.sharing(&["logout", "--yes"]).assert_ok();
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+}
+
 /// The `recovery` of the `flare/failure/v1` document that a failed
 /// `--json` run prints.
 fn recovery(ran: &run::Ran) -> Value {

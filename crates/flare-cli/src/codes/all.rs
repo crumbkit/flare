@@ -1,6 +1,6 @@
 //! Every code that `flare` declares, gathered into one list.
 
-use super::{Failed, SERVER_NOT_RUNNING, SharingFailed, TeamsFailed, sharing};
+use super::{Failed, SERVER_PORT_IN_USE, SharingFailed, TeamsFailed, sharing};
 use crumbkit::Code;
 
 const LOCAL: usize = Failed::CODES.len();
@@ -16,7 +16,7 @@ const API: usize = sharing::API_CODES.len();
     reason = "each loop's bound keeps its index inside both arrays, and a const block cannot call get"
 )]
 pub const CODES: &[Code<'static>] = &{
-    let mut codes = [SERVER_NOT_RUNNING; LOCAL + SHARING + TEAMS + API];
+    let mut codes = [SERVER_PORT_IN_USE; LOCAL + SHARING + TEAMS + API];
     let mut index = 0;
     while index < LOCAL {
         codes[index] = Failed::CODES[index];

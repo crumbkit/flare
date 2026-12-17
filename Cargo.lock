@@ -1109,17 +1109,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "flare-board"
-version = "0.1.0"
-dependencies = [
- "crumbkit-process",
- "flare-core",
- "serde",
- "serde_json",
- "thiserror",
-]
-
-[[package]]
 name = "flare-cli"
 version = "0.1.0"
 dependencies = [
@@ -1137,7 +1126,6 @@ dependencies = [
  "flare-auth-loopback",
  "flare-auth-oidc",
  "flare-aws",
- "flare-board",
  "flare-contract",
  "flare-core",
  "flare-query",
@@ -1222,7 +1210,6 @@ dependencies = [
  "base64",
  "flare-auth-loopback",
  "flare-auth-oidc",
- "flare-board",
  "flare-contract",
  "flare-core",
  "flare-query",

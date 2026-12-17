@@ -3,7 +3,7 @@
 //! to every signed-in person. Each refusal has a twin that shows the
 //! admitted case.
 
-use super::super::{Hosted, SignIn, Site, parse};
+use super::super::{Hosted, SignIn, parse};
 use flare_auth_oidc::Identity;
 use flare_core::contract::block_on;
 use flare_core::{IdentityKind, Person, RecipientError, Recipients as _};
@@ -26,8 +26,8 @@ fn with(config: &str, extra: &str) -> String {
 fn hosted(text: &str) -> Hosted {
     match parse(text) {
         Ok(config) => match config.site {
-            Site::Hosted(hosted) => *hosted,
-            Site::Local { .. } => panic!("a local site"),
+            Some(hosted) => hosted,
+            None => panic!("a local site"),
         },
         Err(problem) => panic!("refused: {problem}"),
     }

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "flare/serve/v1",
-  "description": "The board a server served and why it stopped.",
+  "description": "Why a hosted server stopped.",
   "type": "object",
   "properties": {
     "data": {
@@ -25,12 +25,8 @@
       "description": "What `flare serve` reports when it stops.",
       "type": "object",
       "properties": {
-        "board": {
-          "description": "The board's directory. A hosted site does not use a board, so its document leaves this field out.",
-          "type": "string"
-        },
         "stopped": {
-          "description": "Why the server stopped: `shutdown` after SIGTERM, `interrupted`\nafter Ctrl-C or `idle` after the idle period.",
+          "description": "Why the server stopped: `shutdown` after SIGTERM or `interrupted` after Ctrl-C.",
           "type": "string"
         }
       },

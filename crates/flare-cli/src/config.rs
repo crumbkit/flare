@@ -1,12 +1,13 @@
 //! The config file: `flare serve --config <path>`, else
 //! `$XDG_CONFIG_HOME/flare/config.json`, else `~/.config/flare/config.json`.
 //!
-//! A missing file means the local site with loopback sign-in only. A
-//! `hosted` section makes `flare serve` serve the hosted site, behind a TLS
-//! proxy, and needs exactly one of an `oidc` section with
-//! `client_secret_file`, because a host has no Keychain, and a `proxy`
-//! section, which trusts the signed token of a single sign-on proxy in front
-//! of the site. A `client` section names the server that the share commands
+//! A missing file means a config with no section. A `hosted` section makes
+//! `flare serve` serve the hosted site, behind a TLS proxy, and needs
+//! exactly one of an `oidc` section with `client_secret_file`, because a
+//! host has no Keychain, and a `proxy` section, which trusts the signed
+//! token of a single sign-on proxy in front of the site. `flare serve`
+//! refuses a config without a `hosted` section, and every command refuses
+//! an `oidc` or `proxy` section without one. A `client` section names the server that the share commands
 //! call and the token command that gives them its token. The hosted
 //! section's `stores` key, which it needs, names the share API's table and
 //! bucket. The share API is what a hosted site serves: `creators` limits it,
@@ -21,8 +22,8 @@
 //! `log` section with `"metrics": true` turns on the metric lines of
 //! docs/metrics.md; they are off without it. Every object refuses unknown
 //! keys and a key given twice, and a `client_secret` key anywhere is
-//! refused, because the secret lives only in the Keychain or in the file
-//! `client_secret_file` names. A refusal names the key, and no message
+//! refused, because the secret lives only in the file `client_secret_file`
+//! names. A refusal names the key, and no message
 //! repeats a value from the file.
 
 use flare_auth_oidc::{ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
@@ -56,53 +57,17 @@ pub(crate) use sharing::{HostedCreators, NoAccess, Sharing};
 pub(crate) use sign_in::SignIn;
 pub(crate) use teams::TeamsSource;
 
-/// The local site's only redirect URI: the sign-in host's callback.
-const REDIRECT: &str = "http://localhost:8740/auth/oidc/callback";
-
-/// The Keychain service that holds the client secret.
-pub(crate) const KEYCHAIN_SERVICE: &str = "flare-oidc-google";
-
 /// A parsed config.
 #[derive(Debug)]
 pub(crate) struct Config {
-    /// The site `flare serve` serves.
-    pub(crate) site: Site,
+    /// The hosted site `flare serve` serves, when the file has a `hosted`
+    /// section.
+    pub(crate) site: Option<Hosted>,
     /// Whether the server writes a metric line for each counted event.
     pub(crate) metrics: bool,
     /// The share commands' server and token command, when the file has a
     /// `client` section.
     pub(crate) client: Option<Client>,
-}
-
-/// Which site the config asks for.
-#[derive(Debug)]
-pub(crate) enum Site {
-    /// The local site, with OpenID Connect when the file has an `oidc`
-    /// section.
-    Local {
-        /// The OpenID Connect settings.
-        oidc: Option<Box<LocalOidc>>,
-    },
-    /// The hosted site.
-    Hosted(Box<Hosted>),
-}
-
-/// The local site's OpenID Connect settings and where its secret is.
-#[derive(Debug)]
-pub(crate) struct LocalOidc {
-    /// The settings.
-    pub(crate) config: OidcConfig,
-    /// Where the client secret is.
-    pub(crate) secret: Secret,
-}
-
-/// Where the client secret is.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum Secret {
-    /// The Keychain service [`KEYCHAIN_SERVICE`].
-    Keychain,
-    /// This file.
-    File(PathBuf),
 }
 
 /// The hosted site's settings.
@@ -136,7 +101,7 @@ pub(crate) enum Problem {
     },
     /// The file holds a `client_secret` key, at any depth.
     #[error(
-        "it holds a client_secret key; remove it and keep the secret in the Keychain service {KEYCHAIN_SERVICE}, or in a file that oidc.client_secret_file names"
+        "it holds a client_secret key; remove it and keep the secret in the file that oidc.client_secret_file names"
     )]
     ClientSecret,
     /// One object gives a key twice. The message names the key's place
@@ -230,24 +195,23 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
         .transpose()
         .map_err(Problem::Invalid)?;
     let site = match (file.hosted, file.oidc, file.proxy) {
-        (None, oidc, None) => Site::Local {
-            oidc: oidc
-                .map(local_oidc)
-                .transpose()
-                .map_err(Problem::Invalid)?
-                .map(Box::new),
-        },
+        (None, None, None) => None,
+        (None, Some(_), None) => {
+            return Err(invalid(
+                "the oidc section signs people in to a hosted site, and this config has no hosted section: delete the oidc section, or add a hosted section",
+            ));
+        }
         (None, _, Some(_)) => {
             return Err(invalid(
                 "a proxy section needs a hosted section, because only the hosted site signs people in through a proxy",
             ));
         }
-        (Some(hosted), Some(oidc), None) => Site::Hosted(Box::new(
-            self::hosted(hosted, HostedSignIn::Oidc(oidc)).map_err(Problem::Invalid)?,
-        )),
-        (Some(hosted), None, Some(proxy)) => Site::Hosted(Box::new(
-            self::hosted(hosted, HostedSignIn::Proxy(proxy)).map_err(Problem::Invalid)?,
-        )),
+        (Some(hosted), Some(oidc), None) => {
+            Some(self::hosted(hosted, HostedSignIn::Oidc(oidc)).map_err(Problem::Invalid)?)
+        }
+        (Some(hosted), None, Some(proxy)) => {
+            Some(self::hosted(hosted, HostedSignIn::Proxy(proxy)).map_err(Problem::Invalid)?)
+        }
         (Some(_), oidc, _) => {
             let what = if oidc.is_some() { "both" } else { "neither" };
             return Err(invalid(&format!(
@@ -276,18 +240,6 @@ fn secret_file(text: &str) -> Result<PathBuf, String> {
     } else {
         Err("oidc.client_secret_file must be an absolute path".to_owned())
     }
-}
-
-fn local_oidc(section: OidcSection) -> Result<LocalOidc, String> {
-    let secret = match &section.client_secret_file {
-        Some(text) => Secret::File(secret_file(text)?),
-        None => Secret::Keychain,
-    };
-    let redirect = RedirectUri::try_from(REDIRECT).map_err(|error| error.to_string())?;
-    Ok(LocalOidc {
-        config: oidc(section, redirect, Identity::Email)?,
-        secret,
-    })
 }
 
 fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, String> {

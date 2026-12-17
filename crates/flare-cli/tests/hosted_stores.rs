@@ -302,25 +302,126 @@ mod linux {
     }
 
     #[test]
-    fn a_hosted_site_ignores_board_flags_with_one_warning() {
+    fn a_hosted_site_ignores_flare_board() {
         let rig = Rig::new(Made::Both);
-        let flags = ["--board", "/nonexistent", "--board-program", "/nonexistent"];
-        let stopped = rig.serve_with(&flags).stop();
+        let stopped = rig
+            .serve_where(&[], &[("FLARE_BOARD", "/nonexistent")])
+            .stop();
         assert_eq!(
             stopped.code,
             Some(0),
             "flare serve did not exit 0 after SIGTERM"
         );
-        let warning = "a hosted site does not use a board, so flare serve ignores --board and --board-program";
-        assert_eq!(
-            stopped.log.matches(warning).count(),
-            1,
-            "the warning is not in the log exactly once"
-        );
         assert!(
             !stopped.log.contains("/nonexistent"),
-            "the log names the ignored path"
+            "the log names the path in FLARE_BOARD"
         );
+    }
+
+    /// Starts `flare serve`, which answers `/up` at least once, asks for
+    /// `/up` once more, stops it with SIGTERM and returns its log.
+    fn served_log(rig: &Rig) -> String {
+        let server = rig.serve();
+        rig.runtime.block_on(async {
+            let response = rig.get(&Client::new(), "/up", None).await.unwrap();
+            assert!(response.status().is_success(), "{}", told(&response));
+        });
+        let stopped = server.stop();
+        assert_eq!(
+            stopped.code,
+            Some(0),
+            "flare serve did not exit 0 after SIGTERM"
+        );
+        stopped.log
+    }
+
+    #[test]
+    fn serve_with_log_metrics_writes_bare_emf_lines_that_flare_metrics_totals_and_without_it_writes_none()
+     {
+        let rig = Rig::new(Made::Both);
+        let off = served_log(&rig);
+        let served = |log: &str| log.lines().filter(|line| line.contains(" served ")).count();
+        assert!(
+            served(&off) > 0,
+            "the log without metrics has no served line"
+        );
+        assert!(
+            !off.contains("_aws"),
+            "the log without metrics has a metric line"
+        );
+        for line in off.lines().filter(|line| line.contains(" served ")) {
+            assert!(
+                line.contains("  INFO served request="),
+                "a served line is not an INFO line"
+            );
+        }
+
+        rig.configure_with("", r#""log":{"metrics":true},"#);
+        let on = served_log(&rig);
+        let requests = served(&on);
+        assert!(requests > 0, "the log with metrics has no served line");
+        let metric_lines: Vec<&str> = on.lines().filter(|line| line.contains("_aws")).collect();
+        assert_eq!(
+            metric_lines.len(),
+            requests,
+            "the metric lines do not match the served lines"
+        );
+        for line in &metric_lines {
+            assert!(
+                line.starts_with('{') && line.ends_with('}'),
+                "a metric line is not bare JSON"
+            );
+            assert!(
+                serde_json::from_str::<Value>(line).is_ok(),
+                "a metric line is not JSON"
+            );
+        }
+        let log = rig.home.path().join("served.log");
+        write(&log, &on);
+        let totalled = rig.home.run(&["metrics", log.to_str().unwrap(), "--json"]);
+        totalled.assert_ok();
+        let read: Value = serde_json::from_str(totalled.stdout.trim()).unwrap();
+        let totals: Vec<(String, u64)> = read["summary"]["totals"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|total| {
+                (
+                    total["metric"].as_str().unwrap().to_owned(),
+                    total["count"].as_u64().unwrap(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            totals,
+            [("Requests".to_owned(), u64::try_from(requests).unwrap())]
+        );
+        assert_eq!(
+            read["summary"]["skipped"].as_u64().unwrap(),
+            u64::try_from(on.lines().count() - requests).unwrap()
+        );
+    }
+
+    #[test]
+    fn serve_refuses_a_port_that_another_program_holds() {
+        let rig = Rig::new(Made::Both);
+        let held = std::net::TcpListener::bind(("127.0.0.1", rig.port)).unwrap();
+        let ran = rig.serve_to_end_with(&["--json"]);
+        ran.assert_failed("flare::server::port_in_use");
+        let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+        assert_eq!(
+            printed["recovery"],
+            serde_json::json!({
+                "kind": "after",
+                "repair": format!(
+                    "stop the program that holds port {}, which hosted.listen in the config names",
+                    rig.port
+                ),
+                "then": {"kind": "run", "call": "flare serve"},
+            }),
+            "the recovery is not to free the port and run flare serve again"
+        );
+        drop(held);
     }
 }
 

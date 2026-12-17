@@ -1,25 +1,38 @@
-use super::{HostedCreators, NoAccess, Problem, Secret, SignIn, Site, TeamsSource, parse};
+use super::{HostedCreators, NoAccess, Problem, SignIn, TeamsSource, parse};
 use flare_server::PublicOrigin;
 
-const DOMAIN: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","admit":{"domain":"example.com","reach":"everything"}}}"#;
+/// An `oidc` section with a domain rule and no `hosted` section.
+const OIDC_DOMAIN: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","admit":{"domain":"example.com","reach":"everything"}}}"#;
 
-const EMAILS: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"},{"email":"b@example.com","principal":"google:b","reach":[{"page":"task-card"},{"binding":"kitchen"},{"record":"/tasks/tap"}]}]}}}"#;
+/// An `oidc` section with an email list and no `hosted` section.
+const OIDC_EMAILS: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"},{"email":"b@example.com","principal":"google:b","reach":[{"page":"task-card"},{"binding":"kitchen"},{"record":"/tasks/tap"}]}]}}}"#;
+
+/// The hosted section that [`DOMAIN`] and [`EMAILS`] start with.
+const SITE: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"#;
+
+const DOMAIN: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+
+const EMAILS: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"},{"email":"b@example.com","principal":"google:b","reach":[{"page":"task-card"},{"binding":"kitchen"},{"record":"/tasks/tap"}]}]}}}"#;
 
 #[test]
-fn an_empty_object_means_loopback_only() {
-    assert!(matches!(
-        parse("{}").unwrap().site,
-        Site::Local { oidc: None }
-    ));
+fn an_empty_object_or_a_client_section_alone_has_no_site() {
+    assert!(parse("{}").unwrap().site.is_none());
+    let client = parse(
+        r#"{"client":{"server":"https://flare.example.com","token_command":["/usr/local/bin/sso-token"]}}"#,
+    )
+    .unwrap();
+    assert!(client.site.is_none());
+    assert!(client.client.is_some());
 }
 
 #[test]
 fn a_domain_rule_and_an_email_list_each_give_an_oidc_config() {
     for text in [DOMAIN, EMAILS] {
-        assert!(matches!(
-            parse(text).unwrap().site,
-            Site::Local { oidc: Some(_) }
-        ));
+        assert!(text.starts_with(SITE), "{text}");
+        let Some(hosted) = parse(text).unwrap().site else {
+            panic!("a hosted config");
+        };
+        assert!(matches!(hosted.sign_in, SignIn::Oidc { .. }));
     }
 }
 
@@ -36,7 +49,7 @@ fn an_unknown_key_is_refused_at_every_level() {
 }
 
 #[test]
-fn a_client_secret_is_refused_with_the_keychain_service_and_without_its_value() {
+fn a_client_secret_is_refused_naming_the_secret_file_and_without_its_value() {
     let text = DOMAIN.replacen(
         "\"issuer\"",
         "\"client_secret\":\"s3cret-value\",\"issuer\"",
@@ -47,8 +60,24 @@ fn a_client_secret_is_refused_with_the_keychain_service_and_without_its_value() 
         let problem = parse(text).expect_err("a client_secret key was accepted");
         let message = problem.to_string();
         assert!(matches!(problem, Problem::ClientSecret), "{message}");
-        assert!(message.contains("flare-oidc-google"), "{message}");
+        assert_eq!(
+            message,
+            "it holds a client_secret key; remove it and keep the secret in the file that oidc.client_secret_file names"
+        );
         assert!(!message.contains("s3cret-value"), "{message}");
+    }
+}
+
+#[test]
+fn a_config_with_oidc_and_no_hosted_section_is_refused() {
+    for text in [OIDC_DOMAIN, OIDC_EMAILS] {
+        let problem =
+            parse(text).expect_err("an oidc section without a hosted section was accepted");
+        assert!(matches!(problem, Problem::Invalid(_)), "{problem}");
+        assert_eq!(
+            problem.to_string(),
+            "the oidc section signs people in to a hosted site, and this config has no hosted section: delete the oidc section, or add a hosted section"
+        );
     }
 }
 
@@ -117,7 +146,7 @@ fn invalid(text: &str) -> String {
 
 #[test]
 fn a_hosted_section_parses_with_its_origin_listen_address_secret_file_and_callback() {
-    let Site::Hosted(hosted) = parse(HOSTED).unwrap().site else {
+    let Some(hosted) = parse(HOSTED).unwrap().site else {
         panic!("a hosted config");
     };
     assert_eq!(hosted.origin.as_str(), "https://flare.example.com");
@@ -186,34 +215,6 @@ fn an_unknown_key_in_the_hosted_section_is_refused() {
     assert!(matches!(parse(&text), Err(Problem::Invalid(_))));
 }
 
-#[test]
-fn a_local_config_may_name_a_client_secret_file_and_otherwise_uses_the_keychain() {
-    let Site::Local { oidc: Some(file) } = parse(&DOMAIN.replace(
-        r#""client_id""#,
-        r#""client_secret_file":"/run/secrets/google","client_id""#,
-    ))
-    .unwrap()
-    .site
-    else {
-        panic!("a local config with OpenID Connect");
-    };
-    assert_eq!(
-        file.secret,
-        Secret::File(std::path::PathBuf::from("/run/secrets/google"))
-    );
-    assert_eq!(
-        file.config.redirect_uri().as_str(),
-        "http://localhost:8740/auth/oidc/callback"
-    );
-    let Site::Local {
-        oidc: Some(keychain),
-    } = parse(DOMAIN).unwrap().site
-    else {
-        panic!("a local config with OpenID Connect");
-    };
-    assert_eq!(keychain.secret, Secret::Keychain);
-}
-
 /// The hosted config with `extra` added to its hosted section.
 pub(super) fn hosted_with(extra: &str) -> String {
     if extra.is_empty() {
@@ -232,7 +233,7 @@ fn anyone_with(extra: &str) -> String {
 
 #[test]
 fn a_hosted_section_with_stores_serves_the_share_api_and_every_admitted_person_may_share() {
-    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
+    let Some(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
     let sharing = hosted.sharing;
@@ -272,7 +273,7 @@ fn a_hosted_section_without_stores_is_refused_whatever_other_keys_it_holds() {
 #[test]
 fn creators_limit_who_may_share() {
     let text = hosted_with(r#""creators":["ana@example.org"]"#);
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
     let creators = hosted.sharing.creators;
@@ -292,7 +293,7 @@ fn admitting_anyone_without_a_creators_list_is_refused_naming_hosted_creators() 
 #[test]
 fn admitting_anyone_with_a_creators_list_is_admitted() {
     let text = anyone_with(r#""creators":["ana@example.org"]"#);
-    assert!(matches!(parse(&text).unwrap().site, Site::Hosted(_)));
+    assert!(parse(&text).unwrap().site.is_some());
 }
 
 #[test]
@@ -313,8 +314,8 @@ fn a_credential_in_the_stores_section_is_refused() {
 
 fn creators_of(extra: &str) -> HostedCreators {
     let hosted = match parse(&hosted_with(extra)).unwrap().site {
-        Site::Hosted(hosted) => hosted,
-        Site::Local { .. } => panic!("not hosted"),
+        Some(hosted) => hosted,
+        None => panic!("not hosted"),
     };
     hosted.sharing.creators
 }
@@ -353,7 +354,7 @@ fn the_creators_value_anyone_admitted_lets_every_admitted_person_share() {
 
 #[test]
 fn creators_left_out_under_a_domain_admit_rule_lets_every_admitted_person_share() {
-    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
+    let Some(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
     let creators = hosted.sharing.creators;
@@ -391,7 +392,7 @@ fn a_bad_creators_domain_entry_is_refused_naming_the_key() {
 fn names_map_usernames_to_addresses_for_the_share_api() {
     use flare_core::Recipients as _;
     let text = hosted_with(r#""names":{"ana":"ana@example.com"}"#);
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("not hosted");
     };
     let recipients = hosted.sharing.recipients;
@@ -414,7 +415,7 @@ fn a_bad_names_entry_is_refused_naming_the_key() {
 }
 
 fn open_to_anyone(text: &str) -> bool {
-    let Site::Hosted(hosted) = parse(text).unwrap().site else {
+    let Some(hosted) = parse(text).unwrap().site else {
         panic!("not hosted");
     };
     hosted.sharing.open_to_anyone
@@ -442,13 +443,13 @@ fn log_metrics_is_off_when_the_config_does_not_set_it() {
 }
 
 #[test]
-fn log_metrics_true_turns_the_metric_lines_on_for_the_local_and_the_hosted_site() {
+fn log_metrics_true_turns_the_metric_lines_on() {
     assert!(parse(r#"{"log":{"metrics":true}}"#).unwrap().metrics);
     assert!(!parse(r#"{"log":{"metrics":false}}"#).unwrap().metrics);
     let hosted = r#"{"log":{"metrics":true},"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"x","client_secret_file":"/run/secret","admit":{"domain":"example.com","reach":"everything"}}}"#;
     let config = parse(hosted).unwrap();
     assert!(config.metrics);
-    assert!(matches!(config.site, Site::Hosted(_)));
+    assert!(config.site.is_some());
 }
 
 #[test]
@@ -468,7 +469,7 @@ fn a_misspelt_log_key_or_a_metrics_value_that_is_not_a_boolean_is_refused_naming
 #[test]
 fn a_get_flare_address_is_read_with_the_share_api() {
     let text = hosted_with(r#""get_flare":"https://example.com/flare""#);
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
     let get_flare = hosted.sharing.get_flare;
@@ -476,7 +477,7 @@ fn a_get_flare_address_is_read_with_the_share_api() {
         get_flare.as_ref().map(flare_server::GetFlare::as_str),
         Some("https://example.com/flare")
     );
-    let Site::Hosted(plain) = parse(&hosted_with("")).unwrap().site else {
+    let Some(plain) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
     assert!(plain.sharing.get_flare.is_none());
@@ -499,7 +500,7 @@ fn a_get_flare_address_that_is_not_an_https_url_with_a_host_is_refused_naming_th
 #[test]
 fn a_content_origin_is_read_with_the_share_api() {
     let text = hosted_with(r#""content_origin":"https://content.example.net""#);
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
     let origin = hosted.sharing.content_origin;
@@ -507,7 +508,7 @@ fn a_content_origin_is_read_with_the_share_api() {
         origin.as_ref().map(PublicOrigin::as_str),
         Some("https://content.example.net")
     );
-    let Site::Hosted(plain) = parse(&hosted_with("")).unwrap().site else {
+    let Some(plain) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
     assert!(plain.sharing.content_origin.is_none());
@@ -567,7 +568,7 @@ fn a_content_origin_above_the_site_host_is_refused() {
 #[test]
 fn a_content_origin_whose_host_only_ends_with_the_site_host_text_is_read() {
     let text = hosted_with(r#""content_origin":"https://contentflare.example.com""#);
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
     let origin = hosted.sharing.content_origin;
@@ -580,7 +581,7 @@ fn a_content_origin_whose_host_only_ends_with_the_site_host_text_is_read() {
 /// The teams source of the hosted config with `extra` beside its stores.
 fn teams_of(extra: &str) -> TeamsSource {
     let text = hosted_with(extra.trim_start_matches(','));
-    let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+    let Some(hosted) = parse(&text).unwrap().site else {
         panic!("a hosted config");
     };
     hosted.sharing.teams
@@ -623,7 +624,7 @@ fn a_teams_value_of_another_shape_is_refused_naming_hosted_teams() {
 
 #[test]
 fn a_hosted_section_without_no_access_gives_a_person_without_access_the_not_found_page() {
-    let Site::Hosted(hosted) = parse(&hosted_with("")).unwrap().site else {
+    let Some(hosted) = parse(&hosted_with("")).unwrap().site else {
         panic!("a hosted config");
     };
     assert_eq!(hosted.sharing.no_access, NoAccess::NotFound);
@@ -637,7 +638,7 @@ fn no_access_ask_owner_lets_a_person_without_access_ask_the_owner_and_not_found_
         ("not_found", NoAccess::NotFound),
     ] {
         let text = hosted_with(&format!(r#""no_access":"{value}""#));
-        let Site::Hosted(hosted) = parse(&text).unwrap().site else {
+        let Some(hosted) = parse(&text).unwrap().site else {
             panic!("a hosted config");
         };
         assert_eq!(hosted.sharing.no_access, expected);
@@ -728,9 +729,6 @@ fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
 
 #[test]
 fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_in() {
-    let empty = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[]}}}"#;
-    let message = invalid(empty);
-    assert!(message.contains("names no one"), "{message}");
     let hosted = HOSTED.replacen(
         r#""admit":{"domain":"example.com","reach":"everything"}"#,
         r#""admit":{"emails":[]}"#,
