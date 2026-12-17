@@ -186,8 +186,8 @@ it is set up:
 1. Start `flare serve`. It fetches the key set, so a start that binds shows
    that `jwks_url` works.
 2. Open `<origin>/` in a browser that has signed in through the proxy. The
-   index of pages shows that the cookie, issuer, audience and identity claim
-   are right.
+   Inbox shows that the cookie, issuer, audience and identity claim are
+   right.
 3. Open it in a private window with no cookie. The 401 page should link to
    `sign_in_url`.
 4. From the host, send a request straight to `hosted.listen` that carries
