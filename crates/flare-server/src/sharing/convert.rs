@@ -3,9 +3,9 @@
 
 use super::{BodyRefused, Refusal};
 use flare_contract::{
-    ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantState, GranteeKind,
-    ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared, TeamManagedBy,
-    TeamRole, TeamSummary, utc,
+    ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantRole, GrantState,
+    GranteeKind, ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared,
+    TeamManagedBy, TeamRole, TeamSummary, utc,
 };
 use flare_core::{
     ActivityItem, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant, ManagedBy,
@@ -40,6 +40,14 @@ pub(super) fn role(role: Role) -> WireRole {
     match role {
         Role::Admin => WireRole::Admin,
         _ => WireRole::Reader,
+    }
+}
+
+/// The contract's role of a grant.
+fn grant_role(role: Role) -> GrantRole {
+    match role {
+        Role::Admin => GrantRole::Admin,
+        _ => GrantRole::Reader,
     }
 }
 
@@ -215,25 +223,25 @@ pub(super) fn teams_error(error: TeamsError) -> ApiCode {
 /// The summary of `team` for the caller `caller`. A directory team has no
 /// owner and no creation time, and its members are all `member`.
 pub(super) fn team_summary(team: &TeamView, caller: &Person) -> TeamSummary {
-    let (owner, created, managed_by) = match team.managed_by() {
+    let (managed_by, role) = match team.managed_by() {
         ManagedBy::Flare { owner, created } => (
-            Some(owner),
-            Some(utc(created.as_secs())),
-            TeamManagedBy::Flare,
+            TeamManagedBy::Flare {
+                owner: owner.as_str().to_owned(),
+                created: utc(created.as_secs()),
+            },
+            if owner == caller {
+                TeamRole::Owner
+            } else {
+                TeamRole::Member
+            },
         ),
-        ManagedBy::Directory => (None, None, TeamManagedBy::Directory),
+        ManagedBy::Directory => (TeamManagedBy::Directory, TeamRole::Member),
     };
     TeamSummary {
         name: team.name().as_str().to_owned(),
-        owner: owner.map(|owner| owner.as_str().to_owned()),
         managed_by,
-        role: if owner == Some(caller) {
-            TeamRole::Owner
-        } else {
-            TeamRole::Member
-        },
+        role,
         members: u32::try_from(team.members()).unwrap_or(u32::MAX),
-        created,
     }
 }
 
@@ -257,7 +265,7 @@ pub(super) fn grant_entry(listed: &ListedGrant) -> GrantEntry {
     GrantEntry {
         grantee,
         kind,
-        role: role(grant.role()),
+        role: grant_role(grant.role()),
         state: if listed.dormant {
             GrantState::Dormant
         } else {

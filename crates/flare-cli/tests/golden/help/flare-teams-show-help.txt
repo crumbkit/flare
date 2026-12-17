@@ -27,8 +27,7 @@ Examples:
           Show the members of the team design
 
 Columns:
-  team    The team's name.
-  member  The member's address.
-  role    `owner` for the team's owner, else `member`; every member of a directory team is `member`.
+  team  The team's name.
 
 Effects: read-only, closed-world.
+Children: The output follows each team with its members in address order, one per line, and labels each member as owner or member.

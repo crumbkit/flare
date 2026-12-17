@@ -120,15 +120,11 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text; absent once deleted.",
+          "description": "This field contains the text of the comment or reply, or null if its author deleted it.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "deleted": {
-          "description": "Whether its author deleted it.",
-          "type": "boolean"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC.",
@@ -162,7 +158,6 @@
         "author",
         "at",
         "edited",
-        "deleted",
         "quote",
         "body"
       ]

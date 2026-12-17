@@ -1,6 +1,7 @@
 //! The documents that `flare teams` prints.
 
-use crumbkit::{Document, Listing, Row};
+use crate::codes::Failed;
+use crumbkit::{Batch, Document, Listing, Row};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -74,26 +75,43 @@ pub(crate) const TEAMS_REMOVE: Document<MembersOut> = Document::new(
     "The team, its member count and the people this command removed.",
 );
 
-/// One member in `flare teams show`.
-#[derive(Debug, Serialize, JsonSchema, Row)]
-pub(crate) struct MemberRow {
-    /// The team's name.
-    #[row(column)]
-    pub(crate) team: String,
+/// One member of a team in `flare teams show`.
+#[derive(Debug, Serialize, JsonSchema)]
+pub(crate) struct TeamMember {
     /// The member's address.
-    #[row(column)]
     pub(crate) member: String,
     /// `owner` for the team's owner, else `member`; every member of a directory team is `member`.
-    #[row(column)]
     pub(crate) role: String,
 }
 
+/// One team in `flare teams show`, with its members.
+#[derive(Debug, Serialize, JsonSchema, Row)]
+pub(crate) struct ShownTeam {
+    /// The team's name.
+    #[row(column)]
+    pub(crate) team: String,
+    /// The team's members, in address order.
+    #[row(children(
+        lines = member_lines,
+        help = "The output follows each team with its members in address order, one per line, and labels each member as owner or member."
+    ))]
+    pub(crate) members: Vec<TeamMember>,
+}
+
+/// The lines under a team: one for each member, with its role.
+fn member_lines(team: &ShownTeam) -> Vec<String> {
+    team.members
+        .iter()
+        .map(|member| format!("{}  {}", member.member, member.role))
+        .collect()
+}
+
 /// The document of `flare teams show`.
-pub(crate) const TEAMS_SHOW: Document<Listing<MemberRow>> = Document::new(
+pub(crate) const TEAMS_SHOW: Document<Batch<ShownTeam, Failed>> = Document::new(
     "flare",
     "teams-show",
     1,
-    "The members of a team you belong to, in address order.",
+    "This output lists each named team you belong to in the order of the names, with its members in address order. It lists each name that failed under failures, with the failure code, and still lists the other teams.",
 );
 
 /// What `flare teams delete` did to one team.

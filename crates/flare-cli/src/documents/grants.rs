@@ -44,7 +44,7 @@ pub(crate) struct GrantRow {
     /// When the grant was first written, in RFC 3339 UTC.
     #[row(long)]
     pub(crate) created: String,
-    /// For an everyone grant, the mail domain it opens to, or `admitted` for the server's email list.
+    /// This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.
     #[row(long)]
     pub(crate) audience: Option<String>,
 }

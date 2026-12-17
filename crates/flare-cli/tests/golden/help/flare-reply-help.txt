@@ -39,13 +39,12 @@ Examples:
           Reply to a comment
 
 Columns:
-  id       The comment's or reply's id.
-  flare    The flare it is on.
-  parent   The comment a reply answers; absent for a comment.
-  author   The author's identifier.
-  at       When it was written, in RFC 3339 UTC.
-  edited   When its text last changed, in RFC 3339 UTC; absent when it never did.
-  deleted  Whether its author deleted it.
-  body     Its text; absent once deleted.
+  id      The comment's or reply's id.
+  flare   The flare it is on.
+  parent  The comment a reply answers; absent for a comment.
+  author  The author's identifier.
+  at      When it was written, in RFC 3339 UTC.
+  edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
+  body    This field contains the text of the comment or reply, or null if its author deleted it.
 
 Effects: additive, not idempotent, closed-world.

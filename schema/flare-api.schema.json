@@ -765,6 +765,25 @@
         }
       ]
     },
+    "Audience": {
+      "anyOf": [
+        {
+          "const": "admitted",
+          "description": "The audience is every person on the deployment's email list.",
+          "type": "string"
+        },
+        {
+          "const": "signed-in",
+          "description": "The audience is every person with an account on the deployment.",
+          "type": "string"
+        },
+        {
+          "description": "The audience is every signed-in person whose address is at this mail domain, such as `example.com`.",
+          "type": "string"
+        }
+      ],
+      "description": "An everyone grant opens a share to the people of its audience: a mail domain, `admitted` or `signed-in`."
+    },
     "Comment": {
       "description": "A top-level comment with its replies.",
       "properties": {
@@ -788,15 +807,11 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text, absent once deleted.",
+          "description": "This field contains the comment's text. If its author deleted the\ncomment, the field is absent, and that absence means the comment\nwas deleted.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "deleted": {
-          "description": "Whether its author deleted it. A deleted comment has no body.",
-          "type": "boolean"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -826,7 +841,6 @@
         "flare",
         "author",
         "at",
-        "deleted",
         "replies"
       ],
       "type": "object"
@@ -900,22 +914,30 @@
       "type": "object"
     },
     "EveryoneChoice": {
-      "description": "What the share's owner may choose about everyone signed in, which\n`GET /api/grants/{id}` adds for the owner alone.",
-      "properties": {
-        "audience": {
-          "description": "The audience an everyone grant would record: a mail domain,\n`admitted` for the deployment's email list, or `signed-in`. It is\nnull when the grant is not available.",
-          "type": [
-            "string",
-            "null"
-          ]
+      "description": "This object tells the share's owner whether they may grant the share\nto everyone signed in. `GET /api/grants/{id}` includes it only in an\nanswer to the owner, and `kind` names each case.",
+      "oneOf": [
+        {
+          "description": "The owner can grant this share to everyone signed in on this\ndeployment.",
+          "properties": {
+            "audience": {
+              "$ref": "#/$defs/Audience",
+              "description": "This field gives the audience that an everyone grant would\nrecord: a mail domain, `admitted` for the deployment's email\nlist, or `signed-in`."
+            },
+            "kind": {
+              "const": "available",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "audience"
+          ],
+          "type": "object"
         },
-        "available": {
-          "description": "Whether this deployment lets the owner grant the share to everyone\nsigned in.",
-          "type": "boolean"
-        },
-        "refusal": {
-          "anyOf": [
-            {
+        {
+          "description": "This deployment refuses an everyone grant.",
+          "properties": {
+            "code": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/ApiCode"
@@ -924,19 +946,21 @@
                   "description": "A code that a newer server added.",
                   "type": "string"
                 }
-              ]
+              ],
+              "description": "This field gives the code of the refusal that an everyone grant\nwould get, such as `flare::grants::everyone_unbounded`."
             },
-            {
-              "type": "null"
+            "kind": {
+              "const": "refused",
+              "type": "string"
             }
+          },
+          "required": [
+            "kind",
+            "code"
           ],
-          "description": "The code of the refusal an everyone grant would get, such as\n`flare::grants::everyone_unbounded`, or null when it is available."
+          "type": "object"
         }
-      },
-      "required": [
-        "available"
-      ],
-      "type": "object"
+      ]
     },
     "ExchangeRequest": {
       "additionalProperties": false,
@@ -1009,11 +1033,15 @@
       "description": "One grant of a share.",
       "properties": {
         "audience": {
-          "description": "For an everyone grant, its audience: the mail domain it opens to, or\n`admitted` for the deployment's email list.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Audience"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This field gives the audience of an everyone grant: a mail domain,\n`admitted` for the deployment's email list, or `signed-in` for\nevery account holder."
         },
         "created": {
           "description": "When the grant was first written, in RFC 3339 UTC.",
@@ -1032,7 +1060,7 @@
           "description": "Who the grant is to."
         },
         "role": {
-          "$ref": "#/$defs/Role",
+          "$ref": "#/$defs/GrantRole",
           "description": "The grant's role; a team or everyone grant is always `reader`."
         },
         "state": {
@@ -1086,10 +1114,6 @@
       "additionalProperties": false,
       "description": "`POST /api/grants/{id}`: more people, teams or everyone, or more flares\nthe share responds to.",
       "properties": {
-        "everyone": {
-          "description": "Grant Reader to everyone signed in whom the deployment's admit rule\ncovers. Only the share's owner may. A body without it grants no\neveryone grant.",
-          "type": "boolean"
-        },
         "re": {
           "default": [],
           "description": "The ids of more flares the share responds to. Only its owner names\nthem.",
@@ -1108,6 +1132,21 @@
         }
       },
       "type": "object"
+    },
+    "GrantRole": {
+      "description": "This field names the role that a grant gives. The owner has no grant,\nso `owner` is never a grant role.",
+      "oneOf": [
+        {
+          "const": "admin",
+          "description": "An admin can read the share, list its grants, and grant or revoke\nreader access.",
+          "type": "string"
+        },
+        {
+          "const": "reader",
+          "description": "A reader can read the share.",
+          "type": "string"
+        }
+      ]
     },
     "GrantState": {
       "description": "Whether a grant opens the share.",
@@ -1166,27 +1205,66 @@
       "type": "object"
     },
     "InboxNew": {
-      "description": "What is new on a row since the caller last opened its flare.",
+      "description": "This object says what is new on a row since the caller last opened\nits flare, and `kind` names each case.",
       "oneOf": [
         {
-          "const": "share",
           "description": "The caller has never opened the flare.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "share",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         },
         {
-          "const": "response",
           "description": "A response the caller can open, by someone else, arrived.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "response",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         },
         {
-          "const": "comments",
-          "description": "Comments or replies by others arrived; `new_comments` counts them.",
-          "type": "string"
+          "description": "Comments or replies by others arrived.",
+          "properties": {
+            "count": {
+              "description": "This field counts the comments and replies by other people since\nthe caller last opened the flare, up to 51.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "comments",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
         },
         {
-          "const": "version",
           "description": "A version newer than the one the caller opened exists.",
-          "type": "string"
+          "properties": {
+            "kind": {
+              "const": "version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -1221,12 +1299,6 @@
             }
           ],
           "description": "What is new since the caller last opened it, absent when nothing is."
-        },
-        "new_comments": {
-          "description": "The comments and replies by others since the caller last opened it,\ncounted to 51, when `new` is `comments`; otherwise 0.",
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
         },
         "responds_to": {
           "description": "The flares the caller owns that this flare responds to.",
@@ -1263,7 +1335,6 @@
         "format",
         "by",
         "version",
-        "new_comments",
         "comments",
         "responds_to",
         "at"
@@ -1588,15 +1659,11 @@
           "type": "string"
         },
         "body": {
-          "description": "Its text, absent once deleted.",
+          "description": "This field contains the reply's text. If its author deleted the\nreply, the field is absent, and that absence means the reply was\ndeleted.",
           "type": [
             "string",
             "null"
           ]
-        },
-        "deleted": {
-          "description": "Whether its author deleted it. A deleted reply has no body.",
-          "type": "boolean"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -1623,8 +1690,7 @@
         "flare",
         "parent",
         "author",
-        "at",
-        "deleted"
+        "at"
       ],
       "type": "object"
     },
@@ -1715,11 +1781,6 @@
       "additionalProperties": false,
       "description": "`DELETE /api/grants/{id}`: the grants to end.",
       "properties": {
-        "everyone": {
-          "default": false,
-          "description": "End the grant to everyone signed in.",
-          "type": "boolean"
-        },
         "with": {
           "default": [],
           "description": "Whose grant to end: each a person's identifier, which the deployment\nresolves, or `team:<name>`, or `everyone`.",
@@ -2226,21 +2287,6 @@
       ],
       "type": "object"
     },
-    "TeamManagedBy": {
-      "description": "Who keeps a team.",
-      "oneOf": [
-        {
-          "const": "flare",
-          "description": "flare keeps the team, and its owner changes it.",
-          "type": "string"
-        },
-        {
-          "const": "directory",
-          "description": "The deployment's directory keeps the team. It has no owner, and\nflare cannot change it.",
-          "type": "string"
-        }
-      ]
-    },
     "TeamRequest": {
       "additionalProperties": false,
       "description": "`POST /api/teams`: a new team.",
@@ -2292,19 +2338,46 @@
       "type": "object"
     },
     "TeamSummary": {
-      "description": "One team as a list or a reply shows it.",
+      "description": "This object describes one team as a list or a reply shows it. Its\n`managed_by` says who keeps the team, and a team that flare keeps has\n`owner` and `created` beside it.",
+      "oneOf": [
+        {
+          "description": "flare keeps the team, and its owner changes it.",
+          "properties": {
+            "created": {
+              "description": "This field gives the time when flare created the team, in RFC\n3339 UTC.",
+              "type": "string"
+            },
+            "managed_by": {
+              "const": "flare",
+              "type": "string"
+            },
+            "owner": {
+              "description": "This field holds the owner's identifier.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by",
+            "owner",
+            "created"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The deployment's directory keeps the team. It has no owner and no\ncreation time, and flare cannot change it.",
+          "properties": {
+            "managed_by": {
+              "const": "directory",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by"
+          ],
+          "type": "object"
+        }
+      ],
       "properties": {
-        "created": {
-          "description": "When flare created the team, in RFC 3339 UTC. A directory team has\nnone, and the field is left out.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "managed_by": {
-          "$ref": "#/$defs/TeamManagedBy",
-          "description": "Who keeps the team: `flare` or `directory`."
-        },
         "members": {
           "description": "How many members the team has, its owner included.",
           "format": "uint32",
@@ -2315,13 +2388,6 @@
           "description": "The team's name.",
           "type": "string"
         },
-        "owner": {
-          "description": "The owner's identifier. A team that the deployment's directory\nkeeps has none, and the field is left out.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "role": {
           "$ref": "#/$defs/TeamRole",
           "description": "What the caller is to the team. A directory team has only members."
@@ -2329,7 +2395,6 @@
       },
       "required": [
         "name",
-        "managed_by",
         "role",
         "members"
       ],

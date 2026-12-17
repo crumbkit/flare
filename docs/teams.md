@@ -148,12 +148,18 @@ says.
 | `flare teams transfer <name> --to <person> --yes` | `PUT /api/teams/<name>/owner` | The team's owner |
 | `flare teams delete <name> --yes` | `DELETE /api/teams/<name>` | The team's owner |
 | `flare share` or `flare grant` with `--with team:<name>` | `POST /api/shares`, `POST /api/grants/<id>` | The share's owner; an Admin who is a member of the team |
-| `flare share` or `flare grant` with `--with everyone`, or `flare grant` with `--everyone` | the same | The share's owner |
+| `flare share` or `flare grant` with `--with everyone` | the same | The share's owner |
 | `flare revoke <id> --with <who> --yes` | `DELETE /api/grants/<id>` | The owner for any grant; a person for their own grant; an Admin for the person grants an Admin may end and for a team the Admin belongs to |
 | `flare grants <id>` | `GET /api/grants/<id>` | The share's owner and its Admins |
 | `flare shares --with-me --everyone` | `GET /api/shares?scope=with-me&everyone=true` | Anyone signed in |
 
 - A team name has 1 to 40 characters from `a` to `z`, `0` to `9` and `-`.
+- `flare teams show` takes up to 100 names and prints every team that it
+  finds, in the order of the names, each followed by its members. A name
+  that no team of the caller has fails alone with `flare::teams::not_found`,
+  which names that name, and the command exits with code 1. Its JSON holds
+  one entry for each team found under `data`, with the team's `members`,
+  and one entry for each failed name under `failures`.
 - A server whose teams come from the deployment's directory answers each
   team change with `flare::teams::managed_elsewhere` (403). A create or a
   delete on such a server changes no grant before it answers.

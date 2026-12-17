@@ -47,14 +47,14 @@ fn logged_in(api: &FakeApi) -> Home {
 fn comment(id: &str, body: &str) -> Value {
     json!({
         "kind": "comment", "id": id, "flare": FLARE, "author": "jo@example.org",
-        "at": "2026-11-23T11:00:00Z", "deleted": false, "body": body, "replies": [],
+        "at": "2026-11-23T11:00:00Z", "body": body, "replies": [],
     })
 }
 
 fn reply_to(id: &str, parent: &str, body: &str) -> Value {
     json!({
         "id": id, "flare": FLARE, "parent": parent, "author": "ana@example.org",
-        "at": "2026-11-23T12:00:00Z", "deleted": false, "body": body,
+        "at": "2026-11-23T12:00:00Z", "body": body,
     })
 }
 
@@ -222,7 +222,7 @@ fn comment_reads_its_text_from_a_file_and_refuses_both_sources_or_neither() {
 fn reply_names_its_comment_and_flare_and_a_refused_reply_keeps_the_servers_code() {
     let api = FakeApi::start();
     let home = logged_in(&api);
-    api.route("POST", "/api/comments", 201, &json!({"kind": "reply", "id": REPLY, "flare": FLARE, "parent": COMMENT, "author": "ana@example.org", "at": "2026-11-23T12:00:00Z", "deleted": false, "body": "ok"}));
+    api.route("POST", "/api/comments", 201, &json!({"kind": "reply", "id": REPLY, "flare": FLARE, "parent": COMMENT, "author": "ana@example.org", "at": "2026-11-23T12:00:00Z", "body": "ok"}));
     home.sharing(&[
         "reply", COMMENT, "--flare", FLARE, "--body", "ok", "--key", "r1",
     ])
@@ -247,7 +247,10 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
     let home = logged_in(&api);
     let path = format!("/api/comments/{COMMENT}");
     api.route("PATCH", &path, 200, &comment(COMMENT, "better"));
-    home.sharing(&["comment-edit", COMMENT, "--body", "better"])
+    let declined = home.sharing(&["comment-edit", COMMENT, "--body", "better"]);
+    assert_eq!(declined.code, Some(1), "{}", declined.all());
+    assert!(api.requests_to(&path).is_empty());
+    home.sharing(&["comment-edit", COMMENT, "--body", "better", "--yes"])
         .assert_ok();
     let patched = &api.requests_to(&path)[0];
     assert_eq!(
@@ -257,9 +260,17 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
     let declined = home.sharing(&["comment-delete", COMMENT]);
     assert_eq!(declined.code, Some(1), "{}", declined.all());
     assert_eq!(api.requests_to(&path).len(), 1);
-    api.route("DELETE", &path, 200, &json!({"kind": "comment", "id": COMMENT, "flare": FLARE, "author": "ana@example.org", "at": "2026-11-23T11:00:00Z", "deleted": true, "replies": []}));
-    home.sharing(&["comment-delete", COMMENT, "--yes"])
-        .assert_ok();
+    api.route("DELETE", &path, 200, &json!({"kind": "comment", "id": COMMENT, "flare": FLARE, "author": "ana@example.org", "at": "2026-11-23T11:00:00Z", "replies": []}));
+    let ran = home.sharing(&["comment-delete", COMMENT, "--yes", "--json"]);
+    ran.assert_ok();
+    let document: Value = serde_json::from_str(&ran.stdout).unwrap();
+    assert_eq!(
+        document["data"].get("body"),
+        Some(&Value::Null),
+        "{}",
+        ran.all()
+    );
+    assert!(document["data"].get("deleted").is_none(), "{}", ran.all());
     assert_eq!(api.requests_to(&path)[1].method, "DELETE");
 }
 
@@ -273,9 +284,9 @@ fn a_refused_edit_keeps_the_servers_code_and_a_malformed_comment_id_is_not_found
         403,
         &problem("flare::comments::not_author", 403, &api.origin),
     );
-    home.sharing(&["comment-edit", COMMENT, "--body", "mine now"])
+    home.sharing(&["comment-edit", COMMENT, "--body", "mine now", "--yes"])
         .assert_failed("flare::comments::not_author");
-    home.sharing(&["comment-edit", "not-an-id", "--body", "x"])
+    home.sharing(&["comment-edit", "not-an-id", "--body", "x", "--yes"])
         .assert_failed("flare::comments::not_found");
     assert_eq!(
         api.requests()

@@ -331,7 +331,6 @@ pub(crate) async fn grant(args: &GrantArgs, env: &Snapshot) -> Result<SharedOut,
     let id = share_id(&api, &args.id)?;
     let request = GrantRequest {
         with: args.with.clone(),
-        everyone: args.everyone,
         re: args.re.clone(),
     };
     let target = format!("/api/grants/{}", id.as_str());

@@ -9,6 +9,13 @@ import { ApiError, request } from "./client.ts";
 
 const wireFlareRef = z.object({ id: z.string(), title: z.string() });
 
+const wireInboxNew = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("share") }),
+  z.object({ kind: z.literal("response") }),
+  z.object({ kind: z.literal("comments"), count: z.number().int().nonnegative() }),
+  z.object({ kind: z.literal("version") }),
+]);
+
 export const wireInboxRow = z.object({
   share: z.string(),
   title: z.string(),
@@ -16,8 +23,7 @@ export const wireInboxRow = z.object({
   by: z.string(),
   version: z.number().int().positive(),
   team: z.string().optional(),
-  new: z.enum(["share", "response", "comments", "version"]).optional(),
-  new_comments: z.number().int().nonnegative(),
+  new: wireInboxNew.optional(),
   comments: z.number().int().nonnegative(),
   responds_to: z.array(wireFlareRef),
   at: z.string(),
@@ -41,8 +47,8 @@ function row(wire: z.infer<typeof wireInboxRow>): InboxRow {
     owner: wire.by,
     version: wire.version,
     ...(wire.team === undefined ? {} : { team: wire.team }),
-    ...(wire.new === undefined ? {} : { new: wire.new }),
-    newComments: wire.new_comments,
+    ...(wire.new === undefined ? {} : { new: wire.new.kind }),
+    newComments: wire.new?.kind === "comments" ? wire.new.count : 0,
     comments: wire.comments,
     respondsTo: wire.responds_to,
     at: wire.at,

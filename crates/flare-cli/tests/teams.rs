@@ -120,6 +120,50 @@ fn teams_list_and_show_print_the_teams_and_the_members() {
 }
 
 #[test]
+fn teams_show_prints_every_team_it_finds_in_the_order_of_the_names_and_names_each_that_failed() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    // Each route answers one call, and the command runs twice.
+    for _ in 0..2 {
+        api.route(
+            "GET",
+            "/api/teams/design",
+            200,
+            &json!({"team": team(2), "members": ["ana@example.org", "jo@example.org"]}),
+        );
+        api.route(
+            "GET",
+            "/api/teams/missing",
+            404,
+            &problem("flare::teams::not_found", 404, &api.origin),
+        );
+    }
+    let ran = home.sharing(&["teams", "show", "missing", "design", "--json"]);
+    assert_eq!(ran.code, Some(1), "{}", ran.all());
+    let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+    assert_eq!(
+        printed["data"],
+        json!([{"team": "design", "members": [
+            {"member": "ana@example.org", "role": "owner"},
+            {"member": "jo@example.org", "role": "member"},
+        ]}]),
+        "{printed}"
+    );
+    let failures = printed["failures"].as_array().unwrap();
+    assert_eq!(failures.len(), 1, "{printed}");
+    assert_eq!(failures[0]["key"], "missing", "{printed}");
+    assert_eq!(failures[0]["code"], "flare::teams::not_found", "{printed}");
+    let text = home.sharing(&["teams", "show", "missing", "design"]);
+    assert_eq!(text.code, Some(1), "{}", text.all());
+    assert!(
+        text.stdout.contains("jo@example.org  member"),
+        "{}",
+        text.all()
+    );
+    assert!(text.stderr.contains("missing"), "{}", text.all());
+}
+
+#[test]
 fn teams_delete_repeats_until_the_server_finishes_and_says_the_name_is_free() {
     let api = FakeApi::start();
     let home = logged_in(&api);
@@ -213,7 +257,7 @@ fn teams_delete_without_yes_and_without_input_asks_and_sends_nothing() {
 fn revoke_and_teams_remove_without_yes_and_without_input_send_nothing() {
     let api = FakeApi::start();
     let home = logged_in(&api);
-    let ran = home.sharing(&["revoke", FLARE, "--everyone", "--no-input"]);
+    let ran = home.sharing(&["revoke", FLARE, "--with", "everyone", "--no-input"]);
     assert_ne!(ran.code, Some(0), "{}", ran.all());
     let ran = home.sharing(&[
         "teams",
@@ -229,7 +273,7 @@ fn revoke_and_teams_remove_without_yes_and_without_input_send_nothing() {
 }
 
 #[test]
-fn grant_everyone_sends_everyone_and_a_team_goes_in_with() {
+fn grant_with_everyone_sends_everyone_in_with_beside_a_team() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route(
@@ -246,13 +290,24 @@ fn grant_everyone_sends_everyone_and_a_team_goes_in_with() {
             "responds_to": [],
         }),
     );
-    home.sharing(&["grant", FLARE, "--with", "team:design", "--everyone"])
+    home.sharing(&["grant", FLARE, "--with", "team:design,everyone"])
         .assert_ok();
     let sent = &api.requests_to(&format!("/api/grants/{FLARE}"))[0];
     assert_eq!(
         sent.json(),
-        json!({"with": ["team:design"], "everyone": true, "re": []})
+        json!({"with": ["team:design", "everyone"], "re": []})
     );
+}
+
+#[test]
+fn grant_and_revoke_refuse_an_everyone_flag_before_any_request() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let granted = home.sharing(&["grant", FLARE, "--everyone"]);
+    assert_eq!(granted.code, Some(2), "{}", granted.all());
+    let revoked = home.sharing(&["revoke", FLARE, "--everyone", "--yes"]);
+    assert_eq!(revoked.code, Some(2), "{}", revoked.all());
+    assert!(api.requests_to(&format!("/api/grants/{FLARE}")).is_empty());
 }
 
 #[test]
@@ -271,17 +326,15 @@ fn revoke_sends_people_teams_and_everyone_to_the_grants_route() {
         FLARE,
         "--with",
         "jo@example.org",
-        "--everyone",
+        "--with",
+        "everyone",
         "--yes",
     ]);
     ran.assert_ok();
     assert!(ran.stdout.contains("everyone"), "{}", ran.all());
     let sent = &api.requests_to(&path)[0];
     assert_eq!(sent.method, "DELETE");
-    assert_eq!(
-        sent.json(),
-        json!({"with": ["jo@example.org"], "everyone": true})
-    );
+    assert_eq!(sent.json(), json!({"with": ["jo@example.org", "everyone"]}));
 }
 
 #[test]
@@ -297,7 +350,7 @@ fn revoke_with_nobody_named_is_refused_before_any_request_and_one_name_is_admitt
         200,
         &json!({"share": FLARE, "revoked": []}),
     );
-    home.sharing(&["revoke", FLARE, "--everyone", "--yes"])
+    home.sharing(&["revoke", FLARE, "--with", "everyone", "--yes"])
         .assert_ok();
 }
 
@@ -324,6 +377,31 @@ fn grants_lists_people_teams_and_everyone_with_their_state() {
     assert!(ran.stdout.contains("dormant"), "{}", ran.all());
     assert!(ran.stdout.contains("team:design"), "{}", ran.all());
     assert!(ran.stdout.contains("everyone"), "{}", ran.all());
+}
+
+#[test]
+fn an_owners_grants_list_reads_any_everyone_choice_because_the_command_never_prints_it() {
+    for everyone in [
+        json!({"available": true, "audience": "example.org", "refusal": null}),
+        json!({"kind": "available", "audience": "example.org"}),
+        json!({"kind": "a-later-kind"}),
+    ] {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        api.route(
+            "GET",
+            &format!("/api/grants/{FLARE}"),
+            200,
+            &json!({"share": FLARE, "everyone": everyone, "items": [
+                {"grantee": "jo@example.org", "kind": "person", "role": "reader",
+                 "state": "active", "granted_by": "ana@example.org",
+                 "created": "2026-11-23T10:00:00Z"},
+            ]}),
+        );
+        let ran = home.sharing(&["grants", FLARE]);
+        ran.assert_ok();
+        assert!(ran.stdout.contains("jo@example.org"), "{}", ran.all());
+    }
 }
 
 #[test]
@@ -476,6 +554,18 @@ fn a_change_to_teams_managed_elsewhere_names_the_directory_and_no_command() {
     assert!(!text.contains(r#""kind":"run""#), "{text}");
 }
 
+/// Whether `word` is a compact age such as `3d`: digits, then one of the
+/// units `s`, `m`, `h`, `d` or `w`. A test cannot fix the clock that
+/// `flare requests` reads, so it checks the form of the age.
+fn compact_age(word: &str) -> bool {
+    word.split_at_checked(word.len().saturating_sub(1))
+        .is_some_and(|(number, unit)| {
+            !number.is_empty()
+                && number.bytes().all(|byte| byte.is_ascii_digit())
+                && ["s", "m", "h", "d", "w"].contains(&unit)
+        })
+}
+
 /// An access request row as `GET /api/access-requests` sends it.
 fn request_row(requester: &str, asked: &str) -> Value {
     json!({
@@ -509,8 +599,15 @@ fn requests_lists_who_asked_newest_first_with_the_grant_command_under_each() {
     let sam = ran.stdout.find("sam@example.org").expect("sam's row");
     let lee = ran.stdout.find("lee@example.org").expect("lee's row");
     assert!(sam < lee, "{text}");
-    assert!(ran.stdout.contains("13 Dec 2026"), "{text}");
-    assert!(ran.stdout.contains("9 Dec 2026"), "{text}");
+    assert!(!ran.stdout.contains("Dec 2026"), "{text}");
+    for line in ran
+        .stdout
+        .lines()
+        .filter(|line| line.contains("@example.org  "))
+    {
+        let asked = line.split_whitespace().nth(1).unwrap_or_default();
+        assert!(compact_age(asked), "{line}");
+    }
     assert!(ran.stdout.contains("Release notes for 0.9"), "{text}");
     assert!(
         ran.stdout
@@ -520,7 +617,7 @@ fn requests_lists_who_asked_newest_first_with_the_grant_command_under_each() {
 }
 
 #[test]
-fn requests_prints_the_count_line_then_a_blank_line_then_the_table_with_asked_before_each_date() {
+fn requests_prints_the_count_line_a_blank_line_and_how_long_ago_each_was_asked() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route(
@@ -541,7 +638,9 @@ fn requests_prints_the_count_line_then_a_blank_line_then_the_table_with_asked_be
     // flare's other list commands print a header row, so this one keeps it.
     assert!(lines[2].starts_with("REQUESTER"), "{}", ran.stdout);
     assert!(lines[3].starts_with("sam@example.org"), "{}", ran.stdout);
-    assert!(lines[3].contains("  asked 13 Dec 2026  "), "{}", ran.stdout);
+    assert!(lines[2].contains("  ASKED  "), "{}", ran.stdout);
+    let asked = lines[3].split_whitespace().nth(1).unwrap_or_default();
+    assert!(compact_age(asked), "{}", ran.stdout);
     assert_eq!(
         lines[4],
         format!("  flare grant {FLARE} --with sam@example.org"),
@@ -626,13 +725,14 @@ fn requests_as_json_gives_the_grant_command_and_with_long_the_share_and_the_time
     let row = &document["data"][0];
     assert_eq!(row["requester"], "sam@example.org", "{document}");
     assert_eq!(row["grant"], grant.as_str());
+    assert_eq!(row["asked"], "2026-12-13T10:00:00.000Z", "{document}");
+    assert!(row.get("day").is_none(), "{document}");
     assert_eq!(document["summary"], json!({"count": 1, "more": false}));
     let ran = home.sharing(&["requests", "--json", "--long"]);
     ran.assert_ok();
     let document: Value = serde_json::from_str(&ran.stdout).unwrap();
     let row = &document["data"][0];
     assert_eq!(row["share"], FLARE, "{document}");
-    assert_eq!(row["asked"], "2026-12-13T10:00:00Z");
 }
 
 #[test]

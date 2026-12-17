@@ -17,14 +17,14 @@ describe("sharingDialog", () => {
     expect(sent).toEqual([]);
   });
 
-  it("sends every pick and the everyone box in one request, then clears them", async () => {
+  it("sends every pick and the everyone box in one request's with, then clears them", async () => {
     const sent: GrantRequest[] = [];
     const share = dialog({ kind: "granted" }, sent);
     share.pick({ kind: "person", person: "ana@example.org" });
     share.pick({ kind: "team", name: "planning" });
     share.setEveryone(true);
     expect(await share.share()).toBe(true);
-    expect(sent).toEqual([{ with: ["ana@example.org", "team:planning"], everyone: true }]);
+    expect(sent).toEqual([{ with: ["ana@example.org", "team:planning", "everyone"] }]);
     const state = share.getSnapshot();
     expect(state.picks).toEqual([]);
     expect(state.everyone).toBe(false);

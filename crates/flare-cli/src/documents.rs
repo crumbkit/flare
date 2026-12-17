@@ -129,10 +129,9 @@ pub(crate) struct LoggedOut {
     /// The server's origin.
     #[row(column)]
     pub(crate) server: String,
-    /// The label of the revoked token, which is empty when nothing was
-    /// revoked.
+    /// This field contains the saved login's label, or null if no login was saved.
     #[row(column)]
-    pub(crate) label: String,
+    pub(crate) label: Option<String>,
     /// Whether a saved token was revoked and deleted. It is false when no
     /// token was saved, as with a token command and no earlier login.
     #[row(column)]
@@ -286,10 +285,7 @@ pub(crate) struct CommentOut {
     /// When its text last changed, in RFC 3339 UTC; absent when it never did.
     #[row(column)]
     pub(crate) edited: Option<String>,
-    /// Whether its author deleted it.
-    #[row(column)]
-    pub(crate) deleted: bool,
-    /// Its text; absent once deleted.
+    /// This field contains the text of the comment or reply, or null if its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }
@@ -344,15 +340,12 @@ pub(crate) struct CommentRow {
     /// When its text last changed, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) edited: Option<String>,
-    /// Whether its author deleted it.
-    #[row(column)]
-    pub(crate) deleted: bool,
     /// The page text a comment is about, in the column before its body;
     /// absent for a comment on the whole flare, a reply and a deleted
     /// comment.
     #[row(column)]
     pub(crate) quote: Option<String>,
-    /// Its text; absent once deleted.
+    /// This field contains the text of the comment or reply, or null if its author deleted it.
     #[row(column)]
     pub(crate) body: Option<String>,
 }

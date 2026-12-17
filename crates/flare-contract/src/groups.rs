@@ -2,9 +2,9 @@
 //! routes.
 
 use crate::recipients::EveryoneChoice;
-use crate::wire::Role;
-use schemars::JsonSchema;
+use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
 /// `DELETE /api/grants/{id}`: the grants to end.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -14,9 +14,6 @@ pub struct RevokeRequest {
     /// resolves, or `team:<name>`, or `everyone`.
     #[serde(default)]
     pub with: Vec<String>,
-    /// End the grant to everyone signed in.
-    #[serde(default)]
-    pub everyone: bool,
 }
 
 /// The answer to `DELETE /api/grants/{id}`.
@@ -41,6 +38,40 @@ pub enum GranteeKind {
     Everyone,
 }
 
+/// The schema of an everyone grant's audience. JSON writes an audience as
+/// one text: a mail domain, `admitted` or `signed-in`. The fields that
+/// hold an audience are text in Rust, so a client still reads an audience
+/// that a later server adds, and only the schema names the three.
+pub(crate) struct Audience;
+
+impl JsonSchema for Audience {
+    fn schema_name() -> Cow<'static, str> {
+        "Audience".into()
+    }
+
+    fn json_schema(_: &mut SchemaGenerator) -> Schema {
+        json_schema!({
+            "description": "An everyone grant opens a share to the people of its audience: a mail domain, `admitted` or `signed-in`.",
+            "anyOf": [
+                {
+                    "type": "string",
+                    "const": "admitted",
+                    "description": "The audience is every person on the deployment's email list.",
+                },
+                {
+                    "type": "string",
+                    "const": "signed-in",
+                    "description": "The audience is every person with an account on the deployment.",
+                },
+                {
+                    "type": "string",
+                    "description": "The audience is every signed-in person whose address is at this mail domain, such as `example.com`.",
+                },
+            ],
+        })
+    }
+}
+
 /// Whether a grant opens the share.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "lowercase")]
@@ -53,6 +84,18 @@ pub enum GrantState {
     Dormant,
 }
 
+/// This field names the role that a grant gives. The owner has no grant,
+/// so `owner` is never a grant role.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum GrantRole {
+    /// An admin can read the share, list its grants, and grant or revoke
+    /// reader access.
+    Admin,
+    /// A reader can read the share.
+    Reader,
+}
+
 /// One grant of a share.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GrantEntry {
@@ -63,16 +106,18 @@ pub struct GrantEntry {
     /// Who the grant is to.
     pub kind: GranteeKind,
     /// The grant's role; a team or everyone grant is always `reader`.
-    pub role: Role,
+    pub role: GrantRole,
     /// Whether the grant opens the share.
     pub state: GrantState,
     /// Who wrote the grant's current role.
     pub granted_by: String,
     /// When the grant was first written, in RFC 3339 UTC.
     pub created: String,
-    /// For an everyone grant, its audience: the mail domain it opens to, or
-    /// `admitted` for the deployment's email list.
+    /// This field gives the audience of an everyone grant: a mail domain,
+    /// `admitted` for the deployment's email list, or `signed-in` for
+    /// every account holder.
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[schemars(with = "Option<Audience>")]
     pub audience: Option<String>,
 }
 
@@ -118,36 +163,40 @@ pub enum TeamRole {
     Member,
 }
 
-/// Who keeps a team.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "lowercase")]
+/// Who keeps a team, tagged by `managed_by`. A team that flare keeps
+/// always has an owner and a creation time, and a team that the
+/// deployment's directory keeps has neither.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "managed_by", rename_all = "lowercase")]
 pub enum TeamManagedBy {
     /// flare keeps the team, and its owner changes it.
-    Flare,
-    /// The deployment's directory keeps the team. It has no owner, and
-    /// flare cannot change it.
+    Flare {
+        /// This field holds the owner's identifier.
+        owner: String,
+        /// This field gives the time when flare created the team, in RFC
+        /// 3339 UTC.
+        created: String,
+    },
+    /// The deployment's directory keeps the team. It has no owner and no
+    /// creation time, and flare cannot change it.
     Directory,
 }
 
-/// One team as a list or a reply shows it.
+/// This object describes one team as a list or a reply shows it. Its
+/// `managed_by` says who keeps the team, and a team that flare keeps has
+/// `owner` and `created` beside it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct TeamSummary {
     /// The team's name.
     pub name: String,
-    /// The owner's identifier. A team that the deployment's directory
-    /// keeps has none, and the field is left out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub owner: Option<String>,
-    /// Who keeps the team: `flare` or `directory`.
+    /// Who keeps the team, with the owner and the creation time of a team
+    /// that flare keeps.
+    #[serde(flatten)]
     pub managed_by: TeamManagedBy,
     /// What the caller is to the team. A directory team has only members.
     pub role: TeamRole,
     /// How many members the team has, its owner included.
     pub members: u32,
-    /// When flare created the team, in RFC 3339 UTC. A directory team has
-    /// none, and the field is left out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub created: Option<String>,
 }
 
 /// `GET /api/teams`: the teams the caller belongs to.

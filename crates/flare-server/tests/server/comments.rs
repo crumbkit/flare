@@ -62,7 +62,7 @@ async fn a_person_who_can_open_a_flare_comments_and_replies_and_the_thread_nests
     let first = &thread["comments"][0];
     assert_eq!(first["id"], id);
     assert_eq!(first["body"], "text one");
-    assert_eq!(first["deleted"], false);
+    assert!(first.get("deleted").is_none(), "{thread}");
     assert_eq!(first["replies"][0]["id"], reply["id"]);
     assert_eq!(first["replies"][0]["body"], "text two");
 }
@@ -159,14 +159,13 @@ async fn only_the_author_edits_or_deletes_and_a_delete_erases_the_text_and_keeps
     assert!(edited["edited"].is_string());
     let (status, deleted) = api.read("DELETE", &path, Some(&alice)).await;
     assert_eq!(status, 200, "{deleted}");
-    assert_eq!(deleted["deleted"], true);
-    assert!(deleted.get("body").is_none());
+    assert!(deleted.get("body").is_none(), "{deleted}");
+    assert!(deleted.get("deleted").is_none(), "{deleted}");
     let (_, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(&bob))
         .await;
     let first = &thread["comments"][0];
-    assert_eq!(first["deleted"], true);
-    assert!(first.get("body").is_none());
+    assert!(first.get("body").is_none(), "{thread}");
     assert_eq!(first["replies"][0]["id"], reply["id"]);
     assert_eq!(first["replies"][0]["body"], "text two");
     let (status, refused) = api

@@ -222,7 +222,7 @@ async fn the_owners_grant_list_offers_everyone_at_the_admit_domain() {
     assert_eq!(status, 200, "{list}");
     assert_eq!(
         list["everyone"],
-        json!({"available": true, "audience": "example.com", "refusal": null})
+        json!({"kind": "available", "audience": "example.com"})
     );
 }
 
@@ -237,9 +237,8 @@ async fn under_an_admit_rule_that_admits_anyone_the_owner_learns_everyone_is_not
     assert_eq!(
         list["everyone"],
         json!({
-            "available": false,
-            "audience": null,
-            "refusal": "flare::grants::everyone_unbounded"
+            "kind": "refused",
+            "code": "flare::grants::everyone_unbounded"
         })
     );
     let open = Api::start_everyone_signed_in().await;
@@ -248,8 +247,10 @@ async fn under_an_admit_rule_that_admits_anyone_the_owner_learns_everyone_is_not
     let (_, list) = open
         .read("GET", &format!("/api/grants/{flare}"), Some(&alice))
         .await;
-    assert_eq!(list["everyone"]["available"], true);
-    assert_eq!(list["everyone"]["audience"], "signed-in");
+    assert_eq!(
+        list["everyone"],
+        json!({"kind": "available", "audience": "signed-in"})
+    );
 }
 
 /// The sharing journey: the owner shares from the dialog in a real browser,

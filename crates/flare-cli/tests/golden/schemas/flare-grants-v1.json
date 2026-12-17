@@ -112,7 +112,7 @@
       "type": "object",
       "properties": {
         "audience": {
-          "description": "For an everyone grant, the mail domain it opens to, or `admitted` for the server's email list.",
+          "description": "This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.",
           "type": [
             "string",
             "null"

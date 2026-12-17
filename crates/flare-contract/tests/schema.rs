@@ -120,11 +120,9 @@ fn a_directory_team_summary_has_no_owner_or_created_time_and_says_who_keeps_it()
     use flare_contract::{TeamManagedBy, TeamRole, TeamSummary};
     let directory = TeamSummary {
         name: "design".to_owned(),
-        owner: None,
         managed_by: TeamManagedBy::Directory,
         role: TeamRole::Member,
         members: 2,
-        created: None,
     };
     let written = serde_json::to_value(&directory).unwrap();
     assert_eq!(
@@ -143,6 +141,38 @@ fn a_directory_team_summary_has_no_owner_or_created_time_and_says_who_keeps_it()
 }
 
 #[test]
+fn a_flare_team_summary_always_has_an_owner_and_a_created_time() {
+    use flare_contract::{TeamManagedBy, TeamRole, TeamSummary};
+    let kept = TeamSummary {
+        name: "design".to_owned(),
+        managed_by: TeamManagedBy::Flare {
+            owner: "ana@example.com".to_owned(),
+            created: "2026-11-23T10:00:00Z".to_owned(),
+        },
+        role: TeamRole::Owner,
+        members: 1,
+    };
+    let written = serde_json::to_value(&kept).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({
+            "name": "design",
+            "owner": "ana@example.com",
+            "managed_by": "flare",
+            "role": "owner",
+            "members": 1,
+            "created": "2026-11-23T10:00:00Z",
+        })
+    );
+    for missing in ["owner", "created"] {
+        let mut without = written.clone();
+        without.as_object_mut().unwrap().remove(missing);
+        let refused = serde_json::from_value::<TeamSummary>(without).unwrap_err();
+        assert!(refused.to_string().contains(missing), "{refused}");
+    }
+}
+
+#[test]
 fn a_team_summary_that_does_not_say_who_keeps_the_team_is_refused() {
     use flare_contract::TeamSummary;
     let mut summary = serde_json::json!({
@@ -157,4 +187,53 @@ fn a_team_summary_that_does_not_say_who_keeps_the_team_is_refused() {
     summary.as_object_mut().unwrap().remove("managed_by");
     let refused = serde_json::from_value::<TeamSummary>(summary).unwrap_err();
     assert!(refused.to_string().contains("managed_by"), "{refused}");
+}
+
+#[test]
+fn a_listed_grants_role_is_admin_or_reader_and_never_owner() {
+    let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
+    let defs = &generated["$defs"];
+    let reference = defs["GrantEntry"]["properties"]["role"]["$ref"]
+        .as_str()
+        .unwrap();
+    let name = reference.rsplit('/').next().unwrap();
+    let roles: Vec<&str> = defs[name]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|variant| variant["const"].as_str())
+        .collect();
+    assert_eq!(roles, ["admin", "reader"]);
+    let owner = serde_json::json!({
+        "grantee": "ana@example.com", "kind": "person", "role": "owner",
+        "state": "active", "granted_by": "ana@example.com",
+        "created": "2026-11-23T10:00:00Z",
+    });
+    assert!(serde_json::from_value::<flare_contract::GrantEntry>(owner).is_err());
+}
+
+#[test]
+fn the_schema_names_the_audiences_and_reading_accepts_an_audience_a_later_server_adds() {
+    let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
+    let named: Vec<&str> = generated["$defs"]["Audience"]["anyOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|variant| variant["const"].as_str())
+        .collect();
+    assert_eq!(named, ["admitted", "signed-in"]);
+    let entry = serde_json::json!({
+        "grantee": "everyone", "kind": "everyone", "role": "reader", "state": "active",
+        "granted_by": "ana@example.com", "created": "2026-12-13T10:00:00Z",
+        "audience": "a-later-audience",
+    });
+    let read: flare_contract::GrantEntry = serde_json::from_value(entry).unwrap();
+    assert_eq!(read.audience.as_deref(), Some("a-later-audience"));
+    let choice = serde_json::json!({"kind": "available", "audience": "a-later-audience"});
+    assert_eq!(
+        serde_json::from_value::<flare_contract::EveryoneChoice>(choice).unwrap(),
+        flare_contract::EveryoneChoice::Available {
+            audience: "a-later-audience".to_owned()
+        }
+    );
 }

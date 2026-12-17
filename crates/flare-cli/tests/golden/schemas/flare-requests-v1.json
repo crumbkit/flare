@@ -116,12 +116,9 @@
       "type": "object",
       "properties": {
         "asked": {
-          "description": "When they asked, in RFC 3339 UTC.",
-          "type": "string"
-        },
-        "day": {
-          "description": "The day they asked, in UTC, after the word `asked`, such as\n`asked 13 Dec 2026`.",
-          "type": "string"
+          "description": "This field shows when the person asked, as elapsed text such as\n`3d`; JSON also gives the time in RFC 3339 UTC.",
+          "type": "string",
+          "format": "date-time"
         },
         "grant": {
           "description": "The `flare grant` command that grants them the flare, which flare\nbuilds from the share and the requester with each value quoted for a\nPOSIX shell.",
@@ -142,7 +139,7 @@
       },
       "required": [
         "requester",
-        "day",
+        "asked",
         "title",
         "grant"
       ]

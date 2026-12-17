@@ -70,9 +70,62 @@ This file records the notable changes to flare. The format follows
   comment` or `flare reply` it repeats the command with the key it sent.
 - The server and the `flare` commands that use it are upgraded together,
   because a command of an earlier build does not know the new codes.
+- `flare comment-edit` asks before it replaces a comment's text, and
+  `--yes` answers in advance, as for `flare comment-delete`. Its help
+  declares the command destructive, because flare keeps no earlier text. A
+  script that edits a comment adds `--yes`.
+- `flare teams show` with several names prints every team that it finds,
+  in the order of the names, and names each name that failed, in place of
+  stopping at the first failed name. Its JSON holds one entry for each
+  team under `data`, as `{"team":"design","members":[{"member":...,
+  "role":"owner"}]}`, and each failed name under `failures` with its `key`
+  and code. A program that read the flat list of members reads the members
+  inside each team's entry.
+- `flare logout --json` prints `"label": null` when no login was saved, in
+  place of an empty label.
+- The API schema gives a listed grant's `role` as `admin` or `reader`, the
+  two roles that flare sends. It allowed `owner` too, which no grant has.
+- The API schema says that a team that flare keeps always has `owner` and
+  `created`, and a team that the deployment's directory keeps has neither.
+  It said that any team might lack them. The JSON of a team is unchanged.
+- The API schema describes the three audiences of an everyone grant: a
+  mail domain, `admitted` and `signed-in`. It still accepts any text for an
+  audience and does not check it against the three. The JSON is unchanged,
+  and flare-contract still reads an audience as text, so a client reads an
+  audience that a later server adds.
 
 ### Removed
 
+- `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
+  grants and ends the grant to everyone signed in, as it does for `flare
+  share`. `flare shares --everyone` and `flare search --everyone` stay,
+  because they filter a list. `POST /api/grants/<id>` and
+  `DELETE /api/grants/<id>` refuse a body with an `everyone` field with
+  `flare::requests::bad_body` (400) and change nothing; such a body names
+  everyone as `"with": ["everyone"]`. A `flare revoke` of an earlier build
+  always sends that field, so the server and every `flare` command are
+  upgraded together.
+- The `available`, `audience` and `refusal` fields of the owner's
+  `everyone` choice in `GET /api/grants/<id>`. The choice is an object
+  tagged by `kind`: `{"kind":"available","audience":"example.com"}`, or
+  `{"kind":"refused","code":"flare::grants::everyone_unbounded"}`.
+  `flare grants` no longer reads the choice, which it never printed, so
+  it lists a share's grants from a server of any build. A `flare grants`
+  of an earlier build, run by the share's owner, cannot read the list from
+  the new server.
+- The `new_comments` field of an Inbox row in `GET /api/inbox`. A row's
+  `new` is an object tagged by `kind`, and the `comments` kind holds the
+  count: `{"kind":"comments","count":3}`, or `{"kind":"version"}`.
+- The `day` field of `flare requests`. `asked` alone gives the time of a
+  request: the text shows how long ago it was, such as `3d`, and the JSON
+  holds the time in RFC 3339 UTC with milliseconds. A request whose time
+  is not an RFC 3339 time fails with `flare::network::bad_answer`.
+- The `deleted` field of a comment and a reply in the JSON API, and the
+  `deleted` column of `flare comments`, `flare comment`, `flare reply`,
+  `flare comment-edit` and `flare comment-delete`. A deleted comment or
+  reply has no `body` in the API, and the command prints `"body": null`
+  for it. A `flare` command of an earlier build cannot read comments from
+  the new server.
 - `flare::network::server_error`. A busy, stopped or failed server gives
   `flare::server::busy`, `flare::server::deadline` or
   `flare::server::fault`, and the failure document has no `answer` field.

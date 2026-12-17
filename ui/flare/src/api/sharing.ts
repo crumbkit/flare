@@ -28,11 +28,20 @@ export const wireGrantEntry = z.object({
   audience: z.string().optional(),
 });
 
-export const wireEveryoneChoice = z.object({
-  available: z.boolean(),
-  audience: z.string().nullable().optional(),
-  refusal: z.string().nullable().optional(),
+export const wireEveryoneAvailable = z.object({
+  kind: z.literal("available"),
+  audience: z.string(),
 });
+
+export const wireEveryoneRefused = z.object({
+  kind: z.literal("refused"),
+  code: z.string(),
+});
+
+const wireEveryoneChoice = z.discriminatedUnion("kind", [
+  wireEveryoneAvailable,
+  wireEveryoneRefused,
+]);
 
 export const wireGrantList = z.object({
   share: z.string(),
@@ -91,11 +100,10 @@ export function grantsLoader(id: string): () => Promise<GrantListResult> {
           ...(everyone === undefined
             ? {}
             : {
-                everyone: {
-                  available: everyone.available,
-                  audience: everyone.audience ?? undefined,
-                  refusal: everyone.refusal ?? undefined,
-                },
+                everyone:
+                  everyone.kind === "available"
+                    ? { available: true, audience: everyone.audience, refusal: undefined }
+                    : { available: false, audience: undefined, refusal: everyone.code },
               }),
         },
       };

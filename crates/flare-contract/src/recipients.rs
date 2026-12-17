@@ -2,6 +2,7 @@
 //! caller's own list of people they shared with, and
 //! `DELETE /api/recipients/{person}`, which forgets one of them.
 
+use crate::groups::Audience;
 use crate::problem::SentCode;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -37,19 +38,26 @@ pub struct RecipientForgotten {
     pub forgotten: bool,
 }
 
-/// What the share's owner may choose about everyone signed in, which
-/// `GET /api/grants/{id}` adds for the owner alone.
+/// This object tells the share's owner whether they may grant the share
+/// to everyone signed in. `GET /api/grants/{id}` includes it only in an
+/// answer to the owner, and `kind` names each case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct EveryoneChoice {
-    /// Whether this deployment lets the owner grant the share to everyone
-    /// signed in.
-    pub available: bool,
-    /// The audience an everyone grant would record: a mail domain,
-    /// `admitted` for the deployment's email list, or `signed-in`. It is
-    /// null when the grant is not available.
-    pub audience: Option<String>,
-    /// The code of the refusal an everyone grant would get, such as
-    /// `flare::grants::everyone_unbounded`, or null when it is available.
-    #[schemars(with = "Option<SentCode>")]
-    pub refusal: Option<String>,
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum EveryoneChoice {
+    /// The owner can grant this share to everyone signed in on this
+    /// deployment.
+    Available {
+        /// This field gives the audience that an everyone grant would
+        /// record: a mail domain, `admitted` for the deployment's email
+        /// list, or `signed-in`.
+        #[schemars(with = "Audience")]
+        audience: String,
+    },
+    /// This deployment refuses an everyone grant.
+    Refused {
+        /// This field gives the code of the refusal that an everyone grant
+        /// would get, such as `flare::grants::everyone_unbounded`.
+        #[schemars(with = "SentCode")]
+        code: String,
+    },
 }

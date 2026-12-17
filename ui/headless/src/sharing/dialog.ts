@@ -7,10 +7,9 @@
 // function (BASE-7).
 import { addPick, type Pick, removePick, wireName } from "./picks.ts";
 
-/** The body of `POST /api/grants/{id}`. */
+/** The body of `POST /api/grants/{id}`. `everyone` in `with` names everyone signed in. */
 export interface GrantRequest {
   readonly with: readonly string[];
-  readonly everyone: boolean;
 }
 
 /**
@@ -107,7 +106,9 @@ export function sharingDialog(grant: Grant): SharingDialogController {
     canShare,
     async share() {
       if (!canShare()) return false;
-      const request = { with: state.picks.map(wireName), everyone: state.everyone };
+      const named = state.picks.map(wireName);
+      const everyone = state.everyone;
+      const request = { with: everyone ? [...named, "everyone"] : named };
       set({ ...state, phase: { phase: "sending" } });
       const outcome = await grant(request);
       switch (outcome.kind) {
@@ -115,7 +116,7 @@ export function sharingDialog(grant: Grant): SharingDialogController {
           set({
             picks: [],
             everyone: false,
-            phase: { phase: "sent", count: request.with.length, everyone: request.everyone },
+            phase: { phase: "sent", count: named.length, everyone },
           });
           return true;
         case "no-answer":

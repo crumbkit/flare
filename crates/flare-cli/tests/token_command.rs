@@ -228,6 +228,11 @@ fn logout_with_a_token_command_revokes_nothing_and_says_so() {
     ran.assert_ok();
     let printed: Value = serde_json::from_str(ran.stdout.trim()).unwrap();
     assert_eq!(printed["data"]["revoked"], json!(false), "{printed}");
+    assert_eq!(
+        printed["data"].get("label"),
+        Some(&Value::Null),
+        "{printed}"
+    );
     assert!(api.requests().is_empty());
 }
 

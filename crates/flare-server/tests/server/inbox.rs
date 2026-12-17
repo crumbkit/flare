@@ -78,7 +78,7 @@ async fn a_flare_shared_with_the_reader_is_a_new_share_until_its_page_is_opened(
     assert_eq!(row["format"], "markdown");
     assert_eq!(row["by"], "alice@example.com");
     assert_eq!(row["version"], 1);
-    assert_eq!(row["new"], "share");
+    assert_eq!(row["new"], json!({"kind": "share"}));
     assert_eq!(row["comments"], 0);
     assert!(row.get("team").is_none(), "{row}");
     assert!(row["at"].as_str().unwrap().ends_with('Z'));
@@ -113,8 +113,11 @@ async fn a_comment_by_someone_else_after_the_page_was_opened_makes_the_row_new_a
         .await;
     assert_eq!(status, 201);
     let (_, theirs) = inbox(&api, &bob).await;
-    assert_eq!(theirs["rows"][0]["new"], "comments");
-    assert_eq!(theirs["rows"][0]["new_comments"], 1);
+    assert_eq!(
+        theirs["rows"][0]["new"],
+        json!({"kind": "comments", "count": 1})
+    );
+    assert!(theirs["rows"][0].get("new_comments").is_none(), "{theirs}");
     assert_eq!(theirs["rows"][0]["comments"], 2);
 }
 
@@ -147,7 +150,7 @@ async fn the_inbox_lists_a_team_share_by_its_team_and_leaves_out_one_open_to_eve
             "POST",
             &format!("/api/grants/{open_to_all}"),
             Some(&alice),
-            json!({"everyone": true}),
+            json!({"with": ["everyone"]}),
         )
         .await;
     assert_eq!(status, 200, "{granted}");
@@ -234,7 +237,10 @@ async fn reading_the_inbox_writes_no_marker() {
     let (_alice, bob, _flare) = shared(&api).await;
     for _ in 0..2 {
         let (status, list) = inbox(&api, &bob).await;
-        assert_eq!((status, &list["rows"][0]["new"]), (200, &json!("share")));
+        assert_eq!(
+            (status, &list["rows"][0]["new"]),
+            (200, &json!({"kind": "share"}))
+        );
     }
 }
 

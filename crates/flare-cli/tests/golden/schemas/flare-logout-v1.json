@@ -26,8 +26,11 @@
       "type": "object",
       "properties": {
         "label": {
-          "description": "The label of the revoked token, which is empty when nothing was\nrevoked.",
-          "type": "string"
+          "description": "This field contains the saved login's label, or null if no login was saved.",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "revoked": {
           "description": "Whether a saved token was revoked and deleted. It is false when no\ntoken was saved, as with a token command and no earlier login.",

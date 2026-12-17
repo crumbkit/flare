@@ -19,7 +19,7 @@ export interface GrantEntry {
   readonly grantedBy: string;
   /** When the grant was first written, as an RFC 3339 string. */
   readonly created: string;
-  /** For an everyone grant, its audience: a mail domain, or `admitted`. */
+  /** For an everyone grant, its audience: a mail domain, `admitted` or `signed-in`. */
   readonly audience?: string;
 }
 
@@ -42,10 +42,9 @@ export type GrantListResult =
   | { readonly kind: "listed"; readonly list: GrantListing }
   | { readonly kind: "failed" };
 
-/** The body of `DELETE /api/grants/{id}` that ends one grant. */
+/** The body of `DELETE /api/grants/{id}` that ends one grant. `everyone` in `with` names everyone signed in. */
 export interface RevokeBody {
   readonly with: readonly string[];
-  readonly everyone: boolean;
 }
 
 export type RevokeResult = { readonly kind: "revoked" } | { readonly kind: "failed" };
@@ -83,9 +82,7 @@ export function rowsOf(items: readonly GrantEntry[], own: boolean): readonly Gra
 
 /** The body that ends `entry`'s grant. */
 export function revokeBody(entry: GrantEntry): RevokeBody {
-  return entry.kind === "everyone"
-    ? { with: [], everyone: true }
-    : { with: [entry.grantee], everyone: false };
+  return { with: [entry.kind === "everyone" ? "everyone" : entry.grantee] };
 }
 
 export type GrantsState =

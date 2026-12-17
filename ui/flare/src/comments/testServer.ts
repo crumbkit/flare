@@ -9,7 +9,7 @@ export interface WireReply {
   parent: string;
   author: string;
   at: string;
-  deleted: boolean;
+  /** The text; absent once its author deleted the reply. */
   body?: string;
 }
 
@@ -39,7 +39,6 @@ export function mockupComments(): WireComment[] {
     parent: "c1",
     author,
     at,
-    deleted: false,
     body,
   });
   return [
@@ -48,7 +47,6 @@ export function mockupComments(): WireComment[] {
       flare: "f1",
       author: "tomas.rivera@example.com",
       at: "2026-11-21T16:02:00Z",
-      deleted: false,
       body: "This reads well. Can the table also show which vessels carry vehicles?",
       replies: [
         reply("r1", owner, "2026-11-21T16:30:00Z", "Yes. All three do."),
@@ -60,7 +58,6 @@ export function mockupComments(): WireComment[] {
       flare: "f1",
       author: "jonas.weber@example.com",
       at: "2026-11-22T11:27:00Z",
-      deleted: false,
       body: "Do we pay for a night's stay?",
       replies: [],
     },
@@ -102,7 +99,7 @@ export function testServer(
   function answerWrite(body: (typeof posts)[number]): Response {
     const known = stored.get(body.key);
     if (known) return json(200, known);
-    const base = { flare: body.flare, author: reader, at: now, deleted: false, body: body.body };
+    const base = { flare: body.flare, author: reader, at: now, body: body.body };
     const id = `p${stored.size + 1}`;
     if (body.parent === undefined) {
       const anchor = body.anchor === undefined ? {} : { anchor: body.anchor };

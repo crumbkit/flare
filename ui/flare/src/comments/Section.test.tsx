@@ -161,7 +161,7 @@ describe("a deleted comment that still has replies", () => {
     const [first, second] = mockupComments();
     if (!first || !second) throw new Error("expected the mockup's two comments");
     const { body: _, ...rest } = first;
-    show([{ ...rest, deleted: true }, second]);
+    show([rest, second]);
     expect(await screen.findByText("2 comments, 2 replies")).toBeInTheDocument();
     const [card] = screen.getAllByRole("article");
     if (!card) throw new Error("expected the deleted comment's card");
