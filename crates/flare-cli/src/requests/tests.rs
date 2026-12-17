@@ -1,10 +1,11 @@
-//! Unit tests of how `flare requests` writes a request's day and its
+//! Unit tests of how `flare requests` writes a request's time and its
 //! count line.
 
-use super::{RequestsSummary, day};
+use super::RequestsSummary;
 use crate::codes::{Failed, SharingFailed};
 use flare_contract::AccessRequestRow;
 use flare_core::{Person, ShareId};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 const SHARE: &str = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
 
@@ -18,21 +19,45 @@ fn sent(share: &str, requester: &str) -> AccessRequestRow {
     }
 }
 
-#[test]
-fn a_day_is_written_with_its_number_short_month_and_year() {
-    assert_eq!(day("2026-12-13T10:00:00Z"), "13 Dec 2026");
-    assert_eq!(day("2026-01-09T00:00:00Z"), "9 Jan 2026");
+/// 2026-12-13T10:00:00Z, the time of [`sent`]'s request.
+fn asked() -> SystemTime {
+    UNIX_EPOCH + Duration::from_secs(1_797_156_000)
 }
 
 #[test]
-fn a_time_that_is_not_rfc_3339_is_shown_as_it_came() {
+fn a_request_shows_how_long_ago_it_was_asked_in_text_and_the_time_in_json() {
+    use clap::CommandFactory as _;
+    let now = asked() + Duration::from_secs(3 * 86_400 + 3_600);
+    let row = super::row(
+        sent(SHARE, "sam@example.org"),
+        "https://flare.example",
+        now,
+        &mut crate::cli::Cli::command(),
+    )
+    .unwrap();
+    assert_eq!(row.asked.to_string(), "3d");
+    let written = serde_json::to_value(&row).unwrap();
+    assert_eq!(written["asked"], "2026-12-13T10:00:00.000Z");
+    assert!(written.get("day").is_none(), "{written}");
+}
+
+#[test]
+fn a_request_whose_time_is_not_rfc_3339_is_a_bad_answer() {
+    use clap::CommandFactory as _;
+    let mut flare = crate::cli::Cli::command();
     for text in [
         "",
         "yesterday",
         "2026-13-01T00:00:00Z",
         "26-12-13T00:00:00Z",
     ] {
-        assert_eq!(day(text), text);
+        let mut request = sent(SHARE, "sam@example.org");
+        text.clone_into(&mut request.asked);
+        let row = super::row(request, "https://flare.example", asked(), &mut flare);
+        assert!(
+            matches!(row, Err(Failed::Sharing(SharingFailed::BadAnswer { .. }))),
+            "{text:?}: {row:?}"
+        );
     }
 }
 
@@ -56,10 +81,9 @@ fn each_row_prints_its_grant_command_as_its_one_child_line() {
     use crumbkit::Row as _;
     let row = super::RequestRow {
         requester: "sam@example.org".to_owned(),
-        day: "13 Dec 2026".to_owned(),
+        asked: crumbkit::Age::since(asked(), asked()),
         title: "Plan".to_owned(),
         share: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6".to_owned(),
-        asked: "2026-12-13T10:00:00Z".to_owned(),
         grant: "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with sam@example.org".to_owned(),
     };
     let children = super::RequestRow::CHILDREN.expect("child lines");
@@ -148,6 +172,7 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
         let row = super::row(
             sent(SHARE, requester),
             "https://flare.example",
+            asked(),
             &mut Cli::command(),
         )
         .unwrap();
@@ -187,7 +212,12 @@ fn no_grant_command_is_built_from_a_request_that_names_more_than_one_flare_and_o
         ("--everyone", "sam@example.org"),
         ("", "sam@example.org"),
     ] {
-        let row = super::row(sent(share, requester), "https://flare.example", &mut flare);
+        let row = super::row(
+            sent(share, requester),
+            "https://flare.example",
+            asked(),
+            &mut flare,
+        );
         assert!(
             matches!(row, Err(Failed::Sharing(SharingFailed::BadAnswer { .. }))),
             "{share:?} {requester:?}: {row:?}"

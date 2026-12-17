@@ -34,8 +34,9 @@ The request carries no message. Flare sends no email or chat notice.
   admins never see it.
 - `flare requests` lists the live requests on every flare the owner owns,
   newest first, at most 100, each with the `flare grant` command that
-  answers it. `--json`, `--long` and `--fields` work as in the other
-  commands. `GET /api/access-requests` answers the same requests without
+  answers it. Its `asked` column shows how long ago each request was made,
+  such as `3d`, and its JSON holds the time in RFC 3339 UTC. `--json`,
+  `--long` and `--fields` work as in the other commands. `GET /api/access-requests` answers the same requests without
   the command.
 - Each grant command quotes the flare's id and the requester's address so
   that a POSIX shell reads each as one word, because an address may hold

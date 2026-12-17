@@ -7,13 +7,14 @@ use crate::codes::{Failed, NextRun, SharingFailed};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
 use clap::CommandFactory as _;
-use crumbkit::{Call, Document, Listing, RenderCall as _, Row};
+use crumbkit::{Age, Call, Document, Listing, RenderCall as _, Row};
 use flare_contract::{AccessRequestList, AccessRequestRow};
 use flare_core::{Person, ShareId};
 use reqwest::Method;
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::fmt;
+use std::time::SystemTime;
 
 #[cfg(test)]
 mod tests;
@@ -24,19 +25,16 @@ pub(crate) struct RequestRow {
     /// Who asked for access.
     #[row(column)]
     pub(crate) requester: String,
-    /// The day they asked, in UTC, after the word `asked`, such as
-    /// `asked 13 Dec 2026`.
+    /// When they asked: how long ago in text, such as `3d`, and the time in
+    /// RFC 3339 UTC in JSON.
     #[row(column)]
-    pub(crate) day: String,
+    pub(crate) asked: Age,
     /// The flare's title.
     #[row(column)]
     pub(crate) title: String,
     /// The flare's id.
     #[row(long)]
     pub(crate) share: String,
-    /// When they asked, in RFC 3339 UTC.
-    #[row(long)]
-    pub(crate) asked: String,
     /// The `flare grant` command that grants them the flare, which flare
     /// builds from the share and the requester with each value quoted for a
     /// POSIX shell.
@@ -100,10 +98,11 @@ pub(crate) async fn requests(
         .await?;
     let list = body(&api, answer)?;
     let mut flare = Cli::command();
+    let now = SystemTime::now();
     let rows = list
         .items
         .into_iter()
-        .map(|item| row(item, api.origin(), &mut flare))
+        .map(|item| row(item, api.origin(), now, &mut flare))
         .collect::<Result<Vec<RequestRow>, Failed>>()?;
     let summary = RequestsSummary {
         count: rows.len(),
@@ -127,11 +126,13 @@ fn grant_line(row: &RequestRow) -> Vec<String> {
 ///
 /// # Errors
 ///
-/// Returns [`SharingFailed::BadAnswer`] when the share is not a share id or
-/// the requester is neither an email address nor a username.
+/// Returns [`SharingFailed::BadAnswer`] when the share is not a share id,
+/// the requester is neither an email address nor a username, or the time
+/// is not an RFC 3339 time.
 fn row(
     item: AccessRequestRow,
     origin: &str,
+    now: SystemTime,
     flare: &mut clap::Command,
 ) -> Result<RequestRow, Failed> {
     let bad = |problem: String| SharingFailed::BadAnswer {
@@ -151,13 +152,23 @@ fn row(
             item.requester
         ))
     })?;
+    let asked = item
+        .asked
+        .parse::<jiff::Timestamp>()
+        .ok()
+        .and_then(|time| SystemTime::try_from(time).ok())
+        .ok_or_else(|| {
+            bad(format!(
+                "an access request was made at {:?}, which is not an RFC 3339 time",
+                item.asked
+            ))
+        })?;
     Ok(RequestRow {
-        day: format!("asked {}", day(&item.asked)),
         grant: grant_call(&share, &requester, flare),
         requester: requester.as_str().to_owned(),
         title: item.title,
         share: share.to_string(),
-        asked: item.asked,
+        asked: Age::since(asked, now),
     })
 }
 
@@ -177,22 +188,4 @@ fn grant_call(share: &ShareId, requester: &Person, flare: &mut clap::Command) ->
             crumbkit::help::quote(requester.as_str())
         )
     })
-}
-
-/// The day of an RFC 3339 time, such as `13 Dec 2026` for
-/// `2026-12-13T10:00:00Z`; a time it cannot read is shown as it came.
-fn day(time: &str) -> String {
-    const MONTHS: [&str; 12] = [
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-    ];
-    let parts = time.get(..10).and_then(|date| {
-        let mut fields = date.split('-');
-        let year = fields.next()?;
-        let month: usize = fields.next()?.parse().ok()?;
-        let day: u8 = fields.next()?.parse().ok()?;
-        let name = MONTHS.get(month.checked_sub(1)?)?;
-        (year.len() == 4 && year.bytes().all(|byte| byte.is_ascii_digit()))
-            .then(|| format!("{day} {name} {year}"))
-    });
-    parts.unwrap_or_else(|| time.to_owned())
 }

@@ -485,6 +485,18 @@ fn a_change_to_teams_managed_elsewhere_names_the_directory_and_no_command() {
     assert!(!text.contains(r#""kind":"run""#), "{text}");
 }
 
+/// Whether `word` is a compact age such as `3d`: digits, then one of the
+/// units `s`, `m`, `h`, `d` or `w`. A test cannot fix the clock that
+/// `flare requests` reads, so it checks the form of the age.
+fn compact_age(word: &str) -> bool {
+    word.split_at_checked(word.len().saturating_sub(1))
+        .is_some_and(|(number, unit)| {
+            !number.is_empty()
+                && number.bytes().all(|byte| byte.is_ascii_digit())
+                && ["s", "m", "h", "d", "w"].contains(&unit)
+        })
+}
+
 /// An access request row as `GET /api/access-requests` sends it.
 fn request_row(requester: &str, asked: &str) -> Value {
     json!({
@@ -518,8 +530,15 @@ fn requests_lists_who_asked_newest_first_with_the_grant_command_under_each() {
     let sam = ran.stdout.find("sam@example.org").expect("sam's row");
     let lee = ran.stdout.find("lee@example.org").expect("lee's row");
     assert!(sam < lee, "{text}");
-    assert!(ran.stdout.contains("13 Dec 2026"), "{text}");
-    assert!(ran.stdout.contains("9 Dec 2026"), "{text}");
+    assert!(!ran.stdout.contains("Dec 2026"), "{text}");
+    for line in ran
+        .stdout
+        .lines()
+        .filter(|line| line.contains("@example.org  "))
+    {
+        let asked = line.split_whitespace().nth(1).unwrap_or_default();
+        assert!(compact_age(asked), "{line}");
+    }
     assert!(ran.stdout.contains("Release notes for 0.9"), "{text}");
     assert!(
         ran.stdout
@@ -529,7 +548,7 @@ fn requests_lists_who_asked_newest_first_with_the_grant_command_under_each() {
 }
 
 #[test]
-fn requests_prints_the_count_line_then_a_blank_line_then_the_table_with_asked_before_each_date() {
+fn requests_prints_the_count_line_a_blank_line_and_how_long_ago_each_was_asked() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route(
@@ -550,7 +569,9 @@ fn requests_prints_the_count_line_then_a_blank_line_then_the_table_with_asked_be
     // flare's other list commands print a header row, so this one keeps it.
     assert!(lines[2].starts_with("REQUESTER"), "{}", ran.stdout);
     assert!(lines[3].starts_with("sam@example.org"), "{}", ran.stdout);
-    assert!(lines[3].contains("  asked 13 Dec 2026  "), "{}", ran.stdout);
+    assert!(lines[2].contains("  ASKED  "), "{}", ran.stdout);
+    let asked = lines[3].split_whitespace().nth(1).unwrap_or_default();
+    assert!(compact_age(asked), "{}", ran.stdout);
     assert_eq!(
         lines[4],
         format!("  flare grant {FLARE} --with sam@example.org"),
@@ -635,13 +656,14 @@ fn requests_as_json_gives_the_grant_command_and_with_long_the_share_and_the_time
     let row = &document["data"][0];
     assert_eq!(row["requester"], "sam@example.org", "{document}");
     assert_eq!(row["grant"], grant.as_str());
+    assert_eq!(row["asked"], "2026-12-13T10:00:00.000Z", "{document}");
+    assert!(row.get("day").is_none(), "{document}");
     assert_eq!(document["summary"], json!({"count": 1, "more": false}));
     let ran = home.sharing(&["requests", "--json", "--long"]);
     ran.assert_ok();
     let document: Value = serde_json::from_str(&ran.stdout).unwrap();
     let row = &document["data"][0];
     assert_eq!(row["share"], FLARE, "{document}");
-    assert_eq!(row["asked"], "2026-12-13T10:00:00Z");
 }
 
 #[test]

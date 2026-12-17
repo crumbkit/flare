@@ -55,6 +55,10 @@ http = "1.5.0"
 # The O_NONBLOCK flag for opening flare-auth-loopback's server file, so a
 # FIFO in its place cannot block the open; tokio and mio already bring it in.
 libc = "0.2.191"
+# Reads the RFC 3339 time of an access request in `flare requests`, which
+# crumbkit's Age then shows as an age. crumbkit already brings it in at this
+# version with the same features.
+jiff = { version = "1.0.0", default-features = false, features = ["std"] }
 # Verifies the RS256 signature of an OpenID Connect ID token.
 jsonwebtoken = { version = "12.0.0", default-features = false, features = ["aws_lc_rs"] }
 # Renders the Mustache templates of HTML pages in flare-render. Its optional
