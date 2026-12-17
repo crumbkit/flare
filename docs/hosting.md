@@ -294,9 +294,11 @@ Routes:
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.
 
-- Every `/api/` route except the exchange needs a bearer token, and the
-  comment routes, activity and the file route also take the session cookie
-  of a same-origin browser request. A missing,
+- Every `/api/` route except the exchange takes a bearer token. These
+  routes also take the session cookie of a same-origin browser request: a
+  share's file, its responses, its grants (`GET`, `POST` and `DELETE`), the
+  recipients (`GET` and `DELETE`), the list of teams, activity, the
+  comment routes, the Inbox and the seen marker. A missing,
   expired or revoked token answers 401 `flare::tokens::sign_in_needed`.
   Under an `emails` admit rule, so does the token of an owner whom the
   list no longer names. Under a `domain` or `anyone` rule a token works
@@ -582,6 +584,9 @@ is the only limit on sign-in requests:
   name gets 403 `auth::not_admitted` on a page and on `/cli/login`, and 401
   `flare::tokens::sign_in_needed` on an `/api/` route, and a login code of
   theirs buys no token.
+- With flare's own sign-in under a `domain` or an `anyone` rule, the check
+  admits every live session. A person who leaves the Workspace domain cannot
+  sign in again, but keeps a live session for at most 7 days after sign-in.
 - With `hosted.stores`, ending every session of one person means
   deleting the items under `SESSOF#<person id>` and the sessions they
   name; without it, restarting the process ends every session.

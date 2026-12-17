@@ -342,10 +342,11 @@ impl Api {
                 fail: switches.past_recipients.clone(),
                 ..FaultyPastRecipients::default()
             });
-            let tokens = FaultyTokens {
+            let mut tokens = FaultyTokens {
                 fail: switches.tokens.clone(),
-                inner: kept,
+                ..FaultyTokens::default()
             };
+            tokens.inner = kept;
             let recipients = FaultyRecipients {
                 fail: switches.recipients.clone(),
             };

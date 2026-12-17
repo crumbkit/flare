@@ -104,4 +104,4 @@ command its token from that program instead, and saves nothing;
   request.
 - A token authenticates as its owner's verified address and no other.
 - Login codes and tokens live in the DynamoDB table, so they survive a
-  restart of the server, unlike browser sessions.
+  restart of the server, as browser sessions do.

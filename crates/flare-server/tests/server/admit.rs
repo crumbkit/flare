@@ -7,7 +7,7 @@ use crate::api::{Api, CLI_PORT, STATE};
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
-use crate::harness::{Call, Reply};
+use crate::harness::{Call, Options, PAGE as SEEDED, Reply, Server};
 use crate::hosted::Hosted;
 use crate::proxied::Proxied;
 use aws_lc_rs::digest::{SHA256, digest};
@@ -433,4 +433,20 @@ async fn a_restart_with_a_list_that_leaves_a_person_out_refuses_their_session_co
         wrong.extend(misjudged(&request, served, id, (held, *named)).await);
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+#[tokio::test]
+async fn a_signed_in_principal_with_no_person_is_not_judged_by_the_share_apis_admit_rule() {
+    // The local sign-in names its one user by id alone, with no person.
+    let server = Server::start_with(Options {
+        admit: Some(listing(&["alice"])),
+        ..Options::default()
+    })
+    .await;
+    server.seed_page().await;
+    let cookie = server.sign_in().await;
+    for path in ["/flare/".to_owned(), format!("/pages/{SEEDED}")] {
+        let reply = server.get(&path).cookie(&cookie).send().await;
+        assert_eq!(reply.status, 200, "{path}: {}", reply.body);
+    }
 }
