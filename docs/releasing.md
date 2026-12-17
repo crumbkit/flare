@@ -104,13 +104,14 @@ ui/pnpm-workspace.yaml makes pnpm refuse such a version, both when you add it
 and when CI installs it from the lockfile, and pnpm's error gives the time of
 its publication. Wait until the version is 7 days old, then update to it and
 retag. Do not shorten the wait or list the version as an exception, because
-the wait keeps out a release that is withdrawn soon after its publication. A
-release therefore waits until an npm fix is 7 days old, and a person who finds
-a case too urgent to wait brings it to the repository's owner.
+the wait keeps out a release that is withdrawn soon after its publication.
+Wait until an npm fix is 7 days old before updating and retagging. If the fix
+cannot wait, ask a project maintainer how to proceed.
 
-When the `browser` job's test fails, its log holds the failed step, the log of
-`flare serve`, and the parts of the two stand-in stores' logs that are safe to
-publish, which scripts/stand-in-logs.sh prints here and in CI's `hosted` job.
+When the `browser` job's test fails, its log holds the failed step, the
+`flare serve` log, and the safe-to-publish parts of both stand-in stores'
+logs. The `scripts/stand-in-logs.sh` script prints those logs locally and in
+CI's `hosted` job.
 When they show a fault in flare or in the test, fix it on main and
 retag. When they show that a stand-in store failed, re-run the failed jobs.
 When they show no cause, open an issue that links to the run before you re-run
