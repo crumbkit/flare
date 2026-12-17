@@ -3,7 +3,7 @@
 //! Each test sends one refusal to each kind of route that can meet it.
 
 use crate::faulty::{FaultyRecipients, FaultyShares, FaultyTokens, Stuck};
-use crate::harness::{Call, Options, Reply, Server, exchange, limits};
+use crate::harness::{Call, Options, Reply, Server, exchange, limits, parse};
 use crate::hosted::{Admits, Hosted, SESSION};
 use aws_lc_rs::digest::{SHA256, digest};
 use flare_auth_oidc::{Admit, Reach};
@@ -15,7 +15,9 @@ use flare_core::{
     CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use flare_server::{Limits, Sharing};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+use tokio::net::TcpStream;
 
 const SCHEMA: &str = include_str!("../../../../schema/flare-api.schema.json");
 
@@ -402,4 +404,83 @@ async fn a_page_outside_the_api_keeps_its_own_codes() {
     .await;
     let reply = server.get("/up").send().await;
     assert_eq!(reply.code().as_deref(), Some("server::busy"));
+}
+
+/// Sends `call()` every 20 ms until its reply passes `wanted`, for at most
+/// two seconds, and returns whether it did.
+async fn comes_to<F: std::future::Future<Output = Reply>>(
+    wanted: impl Fn(&Reply) -> bool,
+    call: impl Fn() -> F,
+) -> bool {
+    let started = std::time::Instant::now();
+    while started.elapsed() < Duration::from_secs(2) {
+        if wanted(&call().await) {
+            return true;
+        }
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
+        )]
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    false
+}
+
+/// With one in-work slot, a token exchange whose body is still arriving
+/// lets the slot go, and a second exchange takes it and waits on the token
+/// store. When the first body has arrived, no slot is free, so the first
+/// exchange answers `flare::server::busy` at once, without reaching the
+/// token store, which would have held it until its deadline.
+#[tokio::test]
+async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any_store_call() {
+    let short = limits(|limits| {
+        limits.in_work = 1;
+        limits.request_time = Duration::from_secs(3);
+    });
+    let hosted = start(short, Stuck::Waits).await;
+    let code = serde_json::json!({"code": SECRET, "label": "test"})
+        .to_string()
+        .into_bytes();
+    let exchange_call = || {
+        hosted
+            .request("POST", "/api/tokens/exchange")
+            .body("application/json", code.clone())
+    };
+    let whole = exchange_call().bytes();
+    let (first, rest) = whole.split_at(whole.len() - 5);
+    let mut slow = TcpStream::connect(("127.0.0.1", hosted.port))
+        .await
+        .unwrap();
+    slow.write_all(first).await.unwrap();
+    assert!(
+        comes_to(|reply| reply.status == 200, || hosted.get("/up").send()).await,
+        "the unfinished exchange lets its slot go"
+    );
+    let holder = async {
+        let reply = exchange_call().send().await;
+        (reply, Instant::now())
+    };
+    let finish = async {
+        let held = comes_to(|reply| reply.status == 503, || hosted.get("/up").send()).await;
+        assert!(held, "the second exchange holds the slot");
+        slow.write_all(rest).await.unwrap();
+        let mut raw = Vec::new();
+        slow.read_to_end(&mut raw).await.unwrap();
+        (parse(&raw), Instant::now())
+    };
+    let ((held, held_done), (answer, answered)) = tokio::join!(holder, finish);
+    assert_refused(
+        &answer,
+        ApiCode::ServerBusy,
+        "the exchange whose body arrived",
+    );
+    assert!(
+        answered < held_done,
+        "it answered before the holder's deadline"
+    );
+    assert_refused(
+        &held,
+        ApiCode::ServerDeadline,
+        "the exchange that held the slot",
+    );
 }

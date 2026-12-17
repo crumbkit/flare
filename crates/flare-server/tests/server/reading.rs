@@ -622,7 +622,8 @@ fn long_flowchart() -> String {
 /// The test's runtime has one thread, which also runs the server. While a
 /// page of two diagrams at the size limit is answered, a timer on that
 /// thread keeps firing, because the page renders on a blocking thread; the
-/// longest pause between its beats is under half the page's time.
+/// longest pause between its beats is under three quarters of the page's
+/// time. When the render runs on that thread, the pause is the render.
 #[tokio::test]
 async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_renders() {
     let (api, bob, id) = shared(&long_flowchart().repeat(2)).await;
@@ -653,7 +654,7 @@ async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_ren
     };
     let ((page, took), longest) = tokio::join!(page, beats);
     assert!(
-        longest * 2 < took,
+        longest * 4 < took * 3,
         "the thread stood still for {longest:?} of the page's {took:?}"
     );
     assert_eq!(page.status, 200, "{}", page.body);

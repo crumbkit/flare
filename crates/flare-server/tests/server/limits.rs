@@ -283,39 +283,23 @@ async fn a_request_with_a_body_answers_503_while_every_body_read_place_is_taken(
 }
 
 /// Opens a `POST` of `path` on `hosted` whose `content_type` body promises
-/// 100 bytes and sends 7, then asks `/up` while the body is still
-/// arriving. Returns the status and code of `/up` and the status of the
-/// unfinished request's own answer.
+/// 100 bytes and sends 7, then asks `/up` until it is served, for at most
+/// one second, while the body is still arriving. Returns the status and
+/// code of the last `/up` and the status of the unfinished request's own
+/// answer.
 async fn up_while_a_body_arrives(
     hosted: &Hosted,
     path: &str,
     content_type: &str,
 ) -> ((u16, Option<String>), u16) {
-    let call = hosted
-        .request("POST", path)
-        .header("Origin", &hosted.origin)
-        .header("Sec-Fetch-Site", "same-origin")
-        .body(content_type, Vec::new());
-    let head = String::from_utf8(call.bytes())
-        .unwrap()
-        .replace("Content-Length: 0", "Content-Length: 100");
-    let mut slow = TcpStream::connect(("127.0.0.1", hosted.port))
-        .await
-        .unwrap();
-    slow.write_all(head.as_bytes()).await.unwrap();
-    slow.write_all(b"choice=").await.unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the server shows no sign that it has begun reading the body, so the test gives it time to"
-    )]
-    tokio::time::sleep(Duration::from_millis(300)).await;
-    let next = hosted.get("/up").send().await;
-    let mut raw = Vec::new();
-    tokio::time::timeout(Duration::from_secs(10), slow.read_to_end(&mut raw))
-        .await
-        .unwrap()
-        .unwrap();
-    ((next.status, next.code()), parse(&raw).status)
+    let slow = open_slow_body(hosted, path, content_type).await;
+    let next = first_reply(
+        Duration::from_secs(1),
+        |reply| reply.status == 200,
+        || hosted.get("/up").send(),
+    )
+    .await;
+    ((next.status, next.code()), answer_of(slow).await)
 }
 
 /// With one in-work slot, a request to a route that needs no sign-in whose
