@@ -38,18 +38,23 @@ pub struct RecipientForgotten {
 }
 
 /// What the share's owner may choose about everyone signed in, which
-/// `GET /api/grants/{id}` adds for the owner alone.
+/// `GET /api/grants/{id}` adds for the owner alone: an object tagged by
+/// `kind`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-pub struct EveryoneChoice {
-    /// Whether this deployment lets the owner grant the share to everyone
-    /// signed in.
-    pub available: bool,
-    /// The audience an everyone grant would record: a mail domain,
-    /// `admitted` for the deployment's email list, or `signed-in`. It is
-    /// null when the grant is not available.
-    pub audience: Option<String>,
-    /// The code of the refusal an everyone grant would get, such as
-    /// `flare::grants::everyone_unbounded`, or null when it is available.
-    #[schemars(with = "Option<SentCode>")]
-    pub refusal: Option<String>,
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum EveryoneChoice {
+    /// This deployment lets the owner grant the share to everyone signed
+    /// in.
+    Available {
+        /// The audience an everyone grant would record: a mail domain,
+        /// `admitted` for the deployment's email list, or `signed-in`.
+        audience: String,
+    },
+    /// This deployment refuses an everyone grant.
+    Refused {
+        /// The code of the refusal that an everyone grant would get, such
+        /// as `flare::grants::everyone_unbounded`.
+        #[schemars(with = "SentCode")]
+        code: String,
+    },
 }

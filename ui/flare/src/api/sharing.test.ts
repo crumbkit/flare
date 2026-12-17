@@ -7,7 +7,8 @@ import {
   grantsLoader,
   revoker,
   suggester,
-  wireEveryoneChoice,
+  wireEveryoneAvailable,
+  wireEveryoneRefused,
   wireGrantEntry,
   wireGrantList,
   wireRecipientEntry,
@@ -47,13 +48,20 @@ describe("the sharing schemas", () => {
     for (const [name, schema] of [
       ["GrantList", wireGrantList],
       ["GrantEntry", wireGrantEntry],
-      ["EveryoneChoice", wireEveryoneChoice],
       ["RecipientList", wireRecipientList],
       ["RecipientEntry", wireRecipientEntry],
       ["RecipientForgotten", wireRecipientForgotten],
     ] as const) {
       expect(shapeOf(z.toJSONSchema(schema)), name).toEqual(shapeOf(defs[name]));
     }
+  });
+
+  it("have the kinds of the contract's EveryoneChoice, each with its properties and required fields", () => {
+    const kinds = contract.$defs.EveryoneChoice.oneOf;
+    const byKind = new Map(kinds.map((one) => [one.properties.kind.const, shapeOf(one)]));
+    expect([...byKind.keys()].sort()).toEqual(["available", "refused"]);
+    expect(shapeOf(z.toJSONSchema(wireEveryoneAvailable))).toEqual(byKind.get("available"));
+    expect(shapeOf(z.toJSONSchema(wireEveryoneRefused))).toEqual(byKind.get("refused"));
   });
 });
 
@@ -71,13 +79,14 @@ describe("the contract's schema of a code", () => {
     expect(problems.safeParse({ ...none, code: 408 }).success).toBe(false);
   });
 
-  it("passes an everyone choice with a known refusal, a newer one and none", () => {
+  it("passes an everyone choice with a known refusal, a newer one and an audience", () => {
     const choices = checker("EveryoneChoice");
-    for (const refusal of ["flare::grants::everyone_unbounded", "flare::future::kind", null]) {
-      const choice = { available: refusal === null, audience: null, refusal };
-      expect(choices.safeParse(choice).success, `${refusal}`).toBe(true);
+    for (const code of ["flare::grants::everyone_unbounded", "flare::future::kind"]) {
+      expect(choices.safeParse({ kind: "refused", code }).success, code).toBe(true);
     }
-    expect(choices.safeParse({ available: false, refusal: 1 }).success).toBe(false);
+    expect(choices.safeParse({ kind: "available", audience: "example.org" }).success).toBe(true);
+    expect(choices.safeParse({ kind: "refused", code: 1 }).success).toBe(false);
+    expect(choices.safeParse({ kind: "available" }).success).toBe(false);
   });
 });
 
@@ -97,7 +106,7 @@ describe("the grant list loader", () => {
             audience: "example.org",
           },
         ],
-        everyone: { available: true, audience: "example.org", refusal: null },
+        everyone: { kind: "available", audience: "example.org" },
       }),
     );
     vi.stubGlobal("fetch", fetch);
@@ -119,6 +128,27 @@ describe("the grant list loader", () => {
       },
     });
     expect(fetch).toHaveBeenCalledWith("/api/grants/f1", { credentials: "same-origin" });
+  });
+
+  it("reads a refused everyone choice as unavailable with its code", async () => {
+    vi.stubGlobal("fetch", async () =>
+      json(200, {
+        share: "f1",
+        items: [],
+        everyone: { kind: "refused", code: "flare::grants::everyone_unbounded" },
+      }),
+    );
+    expect(await grantsLoader("f1")()).toEqual({
+      kind: "listed",
+      list: {
+        items: [],
+        everyone: {
+          available: false,
+          audience: undefined,
+          refusal: "flare::grants::everyone_unbounded",
+        },
+      },
+    });
   });
 
   it("answers failed for every failure", async () => {

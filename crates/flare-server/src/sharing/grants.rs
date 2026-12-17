@@ -119,14 +119,14 @@ where
             .await
             .map_err(share_error)?;
         let everyone = (standing == Standing::Owner).then(|| {
-            let audience = shares.everyone_audience();
-            EveryoneChoice {
-                available: audience.is_some(),
-                refusal: audience
-                    .is_none()
-                    .then(|| ApiCode::EveryoneUnbounded.text().to_owned()),
-                audience: audience.map(|audience| audience.as_str().to_owned()),
-            }
+            shares.everyone_audience().map_or_else(
+                || EveryoneChoice::Refused {
+                    code: ApiCode::EveryoneUnbounded.text().to_owned(),
+                },
+                |audience| EveryoneChoice::Available {
+                    audience: audience.as_str().to_owned(),
+                },
+            )
         });
         json(
             200,

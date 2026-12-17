@@ -82,6 +82,10 @@ This file records the notable changes to flare. The format follows
   everyone as `"with": ["everyone"]`. A `flare revoke` of an earlier build
   always sends that field, so the server and every `flare` command are
   upgraded together.
+- The `available`, `audience` and `refusal` fields of the owner's
+  `everyone` choice in `GET /api/grants/<id>`. The choice is an object
+  tagged by `kind`: `{"kind":"available","audience":"example.com"}`, or
+  `{"kind":"refused","code":"flare::grants::everyone_unbounded"}`.
 - The `new_comments` field of an Inbox row in `GET /api/inbox`. A row's
   `new` is an object tagged by `kind`, and the `comments` kind holds the
   count: `{"kind":"comments","count":3}`, or `{"kind":"version"}`.

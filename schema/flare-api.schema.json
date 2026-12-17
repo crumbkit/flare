@@ -895,22 +895,30 @@
       "type": "object"
     },
     "EveryoneChoice": {
-      "description": "What the share's owner may choose about everyone signed in, which\n`GET /api/grants/{id}` adds for the owner alone.",
-      "properties": {
-        "audience": {
-          "description": "The audience an everyone grant would record: a mail domain,\n`admitted` for the deployment's email list, or `signed-in`. It is\nnull when the grant is not available.",
-          "type": [
-            "string",
-            "null"
-          ]
+      "description": "What the share's owner may choose about everyone signed in, which\n`GET /api/grants/{id}` adds for the owner alone: an object tagged by\n`kind`.",
+      "oneOf": [
+        {
+          "description": "This deployment lets the owner grant the share to everyone signed\nin.",
+          "properties": {
+            "audience": {
+              "description": "The audience an everyone grant would record: a mail domain,\n`admitted` for the deployment's email list, or `signed-in`.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "available",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "audience"
+          ],
+          "type": "object"
         },
-        "available": {
-          "description": "Whether this deployment lets the owner grant the share to everyone\nsigned in.",
-          "type": "boolean"
-        },
-        "refusal": {
-          "anyOf": [
-            {
+        {
+          "description": "This deployment refuses an everyone grant.",
+          "properties": {
+            "code": {
               "anyOf": [
                 {
                   "$ref": "#/$defs/ApiCode"
@@ -919,19 +927,21 @@
                   "description": "A code that a newer server added.",
                   "type": "string"
                 }
-              ]
+              ],
+              "description": "The code of the refusal that an everyone grant would get, such\nas `flare::grants::everyone_unbounded`."
             },
-            {
-              "type": "null"
+            "kind": {
+              "const": "refused",
+              "type": "string"
             }
+          },
+          "required": [
+            "kind",
+            "code"
           ],
-          "description": "The code of the refusal an everyone grant would get, such as\n`flare::grants::everyone_unbounded`, or null when it is available."
+          "type": "object"
         }
-      },
-      "required": [
-        "available"
-      ],
-      "type": "object"
+      ]
     },
     "ExchangeRequest": {
       "additionalProperties": false,

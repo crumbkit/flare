@@ -307,7 +307,7 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
     let (_, by_owner) = api.run(&ana, call(), NOW).await.unwrap();
     assert_eq!(
         everyone(&by_owner),
-        serde_json::json!({"available": true, "audience": "admitted", "refusal": null})
+        serde_json::json!({"kind": "available", "audience": "admitted"})
     );
     assert_eq!(grantees(by_owner), vec!["team:design".to_owned()]);
     let read_by_admin = api.read(&bob, id.as_str(), None, NOW).await.unwrap();
