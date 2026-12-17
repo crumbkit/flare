@@ -54,10 +54,16 @@ runs in a sandboxed frame. flare stores the file unchanged.
   `connect-src 'none'`, `webrtc 'block'` and `frame-ancestors <site
   origin>`. A browser that does not know the `webrtc` directive ignores
   it. In such a browser an uploaded page can tell its author's server
-  that it was opened, when, and from which address. A `preconnect` or
-  `dns-prefetch` link in the page can tell the same in a browser that
-  enforces `webrtc 'block'`, because Chromium does not apply the
-  Content-Security-Policy to those links.
+  that it was opened, when, and from which address. A `preconnect` link
+  in the page can tell the author's server the same. A `dns-prefetch` link
+  can tell the author's DNS server that the page was opened and when, and
+  the address of the reader's DNS resolver. Chromium has been reported not
+  to apply the Content-Security-Policy to these two links, so they may
+  work in a browser that enforces `webrtc 'block'`. It is not known whether
+  current versions of Chromium apply it. Chromium's DNS-prefetching design
+  document says that `X-DNS-Prefetch-Control: off` applies only to
+  hyperlinks and not to a `dns-prefetch` link, so the reply's header may
+  not stop such a link.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.
