@@ -2,7 +2,6 @@
 //! routes.
 
 use crate::recipients::EveryoneChoice;
-use crate::wire::Role;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -50,6 +49,17 @@ pub enum GrantState {
     Dormant,
 }
 
+/// The role that a grant gives. The owner holds no grant, so a grant is
+/// never `owner`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum GrantRole {
+    /// Reads the share, lists its grants, and grants and revokes readers.
+    Admin,
+    /// Reads the share.
+    Reader,
+}
+
 /// One grant of a share.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct GrantEntry {
@@ -60,7 +70,7 @@ pub struct GrantEntry {
     /// Who the grant is to.
     pub kind: GranteeKind,
     /// The grant's role; a team or everyone grant is always `reader`.
-    pub role: Role,
+    pub role: GrantRole,
     /// Whether the grant opens the share.
     pub state: GrantState,
     /// Who wrote the grant's current role.

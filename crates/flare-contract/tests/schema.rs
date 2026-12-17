@@ -158,3 +158,26 @@ fn a_team_summary_that_does_not_say_who_keeps_the_team_is_refused() {
     let refused = serde_json::from_value::<TeamSummary>(summary).unwrap_err();
     assert!(refused.to_string().contains("managed_by"), "{refused}");
 }
+
+#[test]
+fn a_listed_grants_role_is_admin_or_reader_and_never_owner() {
+    let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
+    let defs = &generated["$defs"];
+    let reference = defs["GrantEntry"]["properties"]["role"]["$ref"]
+        .as_str()
+        .unwrap();
+    let name = reference.rsplit('/').next().unwrap();
+    let roles: Vec<&str> = defs[name]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|variant| variant["const"].as_str())
+        .collect();
+    assert_eq!(roles, ["admin", "reader"]);
+    let owner = serde_json::json!({
+        "grantee": "ana@example.com", "kind": "person", "role": "owner",
+        "state": "active", "granted_by": "ana@example.com",
+        "created": "2026-11-23T10:00:00Z",
+    });
+    assert!(serde_json::from_value::<flare_contract::GrantEntry>(owner).is_err());
+}

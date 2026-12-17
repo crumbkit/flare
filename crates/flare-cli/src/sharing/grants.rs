@@ -1,12 +1,12 @@
 //! `flare revoke` and `flare grants`: end a share's grants and list them.
 
-use super::{body, role_name, session, share_id};
+use super::{body, session, share_id};
 use crate::cli::{GrantsArgs, RevokeArgs};
 use crate::codes::Failed;
 use crate::documents::{GrantRow, RevokedOut};
 use crate::env::Snapshot;
 use crumbkit::Listing;
-use flare_contract::{GrantList, GrantState, GranteeKind, RevokeRequest, Revoked};
+use flare_contract::{GrantList, GrantRole, GrantState, GranteeKind, RevokeRequest, Revoked};
 use reqwest::Method;
 
 /// Runs `flare revoke`.
@@ -52,7 +52,11 @@ pub(crate) async fn grants(args: &GrantsArgs, env: &Snapshot) -> Result<Listing<
                 GranteeKind::Everyone => "everyone",
             }
             .to_owned(),
-            role: role_name(entry.role).to_owned(),
+            role: match entry.role {
+                GrantRole::Admin => "admin",
+                GrantRole::Reader => "reader",
+            }
+            .to_owned(),
             state: match entry.state {
                 GrantState::Active => "active",
                 GrantState::Dormant => "dormant",

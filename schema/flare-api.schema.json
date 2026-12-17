@@ -1037,7 +1037,7 @@
           "description": "Who the grant is to."
         },
         "role": {
-          "$ref": "#/$defs/Role",
+          "$ref": "#/$defs/GrantRole",
           "description": "The grant's role; a team or everyone grant is always `reader`."
         },
         "state": {
@@ -1109,6 +1109,21 @@
         }
       },
       "type": "object"
+    },
+    "GrantRole": {
+      "description": "The role that a grant gives. The owner holds no grant, so a grant is\nnever `owner`.",
+      "oneOf": [
+        {
+          "const": "admin",
+          "description": "Reads the share, lists its grants, and grants and revokes readers.",
+          "type": "string"
+        },
+        {
+          "const": "reader",
+          "description": "Reads the share.",
+          "type": "string"
+        }
+      ]
     },
     "GrantState": {
       "description": "Whether a grant opens the share.",

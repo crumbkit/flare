@@ -3,9 +3,9 @@
 
 use super::{BodyRefused, Refusal};
 use flare_contract::{
-    ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantState, GranteeKind,
-    ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared, TeamManagedBy,
-    TeamRole, TeamSummary, utc,
+    ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantRole, GrantState,
+    GranteeKind, ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared,
+    TeamManagedBy, TeamRole, TeamSummary, utc,
 };
 use flare_core::{
     ActivityItem, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant, ManagedBy,
@@ -40,6 +40,14 @@ pub(super) fn role(role: Role) -> WireRole {
     match role {
         Role::Admin => WireRole::Admin,
         _ => WireRole::Reader,
+    }
+}
+
+/// The contract's role of a grant.
+fn grant_role(role: Role) -> GrantRole {
+    match role {
+        Role::Admin => GrantRole::Admin,
+        _ => GrantRole::Reader,
     }
 }
 
@@ -257,7 +265,7 @@ pub(super) fn grant_entry(listed: &ListedGrant) -> GrantEntry {
     GrantEntry {
         grantee,
         kind,
-        role: role(grant.role()),
+        role: grant_role(grant.role()),
         state: if listed.dormant {
             GrantState::Dormant
         } else {

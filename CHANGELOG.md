@@ -74,6 +74,9 @@ This file records the notable changes to flare. The format follows
 - `flare logout --json` prints `"label": null` when no login was saved, in
   place of an empty label.
 
+- The API schema gives a listed grant's `role` as `admin` or `reader`, the
+  two roles that flare sends. It allowed `owner` too, which no grant has.
+
 ### Removed
 
 - `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
