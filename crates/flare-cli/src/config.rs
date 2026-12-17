@@ -134,6 +134,11 @@ pub(crate) enum Problem {
         /// The column, counted from 1.
         column: usize,
     },
+    /// The file holds a `client_secret` key, at any depth.
+    #[error(
+        "it holds a client_secret key; remove it and keep the secret in the Keychain service {KEYCHAIN_SERVICE}, or in a file that oidc.client_secret_file names"
+    )]
+    ClientSecret,
     /// One object gives a key twice. The message names the key's place
     /// and the line of the second key, and neither value.
     #[error(
@@ -173,17 +178,19 @@ struct HostedSection {
     origin: String,
     listen: String,
     stores: Option<flare_aws::HostedConfig>,
-    creators: Option<Value>,
+    creators: Option<sharing::CreatorsSection>,
     names: Option<std::collections::BTreeMap<String, String>>,
     get_flare: Option<String>,
     content_origin: Option<String>,
-    identity: Option<Value>,
+    identity: Option<identity::IdentitySection>,
     everyone_signed_in: Option<bool>,
-    teams: Option<Value>,
-    usage: Option<Value>,
-    admins: Option<Value>,
+    teams: Option<teams::TeamsSection>,
+    usage: Option<usage::UsageSection>,
+    admins: Option<usage::AdminsSection>,
+    /// Read by hand in config/brand.rs, which names the key and the link
+    /// index of each refusal.
     brand: Option<Value>,
-    no_access: Option<Value>,
+    no_access: Option<sharing::NoAccessSection>,
 }
 
 #[derive(Deserialize)]
@@ -200,8 +207,8 @@ struct OidcSection {
 /// # Errors
 ///
 /// Returns [`Problem::NotJson`], [`Problem::RepeatedKey`] for a key that
-/// one object gives twice at any depth, or [`Problem::Invalid`] with what
-/// is wrong.
+/// one object gives twice at any depth, [`Problem::ClientSecret`], or
+/// [`Problem::Invalid`] with what is wrong.
 pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
     let invalid = |text: &str| Problem::Invalid(text.to_owned());
     repeated::walk(text).map_err(|walked| match walked {
@@ -213,9 +220,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
         column: error.column(),
     })?;
     if holds_client_secret(&value) {
-        return Err(invalid(&format!(
-            "it holds a client_secret key; remove it and keep the secret in the Keychain service {KEYCHAIN_SERVICE}, or in a file that oidc.client_secret_file names"
-        )));
+        return Err(Problem::ClientSecret);
     }
     let file: File = serde_json::from_value(value).map_err(|error| invalid(&error.to_string()))?;
     let metrics = file.log.is_some_and(|log| log.metrics);

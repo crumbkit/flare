@@ -42,16 +42,53 @@ fn a_client_secret_is_refused_with_the_keychain_service_and_without_its_value() 
         "\"client_secret\":\"s3cret-value\",\"issuer\"",
         1,
     );
-    let Err(Problem::Invalid(message)) = parse(&text) else {
-        panic!("a client_secret key was accepted");
-    };
-    assert!(message.contains("flare-oidc-google"), "{message}");
-    assert!(!message.contains("s3cret-value"), "{message}");
     let top = r#"{"client_secret":"s3cret-value"}"#;
-    let Err(Problem::Invalid(message)) = parse(top) else {
-        panic!("a client_secret key was accepted");
-    };
-    assert!(!message.contains("s3cret-value"), "{message}");
+    for text in [text.as_str(), top] {
+        let problem = parse(text).expect_err("a client_secret key was accepted");
+        let message = problem.to_string();
+        assert!(matches!(problem, Problem::ClientSecret), "{message}");
+        assert!(message.contains("flare-oidc-google"), "{message}");
+        assert!(!message.contains("s3cret-value"), "{message}");
+    }
+}
+
+#[test]
+fn a_wrongly_shaped_hand_read_key_is_refused_naming_it_without_its_value() {
+    for (extra, key) in [
+        (
+            r#""identity":{"username_claim":"sub","extra":"v4lue"}"#,
+            "hosted.identity",
+        ),
+        (r#""identity":"v4lue""#, "hosted.identity"),
+        (
+            &format!(r#"{STORES},"teams":{{"file":"/a","object":"v4lue"}}"#) as &str,
+            "hosted.teams",
+        ),
+        (
+            &format!(r#"{STORES},"creators":["a@example.com",7]"#),
+            "hosted.creators",
+        ),
+        (
+            &format!(r#"{STORES},"creators":"v4lue""#),
+            "hosted.creators",
+        ),
+        (
+            &format!(r#"{STORES},"no_access":"v4lue""#),
+            "hosted.no_access",
+        ),
+        (
+            &format!(r#"{STORES},"usage":{{"readers":"v4lue"}}"#),
+            "hosted.usage",
+        ),
+        (
+            &format!(r#"{STORES},"usage":{{"readers":"admins"}},"admins":"v4lue""#),
+            "hosted.admins",
+        ),
+    ] {
+        let message = invalid(&hosted_with(extra));
+        assert!(message.contains(key), "{extra}: {message}");
+        assert!(!message.contains("v4lue"), "{extra}: {message}");
+    }
 }
 
 #[test]

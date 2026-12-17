@@ -30,18 +30,47 @@
 //! flare, and `"ask_owner"` gives a page that offers to ask the owner for
 //! access and keeps each request in the table for 30 days.
 
-use super::teams::{TeamsSource, teams as teams_from};
+use super::teams::{TeamsSection, TeamsSource, teams as teams_from};
 use flare_aws::HostedConfig;
 use flare_core::{
     AllAdmitted, CreatorDomain, CreatorList, Creators, CreatorsError, IdentityKind,
     NamedRecipients, Principal, RecipientName,
 };
 use flare_server::{GetFlare, PublicOrigin};
-use serde_json::Value;
+use serde::Deserialize;
+use serde::de::IgnoredAny;
 use std::collections::BTreeMap;
 
-/// The value of `hosted.creators` that lets every admitted person share.
-const ANYONE_ADMITTED: &str = "anyone admitted";
+/// `hosted.creators` as the file gives it. Any other value is kept as
+/// [`CreatorsSection::Other`], so the refusal names the key in flare's own
+/// words and repeats no value.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum CreatorsSection {
+    /// `"anyone admitted"`.
+    AnyoneAdmitted(AnyoneAdmittedWord),
+    /// A list of people and `@domain` entries.
+    List(Vec<String>),
+    /// Anything else.
+    Other(IgnoredAny),
+}
+
+/// The word `"anyone admitted"`, which lets every admitted person share.
+#[derive(Deserialize)]
+pub(crate) enum AnyoneAdmittedWord {
+    #[serde(rename = "anyone admitted")]
+    AnyoneAdmitted,
+}
+
+/// `hosted.no_access` as the file gives it.
+#[derive(Deserialize)]
+#[serde(untagged)]
+pub(crate) enum NoAccessSection {
+    /// `"not_found"` or `"ask_owner"`.
+    Known(NoAccess),
+    /// Anything else.
+    Other(IgnoredAny),
+}
 
 /// The creators rule that `hosted.creators` selects when the server starts.
 #[derive(Debug)]
@@ -62,7 +91,8 @@ impl Creators for HostedCreators {
 }
 
 /// What `hosted.no_access` says a person without access to a flare sees.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(crate) enum NoAccess {
     /// The not-found page a missing flare gets: `"not_found"`, or the key
     /// left out.
@@ -73,11 +103,11 @@ pub(crate) enum NoAccess {
 }
 
 impl NoAccess {
-    fn from_value(value: Option<&Value>) -> Result<Self, String> {
-        match value.map(|value| value.as_str()) {
-            None | Some(Some("not_found")) => Ok(Self::NotFound),
-            Some(Some("ask_owner")) => Ok(Self::AskOwner),
-            Some(_) => Err(
+    fn from_section(section: Option<&NoAccessSection>) -> Result<Self, String> {
+        match section {
+            None => Ok(Self::NotFound),
+            Some(NoAccessSection::Known(known)) => Ok(*known),
+            Some(NoAccessSection::Other(_)) => Err(
                 "hosted.no_access must be \"not_found\", which shows a person without access the not-found page, or \"ask_owner\", which lets them ask the owner for access"
                     .to_owned(),
             ),
@@ -116,7 +146,7 @@ pub(crate) struct Keys<'a> {
     /// `hosted.stores`.
     pub(crate) stores: Option<HostedConfig>,
     /// `hosted.creators`.
-    pub(crate) creators: Option<Value>,
+    pub(crate) creators: Option<CreatorsSection>,
     /// `hosted.names`.
     pub(crate) names: Option<BTreeMap<String, String>>,
     /// `hosted.get_flare`.
@@ -128,9 +158,9 @@ pub(crate) struct Keys<'a> {
     /// `hosted.everyone_signed_in`.
     pub(crate) everyone_signed_in: Option<bool>,
     /// `hosted.teams`.
-    pub(crate) teams: Option<Value>,
+    pub(crate) teams: Option<TeamsSection>,
     /// `hosted.no_access`.
-    pub(crate) no_access: Option<Value>,
+    pub(crate) no_access: Option<NoAccessSection>,
 }
 
 /// The share API's settings from the hosted section's keys, for an admit
@@ -178,7 +208,7 @@ pub(crate) fn sharing(
         ));
     };
     let creators = match creators {
-        Some(value) => creators_from(&value, kind)?,
+        Some(section) => creators_from(&section, kind)?,
         None if anyone => {
             return Err(
                 "an admit rule of anyone needs hosted.creators, the addresses that may share, or the value \"anyone admitted\" to let every admitted person share"
@@ -199,7 +229,7 @@ pub(crate) fn sharing(
     let content_origin = content_origin
         .map(|text| content_origin_from(&text, origin))
         .transpose()?;
-    let no_access = NoAccess::from_value(no_access.as_ref())?;
+    let no_access = NoAccess::from_section(no_access.as_ref())?;
     Ok(Some(Sharing {
         stores,
         creators,
@@ -226,23 +256,23 @@ fn content_origin_from(text: &str, origin: &PublicOrigin) -> Result<PublicOrigin
     }
 }
 
-fn creators_from(value: &Value, kind: IdentityKind) -> Result<HostedCreators, String> {
+fn creators_from(section: &CreatorsSection, kind: IdentityKind) -> Result<HostedCreators, String> {
     let bad = || {
         format!(
             "hosted.creators must be a list of people, each {}, and @domain entries, such as \"@example.com\", or the value \"anyone admitted\"",
             person_shape(kind)
         )
     };
-    let list = match value {
-        Value::String(word) if word == ANYONE_ADMITTED => {
+    let list = match section {
+        CreatorsSection::AnyoneAdmitted(AnyoneAdmittedWord::AnyoneAdmitted) => {
             return Ok(HostedCreators::All(AllAdmitted));
         }
-        Value::Array(list) => list,
-        _ => return Err(bad()),
+        CreatorsSection::List(list) => list,
+        CreatorsSection::Other(_) => return Err(bad()),
     };
     let (mut people, mut domains) = (Vec::new(), Vec::new());
-    for entry in list {
-        let text = entry.as_str().ok_or_else(bad)?;
+    for text in list {
+        let text = text.as_str();
         if text.starts_with('@') {
             domains.push(CreatorDomain::try_from(text).map_err(|_| bad())?);
         } else {
