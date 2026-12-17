@@ -16,11 +16,22 @@ command its token from that program instead, and saves nothing;
    such a file, and the login replaces it.
 2. The command picks the label and records it in
    `<state home>/flare/labels.json` under the server's origin.
-3. The command listens on a free port of 127.0.0.1 and opens
-   `<server>/cli/login?port=<port>&state=<random>` in the browser.
-4. The browser signs in with Google. The server issues a login code and
-   sends the browser to `http://127.0.0.1:<port>/callback` with the code and
-   the state.
+3. The command listens on a free port of 127.0.0.1, picks a code of 8
+   letters and digits such as `KPWD-7RQM`, prints it with two more lines on
+   standard error, and opens
+   `<server>/cli/login?port=<port>&state=<random>&code=<code>` in the
+   browser. The code leaves out 0, O, 1, I and L.
+4. The browser signs in with Google if it is not signed in, and the server
+   shows a confirmation page with the account, the token's life and the
+   code. The page issues no login code. When the person presses Allow, the
+   page's form posts to `POST /cli/login`, and the server issues a login
+   code and sends the browser to `http://127.0.0.1:<port>/callback` with
+   the code and the state. The server takes the post only from its own
+   origin, once for each page, and within 5 minutes of the page being
+   drawn; any other post gets a page that says the sign-in page expired or
+   was already used. When the person presses Cancel, the server sends the
+   browser to the callback with the state and `cancelled=1`, and the
+   command stops at once.
 5. The command checks the state and posts the code and a label to
    `POST /api/tokens/exchange`. The server marks the code used and answers
    a new token.
@@ -108,7 +119,9 @@ repairs it:
 
 - The server checks its `admit` rule both before issuing a code and when
   exchanging it. Under an `emails` rule, a person the list does not name
-  gets 403 `auth::not_admitted` from `/cli/login`; exchanging their code
+  gets 403 `auth::not_admitted` from `/cli/login`, with a line that says
+  the `flare` command cannot sign in as their account and that Ctrl-C stops
+  it; exchanging their code
   returns 403 `flare::tokens::code_refused`.
 - A code item carries `expires_at`, the attribute the table's time-to-live
   setting reads. DynamoDB deletes an expired item some time after its

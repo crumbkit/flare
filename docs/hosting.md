@@ -253,8 +253,12 @@ The share API lets people share Markdown files with named people from the
 
 Routes:
 
-- `GET /cli/login` sends a signed-in browser back to `flare login` with a
-  login code.
+- `GET /cli/login` shows a signed-in person a confirmation page with the
+  code that `flare login` printed, and issues no login code.
+- `POST /cli/login` is that page's form. The site takes it only from its
+  own origin, once, and within 5 minutes of the page being drawn. Allow
+  sends the browser back to `flare login` with a login code, and Cancel
+  sends it back with a cancel mark and no code.
 - `POST /api/tokens/exchange` trades a login code for a token.
   [tokens.md](tokens.md) gives the life of codes and tokens.
 - `DELETE /api/tokens/<id>` revokes the caller's token.

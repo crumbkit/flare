@@ -8,6 +8,19 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `/cli/login` shows the signed-in person a confirmation page before it
+  issues a login code. The page names the account, what the `flare`
+  command can do, how long its token lasts, and the code that
+  `flare login` printed. Allow issues the code; Cancel stops the command at
+  once. The page works once and for 5 minutes, and the site takes its form
+  only from its own origin. Before, any page on another site could send a
+  signed-in browser to `/cli/login` and have a login code sent to a
+  loopback port of its choice.
+- `flare login` prints three lines on standard error before it opens the
+  browser: the server, the code to compare with the confirmation page, and
+  that it waits up to 5 minutes. A wait that runs out says "no response
+  came back from the browser within 5 minutes".
+
 - A server address that `flare login` refuses is printed by its scheme and
   host alone, such as `https://flare.example.org`, and text that is no URL
   is printed as "the address". Before, the refusal printed the whole
