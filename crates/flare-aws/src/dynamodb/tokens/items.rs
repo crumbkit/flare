@@ -11,18 +11,21 @@
 //! was one, in `email` beside it; an owner named by address has no `email`
 //! attribute, so its items are what they were before usernames. A
 //! label slot names the latest token of one owner and label, so a new
-//! token with that label finds the one to revoke.
+//! token with that label finds the one to revoke. A code item and a token
+//! item made under a `domain` rule hold that rule's domain in
+//! `admit_domain`, and a token takes it from its code.
 
 use crate::dynamodb::items::{
-    Item, ItemKind, Malformed, attr, keyed, number, read_number, read_text, text,
+    Item, ItemKind, Malformed, admit_domain, attr, keyed, number, read_admit_domain, read_number,
+    read_text, text,
 };
 use crate::dynamodb::keys::Key;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
 use aws_sdk_dynamodb::primitives::Blob;
 use aws_sdk_dynamodb::types::{AttributeValue, TransactWriteItem, Update};
 use flare_core::{
-    Digest, Email, LoginCode, NewToken, Person, StoredToken, Timestamp, TokenId, TokenLabel,
-    UsedCode,
+    Digest, Email, LoginCode, MailDomain, NewToken, Person, StoredToken, Timestamp, TokenId,
+    TokenLabel, UsedCode,
 };
 
 /// A login code as the table holds it.
@@ -31,6 +34,8 @@ pub(crate) struct HeldCode {
     pub(crate) owner: Person,
     /// The address kept beside a username owner.
     pub(crate) email: Option<Email>,
+    /// The domain whose `domain` rule admitted the code, if one did.
+    pub(crate) admit_domain: Option<MailDomain>,
     pub(crate) port: u16,
     pub(crate) expires: Timestamp,
     /// The `used_by` of the use that spent the code, or `None`.
@@ -45,7 +50,9 @@ impl HeldCode {
 
     /// What a successful use answers.
     pub(crate) fn used(&self) -> UsedCode {
-        UsedCode::new(self.owner.clone(), self.port).with_email(self.email.clone())
+        UsedCode::new(self.owner.clone(), self.port)
+            .with_email(self.email.clone())
+            .with_admit_domain(self.admit_domain.clone())
     }
 }
 
@@ -96,6 +103,7 @@ pub(crate) fn code_item(code: &LoginCode) -> Item {
     item.extend(
         kept_email(code.owner(), code.email()).map(|(name, value)| (name.to_owned(), value)),
     );
+    item.extend(admit_domain(code.admit_domain()));
     item
 }
 
@@ -106,6 +114,7 @@ pub(crate) fn code_from(item: &Item) -> Result<HeldCode, Malformed> {
     Ok(HeldCode {
         owner: read_person(item, attr::OWNER, kind)?,
         email: read_kept_email(item, kind)?,
+        admit_domain: read_admit_domain(item, kind)?,
         port,
         expires: Timestamp::from_secs(read_number(item, attr::EXPIRES, kind)?),
         used_by: read_optional_text(item, attr::USED_BY, kind)?,
@@ -133,6 +142,7 @@ pub(crate) fn token_item(token: &StoredToken) -> Item {
     item.extend(
         kept_email(token.owner(), token.email()).map(|(name, value)| (name.to_owned(), value)),
     );
+    item.extend(admit_domain(token.admit_domain()));
     item
 }
 
@@ -154,7 +164,8 @@ pub(crate) fn token_from(item: &Item, id: &TokenId) -> Result<StoredToken, Malfo
         label,
         Timestamp::from_secs(read_number(item, attr::CREATED, kind)?),
     )
-    .with_email(read_kept_email(item, kind)?);
+    .with_email(read_kept_email(item, kind)?)
+    .with_admit_domain(read_admit_domain(item, kind)?);
     let revoked = match item.get(attr::REVOKED) {
         None => None,
         Some(_) => Some(Timestamp::from_secs(read_number(
@@ -319,3 +330,6 @@ pub(crate) fn revoke(
     );
     Some(transaction)
 }
+
+#[cfg(test)]
+mod tests;

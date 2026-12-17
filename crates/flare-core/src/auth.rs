@@ -4,18 +4,22 @@ use crate::email::Email;
 use crate::name::{BindingName, PageName, PrincipalId};
 use crate::person::Person;
 use crate::record::RecordPath;
+use crate::teams::MailDomain;
 use secrecy::SecretString;
 use std::future::Future;
 
 /// Someone who makes requests: an id that pages, bindings and records are
 /// decided by, the person that shares are decided by, and the email
-/// address that the sign-in verified, which domain rules are decided by.
+/// address that the sign-in verified, which domain rules are decided by,
+/// and the Google Workspace domain whose `domain` rule admitted the
+/// sign-in, if one did.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub struct Principal {
     id: PrincipalId,
     person: Option<Person>,
     email: Option<Email>,
+    admit_domain: Option<MailDomain>,
 }
 
 impl Principal {
@@ -27,6 +31,7 @@ impl Principal {
             id,
             person: None,
             email: None,
+            admit_domain: None,
         }
     }
 
@@ -48,6 +53,7 @@ impl Principal {
             id,
             person: Some(Person::Email(email.clone())),
             email: Some(email),
+            admit_domain: None,
         }
     }
 
@@ -65,7 +71,18 @@ impl Principal {
             id,
             person: Some(person),
             email,
+            admit_domain: None,
         }
+    }
+
+    /// The same principal, admitted by the `domain` rule of `domain`, or by
+    /// no `domain` rule when `domain` is `None`. As with
+    /// [`Principal::with_email`], only an [`Authenticator`] calls this
+    /// function, with the domain of the rule that admitted the sign-in.
+    #[must_use]
+    pub fn with_admit_domain(mut self, domain: Option<MailDomain>) -> Self {
+        self.admit_domain = domain;
+        self
     }
 
     /// The principal's id.
@@ -78,6 +95,13 @@ impl Principal {
     #[must_use]
     pub fn email(&self) -> Option<&Email> {
         self.email.as_ref()
+    }
+
+    /// The Google Workspace domain whose `domain` rule admitted the
+    /// principal's sign-in, or `None` when no `domain` rule did.
+    #[must_use]
+    pub fn admit_domain(&self) -> Option<&MailDomain> {
+        self.admit_domain.as_ref()
     }
 
     /// The person the principal's sign-in named, if any: the verified

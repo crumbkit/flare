@@ -34,6 +34,9 @@ pub(crate) mod attr {
     pub(crate) const PRINCIPAL: &str = "principal";
     pub(crate) const EMAIL: &str = "email";
     pub(crate) const PERSON: &str = "person";
+    /// The Google Workspace domain whose `domain` rule admitted a session,
+    /// a login code or a token, on the item of each.
+    pub(crate) const ADMIT_DOMAIN: &str = "admit_domain";
     pub(crate) const BYTES: &str = "bytes";
     pub(crate) const COMMENT: &str = "comment";
     pub(crate) const PARENT: &str = "parent";

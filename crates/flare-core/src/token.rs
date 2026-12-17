@@ -10,6 +10,7 @@ use crate::error::{ParseError, Subject};
 use crate::person::Person;
 use crate::share::HiddenPrincipal;
 use crate::share::{check_hex_id, hex_id};
+use crate::teams::MailDomain;
 use crate::time::Timestamp;
 use std::fmt;
 
@@ -105,6 +106,7 @@ pub struct StoredToken {
     digest: Digest,
     owner: Person,
     email: Option<Email>,
+    admit_domain: Option<MailDomain>,
     label: TokenLabel,
     created: Timestamp,
     expires: Timestamp,
@@ -120,6 +122,7 @@ impl StoredToken {
             digest: new.digest,
             owner: new.owner,
             email: new.email,
+            admit_domain: new.admit_domain,
             label: new.label,
             created: new.created,
             expires,
@@ -151,6 +154,13 @@ impl StoredToken {
     #[must_use]
     pub fn email(&self) -> Option<&Email> {
         self.email.as_ref().or_else(|| self.owner.as_email())
+    }
+
+    /// The Google Workspace domain whose `domain` rule admitted the sign-in
+    /// that made the token, if one did.
+    #[must_use]
+    pub fn admit_domain(&self) -> Option<&MailDomain> {
+        self.admit_domain.as_ref()
     }
 
     /// The token's label.
@@ -212,6 +222,7 @@ pub struct NewToken {
     digest: Digest,
     owner: Person,
     email: Option<Email>,
+    admit_domain: Option<MailDomain>,
     label: TokenLabel,
     created: Timestamp,
 }
@@ -232,6 +243,7 @@ impl NewToken {
             digest,
             owner,
             email: None,
+            admit_domain: None,
             label,
             created,
         }
@@ -244,6 +256,22 @@ impl NewToken {
     pub fn with_email(mut self, email: Option<Email>) -> Self {
         self.email = email.filter(|_| self.owner.as_email().is_none());
         self
+    }
+
+    /// The same token, made from a login code that the `domain` rule of
+    /// `domain` admitted, or that no `domain` rule admitted when it is
+    /// `None`.
+    #[must_use]
+    pub fn with_admit_domain(mut self, domain: Option<MailDomain>) -> Self {
+        self.admit_domain = domain;
+        self
+    }
+
+    /// The Google Workspace domain whose `domain` rule admitted the sign-in
+    /// that made the token, as [`StoredToken::admit_domain`] answers it.
+    #[must_use]
+    pub fn admit_domain(&self) -> Option<&MailDomain> {
+        self.admit_domain.as_ref()
     }
 
     /// The token's id.
