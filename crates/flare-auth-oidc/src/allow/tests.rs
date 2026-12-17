@@ -166,23 +166,71 @@ fn an_allow_list_still_admits_a_listed_address_and_no_longer_admits_one_taken_of
     .unwrap();
     let ana = Email::try_from("Ana@Example.org").unwrap();
     let bob = Email::try_from("bob@example.org").unwrap();
-    assert!(Admit::Emails(both).admits(&Person::from(ana.clone()), Some(&ana)));
+    assert!(
+        Admit::Emails(both)
+            .admits(&Person::from(ana.clone()), Some(&ana), None)
+            .is_ok()
+    );
     let bob_only = AllowList::new(vec![entry("bob@example.org", "bob")]).unwrap();
-    assert!(!Admit::Emails(bob_only.clone()).admits(&Person::from(ana.clone()), Some(&ana)));
+    assert!(
+        !Admit::Emails(bob_only.clone())
+            .admits(&Person::from(ana.clone()), Some(&ana), None)
+            .is_ok()
+    );
     // The admitted twin: the address still on the list is admitted.
-    assert!(Admit::Emails(bob_only).admits(&Person::from(bob.clone()), Some(&bob)));
+    assert!(
+        Admit::Emails(bob_only)
+            .admits(&Person::from(bob.clone()), Some(&bob), None)
+            .is_ok()
+    );
 }
 
 #[test]
-fn the_domain_and_anyone_rules_admit_every_address_because_an_address_alone_carries_no_hd_claim() {
-    let rule = DomainRule::new(
-        WorkspaceDomain::try_from("example.com").unwrap(),
+fn a_domain_rule_admits_a_credential_made_under_its_own_domain_and_refuses_any_other() {
+    let rule = Admit::Domain(DomainRule::new(
+        WorkspaceDomain::try_from("Example.com").unwrap(),
         Reach::Everything,
-    );
+    ));
+    // The address is in a secondary domain, which a domain rule allows.
     let elsewhere = Email::try_from("ana@secondary.example").unwrap();
-    assert!(Admit::Domain(rule).admits(&Person::from(elsewhere.clone()), Some(&elsewhere)));
-    assert!(
-        Admit::Anyone(Reach::Everything).admits(&Person::from(elsewhere.clone()), Some(&elsewhere))
+    let ana = Person::from(elsewhere.clone());
+    let own = MailDomain::try_from("example.com").unwrap();
+    let other = MailDomain::try_from("example.org").unwrap();
+    assert_eq!(rule.admits(&ana, Some(&elsewhere), Some(&own)), Ok(()));
+    assert_eq!(
+        rule.admits(&ana, Some(&elsewhere), Some(&other)),
+        Err(AdmitRefusal::OtherDomain)
+    );
+    assert_eq!(
+        rule.admits(&ana, Some(&elsewhere), None),
+        Err(AdmitRefusal::NoDomain)
+    );
+    assert_eq!(
+        AdmitRefusal::OtherDomain.domain_cause(),
+        Some("other_domain")
+    );
+    assert_eq!(AdmitRefusal::NoDomain.domain_cause(), Some("no_domain"));
+    assert_eq!(AdmitRefusal::NotListed.domain_cause(), None);
+}
+
+#[test]
+fn the_anyone_rule_admits_every_credential_whatever_domain_admitted_it() {
+    let rule = Admit::Anyone(Reach::Everything);
+    let elsewhere = Email::try_from("ana@secondary.example").unwrap();
+    let ana = Person::from(elsewhere.clone());
+    let own = MailDomain::try_from("example.com").unwrap();
+    assert_eq!(rule.admits(&ana, Some(&elsewhere), Some(&own)), Ok(()));
+    assert_eq!(rule.admits(&ana, Some(&elsewhere), None), Ok(()));
+}
+
+#[test]
+fn an_allow_list_refuses_an_unlisted_owner_as_not_listed_whatever_domain_admitted_them() {
+    let list = Admit::Emails(AllowList::new(vec![entry("bob@example.org", "bob")]).unwrap());
+    let ana = Email::try_from("ana@example.org").unwrap();
+    let own = MailDomain::try_from("example.org").unwrap();
+    assert_eq!(
+        list.admits(&Person::from(ana.clone()), Some(&ana), Some(&own)),
+        Err(AdmitRefusal::NotListed)
     );
 }
 
@@ -195,13 +243,21 @@ fn a_username_owner_is_admitted_by_a_list_entry_naming_it_or_its_verified_email(
         Reach::Everything,
     )])
     .unwrap();
-    assert!(Admit::Emails(by_name.clone()).admits(&ada, None));
+    assert!(
+        Admit::Emails(by_name.clone())
+            .admits(&ada, None, None)
+            .is_ok()
+    );
     let bo = Person::try_from("bo").unwrap();
-    assert!(!Admit::Emails(by_name).admits(&bo, None));
+    assert!(!Admit::Emails(by_name).admits(&bo, None, None).is_ok());
     let by_email = AllowList::new(vec![entry("bo@example.org", "bo")]).unwrap();
     let email = Email::try_from("bo@example.org").unwrap();
-    assert!(Admit::Emails(by_email.clone()).admits(&bo, Some(&email)));
-    assert!(!Admit::Emails(by_email).admits(&bo, None));
+    assert!(
+        Admit::Emails(by_email.clone())
+            .admits(&bo, Some(&email), None)
+            .is_ok()
+    );
+    assert!(!Admit::Emails(by_email).admits(&bo, None, None).is_ok());
 }
 
 #[test]

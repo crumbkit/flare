@@ -252,7 +252,7 @@ mod session;
 mod stores;
 mod token;
 
-pub use allow::{Admit, AllowEntry, AllowList, DomainRule, Reach, WorkspaceDomain};
+pub use allow::{Admit, AdmitRefusal, AllowEntry, AllowList, DomainRule, Reach, WorkspaceDomain};
 pub use authenticator::OidcAuthenticator;
 #[cfg(feature = "testing")]
 pub use clock::TestClock;

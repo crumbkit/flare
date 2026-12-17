@@ -5,7 +5,8 @@
 //! ciphertext>`, sealed with AES-256-GCM under a key that HKDF-SHA256 derives
 //! from a sealing key, with the info `flare-view-v1` and the same text as
 //! the associated data. The plain text is JSON that names the share, the
-//! version, the viewer and the issue and expiry times.
+//! version, the viewer, the domain whose `domain` rule admitted the viewer
+//! if one did, and the issue and expiry times.
 //!
 //! Shortcut: the token carries the viewer's principal id, person and
 //! verified address, so the content host can read the share as the viewer
@@ -18,7 +19,7 @@ use aws_lc_rs::hkdf::{HKDF_SHA256, Salt};
 use aws_lc_rs::rand;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use flare_core::{Email, Person, Principal, PrincipalId, SealingKey};
+use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, SealingKey};
 use serde_json::{Value, json};
 
 /// How long a token works, in seconds.
@@ -70,6 +71,7 @@ fn plain(claims: &Claims, issued: u64) -> Vec<u8> {
         "p": viewer.id().as_str(),
         "w": viewer.person().map(Person::as_str),
         "m": viewer.email().map(Email::as_str),
+        "d": viewer.admit_domain().map(MailDomain::as_str),
         "i": issued,
         "x": issued.saturating_add(LIFETIME),
     })
@@ -139,11 +141,19 @@ pub(crate) fn open(key: &SealingKey, body: &str, now: u64) -> Result<Claims, Ref
         .and_then(|id| PrincipalId::try_from(id).ok())
         .ok_or(Refused::Invalid)?;
     let email = text("m").and_then(|text| Email::try_from(text).ok());
+    let admit_domain = match value.get("d") {
+        None | Some(Value::Null) => None,
+        Some(Value::String(domain)) => {
+            Some(MailDomain::try_from(domain.as_str()).map_err(|_| Refused::Invalid)?)
+        }
+        Some(_) => return Err(Refused::Invalid),
+    };
     let viewer = match text("w").map(Person::try_from) {
         Some(Ok(person)) => Principal::with_person(id, person, email),
         Some(Err(_)) => return Err(Refused::Invalid),
         None => Principal::new(id),
-    };
+    }
+    .with_admit_domain(admit_domain);
     Ok(Claims {
         share: text("s").ok_or(Refused::Invalid)?.to_owned(),
         version: number("v")

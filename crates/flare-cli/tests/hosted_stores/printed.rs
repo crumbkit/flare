@@ -56,6 +56,7 @@ const SOURCES: &[&str] = &[
     "crates/flare-cli/tests/hosted_stores/teams.rs",
     "crates/flare-cli/tests/support/hosted.rs",
     "crates/flare-cli/tests/support/tls_provider.rs",
+    "crates/flare-server/tests/server/domain_rule.rs",
     "crates/flare-server/tests/server/hosted.rs",
     "crates/flare-server/tests/server/hosted_sign_in.rs",
     "crates/flare-server/tests/server/oidc.rs",

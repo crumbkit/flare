@@ -83,10 +83,10 @@ fn digest_of(secret: &str) -> Digest {
 }
 
 /// The credentials of one signed-in person.
-struct Held {
-    cookie: String,
-    code: String,
-    token: String,
+pub(crate) struct Held {
+    pub(crate) cookie: String,
+    pub(crate) code: String,
+    pub(crate) token: String,
 }
 
 /// A login code and a token of `owner` in `tokens`, beside `cookie`, their
@@ -191,7 +191,7 @@ async fn asked(
 /// fit. A person whom the rule does not name, as `named` says, must get the
 /// refusal. One whom it names must get no 401, no 403 outside
 /// [`ADMITTED_AND_FORBIDDEN`] and no 5xx.
-async fn misjudged(
+pub(crate) async fn misjudged(
     request: &impl Fn(&str, &str) -> Call,
     served: impl Fn(&str) -> bool,
     id: &str,
@@ -350,8 +350,8 @@ impl SealingKeys for KeptKeys {
 }
 
 /// What outlasts a server: its stores, the provider and the clock.
-struct Kept {
-    fake: Fake,
+pub(crate) struct Kept {
+    pub(crate) fake: Fake,
     clock: TestClock,
     sessions: Arc<MemorySessionStore>,
     keys: Arc<MemorySealingKeys>,
@@ -361,7 +361,7 @@ struct Kept {
 }
 
 impl Kept {
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         Self {
             fake: Fake::start().await,
             clock: TestClock::new(),
@@ -376,8 +376,14 @@ impl Kept {
     /// A server on these stores, whose sign-in and share API both have the
     /// admit rule that lists `names`.
     async fn serve(&self, names: &[&str]) -> Hosted {
+        self.serve_under(listing(names)).await
+    }
+
+    /// A server on these stores, whose sign-in and share API both have the
+    /// admit rule `admit`.
+    pub(crate) async fn serve_under(&self, admit: Admit) -> Hosted {
         let oidc = OidcAuthenticator::connect_with_stores(
-            config_with(&self.fake, listing(names)),
+            config_with(&self.fake, admit.clone()),
             &secret(),
             self.clock.clone(),
             KeptSessions(Arc::clone(&self.sessions)),
@@ -397,7 +403,7 @@ impl Kept {
             inner: Arc::clone(&self.tokens),
             ..FaultyTokens::default()
         };
-        let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), listing(names))
+        let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), admit)
             .with_seen(FaultySeen::default());
         let (fake, clock) = (self.fake.clone(), self.clock.clone());
         let keys = KeptKeys(Arc::clone(&self.keys));
@@ -410,7 +416,7 @@ impl Kept {
 
 /// The login code that Allow on the confirmation page gives the browser
 /// that holds `cookie`.
-async fn code_for(site: &Hosted, cookie: &str) -> String {
+pub(crate) async fn code_for(site: &Hosted, cookie: &str) -> String {
     let (_, allowed) = confirm(&|method, path| site.request(method, path), cookie, "allow").await;
     code_in(&allowed)
 }

@@ -68,10 +68,21 @@ impl Proxied {
     /// The server of [`Proxied::start_with`], whose share API has the admit
     /// rule `admit` in place of the proxy sign-in's own.
     pub async fn launch(edit: impl FnOnce(ProxyConfig) -> ProxyConfig, admit: Admit) -> Self {
+        let tokens = Arc::new(MemoryTokenStore::default());
+        Self::launch_on(edit, (Admit::Emails(allow_list()), admit), tokens).await
+    }
+
+    /// A server whose proxy sign-in has the first admit rule of `rules`
+    /// and whose share API has the second, and which keeps its login codes
+    /// and tokens in `tokens`, so a second server can read what a first
+    /// wrote.
+    pub async fn launch_on(
+        edit: impl FnOnce(ProxyConfig) -> ProxyConfig,
+        (sign_in, admit): (Admit, Admit),
+        tokens: Arc<MemoryTokenStore>,
+    ) -> Self {
         let fake = FakeProxy::start().await;
-        let (proxy, _clock) = fake
-            .connect_config(edit(fake.config(Admit::Emails(allow_list()))))
-            .await;
+        let (proxy, _clock) = fake.connect_config(edit(fake.config(sign_in))).await;
         let listeners = Listeners::bind_hosted(SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
         let port = listeners.port();
         let authority = format!("localhost:{port}");
@@ -84,7 +95,6 @@ impl Proxied {
             sign_in: proxy,
         };
         let app: ProxiedApp = App::new(pages, records, schemas(), site, Limits::default());
-        let tokens = Arc::new(MemoryTokenStore::default());
         let app = app
             .with_sharing(share_api(admit, Arc::clone(&tokens)))
             .with_sealing_keys(MemorySealingKeys::new());

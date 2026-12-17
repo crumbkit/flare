@@ -10,6 +10,7 @@ use crate::auth::Admitted;
 use crate::checks;
 use crate::problem::{Code, Help, Problem};
 use crate::schemas::Schemas;
+use crate::sharing::log_domain_refusal;
 use crate::sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 use crate::site::SiteKind;
 use flare_auth_oidc::Clock as OidcClock;
@@ -84,15 +85,31 @@ where
     /// [`Ctx::signed_in`], which keeps the person whom the sign-in accepts
     /// and the admit rule refuses, so a page can name the account it
     /// refuses. A caller that gets [`Admission::NotAdmitted`] must refuse.
+    ///
+    /// A credential that a `domain` rule refuses because another rule
+    /// admitted it answers as an expired one,
+    /// [`HostedRefusal::SignInNeeded`], so the person signs in again under
+    /// the current rule.
     pub(crate) async fn admission(
         &self,
         credential: &Credential,
     ) -> Result<Admission, HostedRefusal> {
         let admitted = self.shared.site.sign_in(credential).await?;
-        Ok(match self.shared.sharing.as_deref() {
-            Some(api) if !api.admits(&admitted.principal) => Admission::NotAdmitted(admitted),
-            _ => Admission::Admitted(admitted),
-        })
+        let Some(api) = self.shared.sharing.as_deref() else {
+            return Ok(Admission::Admitted(admitted));
+        };
+        let Err(refusal) = api.admits(&admitted.principal) else {
+            return Ok(Admission::Admitted(admitted));
+        };
+        if refusal.domain_cause().is_none() {
+            return Ok(Admission::NotAdmitted(admitted));
+        }
+        let kind = match credential {
+            Credential::Session(_) => "session",
+            _ => "token",
+        };
+        log_domain_refusal(kind, refusal);
+        Err(HostedRefusal::SignInNeeded)
     }
 
     /// Asks the side that admitted the request whether it may do `access`

@@ -110,9 +110,11 @@ where
         id: &str,
         version: u32,
     ) -> Result<StoredFile, ReadRefusal> {
-        let admitted = who
-            .person()
-            .is_some_and(|person| self.admit.admits(person, who.email()));
+        let admitted = who.person().is_some_and(|person| {
+            self.admit
+                .admits(person, who.email(), who.admit_domain())
+                .is_ok()
+        });
         if !admitted {
             return Err(ReadRefusal::NotFound);
         }
