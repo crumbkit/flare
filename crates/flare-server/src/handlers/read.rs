@@ -4,6 +4,12 @@
 //! give the same not-found page, except that a deployment that turns access
 //! requests on shows a person with no standing in a share that exists the
 //! no-access page of `access.rs`.
+//!
+//! The Markdown and its diagrams are rendered on a blocking thread, as the
+//! comparison page renders its comparison, so the request's deadline,
+//! [`Limits::request_time`](crate::Limits), bounds a slow render: the page
+//! answers 503 `server::deadline` and the render ends by itself within the
+//! limits of `flare_render::article`.
 
 use super::Ctx;
 use super::access;
@@ -17,6 +23,7 @@ use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{ReadRefusal, Reading};
 use crate::sign_in::HostedSignIn;
+use crate::tasks;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
@@ -70,7 +77,10 @@ where
     if reading.html {
         return framed(ctx, admitted, &reading).await;
     }
-    let article = flare_render::article(&reading.markdown, &reading.images)
+    let (markdown, images) = (reading.markdown.clone(), reading.images.clone());
+    let article = tasks::blocking(move || flare_render::article(&markdown, &images))
+        .await
+        .ok_or(Code::CannotRender)?
         .map_err(|_| Code::CannotRender)?;
     let reader = admitted.principal.email().map_or_else(
         || admitted.principal.id().as_str().to_owned(),

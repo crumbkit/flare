@@ -8,6 +8,10 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- The reading page renders a Markdown share and its diagrams on a blocking
+  thread, as the comparison page renders its comparison. The request's
+  30-second deadline therefore bounds the render, and a page that takes
+  longer answers 503 `server::deadline`.
 - A request holds none of the server's 16 in-work slots while its
   body arrives. It takes a slot again once the whole body has arrived, and
   answers 503 `server::busy` when none is free then. The nginx example in

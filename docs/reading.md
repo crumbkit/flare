@@ -90,6 +90,9 @@ layout places nodes differently, and its edge labels and attributes are
 - A diagram whose source is over 50,000 bytes, Mermaid's own limit, shows
   as its source with a note that it is too long to draw. limu never lays
   it out. To show it, split it into smaller diagrams.
+- The server renders the page and its diagrams again on each view, away
+  from the threads that answer requests. A page that takes longer than the
+  request's 30 seconds answers 503 `server::deadline`.
 
 ## The foot
 

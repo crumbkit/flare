@@ -6,6 +6,7 @@ use crate::api::Api;
 use crate::harness::Reply;
 use crate::headers::POLICY;
 use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
 
 /// Artboard 01's sample share, which the acceptance journey also loads.
 const SAMPLE: &str = include_str!("../support/sample.md");
@@ -600,4 +601,61 @@ async fn a_response_store_that_does_not_answer_leaves_the_page_and_the_section_f
         "{}",
         again.body
     );
+}
+
+/// A flowchart in a Mermaid fence whose source is just under the 50,000
+/// bytes a diagram may have: a chain of nodes, each line one edge.
+fn long_flowchart() -> String {
+    let mut source = String::from("flowchart LR\n");
+    let mut node = 0;
+    loop {
+        let line = format!("  n{node} --> n{}\n", node + 1);
+        if source.len() + line.len() > 49_900 {
+            break;
+        }
+        source.push_str(&line);
+        node += 1;
+    }
+    format!("```mermaid\n{source}```\n\n")
+}
+
+/// The test's runtime has one thread, which also runs the server. While a
+/// page of two diagrams at the size limit is answered, a timer on that
+/// thread keeps firing, because the page renders on a blocking thread; the
+/// longest pause between its beats is under half the page's time.
+#[tokio::test]
+async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_renders() {
+    let (api, bob, id) = shared(&long_flowchart().repeat(2)).await;
+    let done = std::cell::Cell::new(false);
+    let asked = Instant::now();
+    let page = async {
+        let page = api
+            .hosted
+            .get(&format!("/s/{id}"))
+            .cookie(&bob)
+            .send()
+            .await;
+        done.set(true);
+        (page, asked.elapsed())
+    };
+    let beats = async {
+        let (mut last, mut longest) = (Instant::now(), Duration::ZERO);
+        while !done.get() {
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the beat measures how long the thread stands still, so it waits on time itself"
+            )]
+            tokio::time::sleep(Duration::from_millis(5)).await;
+            longest = longest.max(last.elapsed());
+            last = Instant::now();
+        }
+        longest
+    };
+    let ((page, took), longest) = tokio::join!(page, beats);
+    assert!(
+        longest * 2 < took,
+        "the thread stood still for {longest:?} of the page's {took:?}"
+    );
+    assert_eq!(page.status, 200, "{}", page.body);
+    assert_eq!(page.body.matches("data-diagram=\"drawn\"").count(), 2);
 }
