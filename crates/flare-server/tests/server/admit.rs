@@ -3,7 +3,7 @@
 //! does not name, and takes those of a person whom it names, on a site with
 //! flare's own sign-in and on one behind a sign-in proxy.
 
-use crate::api::{Api, CLI_PORT, STATE};
+use crate::api::{Api, CLI_PORT, STATE, cli_query, code_at, code_in, confirm, page_form};
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
@@ -17,14 +17,14 @@ use flare_core::memory::{
     MemorySealingKeys, MemorySessionStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, Digest, Email, Flares, LoginCode, NewSession, NewToken, Principal, PrincipalId,
-    SessionRule, SessionStore, SessionStoreError, Timestamp, TokenId, TokenLabel, TokenStore as _,
+    AllAdmitted, Digest, Email, Flares, KeyBytes, KeyId, LoginCode, NewSession, NewToken,
+    Principal, PrincipalId, SealingKey, SealingKeys, SealingKeysError, SessionRule, SessionStore,
+    SessionStoreError, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use flare_server::Sharing;
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
-use url::Url;
 
 /// Each route of the hosted site as "method pattern need", which
 /// `src/routes/tests.rs` checks against the route table.
@@ -148,13 +148,20 @@ async fn asked(
             ("session", cookie.send().await, API),
             ("token", bearer.send().await, API),
         ],
-        "open" => match pattern {
-            "/cli/login" => {
-                let path = format!("{path}?port={CLI_PORT}&state={STATE}");
+        "open" => match (method, pattern) {
+            ("GET", "/cli/login") => {
+                let path = format!("{path}?{}", cli_query());
                 let call = request(method, &path).cookie(&held.cookie);
                 vec![("session", call.send().await, PAGE)]
             }
-            "/api/tokens/exchange" => {
+            // The post of the confirmation page asks the rule before it
+            // reads the form, so a form with no token shows the refusal.
+            ("POST", "/cli/login") => {
+                let pairs = [("answer".to_owned(), "allow".to_owned())];
+                let call = request(method, &path).cookie(&held.cookie).same_origin();
+                vec![("session", call.form(&pairs).send().await, PAGE)]
+            }
+            (_, "/api/tokens/exchange") => {
                 // A new token ends the owner's older one with the same label,
                 // so this label differs from the held token's.
                 let body = json!({"code": held.code, "label": "exchanged"}).to_string();
@@ -164,12 +171,15 @@ async fn asked(
                 vec![("code", reply.send().await, refused)]
             }
             // These answer the same for every person, or sign one in.
-            "/up"
-            | "/flare/style.css"
-            | "/flare/assets/<name>"
-            | "/flare/appearance"
-            | "/auth/oidc/start"
-            | "/auth/oidc/callback" => Vec::new(),
+            (
+                _,
+                "/up"
+                | "/flare/style.css"
+                | "/flare/assets/<name>"
+                | "/flare/appearance"
+                | "/auth/oidc/start"
+                | "/auth/oidc/callback",
+            ) => Vec::new(),
             _ => panic!("say here what {pattern} answers a person the rule does not name"),
         },
         _ => panic!("{pattern} has the unknown need {need}"),
@@ -316,11 +326,35 @@ impl SessionStore for KeptSessions {
     }
 }
 
+/// Sealing keys that every server of one site reads.
+struct KeptKeys(Arc<MemorySealingKeys>);
+
+impl SealingKeys for KeptKeys {
+    async fn current(
+        &self,
+        fresh: KeyBytes,
+        now: Timestamp,
+    ) -> Result<SealingKey, SealingKeysError> {
+        self.0.current(fresh, now).await
+    }
+    async fn get(&self, id: KeyId, now: Timestamp) -> Result<Option<SealingKey>, SealingKeysError> {
+        self.0.get(id, now).await
+    }
+    async fn rotate(
+        &self,
+        fresh: KeyBytes,
+        now: Timestamp,
+    ) -> Result<SealingKey, SealingKeysError> {
+        self.0.rotate(fresh, now).await
+    }
+}
+
 /// What outlasts a server: its stores, the provider and the clock.
 struct Kept {
     fake: Fake,
     clock: TestClock,
     sessions: Arc<MemorySessionStore>,
+    keys: Arc<MemorySealingKeys>,
     tokens: Arc<MemoryTokenStore>,
     shares: FaultyShares,
     grants: MemoryGrantStore,
@@ -332,6 +366,7 @@ impl Kept {
             fake: Fake::start().await,
             clock: TestClock::new(),
             sessions: Arc::new(MemorySessionStore::new()),
+            keys: Arc::new(MemorySealingKeys::new()),
             tokens: Arc::new(MemoryTokenStore::default()),
             shares: FaultyShares::default(),
             grants: MemoryGrantStore::new(),
@@ -365,17 +400,19 @@ impl Kept {
         let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), listing(names))
             .with_seen(FaultySeen::default());
         let (fake, clock) = (self.fake.clone(), self.clock.clone());
-        Hosted::serve(oidc, fake, clock, None, |app, _| app.with_sharing(sharing)).await
+        let keys = KeptKeys(Arc::clone(&self.keys));
+        Hosted::serve(oidc, fake, clock, None, |app, _| {
+            app.with_sharing(sharing).with_sealing_keys(keys)
+        })
+        .await
     }
 }
 
-/// The login code that `/cli/login` gives the browser that holds `cookie`.
+/// The login code that Allow on the confirmation page gives the browser
+/// that holds `cookie`.
 async fn code_for(site: &Hosted, cookie: &str) -> String {
-    let path = format!("/cli/login?port={CLI_PORT}&state={STATE}");
-    let reply = site.get(&path).cookie(cookie).send().await;
-    let location = Url::parse(reply.header("location").unwrap()).unwrap();
-    let mut pairs = location.query_pairs();
-    pairs.find(|(key, _)| key == "code").unwrap().1.into_owned()
+    let (_, allowed) = confirm(&|method, path| site.request(method, path), cookie, "allow").await;
+    code_in(&allowed)
 }
 
 /// Sends `body` to `path` with the bearer `token`, when given, and reads the
@@ -390,6 +427,36 @@ async fn created(site: &Hosted, path: &str, token: Option<&str>, body: &Value) -
     let reply = call.send().await;
     assert_eq!(reply.status, 201, "{path}: {}", reply.body);
     serde_json::from_str(&reply.body).unwrap()
+}
+
+#[tokio::test]
+async fn a_confirmation_page_drawn_by_one_server_is_answered_by_another_that_shares_its_keys() {
+    let kept = Kept::new().await;
+    let drawer = kept.serve(&["alice"]).await;
+    let answerer = kept.serve(&["alice"]).await;
+    let cookie = drawer.sign_in_as("alice").await;
+    let page = drawer
+        .request("GET", &format!("/cli/login?{}", cli_query()))
+        .cookie(&cookie)
+        .send()
+        .await;
+    assert_eq!(page.status, 200, "the confirmation page's status");
+    let mut pairs = page_form(&page);
+    pairs.push(("answer".to_owned(), "allow".to_owned()));
+    let post = |site: &Hosted| {
+        site.request("POST", "/cli/login")
+            .cookie(&cookie)
+            .browser_post_under(page.header("referrer-policy"))
+            .form(&pairs)
+            .send()
+    };
+    let allowed = post(&answerer).await;
+    let code = code_at(&allowed, CLI_PORT, STATE);
+    let body = json!({"code": code, "label": "test"});
+    created(&drawer, "/api/tokens/exchange", None, &body).await;
+    // The server that took the page refuses it a second time.
+    let again = post(&answerer).await;
+    assert_eq!(again.status, 410, "a second post to the same server");
 }
 
 #[tokio::test]
@@ -462,4 +529,37 @@ async fn a_site_with_a_share_api_refuses_a_signed_in_principal_with_no_person_an
         let reply = without_api.get(&path).cookie(&admitted).send().await;
         assert_eq!(reply.status, 200, "{path}: {}", reply.body);
     }
+}
+
+#[tokio::test]
+async fn a_cli_login_by_a_person_the_rule_does_not_name_shows_the_refusal_with_the_commands_line() {
+    let api = Api::start_admitting(listing(&["alice"])).await;
+    let rita = api.session("rita").await;
+    let refused = api.cli_login(Some(&rita)).await;
+    assert_eq!(refused.status, 403, "rita's status");
+    assert_eq!(refused.code().as_deref(), Some("auth::not_admitted"));
+    assert!(
+        refused.header("location").is_none(),
+        "rita gets no redirect"
+    );
+    for words in [
+        "You are signed in, and this site does not admit your account.",
+        "The <code>flare</code> command cannot sign in as rita@example.com because this account is not allowed on this site. Press Ctrl-C in your terminal to stop the command, then ask the people who run this site to allow your account.",
+    ] {
+        assert!(refused.body.contains(words), "the refusal lacks {words:?}");
+    }
+    // A page of the site other than the CLI login shows no such line.
+    let inbox = api.hosted.get("/inbox").cookie(&rita).send().await;
+    assert_eq!(inbox.status, 403, "rita's inbox");
+    assert!(
+        !inbox.body.contains("Ctrl-C"),
+        "the inbox's refusal names the command"
+    );
+    // The admitted twin gets the confirmation page.
+    let alice = api.session("alice").await;
+    assert_eq!(
+        api.cli_login(Some(&alice)).await.status,
+        200,
+        "alice's status"
+    );
 }

@@ -9,7 +9,7 @@ use aws_lc_rs::digest::{SHA256, digest};
 use flare_auth_oidc::{Admit, Reach};
 use flare_contract::{ApiCode, ProblemDocument};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySealingKeys,
 };
 use flare_core::{
     CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel, TokenStore as _,
@@ -167,6 +167,7 @@ async fn start(limits: Limits, stuck: Stuck) -> Hosted {
     );
     Hosted::start_attached(Admits::AllowList, Some(limits), |app| {
         app.with_sharing(sharing)
+            .with_sealing_keys(MemorySealingKeys::new())
     })
     .await
 }

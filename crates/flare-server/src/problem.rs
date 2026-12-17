@@ -265,6 +265,15 @@ pub(crate) enum Help {
     /// How to sign in as another account: a link to the sign-out address,
     /// when configured.
     SignOut(Option<String>),
+    /// The refusal of `/cli/login` to a person the admit rule does not
+    /// admit: a line that names their `account` and says how to stop the
+    /// `flare` command, then the sign-out link, when configured.
+    CliNotAdmitted {
+        /// The account the sign-in accepted.
+        account: String,
+        /// The sign-out address.
+        sign_out: Option<String>,
+    },
     /// A link back to this local path.
     Back(String),
     /// A link that asks for this local path again.
@@ -335,13 +344,13 @@ impl Problem {
                     ));
                 }
             }
-            Help::SignOut(out) => {
-                if let Some(out) = out {
-                    main.push_str(&format!(
-                        "<span><a href=\"{}\">Sign out, then sign in with another account</a></span>",
-                        docs::escape(out)
-                    ));
-                }
+            Help::SignOut(out) => sign_out_link(&mut main, out.as_deref()),
+            Help::CliNotAdmitted { account, sign_out } => {
+                main.push_str(&format!(
+                    "<span>The <code>flare</code> command cannot sign in as {} because this account is not allowed on this site. Press Ctrl-C in your terminal to stop the command, then ask the people who run this site to allow your account.</span>",
+                    docs::escape(account)
+                ));
+                sign_out_link(&mut main, sign_out.as_deref());
             }
             Help::Retry(path) => {
                 main.push_str(&format!(
@@ -369,6 +378,16 @@ impl Problem {
                 .main(main)
                 .finish(&Look::new(brand, headers)),
         )
+    }
+}
+
+/// Adds the link to the sign-out address `out`, when there is one.
+fn sign_out_link(main: &mut String, out: Option<&str>) {
+    if let Some(out) = out {
+        main.push_str(&format!(
+            "<span><a href=\"{}\">Sign out, then sign in with another account</a></span>",
+            docs::escape(out)
+        ));
     }
 }
 

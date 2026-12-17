@@ -406,6 +406,27 @@ impl Rig {
         target: &str,
         session: &str,
     ) -> Result<Response, reqwest::Error> {
+        self.post_fields(client, target, session, &[]).await
+    }
+
+    /// A POST of a same-origin form with `fields`, as the person's browser
+    /// sends it with the session cookie `session`: to 127.0.0.1 with the
+    /// public origin's Host, its exact Origin and `Sec-Fetch-Site:
+    /// same-origin`.
+    ///
+    /// # Errors
+    ///
+    /// Returns the error of the request.
+    pub async fn post_fields(
+        &self,
+        client: &Client,
+        target: &str,
+        session: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<Response, reqwest::Error> {
+        let body = url::form_urlencoded::Serializer::new(String::new())
+            .extend_pairs(fields)
+            .finish();
         client
             .post(format!("http://127.0.0.1:{}{target}", self.port))
             .header(HOST, format!("localhost:{}", self.public))
@@ -413,7 +434,7 @@ impl Rig {
             .header("sec-fetch-site", "same-origin")
             .header(COOKIE, session)
             .header("content-type", "application/x-www-form-urlencoded")
-            .body("")
+            .body(body)
             .send()
             .await
             .map_err(reqwest::Error::without_url)
@@ -471,7 +492,9 @@ impl Rig {
     }
 
     /// Plays the person's browser through the sign-in that the URL `login`
-    /// opened asks for, and delivers the login code to the CLI.
+    /// opened asks for, then reads the confirmation page, checks that it
+    /// shows the code that `flare login` put in the URL and printed, and
+    /// presses Allow, which delivers the login code to the CLI.
     pub async fn browser(&self, login: &str) {
         let plain = Client::builder()
             .redirect(redirect::Policy::none())
@@ -500,12 +523,29 @@ impl Rig {
             .unwrap();
         assert_eq!(signed.status(), 303, "callback: {}", told(&signed));
         let session = cookies(&signed, "__Host-flare_session");
-        let handed = self
+        let page = self
             .get(&plain, &back, Some((COOKIE.as_str(), &session)))
             .await
             .unwrap();
-        assert_eq!(handed.status(), 303, "cli login: {}", told(&handed));
-        let delivered = sent(plain.get(location(&handed))).await;
+        assert_eq!(page.status(), 200, "cli login: {}", told(&page));
+        let code = wanted
+            .query_pairs()
+            .find(|(key, _)| key == "code")
+            .map(|(_, value)| value.into_owned())
+            .expect("the login URL carries the code that flare login printed");
+        let page = page.text().await.unwrap();
+        assert!(
+            page.contains(&format!("<code class=\"match\">{code}</code>")),
+            "the confirmation page shows the code that flare login printed"
+        );
+        let token = confirmation_token(&page);
+        let fields = [("token", token.as_str()), ("answer", "allow")];
+        let allowed = self
+            .post_fields(&plain, "/cli/login", &session, &fields)
+            .await
+            .unwrap();
+        assert_eq!(allowed.status(), 303, "allow: {}", told(&allowed));
+        let delivered = sent(plain.get(location(&allowed))).await;
         assert!(
             delivered.status().is_success(),
             "the CLI's listener: {}",
@@ -576,6 +616,21 @@ async fn sent(request: reqwest::RequestBuilder) -> Response {
         .await
         .map_err(reqwest::Error::without_url)
         .unwrap()
+}
+
+/// The token of the confirmation page's form, whose action is
+/// `/cli/login`. A failure says which part is missing and prints no page.
+fn confirmation_token(page: &str) -> String {
+    let (_, form) = page
+        .split_once("action=\"/cli/login\">")
+        .expect("the confirmation page has its form");
+    let (_, rest) = form
+        .split_once("name=\"token\" value=\"")
+        .expect("the confirmation page's form carries a token");
+    rest.split_once('"')
+        .expect("the token's value ends")
+        .0
+        .to_owned()
 }
 
 /// The `Location` header.

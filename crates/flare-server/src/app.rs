@@ -8,6 +8,7 @@ use crate::forms::Forms;
 use crate::handlers;
 use crate::handover::Handover;
 use crate::limits::Limits;
+use crate::login_page::LoginPages;
 use crate::metrics::{Event, Metrics, StatusClass};
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
@@ -23,7 +24,7 @@ use flare_core::{
     AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, RecipientStore,
     Recipients, ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
 };
-use flare_core::{PageStore, RecordStore};
+use flare_core::{PageStore, RecordStore, SealingKeys};
 use http::HeaderMap;
 use hyper::body::Incoming;
 use hyper::{Request, Response};
@@ -91,6 +92,9 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) sharing: Option<Arc<dyn Api>>,
     pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
     pub(crate) content: Option<ContentHost>,
+    /// The keys that seal `/cli/login` confirmation pages, and the pages
+    /// this instance took.
+    pub(crate) login_pages: Option<LoginPages>,
     pub(crate) metrics: Metrics,
     pub(crate) brand: Branding,
     pub(crate) in_work: Semaphore,
@@ -145,6 +149,7 @@ where
             sharing: None,
             usage: None,
             content: None,
+            login_pages: None,
             metrics: Metrics::default(),
             brand: Branding::default().for_site(site.kind()),
             pages,
@@ -213,6 +218,19 @@ where
     pub fn with_content_host(mut self, content: ContentHost) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.content = Some(content);
+        }
+        self
+    }
+
+    /// The same app sealing the tokens of `/cli/login` confirmation pages
+    /// under keys from `keys`, so that any instance sharing the keys can
+    /// answer a page's post. Without it the confirmation page answers 503
+    /// `forms::unavailable`. Call it before cloning the app; on a cloned
+    /// app it changes nothing.
+    #[must_use]
+    pub fn with_sealing_keys(mut self, keys: impl SealingKeys + 'static) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.login_pages = Some(LoginPages::new(keys));
         }
         self
     }

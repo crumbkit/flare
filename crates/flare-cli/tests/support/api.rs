@@ -7,8 +7,11 @@
 //! keeps one item per account, one line each, in a file and logs each
 //! command line it is given, so a test can show that no token is on a
 //! command line. The login opener
-//! follows `/cli/login` as a signed-in browser would: it calls the
-//! command's loopback listener with a code and the state from the URL.
+//! follows `/cli/login` as a signed-in browser would after Allow: it calls
+//! the command's loopback listener with a code and the state from the URL.
+//! The cancelling opener calls it as the browser does after Cancel, with
+//! the state and the cancel mark and no code. Each opener keeps the
+//! listener's answer in `listener-answer.txt`.
 
 use crate::run::Home;
 use serde_json::{Value, json};
@@ -284,6 +287,10 @@ pub trait Fakes {
     /// An opener that follows `/cli/login` with `state`, or with the state
     /// in the URL when `state` is `None`.
     fn login_opener(&self, state: Option<&str>) -> PathBuf;
+    /// An opener that answers `/cli/login` as Cancel does.
+    fn cancelling_opener(&self) -> PathBuf;
+    /// What the command's listener answered the opener.
+    fn listener_answer(&self) -> String;
     /// The binary with `args`, the fake Keychain and the login opener.
     fn sharing(&self, args: &[&str]) -> crate::run::Ran;
 }
@@ -361,11 +368,32 @@ esac
                 r#"printf '%s\n' "$1" >> '{log}'
 port=$(printf '%s' "$1" | sed -n 's/.*[?&]port=\([0-9]*\).*/\1/p')
 state="{state}"
-curl -s --max-time 5 "http://127.0.0.1:$port/callback?code={CODE}&state=$state" > /dev/null
+curl -s --max-time 5 "http://127.0.0.1:$port/callback?code={CODE}&state=$state" > '{answer}'
 "#,
                 log = log.display(),
+                answer = self.path().join("listener-answer.txt").display(),
             ),
         )
+    }
+
+    fn cancelling_opener(&self) -> PathBuf {
+        let log = self.path().join("opened.txt");
+        self.script(
+            "login-opener",
+            &format!(
+                r#"printf '%s\n' "$1" >> '{log}'
+port=$(printf '%s' "$1" | sed -n 's/.*[?&]port=\([0-9]*\).*/\1/p')
+state=$(printf '%s' "$1" | sed -n 's/.*[?&]state=\([A-Za-z0-9_-]*\).*/\1/p')
+curl -s --max-time 5 "http://127.0.0.1:$port/callback?state=$state&cancelled=1" > '{answer}'
+"#,
+                log = log.display(),
+                answer = self.path().join("listener-answer.txt").display(),
+            ),
+        )
+    }
+
+    fn listener_answer(&self) -> String {
+        std::fs::read_to_string(self.path().join("listener-answer.txt")).unwrap_or_default()
     }
 
     fn sharing(&self, args: &[&str]) -> crate::run::Ran {

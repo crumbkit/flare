@@ -19,8 +19,8 @@ use crate::log;
 use flare_auth_oidc::{Admit, OidcAuthenticator, ProxyAuthenticator, ProxyConfig};
 use flare_aws::{
     DynamoAccessRequests, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
-    DynamoRecipientStore, DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore,
-    IdentityError, S3FileStore, Stores, TeamsKindError,
+    DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
+    DynamoShareStore, DynamoTokenStore, IdentityError, S3FileStore, Stores, TeamsKindError,
 };
 use flare_core::memory::{MemoryPageStore, MemoryRecordStore};
 use flare_core::{Flares, IdentityKind, NamedRecipients};
@@ -85,6 +85,9 @@ pub(super) async fn hosted(
         .content_origin
         .clone()
         .map(|origin| ContentHost::new(origin, stores.keys.clone()));
+    // The `/cli/login` confirmation page seals its token under the same
+    // keys, so any instance of the site can answer its post.
+    let sealing = stores.keys.clone();
     let sharing = share_api(*sharing, stores, teams, admit, kind);
     let board_flags = args.board.board.is_some() || args.board.board_program.is_some();
     let start = Start {
@@ -94,6 +97,7 @@ pub(super) async fn hosted(
         metrics,
         sharing,
         content,
+        sealing,
         usage,
         brand,
     };
@@ -174,6 +178,7 @@ struct Start {
     metrics: Metrics,
     sharing: HostedApi,
     content: Option<ContentHost>,
+    sealing: DynamoSealingKeys,
     usage: Option<UsagePage>,
     brand: Box<Brand>,
 }
@@ -215,6 +220,7 @@ impl Start {
             Some(content) => app.with_content_host(content),
             None => app,
         };
+        let app = app.with_sealing_keys(self.sealing);
         let app = match self.usage {
             Some(usage) => app.with_usage(usage),
             None => app,

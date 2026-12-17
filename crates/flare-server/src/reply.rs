@@ -85,6 +85,9 @@ pub(crate) struct Reply {
     view: Option<String>,
     /// The origin that a reading page may frame, which adds `frame-src`.
     frame_src: Option<String>,
+    /// The loopback port that a form's post may be redirected to, which
+    /// `form-action` names beside `'self'`.
+    form_to_loopback: Option<u16>,
 }
 
 impl Reply {
@@ -102,6 +105,7 @@ impl Reply {
             logo: false,
             view: None,
             frame_src: None,
+            form_to_loopback: None,
         }
     }
 
@@ -167,6 +171,16 @@ impl Reply {
     /// [`SCRIPT_POLICY`].
     pub(crate) fn with_scripts(mut self) -> Self {
         self.scripts = true;
+        self
+    }
+
+    /// Lets the page's form post be redirected to
+    /// `http://127.0.0.1:<port>`, which its policy's `form-action` then
+    /// names beside `'self'`. Browsers apply `form-action` to the redirect
+    /// that answers a form's post, so without it the redirect to the
+    /// `flare` command's listener is blocked.
+    pub(crate) fn with_form_to_loopback(mut self, port: u16) -> Self {
+        self.form_to_loopback = Some(port);
         self
     }
 
@@ -241,12 +255,19 @@ impl Reply {
         } else {
             "no-store"
         };
-        match self
-            .frame_src
-            .and_then(|origin| HeaderValue::try_from(format!("{policy}; frame-src {origin}")).ok())
-        {
-            Some(framing) => headers.insert(CONTENT_SECURITY_POLICY, framing),
-            None => headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy)),
+        let mut written = match self.form_to_loopback {
+            Some(port) => policy.replace(
+                "form-action 'self'",
+                &format!("form-action 'self' http://127.0.0.1:{port}"),
+            ),
+            None => policy.to_owned(),
+        };
+        if let Some(origin) = self.frame_src {
+            written = format!("{written}; frame-src {origin}");
+        }
+        match HeaderValue::try_from(written) {
+            Ok(value) => headers.insert(CONTENT_SECURITY_POLICY, value),
+            Err(_) => headers.insert(CONTENT_SECURITY_POLICY, HeaderValue::from_static(policy)),
         };
         headers.insert(CACHE_CONTROL, HeaderValue::from_static(cache));
         for (name, value) in FIXED {

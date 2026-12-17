@@ -136,8 +136,9 @@ flare accepts a token only when every check passes, in this order:
 - A script on the site's own pages reads the comment and activity routes
   with the proxy's cookie, with the same same-origin checks as flare's own
   session cookie.
-- `flare login <server>` still works: `/cli/login` issues a login code to
-  any browser that carries the proxy's cookie.
+- `flare login <server>` still works: `/cli/login` shows its confirmation
+  page to any browser that carries the proxy's cookie, and Allow issues a
+  login code.
 
 ## The token command
 

@@ -7,6 +7,7 @@ use crate::faulty::{
     Faults, FaultyAccess, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses,
     FaultySeen, FaultyShares, FaultyTokens,
 };
+pub use crate::harness::{CLI_CODE, cli_query_for, code_at, confirm_at, page_form};
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
 use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
@@ -21,13 +22,35 @@ use flare_core::{
 use flare_server::{ContentHost, GetFlare, Limits, PublicOrigin, Sharing, UsagePage, UsageReaders};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use url::Url;
 
 /// The loopback port the tests name as the CLI's.
 pub const CLI_PORT: u16 = 47_123;
 
 /// The state the tests name as the CLI's.
 pub const STATE: &str = "teststate0123456789abcdef";
+
+/// The query of the `/cli/login` link that `flare login` opens.
+pub fn cli_query() -> String {
+    cli_query_for(CLI_PORT, STATE)
+}
+
+/// Draws the confirmation page with `cookie` through `request`, then posts
+/// its form with `answer` (`allow` or `cancel`) from the same page, as a
+/// browser does. Returns the page's reply and the post's reply.
+pub async fn confirm(
+    request: &impl Fn(&str, &str) -> Call,
+    cookie: &str,
+    answer: &str,
+) -> (Reply, Reply) {
+    confirm_at(request, &cli_query(), cookie, answer).await
+}
+
+/// The login code in a redirect to the CLI's listener, which must be on
+/// [`CLI_PORT`] and carry [`STATE`]. A failure names the part that is
+/// wrong and never prints the code.
+pub fn code_in(reply: &Reply) -> String {
+    code_at(reply, CLI_PORT, STATE)
+}
 
 /// A hosted server with the share API.
 #[derive(Debug)]
@@ -408,6 +431,7 @@ impl Api {
             } else {
                 app.with_sharing(sharing)
             };
+            let app = app.with_sealing_keys(MemorySealingKeys::new());
             let app = match readers {
                 Some(readers) => app.with_usage(UsagePage::new(counter, readers)),
                 None => app,
@@ -507,31 +531,30 @@ impl Api {
     /// The reply to `/cli/login` with `cookie`, as the browser that `flare
     /// login` opened would get it.
     pub async fn cli_login(&self, cookie: Option<&str>) -> Reply {
-        let call = self
-            .hosted
-            .get(&format!("/cli/login?port={CLI_PORT}&state={STATE}"));
+        let call = self.hosted.get(&format!("/cli/login?{}", cli_query()));
         match cookie {
             Some(cookie) => call.cookie(cookie).send().await,
             None => call.send().await,
         }
     }
 
-    /// A login code for `<name>@example.com`, from the redirect to the CLI.
+    /// The confirmation page with `cookie` and the answer to posting it
+    /// with `answer`.
+    pub async fn confirm(&self, cookie: &str, answer: &str) -> (Reply, Reply) {
+        confirm(
+            &|method, path| self.hosted.request(method, path),
+            cookie,
+            answer,
+        )
+        .await
+    }
+
+    /// A login code for `<name>@example.com`, from the redirect to the CLI
+    /// that Allow on the confirmation page answers.
     pub async fn code_for(&self, name: &str) -> String {
         let cookie = self.session(name).await;
-        let reply = self.cli_login(Some(&cookie)).await;
-        assert_eq!(reply.status, 303, "{}", reply.body);
-        let location = Url::parse(reply.header("location").unwrap()).unwrap();
-        assert_eq!(location.host_str(), Some("127.0.0.1"));
-        assert_eq!(location.port(), Some(CLI_PORT));
-        assert_eq!(location.path(), "/callback");
-        let pairs: Vec<(String, String)> = location.query_pairs().into_owned().collect();
-        assert!(pairs.contains(&("state".to_owned(), STATE.to_owned())));
-        pairs
-            .into_iter()
-            .find(|(key, _)| key == "code")
-            .map(|(_, value)| value)
-            .unwrap()
+        let (_, allowed) = self.confirm(&cookie, "allow").await;
+        code_in(&allowed)
     }
 
     /// Exchanges `code` for a token with `label`.
