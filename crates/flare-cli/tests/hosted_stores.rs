@@ -87,6 +87,9 @@ pub mod tls_provider;
 mod access;
 #[path = "hosted_stores/files.rs"]
 mod files;
+#[cfg(unix)]
+#[path = "hosted_stores/printed.rs"]
+mod printed;
 #[cfg(target_os = "linux")]
 #[path = "hosted_stores/scripts.rs"]
 mod scripts;
@@ -96,7 +99,7 @@ mod teams;
 #[cfg(target_os = "linux")]
 mod linux {
     use crate::api::Fakes as _;
-    use crate::hosted::{Made, Rig};
+    use crate::hosted::{Made, Rig, kinds, told};
     use crate::run::write;
     use crate::stand_in::{dynamodb_client, s3_client};
     use crate::tls_provider::EMAIL;
@@ -143,7 +146,7 @@ mod linux {
                 )
                 .await
                 .unwrap();
-            assert!(response.status().is_success(), "{response:?}");
+            assert!(response.status().is_success(), "{}", told(&response));
             serde_json::from_str(&response.text().await.unwrap()).unwrap()
         });
         assert_eq!(opened["content"], TEXT, "{opened}");
@@ -161,13 +164,32 @@ mod linux {
                 .send()
                 .await
                 .unwrap();
-            assert!(table.count() >= 3, "{:?}", table.items());
+            assert!(table.count() >= 3, "{}", kinds(table.items()));
             assert!(
-                format!("{:?}", table.items()).contains("The hosted stores hold this text."),
-                "{:?}",
-                table.items()
+                table
+                    .items()
+                    .iter()
+                    .flat_map(|item| item.values())
+                    .filter_map(|value| value.as_s().ok())
+                    .any(|text| text.contains("The hosted stores hold this text.")),
+                "no item holds the shared text: {}",
+                kinds(table.items())
             );
         });
+    }
+
+    #[test]
+    fn a_failure_message_names_each_items_kind_and_no_value() {
+        use aws_sdk_dynamodb::types::AttributeValue;
+        use std::collections::HashMap;
+        let item = |pk: &str| {
+            HashMap::from([
+                ("pk".to_owned(), AttributeValue::S(pk.to_owned())),
+                ("key".to_owned(), AttributeValue::S("5e5e5e".to_owned())),
+            ])
+        };
+        let told = kinds(&[item("SESS#5e5e5e"), item("SHARE#0a0a"), item("SEALING")]);
+        assert_eq!(told, "3 items: SESS, SHARE, an item without a kind");
     }
 
     /// A 1-by-1 PNG, which the server decodes.
@@ -218,7 +240,7 @@ mod linux {
                 .iter()
                 .filter_map(|object| object.key())
                 .collect();
-            assert_eq!(keys.len(), 1, "{keys:?}");
+            assert_eq!(keys.len(), 1, "the bucket holds {} files", keys.len());
             let file_id = keys[0].rsplit('/').next().unwrap();
             let response = rig
                 .get(
@@ -228,7 +250,7 @@ mod linux {
                 )
                 .await
                 .unwrap();
-            assert_eq!(response.status(), 200, "{response:?}");
+            assert_eq!(response.status(), 200, "{}", told(&response));
             assert_eq!(
                 response.headers()["content-type"].to_str().unwrap(),
                 "image/png"

@@ -29,16 +29,16 @@
           "description": "When it was written, in RFC 3339 UTC.",
           "type": "string"
         },
-        "author": {
-          "description": "The author's identifier.",
-          "type": "string"
-        },
         "body": {
           "description": "This field contains the text of the comment or reply, or null if its author deleted it.",
           "type": [
             "string",
             "null"
           ]
+        },
+        "by": {
+          "description": "The identifier of the person who wrote it.",
+          "type": "string"
         },
         "edited": {
           "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
@@ -67,7 +67,7 @@
         "id",
         "flare",
         "parent",
-        "author",
+        "by",
         "at",
         "edited",
         "body"

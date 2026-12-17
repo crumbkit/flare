@@ -26,7 +26,7 @@ async function serve(page: Page): Promise<void> {
         body: await readFile(join(sample, "page.html"), "utf8"),
       });
     } else if (path === "/api/comments") {
-      await route.fulfill({ json: { flare: "sample", comments: [] } });
+      await route.fulfill({ json: { flare: "sample", items: [] } });
     } else if (path.startsWith("/api/seen/") && route.request().method() === "PUT") {
       await route.fulfill({ json: route.request().postDataJSON() });
     } else if (path === "/flare/style.css") {

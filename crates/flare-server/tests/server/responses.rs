@@ -12,11 +12,11 @@ fn code(body: &Value) -> &str {
 }
 
 fn shares(list: &Value) -> Vec<&str> {
-    list["responses"]
+    list["items"]
         .as_array()
         .unwrap()
         .iter()
-        .map(|row| row["share"].as_str().unwrap())
+        .map(|row| row["id"].as_str().unwrap())
         .collect()
 }
 
@@ -73,15 +73,15 @@ async fn a_reader_lists_the_responses_newest_first_with_their_version_owner_othe
     assert_eq!(status, 200, "{list}");
     assert_eq!(list["flare"], flare.as_str());
     assert_eq!(shares(&list), vec![newer.as_str(), older.as_str()]);
-    let first = &list["responses"][0];
+    let first = &list["items"][0];
     assert_eq!(first["title"], "Counter");
     assert_eq!(first["format"], "markdown");
-    assert_eq!(first["by"], "bob@example.com");
+    assert_eq!(first["owner"], "bob@example.com");
     assert_eq!(first["version"], 1);
     assert!(first["at"].as_str().unwrap().ends_with('Z'));
     assert_eq!(first["also"], json!([{"id": other, "title": "Timetable"}]));
     assert_eq!(first["comments"], 2);
-    assert_eq!(list["responses"][1]["comments"], 0);
+    assert_eq!(list["items"][1]["comments"], 0);
     assert!(list.get("before").is_none(), "{list}");
 }
 
@@ -93,10 +93,10 @@ async fn a_response_the_reader_cannot_open_has_no_row_and_the_flares_owner_sees_
     let path = format!("/api/shares/{flare}/responses");
     let (status, hidden) = responses(&api, &carol, &path).await;
     assert_eq!(status, 200, "{hidden}");
-    assert_eq!(hidden["responses"], json!([]));
+    assert_eq!(hidden["items"], json!([]));
     assert!(hidden.get("before").is_none());
     let (_, shown) = responses(&api, &alice, &path).await;
-    assert_eq!(shown["responses"].as_array().unwrap().len(), 1);
+    assert_eq!(shown["items"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -227,7 +227,7 @@ async fn a_page_takes_the_session_cookie_only_with_the_headers_a_page_of_this_si
     }
     let reply = api.browser("GET", &path, &cookie).send().await;
     assert_eq!(reply.status, 200, "{}", reply.body);
-    assert!(reply.body.contains("\"responses\""));
+    assert!(reply.body.contains("\"items\""));
 }
 
 #[tokio::test]

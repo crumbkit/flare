@@ -204,10 +204,10 @@ pub(crate) struct ActivityRow {
     /// What happened: `response`, `comment`, `reply`, `edited` or `deleted`.
     #[row(column)]
     pub(crate) kind: String,
-    /// The responding share's id, for a response.
+    /// The id of the response, the flare that answers `flare`, for a response.
     #[row(column)]
-    pub(crate) share: Option<String>,
-    /// The responding share's title, for a response.
+    pub(crate) response: Option<String>,
+    /// The response's title, for a response.
     #[row(column)]
     pub(crate) title: Option<String>,
     /// The comment or reply the event is about, for a comment event.
@@ -276,9 +276,9 @@ pub(crate) struct CommentOut {
     /// The comment a reply answers; absent for a comment.
     #[row(column)]
     pub(crate) parent: Option<String>,
-    /// The author's identifier.
+    /// The identifier of the person who wrote it.
     #[row(column)]
-    pub(crate) author: String,
+    pub(crate) by: String,
     /// When it was written, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) at: String,
@@ -331,9 +331,9 @@ pub(crate) struct CommentRow {
     /// The comment a reply answers; absent for a comment.
     #[row(column)]
     pub(crate) parent: Option<String>,
-    /// The author's identifier.
+    /// The identifier of the person who wrote it.
     #[row(column)]
-    pub(crate) author: String,
+    pub(crate) by: String,
     /// When it was written, in RFC 3339 UTC.
     #[row(column)]
     pub(crate) at: String,

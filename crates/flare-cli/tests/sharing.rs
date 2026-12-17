@@ -59,10 +59,10 @@ fn response(id: &str, title: &str) -> Value {
     json!({
         "kind": "response",
         "flare": FLARE,
-        "share": id,
+        "response": id,
         "title": title,
         "format": "markdown",
-        "by": "jo@example.org",
+        "owner": "jo@example.org",
         "version": 1,
         "at": "2026-11-23T11:00:00Z",
         "also": [],
@@ -1703,7 +1703,7 @@ fn partly_shared(api: &FakeApi, share: Option<&str>) {
         "recovery": {"kind": "hint", "text": "run flare grant with the share id, --with and --re to finish"},
     });
     if let Some(share) = share {
-        refusal["share"] = json!(share);
+        refusal["flare"] = json!(share);
     }
     api.route("POST", "/api/shares", 409, &refusal);
 }
@@ -2101,7 +2101,7 @@ fn a_partly_shared_refusal_names_flare_grant_with_the_share_the_server_named() {
     let printed = failure(&ran, "flare::shares::partly_shared");
     assert_eq!(
         printed["fields"],
-        json!({"server": api.origin, "share": PARTLY}),
+        json!({"server": api.origin, "flare": PARTLY}),
         "{}",
         ran.all()
     );

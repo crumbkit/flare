@@ -4,7 +4,7 @@
 //! session.
 
 use crate::fake_provider::{HOME, TokenReply, form};
-use crate::harness::{cookie_pair, limits};
+use crate::harness::{cookie_pair, cookies_told, limits};
 use crate::hosted::{Admits, Hosted, KEPT, SESSION};
 use std::time::{Duration, Instant};
 use tokio::task::JoinSet;
@@ -15,11 +15,12 @@ async fn a_hosted_server_signs_a_person_in_with_exactly_these_cookies() {
     let (started, location, kept) = hosted.start_sign_in().await;
     assert!(location.as_str().starts_with(hosted.fake.issuer()));
     let set = started.all("set-cookie");
-    assert_eq!(set.len(), 1, "{set:?}");
+    assert_eq!(set.len(), 1, "{}", cookies_told(&set));
     let value = kept.split_once('=').unwrap().1;
-    assert_eq!(
-        set[0],
-        format!("{KEPT}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600")
+    assert!(
+        set[0] == format!("{KEPT}={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"),
+        "{}",
+        cookies_told(&set)
     );
     let callback = hosted
         .callback(&hosted.fake.approve(&location))
@@ -32,7 +33,7 @@ async fn a_hosted_server_signs_a_person_in_with_exactly_these_cookies() {
         Some(&*format!("/pages/{HOME}"))
     );
     let cookies = callback.all("set-cookie");
-    assert_eq!(cookies.len(), 2, "{cookies:?}");
+    assert_eq!(cookies.len(), 2, "{}", cookies_told(&cookies));
     assert!(
         cookies.contains(
             &format!("{KEPT}=; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=0").as_str()

@@ -29,6 +29,11 @@ pub enum ConfigError {
     /// The allow-list names one principal twice.
     #[error("the allow-list names one principal twice")]
     DuplicatePrincipal,
+    /// The allow-list names no one, so no one could sign in.
+    #[error(
+        "the allow-list names no one, so no one could sign in; list at least one person, or admit a domain"
+    )]
+    EmptyAllowList,
     /// The Google Workspace domain is not an ASCII DNS name of at least
     /// two labels.
     #[error("the domain must be an ASCII DNS name of at least two labels, such as example.com")]

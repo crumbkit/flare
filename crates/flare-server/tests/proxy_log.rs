@@ -44,6 +44,7 @@ pub mod faulty;
 pub mod proxied;
 
 use fake_proxy::{EMAIL, HOME, Sign};
+use harness::kinds_held;
 use proxied::Proxied;
 use serde_json::json;
 use std::io::Write;
@@ -83,7 +84,12 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
         .await;
     assert_eq!(read.status, 200);
     let before = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(!before.contains("refused a credential"), "{before}");
+    // No message prints the log: a failure is exactly when it can hold a
+    // token, and CI's logs are public.
+    assert!(
+        !before.contains("refused a credential"),
+        "a good token logs a refusal"
+    );
     let misdirected = site.fake.token_with(Sign::Rs256, |claims| {
         claims.insert("aud".into(), json!("another-app"));
     });
@@ -94,12 +100,23 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
         .await;
     assert_eq!(refused.code().as_deref(), Some("auth::proxy_refused"));
     let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(text.contains("refused a credential"), "{text}");
+    assert!(
+        text.contains("refused a credential"),
+        "the log of {} lines has no refusal",
+        text.lines().count()
+    );
     assert!(
         text.contains("check=\"audience\"") || text.contains("check=audience"),
-        "{text}"
+        "the log of {} lines names no audience check",
+        text.lines().count()
     );
-    for secret in [good, misdirected, EMAIL.to_owned()] {
-        assert!(!text.contains(&secret), "the log holds a secret: {text}");
-    }
+    let held = kinds_held(
+        &text,
+        &[
+            ("the good token", &good),
+            ("the misdirected token", &misdirected),
+            ("the address", EMAIL),
+        ],
+    );
+    assert!(held.is_empty(), "the log holds {held}");
 }

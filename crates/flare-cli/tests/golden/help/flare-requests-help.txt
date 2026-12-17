@@ -33,7 +33,7 @@ Columns:
   title      The flare's title.
 
 Columns that --long adds:
-  share  The flare's id.
+  flare  The id of the flare the person asked to read.
 
 Effects: read-only, closed-world.
 Children: Each request is followed by the flare grant command that answers it.

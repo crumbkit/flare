@@ -111,7 +111,7 @@ of these reads on DynamoDB or Lambda.
 
 | Route | Body | Answer | Credential |
 | --- | --- | --- | --- |
-| `GET /api/inbox` | none | `InboxList { rows, more }` | A bearer token, or the page's session cookie |
+| `GET /api/inbox` | none | `InboxList { items, more }` | A bearer token, or the page's session cookie |
 | `PUT /api/seen/<flare>` | `SeenMarker { cursor, version }` | The marker held after, as a `SeenMarker` | A bearer token, or the page's session cookie |
 
 Both routes take the session cookie only under the comment routes' headers:

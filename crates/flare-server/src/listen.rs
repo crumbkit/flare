@@ -19,6 +19,9 @@ use std::pin::pin;
 use std::sync::Arc;
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::Semaphore;
+use write_deadline::WriteDeadline;
+
+mod write_deadline;
 
 /// Why the listeners could not be bound.
 #[derive(Debug, thiserror::Error)]
@@ -204,7 +207,7 @@ impl Listeners {
                         continue;
                     };
                     let app = app.clone();
-                    let io = TokioIo::new(stream);
+                    let io = TokioIo::new(WriteDeadline::new(stream, limits.write_time));
                     let service = service_fn(move |request| {
                         let app = app.clone();
                         let kind = kind.clone();

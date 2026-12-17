@@ -36,7 +36,7 @@
 //!   of a missing item succeeds, because the item is gone either way.
 
 use crate::codes::{Failed, SharingFailed};
-use crate::env::Snapshot;
+use crate::env::{Snapshot, Var};
 use crate::origin::ServerOrigin;
 use crumbkit_process::{
     Capture, Escalation, Input, Outcome, RunError, RunOptions, Signal, Status, Zeroizing,
@@ -64,7 +64,7 @@ fn failed(action: &'static str, problem: impl Into<String>) -> Failed {
 }
 
 fn program(env: &Snapshot) -> PathBuf {
-    env.get("FLARE_KEYCHAIN")
+    env.get(Var::Keychain)
         .map_or_else(|| PathBuf::from(SECURITY), PathBuf::from)
 }
 

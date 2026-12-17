@@ -10,8 +10,8 @@ use crate::{harness, oidc};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
-/// The seven headers every reply carries, and their values.
-const FIXED: [(&str, &str); 7] = [
+/// The eight headers every reply carries, and their values.
+const FIXED: [(&str, &str); 8] = [
     ("content-security-policy", "default-src 'none'"),
     ("x-content-type-options", "nosniff"),
     ("referrer-policy", "same-origin"),
@@ -19,6 +19,7 @@ const FIXED: [(&str, &str); 7] = [
     ("cross-origin-resource-policy", "same-origin"),
     ("cross-origin-opener-policy", "same-origin"),
     ("x-frame-options", "DENY"),
+    ("x-dns-prefetch-control", "off"),
 ];
 
 const HSTS: &str = "max-age=63072000";
@@ -155,7 +156,8 @@ async fn a_hosted_server_refuses_a_post_from_any_other_origin_and_answers_405_to
         assert_eq!(
             refused(&reply),
             (403, Some("request::origin".to_owned())),
-            "{sent:?}"
+            "the origins [{}]",
+            sent.join(", ")
         );
     }
     for site in [None, Some("same-site"), Some("cross-site"), Some("none")] {
@@ -170,7 +172,8 @@ async fn a_hosted_server_refuses_a_post_from_any_other_origin_and_answers_405_to
         assert_eq!(
             refused(&reply),
             (403, Some("request::origin".to_owned())),
-            "{site:?}"
+            "Sec-Fetch-Site {}",
+            site.unwrap_or("left out")
         );
     }
     let own = hosted
@@ -229,16 +232,19 @@ async fn a_hosted_server_reads_only_the_exact_session_cookie_and_skips_every_oth
     let cookie = hosted.sign_in().await;
     let secret = cookie.split_once('=').unwrap().1.to_owned();
     let page = format!("/pages/{HOME}");
-    for impostor in [
-        format!("flare_session={secret}"),
-        format!("__HOST-flare_session={secret}"),
-        format!("__Host-flare_session_x={secret}"),
+    // Each case is named by its cookie name alone: the value is the real
+    // session, and CI's logs are public.
+    for name in [
+        "flare_session",
+        "__HOST-flare_session",
+        "__Host-flare_session_x",
     ] {
+        let impostor = format!("{name}={secret}");
         let reply = hosted.get(&page).cookie(&impostor).send().await;
         assert_eq!(
             refused(&reply),
             (401, Some("auth::sign_in_needed".to_owned())),
-            "{impostor}"
+            "the session's value under the name {name}"
         );
     }
     let foreign = format!("theme=caf\u{e9}; {cookie}; other=\u{1F600}");
@@ -253,19 +259,24 @@ async fn a_session_value_that_is_not_a_token_or_a_repeated_session_is_refused_an
     let hosted = Hosted::start().await;
     let cookie = hosted.sign_in().await;
     let page = format!("/pages/{HOME}");
-    for bad in [
-        format!("{SESSION}=a\"b"),
-        format!("{SESSION}=a\\b"),
-        format!("{SESSION}=a,b"),
-        format!("{SESSION}=caf\u{e9}"),
-        format!("{SESSION}="),
-        format!("{cookie}; {cookie}"),
+    // Each case is named by a fixed label: the last one holds the real
+    // session, and CI's logs are public.
+    for (case, bad) in [
+        ("a value with a quote", format!("{SESSION}=a\"b")),
+        ("a value with a backslash", format!("{SESSION}=a\\b")),
+        ("a value with a comma", format!("{SESSION}=a,b")),
+        (
+            "a value with a non-ASCII letter",
+            format!("{SESSION}=caf\u{e9}"),
+        ),
+        ("an empty value", format!("{SESSION}=")),
+        ("the session sent twice", format!("{cookie}; {cookie}")),
     ] {
         let reply = hosted.get(&page).cookie(&bad).send().await;
         assert_eq!(
             refused(&reply),
             (401, Some("auth::bad_credential".to_owned())),
-            "{bad}"
+            "{case}"
         );
     }
     assert_eq!(hosted.read_home(&cookie).await, 200);
@@ -320,7 +331,8 @@ async fn a_hosted_server_answers_404_to_the_local_only_routes_and_reads_nothing_
         assert_eq!(
             refused(&reply),
             (404, Some("request::not_found".to_owned())),
-            "{call:?}"
+            "{}",
+            call.told()
         );
     }
     let mut parallel = tokio::task::JoinSet::new();
@@ -381,7 +393,7 @@ async fn the_hosted_401_page_links_to_the_origins_sign_in_with_the_encoded_path(
 }
 
 #[tokio::test]
-async fn every_hosted_reply_refusals_included_carries_hsts_and_the_seven_headers() {
+async fn every_hosted_reply_refusals_included_carries_hsts_and_the_eight_headers() {
     let hosted = Hosted::start().await;
     let cookie = hosted.sign_in().await;
     let replies = [

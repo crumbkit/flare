@@ -10,11 +10,15 @@ use flare_core::memory::{
 };
 use flare_core::{
     Admission, AllAdmitted, DocumentText, FlareTeams, Flares, Group, MailDomain, NamedRecipients,
-    NewFlare, Person, Principal, PrincipalId, Role, SearchHit, ShareContent, ShareId, ShareTitle,
-    Standing, TeamName, Teams, Timestamp,
+    NewFlare, Person, Principal, PrincipalId, RecipientName, Role, SearchHit, ShareContent,
+    ShareId, ShareTitle, Standing, TeamName, Teams, Timestamp,
 };
 use flare_query::parse;
 use proptest::prelude::*;
+
+fn name(text: &str) -> RecipientName {
+    RecipientName::try_from(text).unwrap()
+}
 
 type Memory = Flares<
     MemoryShareStore,
@@ -52,7 +56,7 @@ const JO: &str = "jo@example.org";
 
 /// The recipients directory of the fixture: ana and jo by name.
 fn directory() -> NamedRecipients {
-    NamedRecipients::new([("ana".to_owned(), email(ANA)), ("jo".to_owned(), email(JO))])
+    NamedRecipients::new([(name("ana"), email(ANA)), (name("jo"), email(JO))])
 }
 
 fn id(byte: u8) -> ShareId {

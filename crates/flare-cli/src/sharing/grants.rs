@@ -35,7 +35,7 @@ pub(crate) async fn revoke(args: &RevokeArgs, env: &Snapshot) -> Result<RevokedO
     let answer: Option<Revoked> = api.send(Method::DELETE, &target, Some(&request)).await?;
     let revoked = body(&api, answer)?;
     Ok(RevokedOut {
-        id: revoked.share,
+        flare: revoked.flare,
         revoked: revoked.revoked,
     })
 }

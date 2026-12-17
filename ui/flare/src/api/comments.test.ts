@@ -33,11 +33,11 @@ function json(status: number, body: unknown): Response {
 
 const thread = {
   flare: "f1",
-  comments: [
+  items: [
     {
       id: "c1",
       flare: "f1",
-      author: "tomas.rivera@example.com",
+      by: "tomas.rivera@example.com",
       at: "2026-11-21T16:02:00Z",
       body: "Can the table also show which vessels carry vehicles?",
       replies: [
@@ -45,7 +45,7 @@ const thread = {
           id: "r1",
           flare: "f1",
           parent: "c1",
-          author: "ana.okafor@example.com",
+          by: "ana.okafor@example.com",
           at: "2026-11-21T16:30:00Z",
           body: "Yes. All three do.",
         },
@@ -53,7 +53,7 @@ const thread = {
           id: "r2",
           flare: "f1",
           parent: "c1",
-          author: "jonas.weber@example.com",
+          by: "jonas.weber@example.com",
           at: "2026-11-22T08:05:00Z",
         },
       ],
@@ -61,7 +61,7 @@ const thread = {
     {
       id: "c2",
       flare: "f1",
-      author: "jonas.weber@example.com",
+      by: "jonas.weber@example.com",
       at: "2026-11-22T11:27:00Z",
       edited: "2026-11-22T11:30:00Z",
       body: "Do we pay for a night's stay?",
@@ -86,9 +86,9 @@ describe("the comment schemas", () => {
   it("tell a posted comment from a posted reply by the contract's kinds", () => {
     const kinds = contract.$defs.CommentOrReply.oneOf.map((one) => one.properties.kind.const);
     expect(kinds).toEqual(["comment", "reply"]);
-    const { replies: _, ...comment } = thread.comments[1] ?? {};
+    const { replies: _, ...comment } = thread.items[1] ?? {};
     expect(wirePosted.parse({ kind: "comment", ...comment, replies: [] }).kind).toBe("comment");
-    const reply = thread.comments[0]?.replies[0];
+    const reply = thread.items[0]?.replies[0];
     expect(wirePosted.parse({ kind: "reply", ...reply }).kind).toBe("reply");
   });
 });
@@ -136,9 +136,9 @@ describe("the comments query", () => {
   it("leaves out a deleted comment with no replies and marks one that has replies", async () => {
     const deleted = {
       flare: "f1",
-      comments: [
-        { ...thread.comments[1], body: undefined },
-        { ...thread.comments[0], id: "c3", body: undefined },
+      items: [
+        { ...thread.items[1], body: undefined },
+        { ...thread.items[0], id: "c3", body: undefined },
       ],
     };
     vi.stubGlobal(
@@ -178,7 +178,7 @@ describe("the comments query", () => {
 
 describe("posting a comment", () => {
   it("sends the flare, the parent, the text and the key as JSON and returns the post", async () => {
-    const reply = { kind: "reply", ...thread.comments[0]?.replies[0] };
+    const reply = { kind: "reply", ...thread.items[0]?.replies[0] };
     const fetch = vi.fn(async (_url: string, _init: RequestInit) => json(201, reply));
     vi.stubGlobal("fetch", fetch);
     const posted = await postComment({ flare: "f1", parent: "c1", body: "Yes.", key: "k1" });
@@ -224,10 +224,10 @@ describe("a comment on highlighted text", () => {
   };
 
   it("reads back with the anchor the server stored, and a comment on the whole page has none", async () => {
-    const anchored = { ...thread.comments[1], id: "c3", anchor, replies: [] };
+    const anchored = { ...thread.items[1], id: "c3", anchor, replies: [] };
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => json(200, { flare: "f1", comments: [thread.comments[1], anchored] })),
+      vi.fn(async () => json(200, { flare: "f1", items: [thread.items[1], anchored] })),
     );
     const loaded = await new QueryClient().fetchQuery(commentsQuery("f1"));
     expect(loaded.map((c) => !c.deleted && c.anchor)).toEqual([undefined, anchor]);
@@ -235,7 +235,7 @@ describe("a comment on highlighted text", () => {
 
   it("sends its anchor with the text and the key", async () => {
     const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
-      json(201, { kind: "comment", ...thread.comments[1], anchor, replies: [] }),
+      json(201, { kind: "comment", ...thread.items[1], anchor, replies: [] }),
     );
     vi.stubGlobal("fetch", fetch);
     const posted = await postComment({ flare: "f1", body: "Which point?", key: "k1", anchor });

@@ -163,14 +163,14 @@ pub enum ActivityItem {
     Response {
         /// The flare it responds to.
         flare: String,
-        /// The responding share's id.
-        share: String,
+        /// The id of the response: the flare that answers `flare`.
+        response: String,
         /// Its title.
         title: String,
         /// Its markup.
         format: Format,
         /// Its owner's identifier.
-        by: String,
+        owner: String,
         /// The version of the flare it responds to.
         version: u32,
         /// When it named the flare, in RFC 3339 UTC.
@@ -184,7 +184,7 @@ pub enum ActivityItem {
         flare: String,
         /// The comment's id.
         comment: String,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text.
         body: String,
@@ -199,7 +199,7 @@ pub enum ActivityItem {
         comment: String,
         /// The comment it answers.
         parent: String,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text.
         body: String,
@@ -215,7 +215,7 @@ pub enum ActivityItem {
         /// The comment a reply answers; none for a comment.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// Its text now.
         body: String,
@@ -231,7 +231,7 @@ pub enum ActivityItem {
         /// The comment a reply answers; none for a comment.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         parent: Option<String>,
-        /// Its author's identifier.
+        /// The identifier of the person who wrote it.
         by: String,
         /// When it was deleted, in RFC 3339 UTC.
         at: String,
@@ -241,14 +241,14 @@ pub enum ActivityItem {
 /// One share that responds to a flare, as the flare's page lists it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct ResponseRow {
-    /// The responding share's id.
-    pub share: String,
+    /// The response's id.
+    pub id: String,
     /// Its title.
     pub title: String,
     /// Its markup.
     pub format: Format,
     /// Its owner's identifier.
-    pub by: String,
+    pub owner: String,
     /// The version of the flare it responds to.
     pub version: u32,
     /// When it named the flare, in RFC 3339 UTC.
@@ -267,7 +267,7 @@ pub struct ResponseList {
     /// The flare's id.
     pub flare: String,
     /// The responses, newest first.
-    pub responses: Vec<ResponseRow>,
+    pub items: Vec<ResponseRow>,
     /// The cursor to pass as `before` for the page that follows, present
     /// only when more responses may follow. A page can hold fewer than
     /// `limit` responses and still name one, when the call read past many

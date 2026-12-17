@@ -30,7 +30,7 @@ use crate::assets;
 use crate::auth::Admitted;
 use crate::forms::LoginPage;
 use crate::handlers::access::reader;
-use crate::handlers::edit::read_body;
+use crate::handlers::edit::{Senders, read_body};
 use crate::problem::{Code, Help, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
@@ -155,11 +155,11 @@ where
         Err(HostedRefusal::SignInNeeded) => return Browser::Unsigned,
         Err(refusal) => return Browser::Refused(ctx.refused(refusal)),
     };
+    // The share API's admit rule refuses a principal with no person with
+    // the not-admitted page above, so a principal here names a person.
     match secret::session_digest(credential) {
-        Some(session) if admitted.principal.person().is_some() => {
-            Browser::Person(admitted, session)
-        }
-        _ => Browser::Unsigned,
+        Some(session) => Browser::Person(admitted, session),
+        None => Browser::Unsigned,
     }
 }
 
@@ -298,7 +298,7 @@ where
         Browser::Refused(problem) => return Err(problem),
         Browser::Unsigned => return Err(ctx.sign_in_needed()),
     };
-    let bytes = read_body(ctx, body).await?;
+    let bytes = read_body(ctx, body, Senders::SignedIn).await?;
     let (token, answer) = posted(&bytes)?;
     let page = match token {
         Some(token) => ctx

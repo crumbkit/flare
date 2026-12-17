@@ -2,7 +2,7 @@
 //! the hand-over from `localhost` to the launch host.
 
 use crate::fake_provider::{Fake, HOME, TokenReply, connect, connect_with_deadline};
-use crate::harness::{Options, Reply, Server, cookie_pair, limits};
+use crate::harness::{Options, Reply, Server, cookie_pair, cookies_told, limits};
 use flare_auth_oidc::TestClock;
 use std::time::{Duration, Instant};
 use tokio::task::JoinSet;
@@ -77,12 +77,13 @@ async fn start_sets_the_kept_state_cookie_on_localhost_and_redirects_to_the_prov
     let (reply, location, _) = start(&server).await;
     assert!(location.as_str().starts_with(fake.issuer()));
     let cookies = reply.all("set-cookie");
-    assert_eq!(cookies.len(), 1, "{cookies:?}");
+    assert_eq!(cookies.len(), 1, "{}", cookies_told(&cookies));
     let cookie = cookies[0];
     for part in ["HttpOnly", "SameSite=Lax", "Path=/auth/oidc", "Max-Age=600"] {
         assert!(
             cookie.split("; ").any(|piece| piece == part),
-            "{part} in {cookie}"
+            "{part} in {}",
+            cookies_told(&[cookie])
         );
     }
     assert!(!cookie.contains("Domain"));
@@ -118,7 +119,7 @@ async fn the_finish_route_sets_the_session_cookie_on_the_launch_host_and_the_ses
         assert!(
             cookies[0].split("; ").any(|piece| piece == part),
             "{part} in {}",
-            cookies[0]
+            cookies_told(&cookies)
         );
     }
     assert!(

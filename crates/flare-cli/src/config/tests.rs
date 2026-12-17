@@ -42,16 +42,53 @@ fn a_client_secret_is_refused_with_the_keychain_service_and_without_its_value() 
         "\"client_secret\":\"s3cret-value\",\"issuer\"",
         1,
     );
-    let Err(Problem::Invalid(message)) = parse(&text) else {
-        panic!("a client_secret key was accepted");
-    };
-    assert!(message.contains("flare-oidc-google"), "{message}");
-    assert!(!message.contains("s3cret-value"), "{message}");
     let top = r#"{"client_secret":"s3cret-value"}"#;
-    let Err(Problem::Invalid(message)) = parse(top) else {
-        panic!("a client_secret key was accepted");
-    };
-    assert!(!message.contains("s3cret-value"), "{message}");
+    for text in [text.as_str(), top] {
+        let problem = parse(text).expect_err("a client_secret key was accepted");
+        let message = problem.to_string();
+        assert!(matches!(problem, Problem::ClientSecret), "{message}");
+        assert!(message.contains("flare-oidc-google"), "{message}");
+        assert!(!message.contains("s3cret-value"), "{message}");
+    }
+}
+
+#[test]
+fn a_wrongly_shaped_hand_read_key_is_refused_naming_it_without_its_value() {
+    for (extra, key) in [
+        (
+            r#""identity":{"username_claim":"sub","extra":"v4lue"}"#,
+            "hosted.identity",
+        ),
+        (r#""identity":"v4lue""#, "hosted.identity"),
+        (
+            &format!(r#"{STORES},"teams":{{"file":"/a","object":"v4lue"}}"#) as &str,
+            "hosted.teams",
+        ),
+        (
+            &format!(r#"{STORES},"creators":["a@example.com",7]"#),
+            "hosted.creators",
+        ),
+        (
+            &format!(r#"{STORES},"creators":"v4lue""#),
+            "hosted.creators",
+        ),
+        (
+            &format!(r#"{STORES},"no_access":"v4lue""#),
+            "hosted.no_access",
+        ),
+        (
+            &format!(r#"{STORES},"usage":{{"readers":"v4lue"}}"#),
+            "hosted.usage",
+        ),
+        (
+            &format!(r#"{STORES},"usage":{{"readers":"admins"}},"admins":"v4lue""#),
+            "hosted.admins",
+        ),
+    ] {
+        let message = invalid(&hosted_with(extra));
+        assert!(message.contains(key), "{extra}: {message}");
+        assert!(!message.contains("v4lue"), "{extra}: {message}");
+    }
 }
 
 #[test]
@@ -74,7 +111,10 @@ fn values_that_the_oidc_types_refuse_are_refused() {
 
 #[test]
 fn text_that_is_not_json_is_invalid() {
-    assert!(matches!(parse("{ not json"), Err(Problem::Invalid(_))));
+    assert!(matches!(
+        parse("{ not json"),
+        Err(Problem::NotJson { line: 1, .. })
+    ));
     assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
 }
 
@@ -82,7 +122,7 @@ pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.co
 
 fn invalid(text: &str) -> String {
     match parse(text) {
-        Err(Problem::Invalid(message)) => message,
+        Err(problem) => problem.to_string(),
         Ok(_) => panic!("{text} was accepted"),
     }
 }
@@ -670,4 +710,104 @@ fn no_access_without_stores_is_refused_naming_hosted_stores() {
     let message = invalid(&hosted_with(r#""no_access":"ask_owner""#));
     assert!(message.contains("hosted.no_access"), "{message}");
     assert!(message.contains("hosted.stores"), "{message}");
+}
+
+/// The place and the line that `parse` refuses `text` with as a repeated
+/// key.
+fn repeated(text: &str) -> (String, usize) {
+    match parse(text) {
+        Err(Problem::RepeatedKey { key, line }) => (key, line),
+        Err(other) => panic!("{text} was refused otherwise: {other}"),
+        Ok(_) => panic!("{text} was accepted"),
+    }
+}
+
+#[test]
+fn a_second_admit_rule_is_refused_and_does_not_replace_the_first() {
+    let rule = r#""admit":{"domain":"example.com","reach":"everything"}"#;
+    let wider = HOSTED.replacen(
+        rule,
+        &format!(r#"{rule},"admit":{{"anyone":true,"reach":"everything"}}"#),
+        1,
+    );
+    assert_eq!(repeated(&wider), ("oidc.admit".to_owned(), 1));
+}
+
+#[test]
+fn a_key_given_twice_is_refused_at_every_level_naming_its_place() {
+    let stores = hosted_with(
+        r#""stores":{"region":"eu-west-1","table":"prod-table","table":"old-table","bucket":"flare-files"}"#,
+    );
+    let names = hosted_with(&format!(
+        r#"{STORES},"names":{{"ana":"ana@example.com","ana":"bo@example.com"}}"#
+    ));
+    let brand = hosted_with(r#""brand":{"name":"One","name":"Two"}"#);
+    let teams = hosted_with(&format!(
+        r#"{STORES},"teams":{{"file":"/a.json","file":"/b.json"}}"#
+    ));
+    let creators = hosted_with(&format!(
+        r#"{STORES},"creators":["a@example.com"],"creators":"anyone admitted""#
+    ));
+    let listen = HOSTED.replacen(
+        r#""listen":"0.0.0.0:8080""#,
+        r#""listen":"0.0.0.0:8080","listen":"0.0.0.0:9090""#,
+        1,
+    );
+    let email = EMAILS.replacen(
+        r#""email":"a@example.com""#,
+        r#""email":"a@example.com","email":"c@example.com""#,
+        1,
+    );
+    let top = DOMAIN.replacen('{', r#"{"log":{},"log":{},"#, 1);
+    for (text, key) in [
+        (stores, "hosted.stores.table"),
+        (names, "hosted.names.ana"),
+        (brand, "hosted.brand.name"),
+        (teams, "hosted.teams.file"),
+        (creators, "hosted.creators"),
+        (listen, "hosted.listen"),
+        (email, "oidc.admit.emails[0].email"),
+        (top, "log"),
+    ] {
+        assert_eq!(repeated(&text).0, key, "{text}");
+    }
+}
+
+#[test]
+fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
+    let text = "{\n\"oidc\": {\n\"issuer\": \"https://accounts.google.com\",\n\"client_id\": \"first-client-value\",\n\"client_id\": \"second-client-value\",\n\"admit\": {\"domain\": \"example.com\", \"reach\": \"everything\"}\n}\n}";
+    let problem = parse(text).expect_err("a repeated key was accepted");
+    let message = problem.to_string();
+    assert!(
+        matches!(&problem, Problem::RepeatedKey { key, line: 5 } if key == "oidc.client_id"),
+        "{message}"
+    );
+    assert!(message.contains("oidc.client_id"), "{message}");
+    assert!(message.contains("line 5"), "{message}");
+    assert!(!message.contains("first-client-value"), "{message}");
+    assert!(!message.contains("second-client-value"), "{message}");
+}
+
+#[test]
+fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_in() {
+    let empty = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[]}}}"#;
+    let message = invalid(empty);
+    assert!(message.contains("names no one"), "{message}");
+    let hosted = HOSTED.replacen(
+        r#""admit":{"domain":"example.com","reach":"everything"}"#,
+        r#""admit":{"emails":[]}"#,
+        1,
+    );
+    assert!(invalid(&hosted).contains("names no one"));
+}
+
+#[test]
+fn a_key_repeated_in_an_escaped_spelling_is_refused_as_the_same_key() {
+    let rule = r#""admit":{"domain":"example.com","reach":"everything"}"#;
+    let escaped = HOSTED.replacen(
+        rule,
+        &format!(r#"{rule},"\u0061dmit":{{"anyone":true,"reach":"everything"}}"#),
+        1,
+    );
+    assert_eq!(repeated(&escaped).0, "oidc.admit");
 }

@@ -29,7 +29,7 @@ Examples:
 Columns:
   id      The comment's or reply's id.
   parent  The comment a reply answers; absent for a comment.
-  author  The author's identifier.
+  by      The identifier of the person who wrote it.
   at      When it was written, in RFC 3339 UTC.
   edited  When its text last changed, in RFC 3339 UTC.
   quote   The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
