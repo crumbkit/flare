@@ -146,9 +146,10 @@ This file records the notable changes to flare. The format follows
 - The server, every installed `flare` command and every open reading page
   are upgraded together past these renames. A command of one build and a
   server of the other behave as follows, in both directions:
-  - `flare comments`, `flare search`, `flare requests`, and `flare
-    activity` on a page that holds a response cannot read the answer and
-    fail with `flare::network::bad_answer`.
+  - `flare comments`, `flare search`, `flare requests` when the server
+    lists at least one request, and `flare activity` on a page that holds
+    a response cannot read the answer and fail with
+    `flare::network::bad_answer`.
   - `flare comment`, `flare reply`, `flare comment-edit` and `flare
     comment-delete` make their change on the server and then fail with
     `flare::network::bad_answer`, which says that the change may have
@@ -161,8 +162,13 @@ This file records the notable changes to flare. The format follows
 
   A reading page that was open during the upgrade cannot load its Inbox,
   its responses, its comments or the grant list of its sharing dialog
-  until it is reloaded. Request body fields, query parameters and flags
-  keep their names, but `--fields` takes column names. A script passes
+  again until it is reloaded. It keeps the comments that it had already
+  loaded. A comment or reply written on such a page is stored by the new
+  server, but the page cannot read the answer and offers Retry. A retry
+  sends the same key, so the server stores the comment once, and each
+  retry fails the same way until the page is reloaded. Request body
+  fields, query parameters and flags keep their names, but `--fields`
+  takes column names. A script passes
   `--fields by` to a comment command in place of `--fields author`,
   `--fields response` to `flare activity` and `--fields flare` to `flare
   requests` in place of `--fields share`, and `--fields flare` to `flare
