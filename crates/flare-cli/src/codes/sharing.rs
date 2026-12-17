@@ -97,7 +97,8 @@ pub enum SharingFailed {
         field(server = server)
     )]
     InvalidServer {
-        /// The server as given.
+        /// The server's scheme and host, without its user name, password,
+        /// path or query, or "the address" for text that is no URL.
         server: String,
         /// What is wrong with it.
         problem: String,

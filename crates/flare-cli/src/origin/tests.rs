@@ -16,7 +16,10 @@ fn an_origin_read_from_a_file_is_checked_and_written_back_as_text() {
     ] {
         let error = serde_json::from_str::<ServerOrigin>(refused).unwrap_err();
         assert!(
-            error.to_string().contains("is not an origin"),
+            error
+                .to_string()
+                .starts_with("the saved server is not an origin")
+                && !error.to_string().contains("user:pass"),
             "{refused}: {error}"
         );
     }

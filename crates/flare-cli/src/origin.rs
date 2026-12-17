@@ -50,9 +50,27 @@ impl ServerOrigin {
 impl TryFrom<String> for ServerOrigin {
     type Error = String;
 
+    /// The origin in a state file. The refusal leaves the text out, because
+    /// it may hold a user name, a password or a key.
     fn try_from(text: String) -> Result<Self, String> {
         Self::parse(&text)
-            .map_err(|problem| format!("the server {text} is not an origin: {problem}"))
+            .map_err(|problem| format!("the saved server is not an origin: {problem}"))
+    }
+}
+
+/// `server` as a refusal prints it: its scheme and host, with the port, and
+/// none of its user name, password, path, query or fragment, which may hold
+/// a secret. Text that is no URL with a host prints as "the address".
+pub(crate) fn redacted(server: &str) -> String {
+    let Ok(url) = Url::parse(server) else {
+        return "the address".to_owned();
+    };
+    let Some(host) = url.host_str() else {
+        return "the address".to_owned();
+    };
+    match url.port() {
+        Some(port) => format!("{}://{host}:{port}", url.scheme()),
+        None => format!("{}://{host}", url.scheme()),
     }
 }
 

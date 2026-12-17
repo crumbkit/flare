@@ -24,7 +24,7 @@ use crate::client::Api;
 use crate::codes::{Failed, NextRun, SharingFailed};
 use crate::documents::{LoggedIn, LoggedOut};
 use crate::env::Snapshot;
-use crate::origin::ServerOrigin;
+use crate::origin::{ServerOrigin, redacted};
 use crate::{keychain, opener};
 use callback::Callback;
 use flare_auth_loopback::Nonce;
@@ -43,11 +43,12 @@ const LOGIN_WAIT: Duration = Duration::from_secs(300);
 ///
 /// # Errors
 ///
-/// Returns [`SharingFailed::InvalidServer`].
+/// Returns [`SharingFailed::InvalidServer`], which names `server` only by
+/// its scheme and host.
 pub(crate) fn origin(server: &str) -> Result<ServerOrigin, Failed> {
     ServerOrigin::parse(server).map_err(|problem| {
         SharingFailed::InvalidServer {
-            server: server.to_owned(),
+            server: redacted(server),
             problem: problem.to_owned(),
         }
         .into()

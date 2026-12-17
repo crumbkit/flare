@@ -8,6 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A server address that `flare login` refuses is printed by its scheme and
+  host alone, such as `https://flare.example.org`, and text that is no URL
+  is printed as "the address". Before, the refusal printed the whole
+  address with any user name, password, path or query in it. A refused
+  server in `login.json` is not printed at all.
 - flare checks the server in `login.json` when it reads the file, as it
   checks a server named on the command line, and refuses a server that is
   not an `https` origin or a loopback `http` origin with
@@ -191,9 +196,9 @@ This file records the notable changes to flare. The format follows
 
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server
   when `flare login` is run without a server argument, and shows that server
-  in `--version`. A value that holds `@`, such as one with a user name or
-  password, fails the build with a message that names the variable and does
-  not print the value.
+  in `--version`. A value that holds a user name, a password, a path, a
+  query or a fragment fails the build with a message that names the
+  variable and does not print the value.
 - A hosted site can turn on `/flare/usage`, a page of counts read from its
   table: documents, versions published, people who have shared, documents
   shared with everyone signed in, comments, responses and active teams,

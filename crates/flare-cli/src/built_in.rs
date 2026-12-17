@@ -15,20 +15,15 @@ mod tests;
 
 use crate::codes::{Failed, SharingFailed};
 use crate::login::origin;
-use crate::origin::ServerOrigin;
+use crate::origin::{ServerOrigin, redacted};
 use clap::Arg;
 use std::sync::LazyLock;
 
 /// The default server of this build, as `FLARE_BUILD_DEFAULT_SERVER` gave
 /// it to the compiler, or `None` in a stock build. [`server`] checks it.
-pub(crate) const BUILT_IN: Option<&str> = given(option_env!("FLARE_BUILD_DEFAULT_SERVER"));
-
-// The build fails here when the value holds `@`, with a message that names
-// the variable and not the value, which may hold a password.
-const _: () = assert!(
-    !holds_an_at(BUILT_IN),
-    "FLARE_BUILD_DEFAULT_SERVER holds an @, so it may hold a user name or password, which would be built into flare; set it to the server's origin, such as https://flare.example.org"
-);
+/// The compiler evaluates [`checked`] here, so a value that holds more than
+/// an origin fails the build.
+pub(crate) const BUILT_IN: Option<&str> = checked(given(option_env!("FLARE_BUILD_DEFAULT_SERVER")));
 
 /// What `flare --version` prints after the command's name.
 pub(crate) static VERSION: LazyLock<String> = LazyLock::new(|| version_line(BUILT_IN));
@@ -42,16 +37,43 @@ const fn given(value: Option<&'static str>) -> Option<&'static str> {
     }
 }
 
-/// Whether `value` holds `@`. An origin never does, so a value that does
-/// holds a user name or password, or a path that flare refuses anyway.
-const fn holds_an_at(value: Option<&str>) -> bool {
+/// `value`, which must hold no more than an origin. The compiler evaluates
+/// it for [`BUILT_IN`], so its panic fails the build with a message that
+/// names the variable and not the value, which may hold a secret.
+///
+/// # Panics
+///
+/// Panics when `value` holds more than an origin, as
+/// [`holds_more_than_an_origin`] says.
+const fn checked(value: Option<&'static str>) -> Option<&'static str> {
+    assert!(
+        !holds_more_than_an_origin(value),
+        "FLARE_BUILD_DEFAULT_SERVER holds a user name, password, path, query or fragment, which would be built into flare; set it to the server's origin alone, such as https://flare.example.org"
+    );
+    value
+}
+
+/// Whether `value` holds a character or a part that an origin never holds:
+/// `@`, which starts a user name or password, `?`, `#`, `\`, or a `/` after
+/// the two of `://` other than one at the end. Such a value can only be a
+/// mistake, and a key or password in it would be built into the binary even
+/// where flare never prints it.
+const fn holds_more_than_an_origin(value: Option<&str>) -> bool {
     let Some(value) = value else {
         return false;
     };
     let mut rest = value.as_bytes();
+    let mut slashes: u32 = 0;
     while let [first, others @ ..] = rest {
-        if *first == b'@' {
-            return true;
+        match *first {
+            b'@' | b'?' | b'#' | b'\\' => return true,
+            b'/' => {
+                slashes = slashes.saturating_add(1);
+                if slashes > 2 && !others.is_empty() {
+                    return true;
+                }
+            }
+            _ => {}
         }
         rest = others;
     }
@@ -64,11 +86,12 @@ pub(crate) fn server(built_in: Option<&str>) -> Option<ServerOrigin> {
     built_in.and_then(|value| ServerOrigin::parse(value).ok())
 }
 
-/// `value` as flare prints it: the origin that a login contacts, or a value
-/// that is no origin with its control characters escaped, because clap
-/// prints help and the version as they are.
+/// `value` as flare prints it: the origin that a login contacts, or, for a
+/// value that is no origin, only its scheme and host, as [`redacted`] gives
+/// them, so neither a secret in the value nor a control character reaches
+/// help, the version or a refusal.
 fn shown(value: &str) -> String {
-    server(Some(value)).map_or_else(|| value.escape_debug().to_string(), String::from)
+    server(Some(value)).map_or_else(|| redacted(value), String::from)
 }
 
 /// The crate's version, and the default server of a custom build.

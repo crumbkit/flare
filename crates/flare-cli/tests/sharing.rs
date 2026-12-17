@@ -121,6 +121,25 @@ fn login_refuses_a_server_that_is_not_an_https_or_loopback_origin() {
 }
 
 #[test]
+fn a_refused_server_is_printed_without_its_user_name_password_path_or_query() {
+    let home = Home::new();
+    let ran = home.sharing(&[
+        "login",
+        "https://ana:hunter2@flare.example.org/key?token=abc",
+        "--json",
+    ]);
+    let printed = failure(&ran, "flare::login::invalid_server");
+    assert_eq!(
+        printed["message"],
+        "https://flare.example.org is not a flare server's origin: it holds a user name or password",
+        "{printed}"
+    );
+    for secret in ["ana", "hunter2", "key", "abc"] {
+        assert!(!ran.all().contains(secret), "{secret}: {}", ran.all());
+    }
+}
+
+#[test]
 fn a_refused_login_code_keeps_the_servers_code_and_names_flare_login_with_the_server() {
     let api = FakeApi::start();
     let home = Home::new();

@@ -544,9 +544,9 @@ fn a_login_file_whose_server_is_not_an_origin_is_refused_and_signing_in_repairs_
         let refused = load(&env).unwrap_err();
         assert!(
             refused.to_string().starts_with(&format!(
-                "the saved login {} could not be used: the server {server} is not an origin",
+                "the saved login {} could not be used: the saved server is not an origin",
                 file.display()
-            )),
+            )) && !refused.to_string().contains("user:pass"),
             "{server}: {refused}"
         );
         assert!(

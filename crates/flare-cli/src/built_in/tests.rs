@@ -1,4 +1,4 @@
-use super::{given, holds_an_at, login_arg, login_server, version_line};
+use super::{checked, given, holds_more_than_an_origin, login_arg, login_server, version_line};
 use crate::cli::{Cli, Verb};
 use crate::codes::Failed;
 use crate::codes::sign_in::sign_in_or_built_in;
@@ -100,51 +100,56 @@ fn a_variable_set_to_nothing_gives_a_stock_build() {
     assert_eq!(given(Some(ACME)), Some(ACME));
 }
 
-/// Checks that a build with `value` refuses `flare login` with `reason` and
-/// names the build, and that a server a person names still works in it.
-fn assert_refused_naming_the_build(value: &str, reason: &str) {
+/// Checks that a build with `value` refuses `flare login` with `reason`,
+/// names the build and prints the value as `shown`, and that a server a
+/// person names still works in it.
+fn assert_refused_naming_the_build(value: &str, shown: &str, reason: &str) {
     let refused = refusal(None, value);
     assert_eq!(refused.code().as_str(), "flare::login::invalid_server");
     assert_eq!(
         refused.to_string(),
         format!(
-            "{value} is not a flare server's origin: {reason}; this address was built into flare with FLARE_BUILD_DEFAULT_SERVER, so name a server yourself: flare login <SERVER>"
+            "{shown} is not a flare server's origin: {reason}; this address was built into flare with FLARE_BUILD_DEFAULT_SERVER, so name a server yourself: flare login <SERVER>"
         )
     );
-    assert_eq!(login_server(Some(ACME), Some(value)).unwrap(), ACME);
+    assert_eq!(
+        login_server(Some(ACME), Some(value)).unwrap().as_str(),
+        ACME
+    );
 }
 
 #[test]
 fn a_built_in_value_that_is_not_a_url_is_refused_naming_the_build() {
-    assert_refused_naming_the_build("flare.acme.example", "it is not a URL");
+    assert_refused_naming_the_build("flare.acme.example", "the address", "it is not a URL");
 }
 
 #[test]
 fn a_built_in_value_that_is_not_https_is_refused_naming_the_build() {
     assert_refused_naming_the_build(
         "http://flare.acme.example",
+        "http://flare.acme.example",
         "flare sends its token only over https",
     );
 }
 
 #[test]
-fn a_built_in_value_with_a_user_name_or_password_is_refused_naming_the_build() {
+fn a_built_in_value_with_a_user_name_or_password_is_refused_without_printing_them() {
     for value in [
         "https://user@flare.acme.example",
         "https://:pass@flare.acme.example",
     ] {
-        assert_refused_naming_the_build(value, "it holds a user name or password");
+        assert_refused_naming_the_build(value, ACME, "it holds a user name or password");
     }
 }
 
 #[test]
-fn a_built_in_value_with_a_path_a_query_or_a_fragment_is_refused_naming_the_build() {
+fn a_built_in_value_with_a_path_a_query_or_a_fragment_is_refused_without_printing_them() {
     for value in [
         "https://flare.acme.example/path",
         "https://flare.acme.example?query",
         "https://flare.acme.example#fragment",
     ] {
-        assert_refused_naming_the_build(value, "it holds a path, a query or a fragment");
+        assert_refused_naming_the_build(value, ACME, "it holds a path, a query or a fragment");
     }
 }
 
@@ -153,13 +158,13 @@ fn a_named_server_that_is_not_an_origin_is_refused_without_naming_the_build() {
     let refused = refusal(Some("flare.example.org"), ACME).to_string();
     assert_eq!(
         refused,
-        "flare.example.org is not a flare server's origin: it is not a URL"
+        "the address is not a flare server's origin: it is not a URL"
     );
 }
 
 #[test]
-fn a_built_in_value_with_a_control_character_prints_it_escaped() {
-    let value = "https://flare.acme.example/\u{1b}[2J\u{202e}";
+fn a_built_in_value_with_a_secret_or_a_control_character_prints_only_its_scheme_and_host() {
+    let value = "https://flare.acme.example/key\u{1b}[2J\u{202e}?secret=1";
     let mut flare = flare(Some(value));
     let login = flare.find_subcommand_mut("login").unwrap();
     for text in [
@@ -168,7 +173,10 @@ fn a_built_in_value_with_a_control_character_prints_it_escaped() {
         refusal(None, value).to_string(),
     ] {
         assert!(
-            !text.contains(['\u{1b}', '\u{202e}']) && text.contains(r"\u{1b}[2J\u{202e}"),
+            !text.contains(['\u{1b}', '\u{202e}'])
+                && !text.contains("key")
+                && !text.contains("secret")
+                && text.contains(ACME),
             "{text:?}"
         );
     }
@@ -197,21 +205,29 @@ fn no_saved_login_in_a_stock_build_keeps_the_hint() {
 }
 
 #[test]
-fn a_built_in_value_with_a_user_name_or_password_fails_the_build() {
+fn a_built_in_value_that_holds_more_than_an_origin_fails_the_build() {
     for value in [
         "https://user:pass@flare.acme.example",
         "https://user@flare.acme.example",
-        "https://:pass@flare.acme.example",
         "https:user:pass@flare.acme.example",
+        "https://flare.acme.example/key",
+        "https://flare.acme.example?key=1",
+        "https://flare.acme.example/?key=1",
+        "https://flare.acme.example#key",
+        "https://flare.acme.example\\key",
     ] {
-        assert!(holds_an_at(Some(value)), "{value}");
+        assert!(holds_more_than_an_origin(Some(value)), "{value}");
+        let refused = std::panic::catch_unwind(|| checked(Some(value)));
+        assert!(refused.is_err(), "{value}");
     }
     for value in [
         ACME,
+        "https://flare.acme.example/",
         "https://flare.acme.example:8443",
         "flare.acme.example",
     ] {
-        assert!(!holds_an_at(Some(value)), "{value}");
+        assert!(!holds_more_than_an_origin(Some(value)), "{value}");
+        assert_eq!(checked(Some(value)), Some(value));
     }
-    assert!(!holds_an_at(None));
+    assert_eq!(checked(None), None);
 }
