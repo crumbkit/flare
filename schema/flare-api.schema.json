@@ -766,25 +766,23 @@
       ]
     },
     "Audience": {
-      "description": "Who an everyone grant opens a share to: a mail domain, `admitted` or `signed-in`.",
-      "oneOf": [
+      "anyOf": [
         {
           "const": "admitted",
-          "description": "Every person on the deployment's email list.",
+          "description": "The audience is every person on the deployment's email list.",
           "type": "string"
         },
         {
           "const": "signed-in",
-          "description": "Every person with an account on the deployment.",
+          "description": "The audience is every person with an account on the deployment.",
           "type": "string"
         },
         {
-          "description": "Every signed-in person whose address is at this mail domain, such as `example.com`.",
-          "maxLength": 253,
-          "pattern": "^[A-Za-z0-9-]*\\.[A-Za-z0-9.-]*$",
+          "description": "The audience is every signed-in person whose address is at this mail domain, such as `example.com`.",
           "type": "string"
         }
-      ]
+      ],
+      "description": "An everyone grant opens a share to the people of its audience: a mail domain, `admitted` or `signed-in`."
     },
     "Comment": {
       "description": "A top-level comment with its replies.",

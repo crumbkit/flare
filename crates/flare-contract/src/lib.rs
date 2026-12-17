@@ -21,9 +21,9 @@ mod wire;
 pub use access::{AccessRequestList, AccessRequestRow};
 pub use cursor::{Cursor, CursorError, ListScope, ResponseCursor, ShareCursor};
 pub use groups::{
-    Audience, GrantEntry, GrantList, GrantRole, GrantState, GranteeKind, MembersChanged,
-    MembersRequest, RevokeRequest, Revoked, TeamDeleted, TeamList, TeamManagedBy, TeamRequest,
-    TeamRole, TeamShown, TeamSummary, TransferRequest,
+    GrantEntry, GrantList, GrantRole, GrantState, GranteeKind, MembersChanged, MembersRequest,
+    RevokeRequest, Revoked, TeamDeleted, TeamList, TeamManagedBy, TeamRequest, TeamRole, TeamShown,
+    TeamSummary, TransferRequest,
 };
 pub use inbox::{InboxList, InboxNew, InboxRow, SeenMarker};
 pub use problem::{ApiCode, ProblemDocument, Recovery};

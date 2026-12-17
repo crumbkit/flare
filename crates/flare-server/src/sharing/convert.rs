@@ -3,14 +3,14 @@
 
 use super::{BodyRefused, Refusal};
 use flare_contract::{
-    ActivityItem as WireItem, ApiCode, Audience as WireAudience, FlareRef, Format, GrantEntry,
-    GrantRole, GrantState, GranteeKind, ListScope, ResponseRow, Role as WireRole, ShareCursor,
-    ShareSummary, Shared, TeamManagedBy, TeamRole, TeamSummary, utc,
+    ActivityItem as WireItem, ApiCode, FlareRef, Format, GrantEntry, GrantRole, GrantState,
+    GranteeKind, ListScope, ResponseRow, Role as WireRole, ShareCursor, ShareSummary, Shared,
+    TeamManagedBy, TeamRole, TeamSummary, utc,
 };
 use flare_core::{
-    ActivityItem, Audience, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant,
-    ManagedBy, ParseError, Person, RecipientError, ResponseActivity, Role, Share, ShareError,
-    ShareId, ShareKind, Standing, TeamView, TeamsError, Timestamp,
+    ActivityItem, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant, ManagedBy,
+    ParseError, Person, RecipientError, ResponseActivity, Role, Share, ShareError, ShareId,
+    ShareKind, Standing, TeamView, TeamsError, Timestamp,
 };
 
 /// The contract's format of the content that `share` holds.
@@ -40,15 +40,6 @@ pub(super) fn role(role: Role) -> WireRole {
     match role {
         Role::Admin => WireRole::Admin,
         _ => WireRole::Reader,
-    }
-}
-
-/// The contract's form of an everyone grant's audience.
-pub(super) fn wire_audience(audience: &Audience) -> WireAudience {
-    match audience {
-        Audience::Domain(domain) => WireAudience::Domain(domain.as_str().to_owned()),
-        Audience::Admitted => WireAudience::Admitted,
-        Audience::SignedIn => WireAudience::SignedIn,
     }
 }
 
@@ -282,7 +273,9 @@ pub(super) fn grant_entry(listed: &ListedGrant) -> GrantEntry {
         },
         granted_by: grant.granted_by().as_str().to_owned(),
         created: utc(grant.created().as_secs()),
-        audience: grant.audience().map(wire_audience),
+        audience: grant
+            .audience()
+            .map(|audience| audience.as_str().to_owned()),
     }
 }
 

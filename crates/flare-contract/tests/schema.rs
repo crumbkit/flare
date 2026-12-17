@@ -213,30 +213,27 @@ fn a_listed_grants_role_is_admin_or_reader_and_never_owner() {
 }
 
 #[test]
-fn an_audience_is_a_mail_domain_admitted_or_signed_in_and_other_text_is_refused() {
-    use flare_contract::Audience;
-    for (text, audience) in [
-        ("example.com", Audience::Domain("example.com".to_owned())),
-        ("admitted", Audience::Admitted),
-        ("signed-in", Audience::SignedIn),
-    ] {
-        let read: Audience = serde_json::from_value(serde_json::json!(text)).unwrap();
-        assert_eq!(read, audience);
-        assert_eq!(
-            serde_json::to_value(&read).unwrap(),
-            serde_json::json!(text)
-        );
-    }
-    for text in ["", "everyone", "ana@example.com", "exa mple.com"] {
-        let refused = serde_json::from_value::<Audience>(serde_json::json!(text)).unwrap_err();
-        assert!(refused.to_string().contains("signed-in"), "{refused}");
-    }
+fn the_schema_names_the_audiences_and_reading_accepts_an_audience_a_later_server_adds() {
     let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
-    let named: Vec<&str> = generated["$defs"]["Audience"]["oneOf"]
+    let named: Vec<&str> = generated["$defs"]["Audience"]["anyOf"]
         .as_array()
         .unwrap()
         .iter()
         .filter_map(|variant| variant["const"].as_str())
         .collect();
     assert_eq!(named, ["admitted", "signed-in"]);
+    let entry = serde_json::json!({
+        "grantee": "everyone", "kind": "everyone", "role": "reader", "state": "active",
+        "granted_by": "ana@example.com", "created": "2026-12-13T10:00:00Z",
+        "audience": "a-later-audience",
+    });
+    let read: flare_contract::GrantEntry = serde_json::from_value(entry).unwrap();
+    assert_eq!(read.audience.as_deref(), Some("a-later-audience"));
+    let choice = serde_json::json!({"kind": "available", "audience": "a-later-audience"});
+    assert_eq!(
+        serde_json::from_value::<flare_contract::EveryoneChoice>(choice).unwrap(),
+        flare_contract::EveryoneChoice::Available {
+            audience: "a-later-audience".to_owned()
+        }
+    );
 }

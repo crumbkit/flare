@@ -75,7 +75,7 @@ pub(crate) async fn grants(args: &GrantsArgs, env: &Snapshot) -> Result<Listing<
             .to_owned(),
             granted_by: entry.granted_by,
             created: entry.created,
-            audience: entry.audience.map(String::from),
+            audience: entry.audience,
         })
         .collect();
     Ok(Listing::from_all(rows, None).described("grants"))

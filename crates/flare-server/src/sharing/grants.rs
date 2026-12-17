@@ -1,7 +1,7 @@
 //! The share API's grant calls: resolving `--with` identifiers into people
 //! and groups, granting, listing and revoking.
 
-use super::convert::{flare_error, grant_entry, recipient_error, share_error, wire_audience};
+use super::convert::{flare_error, grant_entry, recipient_error, share_error};
 use super::run::{json, share_id, shared};
 use super::{Answer, Refusal, Sharing, admission};
 use flare_contract::{
@@ -124,7 +124,7 @@ where
                     code: ApiCode::EveryoneUnbounded.text().to_owned(),
                 },
                 |audience| EveryoneChoice::Available {
-                    audience: wire_audience(&audience),
+                    audience: audience.as_str().to_owned(),
                 },
             )
         });

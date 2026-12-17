@@ -49,7 +49,8 @@ pub enum EveryoneChoice {
     Available {
         /// The audience an everyone grant would record: a mail domain,
         /// `admitted` for the deployment's email list, or `signed-in`.
-        audience: Audience,
+        #[schemars(with = "Audience")]
+        audience: String,
     },
     /// This deployment refuses an everyone grant.
     Refused {
