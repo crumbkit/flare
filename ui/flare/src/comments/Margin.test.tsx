@@ -53,7 +53,7 @@ function comments(): WireComment[] {
     {
       ...base,
       id: "c1",
-      author: "mei.tanaka@example.com",
+      by: "mei.tanaka@example.com",
       at: "2026-11-22T09:14:00Z",
       body: "Which forecast point do we read for the crossing, the harbour mouth or mid-channel?",
       anchor: anchorIn(version2, held, 2),
@@ -61,7 +61,7 @@ function comments(): WireComment[] {
     {
       ...base,
       id: "c2",
-      author: "priya.nair@example.com",
+      by: "priya.nair@example.com",
       at: "2026-11-23T10:41:00Z",
       body: "Does the 5 knot margin apply to the Curlew too?",
       anchor: anchorIn(version2, knots, 2),
@@ -69,7 +69,7 @@ function comments(): WireComment[] {
     {
       ...base,
       id: "c3",
-      author: "tomas.rivera@example.com",
+      by: "tomas.rivera@example.com",
       at: "2026-11-23T11:00:00Z",
       body: "This reads well.",
     },
@@ -379,7 +379,7 @@ describe("a card that the reader cancelled", () => {
     return async () => {
       thread.unshift(comment);
       await act(() => client.invalidateQueries());
-      await screen.findByText(comment.author);
+      await screen.findByText(comment.by);
       settle();
     };
   }

@@ -329,9 +329,9 @@ pub struct ProblemDocument {
     /// an address or a secret.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<String>,
-    /// The share that a partly finished share created.
+    /// The id of the flare that a partly finished share created.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub share: Option<String>,
+    pub flare: Option<String>,
     /// Each error of a search that did not run, in the order of its text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<SearchError>,
@@ -348,7 +348,7 @@ impl ProblemDocument {
             code: code.text().to_owned(),
             recovery: Some(code.recovery(server)),
             detail: None,
-            share: None,
+            flare: None,
             errors: Vec::new(),
         }
     }
@@ -367,10 +367,10 @@ impl ProblemDocument {
         self
     }
 
-    /// The same document naming `share`.
+    /// The same document naming the flare `flare`.
     #[must_use]
-    pub fn with_share(mut self, share: impl Into<String>) -> Self {
-        self.share = Some(share.into());
+    pub fn with_flare(mut self, flare: impl Into<String>) -> Self {
+        self.flare = Some(flare.into());
         self
     }
 }

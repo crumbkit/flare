@@ -93,6 +93,86 @@ This file records the notable changes to flare. The format follows
   audience and does not check it against the three. The JSON is unchanged,
   and flare-contract still reads an audience as text, so a client reads an
   audience that a later server adds.
+- A flare's id has one name in the JSON. An object that describes the flare
+  itself gives the id as `id`, and an object that belongs to a flare, such
+  as a grant list or an access request, gives the flare's id as `flare`. An
+  activity item of a response gives the answered flare as `flare` and the
+  answering one as `response`. An answer that holds a whole flare, with its
+  title and dates, keeps it under `share`. These fields are renamed:
+
+  | Where | Earlier field | Field |
+  | --- | --- | --- |
+  | A row of `GET /api/inbox` | `share` | `id` |
+  | A row of `GET /api/shares/<id>/responses` | `share` | `id` |
+  | A `response` item of `GET /api/activity` | `share` | `response` |
+  | A row of `GET /api/access-requests` | `share` | `flare` |
+  | `GET /api/grants/<id>` | `share` | `flare` |
+  | The answer to `DELETE /api/grants/<id>` | `share` | `flare` |
+  | The problem document of `flare::shares::partly_shared` | `share` | `flare` |
+  | The failure document of `flare::shares::partly_shared` that the command prints | `share` | `flare` |
+  | `flare activity` | the `share` column | the `response` column |
+  | `flare requests --long` | the `share` column | the `flare` column |
+  | `flare revoke` | the `id` column | the `flare` column |
+
+  Request body fields, query parameters and flags keep their names.
+  flare-contract's `ProblemDocument::with_share` is now `with_flare`.
+- A flare's owner is `owner` in every answer of the API. A row of
+  `GET /api/inbox`, a row of `GET /api/shares/<id>/responses` and a
+  `response` item of `GET /api/activity` gave the owner as `by`, and give
+  it as `owner` now. The `by` column of `flare activity` keeps its name,
+  because it names the person who responded, wrote, edited or deleted.
+- The person who wrote a comment or a reply is `by`, as in an activity
+  item. A comment and a reply in `GET /api/comments` and in the answers
+  of `POST /api/comments`, `PATCH /api/comments/<id>` and
+  `DELETE /api/comments/<id>` gave that person as `author`, and give them
+  as `by` now. `flare comments`, `flare comment`, `flare reply`, `flare
+  comment-edit` and `flare comment-delete` print the `by` column in place
+  of the `author` column.
+- Every route of the API that lists things gives that list as `items`.
+  These lists are renamed:
+
+  | Answer | Earlier field | Field |
+  | --- | --- | --- |
+  | `GET /api/inbox` | `rows` | `items` |
+  | `GET /api/shares/<id>/responses` | `responses` | `items` |
+  | `GET /api/search` | `results` | `items` |
+  | `GET /api/comments` | `comments` | `items` |
+  | `GET /api/search/fields` | `fields` | `items` |
+
+  Every other list keeps its own name: a comment's `replies`, a team's
+  `members`, and `revoked`, `granted`, `changed`, `parsed` and `errors` in
+  the answers that hold them. The `flare` command's own JSON keeps its
+  lists under `data`, as every crumbkit tool does.
+- The server, every installed `flare` command and every open reading page
+  are upgraded together past these renames. A command of one build and a
+  server of the other behave as follows, in both directions:
+  - `flare comments`, `flare search`, `flare requests` when the server
+    lists at least one request, and `flare activity` on a page that holds
+    a response cannot read the answer and fail with
+    `flare::network::bad_answer`.
+  - `flare comment`, `flare reply`, `flare comment-edit` and `flare
+    comment-delete` make their change on the server and then fail with
+    `flare::network::bad_answer`, which says that the change may have
+    happened. So does a `flare revoke` that the server accepts: it ends
+    the grants and then fails. A `flare revoke` of a build before the
+    removal of `--everyone` is refused, as that entry says.
+  - `flare grants` works, because it reads only the grants.
+  - A command that gets `flare::shares::partly_shared` does not name the
+    flare that the server created.
+
+  A reading page that was open during the upgrade cannot load its Inbox,
+  its responses, its comments or the grant list of its sharing dialog
+  again until it is reloaded. It keeps the comments that it had already
+  loaded. A comment or reply written on such a page is stored by the new
+  server, but the page cannot read the answer and offers Retry. A retry
+  sends the same key, so the server stores the comment once, and each
+  retry fails the same way until the page is reloaded. Request body
+  fields, query parameters and flags keep their names, but `--fields`
+  takes column names. A script passes
+  `--fields by` to a comment command in place of `--fields author`,
+  `--fields response` to `flare activity` and `--fields flare` to `flare
+  requests` in place of `--fields share`, and `--fields flare` to `flare
+  revoke` in place of `--fields id`.
 
 ### Removed
 
@@ -465,8 +545,8 @@ This file records the notable changes to flare. The format follows
   the server the browser sign-in was for. `flare::keychain::unavailable` gives
   `action`, the Keychain command that failed: `save`, `read` or `delete`.
   Every refusal of the share API gives `server`, and
-  `flare::shares::partly_shared` also gives `share`, the share that the
-  server created, when the server names a valid share id.
+  `flare::shares::partly_shared` also gives `flare`, the id of the flare
+  that the server created, when the server names a valid flare id.
 - `flare::shares::not_found` now recovers with the hint "check the flare
   id" and lists "ask the flare's owner to share it with you" as an
   alternative, in place of one hint that offered both repairs.

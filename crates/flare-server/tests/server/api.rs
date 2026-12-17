@@ -18,7 +18,7 @@ fn ids(page: &Value) -> Vec<String> {
         .as_array()
         .unwrap()
         .iter()
-        .map(|item| item["share"].as_str().unwrap().to_owned())
+        .map(|item| item["response"].as_str().unwrap().to_owned())
         .collect()
 }
 
@@ -569,9 +569,9 @@ async fn activity_omits_a_response_the_caller_cannot_open_and_shows_it_once_gran
     let item = &shown["items"][0];
     assert_eq!(item["kind"], "response");
     assert_eq!(item["flare"], flare.as_str());
-    assert_eq!(item["share"], response.as_str());
+    assert_eq!(item["response"], response.as_str());
     assert_eq!(item["title"], "Counter-plan");
-    assert_eq!(item["by"], "bob@example.com");
+    assert_eq!(item["owner"], "bob@example.com");
     assert_eq!(item["version"], 1);
     assert!(item["at"].as_str().unwrap().ends_with('Z'));
 }
@@ -705,7 +705,7 @@ async fn a_share_whose_grants_pass_the_limit_names_the_share_and_a_grant_past_it
         )
         .await;
     assert_eq!((status, code(&body)), (409, "flare::shares::partly_shared"));
-    let share = body["share"].as_str().unwrap();
+    let share = body["flare"].as_str().unwrap();
     let (status, more) = api
         .json(
             "POST",
@@ -900,7 +900,7 @@ async fn a_repeated_grant_writes_the_activity_entries_that_a_failed_index_write_
         )
         .await;
     assert_eq!((status, code(&body)), (409, "flare::shares::partly_shared"));
-    let response = body["share"].as_str().unwrap().to_owned();
+    let response = body["flare"].as_str().unwrap().to_owned();
     api.faults.index.store(false, Ordering::SeqCst);
     let (_, missing) = api.read("GET", &path, Some(&carol)).await;
     assert_eq!(ids(&missing), Vec::<String>::new());

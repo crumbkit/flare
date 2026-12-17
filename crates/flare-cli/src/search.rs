@@ -91,7 +91,7 @@ pub(crate) async fn search(
         .await
         .map_err(|failed| failed.for_search(text))?;
     let answer = body(&api, answer)?;
-    let rows: Vec<ShareRow> = answer.results.into_iter().map(row).collect();
+    let rows: Vec<ShareRow> = answer.items.into_iter().map(row).collect();
     Ok(args
         .page
         .uncounted(rows)

@@ -17,10 +17,10 @@ const wireInboxNew = z.discriminatedUnion("kind", [
 ]);
 
 export const wireInboxRow = z.object({
-  share: z.string(),
+  id: z.string(),
   title: z.string(),
   format: z.enum(["markdown", "html"]),
-  by: z.string(),
+  owner: z.string(),
   version: z.number().int().positive(),
   team: z.string().optional(),
   new: wireInboxNew.optional(),
@@ -30,7 +30,7 @@ export const wireInboxRow = z.object({
 });
 
 export const wireInboxList = z.object({
-  rows: z.array(wireInboxRow),
+  items: z.array(wireInboxRow),
   more: z.boolean(),
 });
 
@@ -41,10 +41,10 @@ export const wireSeenMarker = z.object({
 
 function row(wire: z.infer<typeof wireInboxRow>): InboxRow {
   return {
-    id: wire.share,
+    id: wire.id,
     title: wire.title,
     format: wire.format,
-    owner: wire.by,
+    owner: wire.owner,
     version: wire.version,
     ...(wire.team === undefined ? {} : { team: wire.team }),
     ...(wire.new === undefined ? {} : { new: wire.new.kind }),
@@ -60,7 +60,7 @@ export function inboxLoader(): () => Promise<InboxResult> {
   return async () => {
     try {
       const wire = await request("/api/inbox", wireInboxList);
-      return { kind: "page", page: { rows: wire.rows.map(row), more: wire.more } };
+      return { kind: "page", page: { rows: wire.items.map(row), more: wire.more } };
     } catch (error) {
       const signedOut = error instanceof ApiError && error.kind === "signed-out";
       return { kind: "failed", failure: signedOut ? "signed-out" : "no-answer" };

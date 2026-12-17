@@ -120,16 +120,16 @@
           "type": "string",
           "format": "date-time"
         },
+        "flare": {
+          "description": "The id of the flare the person asked to read.",
+          "type": "string"
+        },
         "grant": {
           "description": "The `flare grant` command that grants them the flare, which flare\nbuilds from the share and the requester with each value quoted for a\nPOSIX shell.",
           "type": "string"
         },
         "requester": {
           "description": "Who asked for access.",
-          "type": "string"
-        },
-        "share": {
-          "description": "The flare's id.",
           "type": "string"
         },
         "title": {

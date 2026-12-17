@@ -7,9 +7,9 @@ use serde::Serialize;
 /// The grants that `flare revoke` ended.
 #[derive(Debug, Serialize, JsonSchema, Row)]
 pub(crate) struct RevokedOut {
-    /// The share's id.
+    /// The id of the flare whose grants ended.
     #[row(column)]
-    pub(crate) id: String,
+    pub(crate) flare: String,
     /// The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
     #[row(column)]
     pub(crate) revoked: Vec<String>,

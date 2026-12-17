@@ -22,12 +22,12 @@ function json(status: number, body: unknown): Response {
 }
 
 const list = {
-  rows: [
+  items: [
     {
-      share: "f1",
+      id: "f1",
       title: "Weather holds for the island ferry",
       format: "markdown",
-      by: "ana.okafor@example.com",
+      owner: "ana.okafor@example.com",
       version: 3,
       team: "harbour-ops",
       new: { kind: "comments", count: 1 },
@@ -36,10 +36,10 @@ const list = {
       at: "2026-11-22T11:27:00Z",
     },
     {
-      share: "f2",
+      id: "f2",
       title: "Review: winter timetable, Sunday gaps",
       format: "html",
-      by: "jonas.weber@example.com",
+      owner: "jonas.weber@example.com",
       version: 1,
       comments: 0,
       responds_to: [{ id: "f9", title: "Winter timetable draft" }],

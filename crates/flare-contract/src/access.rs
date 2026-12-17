@@ -9,8 +9,8 @@ use serde::{Deserialize, Serialize};
 pub struct AccessRequestRow {
     /// The identifier of the person who asked.
     pub requester: String,
-    /// The flare's id.
-    pub share: String,
+    /// The id of the flare the person asked to read.
+    pub flare: String,
     /// The flare's title.
     pub title: String,
     /// When the person asked, in RFC 3339 UTC.
