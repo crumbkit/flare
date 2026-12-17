@@ -26,12 +26,13 @@ fn refusal_policy(flare: &str) -> String {
 }
 
 /// The policy of an uploaded page, which the frame's own sandbox repeats:
-/// scripts and styles in the file run, and nothing loads from anywhere or
-/// leaves the frame. `data:` images and fonts are the only other sources.
-/// `webrtc 'block'` refuses peer connections in a browser that knows the
-/// directive. A browser that does not know it enforces the rest of the
-/// policy and writes an unrecognised-directive message to the page's
-/// console. flare keeps the directive despite that message, unlike the
+/// scripts and styles in the file run, the page may load only `data:`
+/// images and fonts, and its scripts may open no request, form, frame or
+/// worker. `webrtc 'block'` refuses peer connections in a browser that
+/// knows the directive. A browser that does not know it lets the page's
+/// scripts open peer connections, which reach any address, enforces the
+/// rest of the policy, and writes an unrecognised-directive message to the
+/// page's console. flare keeps the directive despite that message, unlike the
 /// feature names of the content host's `Permissions-Policy`: it is the one
 /// standard control over peer connections, which no other directive and
 /// no sandbox flag governs, and the message shows only in the uploaded
