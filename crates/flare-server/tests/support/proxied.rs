@@ -10,7 +10,8 @@ use crate::harness::{
 };
 use flare_auth_oidc::{Admit, ProxyAuthenticator, ProxyConfig, ProxyLink, TestClock};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryTokenStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemorySealingKeys, MemoryTokenStore,
 };
 use flare_core::{CreatorList, Email, Flares};
 use flare_server::{App, Limits, Listeners, PublicOrigin, ServeError, Sharing, Site, Stopped};
@@ -19,7 +20,6 @@ use std::net::{Ipv4Addr, SocketAddr};
 use std::sync::Arc;
 use tokio::sync::oneshot;
 use tokio::task::JoinHandle;
-use url::Url;
 
 /// The proxy's sign-in page that a reader with no cookie is linked to.
 pub const SIGN_IN: &str = "https://sso.example.com/sign-in";
@@ -85,7 +85,9 @@ impl Proxied {
         };
         let app: ProxiedApp = App::new(pages, records, schemas(), site, Limits::default());
         let tokens = Arc::new(MemoryTokenStore::default());
-        let app = app.with_sharing(share_api(admit, Arc::clone(&tokens)));
+        let app = app
+            .with_sharing(share_api(admit, Arc::clone(&tokens)))
+            .with_sealing_keys(MemorySealingKeys::new());
         let (sender, receiver) = oneshot::channel::<()>();
         #[expect(
             clippy::disallowed_methods,
@@ -124,18 +126,11 @@ impl Proxied {
     /// `flare login` gets one: `/cli/login` with the proxy's cookie, then
     /// the code exchange.
     pub async fn flare_token(&self, token: &str) -> String {
-        let reply = self
-            .get(&format!("/cli/login?port={CLI_PORT}&state={STATE}"))
-            .cookie(&Self::cookie(token))
-            .send()
-            .await;
-        assert_eq!(reply.status, 303, "{}", reply.body);
-        let location = Url::parse(reply.header("location").unwrap()).unwrap();
-        let code = location
-            .query_pairs()
-            .find(|(key, _)| key == "code")
-            .map(|(_, value)| value.into_owned())
-            .unwrap();
+        let request = |method: &str, path: &str| self.request(method, path);
+        let query = crate::harness::cli_query_for(CLI_PORT, STATE);
+        let (_, allowed) =
+            crate::harness::confirm_at(&request, &query, &Self::cookie(token), "allow").await;
+        let code = crate::harness::code_at(&allowed, CLI_PORT, STATE);
         let body = json!({ "code": code, "label": "test" }).to_string();
         let exchanged = self
             .request("POST", "/api/tokens/exchange")

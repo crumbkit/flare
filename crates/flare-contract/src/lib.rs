@@ -10,6 +10,7 @@ mod access;
 mod cursor;
 mod groups;
 mod inbox;
+mod login;
 mod problem;
 mod recipients;
 pub mod schema;
@@ -26,6 +27,7 @@ pub use groups::{
     TeamSummary, TransferRequest,
 };
 pub use inbox::{InboxList, InboxNew, InboxRow, SeenMarker};
+pub use login::LOGIN_CODE_ALPHABET;
 pub use problem::{ApiCode, ProblemDocument, Recovery};
 pub use recipients::{EveryoneChoice, RecipientEntry, RecipientForgotten, RecipientList};
 pub use search::{

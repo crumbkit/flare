@@ -38,3 +38,31 @@ async fn an_idle_connection_does_not_hold_the_callback_behind_it() {
         started.elapsed()
     );
 }
+
+#[test]
+fn a_wait_is_named_in_minutes_when_it_is_whole_minutes() {
+    assert_eq!(super::waited(Duration::from_secs(300)), "5 minutes");
+    assert_eq!(super::waited(Duration::from_secs(60)), "1 minute");
+    assert_eq!(super::waited(Duration::from_secs(90)), "90 seconds");
+    assert_eq!(super::waited(Duration::from_secs(1)), "1 second");
+}
+
+#[tokio::test]
+async fn a_wait_that_ends_says_no_response_came_back_from_the_browser() {
+    let callback = Callback::bind().await.unwrap();
+    let failed = callback
+        .code(
+            "https://flare.example.org",
+            STATE,
+            Duration::from_millis(100),
+        )
+        .await
+        .expect_err("the wait ends in a failure");
+    let text = failed.to_string();
+    assert!(
+        text.contains(
+            "the browser sign-in did not finish: no response came back from the browser within"
+        ),
+        "{text}"
+    );
+}

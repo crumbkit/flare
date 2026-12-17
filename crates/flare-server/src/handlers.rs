@@ -16,7 +16,7 @@ mod read;
 mod usage;
 
 pub(crate) use access::ACCESS_CSS;
-pub(crate) use api::ApiRoute;
+pub(crate) use api::{ApiRoute, CLI_LOGIN_CSS};
 pub(crate) use ctx::Ctx;
 pub(crate) use edit::{Senders, read_limited};
 pub(crate) use mine::CSS as MINE_CSS;

@@ -11,7 +11,7 @@ const TOKEN: (Need, Option<Access>) = (Need::Token, None);
 const BROWSER: (Need, Option<Access>) = (Need::TokenOrCookie, None);
 
 /// The table.
-pub(crate) static ROUTES: [Route; 55] = [
+pub(crate) static ROUTES: [Route; 56] = [
     route(Method::GET, "/up", OPEN, Handler::Up, Sites::Both),
     route(Method::GET, "/ready", OPEN, Handler::Ready, Sites::Local),
     route(Method::GET, "/launch", OPEN, Handler::Launch, Sites::Local),
@@ -155,6 +155,15 @@ pub(crate) static ROUTES: [Route; 55] = [
         "/cli/login",
         OPEN,
         Handler::Api(ApiRoute::CliLogin),
+        Sites::Hosted,
+    ),
+    // The confirmation page's form, which `hosted::check` admits only from
+    // the site's own origin. Its handler checks the session itself.
+    route(
+        Method::POST,
+        "/cli/login",
+        OPEN,
+        Handler::Api(ApiRoute::CliAnswer),
         Sites::Hosted,
     ),
     route(

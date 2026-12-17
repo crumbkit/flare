@@ -98,8 +98,14 @@ impl<'a> Look<'a> {
     /// The page's title element, `title` followed by the site's name, and
     /// the stylesheet's link.
     pub(crate) fn head(&self, title: &str) -> String {
+        self.head_between(title, " - ")
+    }
+
+    /// [`Look::head`] with `between` in place of the hyphen that separates
+    /// the title from the site's name.
+    pub(crate) fn head_between(&self, title: &str, between: &str) -> String {
         format!(
-            "<title>{} - {}</title>\n<link rel=\"stylesheet\" href=\"{}\">\n",
+            "<title>{}{between}{}</title>\n<link rel=\"stylesheet\" href=\"{}\">\n",
             escape(title),
             escape(self.brand.name()),
             escape(self.brand.href())

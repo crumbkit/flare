@@ -5,6 +5,7 @@
 //! beside flare's own tokens.
 
 use crate::fake_proxy::{HOME, KeysReply, Sign};
+use crate::harness::cli_query_for;
 use crate::proxied::{CLI_PORT, Proxied, SIGN_IN, SIGN_OUT, STATE};
 use serde_json::json;
 
@@ -218,7 +219,7 @@ async fn flare_login_gets_a_flare_token_through_the_proxy_cookie_and_the_api_acc
 async fn cli_login_without_a_cookie_sends_the_browser_to_the_proxys_sign_in() {
     let site = Proxied::start().await;
     let reply = site
-        .get(&format!("/cli/login?port={CLI_PORT}&state={STATE}"))
+        .get(&format!("/cli/login?{}", cli_query_for(CLI_PORT, STATE)))
         .send()
         .await;
     assert_eq!(reply.status, 303, "{}", reply.body);
@@ -234,7 +235,7 @@ async fn cli_login_with_a_refused_or_unadmitted_cookie_answers_like_a_page_and_d
     let stranger = site.fake.token_with(Sign::Rs256, |claims| {
         claims.insert("email".into(), json!("eve@example.com"));
     });
-    let path = format!("/cli/login?port={CLI_PORT}&state={STATE}");
+    let path = format!("/cli/login?{}", cli_query_for(CLI_PORT, STATE));
     for (token, status, expected) in [
         (other, 401, "auth::proxy_refused"),
         (stranger, 403, "auth::not_admitted"),
@@ -247,20 +248,28 @@ async fn cli_login_with_a_refused_or_unadmitted_cookie_answers_like_a_page_and_d
         assert_eq!(reply.status, status, "{}", reply.body);
         assert_eq!(code(&reply).as_deref(), Some(expected));
         assert!(reply.header("location").is_none());
+        if expected == "auth::not_admitted" {
+            let out =
+                format!("<a href=\"{SIGN_OUT}\">Sign out, then sign in with another account</a>");
+            assert!(
+                reply.body.contains(&out),
+                "the refusal lacks the sign-out link"
+            );
+        }
     }
-    // The admitted twin: the proxy's valid cookie gets the redirect to the
-    // CLI's loopback listener.
+    // The admitted twin: the proxy's valid cookie gets the confirmation
+    // page, and no redirect. Its account offers the proxy's sign-out.
     let token = site.fake.token(Sign::Rs256);
     let reply = site
         .get(&path)
         .cookie(&Proxied::cookie(&token))
         .send()
         .await;
-    assert_eq!(reply.status, 303, "{}", reply.body);
-    let location = reply.header("location").unwrap_or_default();
+    assert_eq!(reply.status, 200, "the admitted person's status");
+    assert!(reply.header("location").is_none());
+    let other = format!("<a href=\"{SIGN_OUT}\">Use another account</a>");
     assert!(
-        location.starts_with(&format!("http://127.0.0.1:{CLI_PORT}/")),
-        "the redirect goes to {}",
-        location.split('?').next().unwrap_or_default()
+        reply.body.contains(&other),
+        "the page lacks Use another account"
     );
 }

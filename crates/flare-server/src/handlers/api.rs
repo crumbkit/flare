@@ -1,5 +1,6 @@
-//! The share API's routes on the hosted site, and `/cli/login`, which
-//! hands a signed-in browser's login code to the `flare` command.
+//! The share API's routes on the hosted site, and `/cli/login`, whose
+//! confirmation page hands a signed-in browser's login code to the `flare`
+//! command.
 //!
 //! Every `/api/` route but the code exchange takes a bearer token. The
 //! routes whose row in the route table (routes/table.rs) needs
@@ -39,7 +40,8 @@ mod upload;
 
 use caller::caller;
 pub(super) use caller::token_holder;
-use login::cli_login;
+pub(crate) use login::CLI_LOGIN_CSS;
+use login::{cli_answer, cli_login};
 use query::{every, flag, number, version};
 
 /// The share API's routes.
@@ -98,6 +100,8 @@ pub(crate) enum ApiRoute {
     RevokeToken,
     /// `GET /cli/login`.
     CliLogin,
+    /// `POST /cli/login`, the confirmation page's form.
+    CliAnswer,
     /// `GET /api/search`.
     Search,
     /// `GET /api/search/fields`.
@@ -197,7 +201,7 @@ fn token_event(route: ApiRoute, status: StatusCode) -> Option<Event> {
     match route {
         ApiRoute::Exchange if status.is_success() => Some(Event::TokenExchanged),
         ApiRoute::Exchange if status.is_client_error() => Some(Event::TokenRefused),
-        ApiRoute::Exchange | ApiRoute::CliLogin => None,
+        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::CliAnswer => None,
         _ => (status == StatusCode::UNAUTHORIZED).then_some(Event::TokenRefused),
     }
 }
@@ -226,9 +230,12 @@ where
     let now = timestamp(ctx);
     let answer = match route {
         ApiRoute::CliLogin => {
-            return Ok(cli_login(ctx, api, credential.as_ref(), now)
+            return Ok(cli_login(ctx, credential.as_ref(), now)
                 .await
                 .unwrap_or_else(|refusal| refused(refusal, origin)));
+        }
+        ApiRoute::CliAnswer => {
+            return cli_answer(ctx, api, credential.as_ref(), body, now).await;
         }
         ApiRoute::Exchange => {
             match body_of::<ExchangeRequest, _, _, _, _, _>(ctx, body, Senders::Anyone).await? {
@@ -347,7 +354,7 @@ where
             .map(|marker| Call::Seen(name.to_owned(), marker)),
         ApiRoute::Recipients => reads::recipients(ctx),
         ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
-        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::ShareFile => {
+        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::CliAnswer | ApiRoute::ShareFile => {
             Err(ApiCode::BadQuery.into())
         }
     })

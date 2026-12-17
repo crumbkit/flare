@@ -87,6 +87,8 @@ mod api_routes;
 mod authenticators;
 #[path = "server/brand.rs"]
 mod brand;
+#[path = "server/cli_login.rs"]
+mod cli_login;
 #[path = "server/comments.rs"]
 mod comments;
 #[path = "server/compare.rs"]

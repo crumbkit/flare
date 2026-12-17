@@ -266,6 +266,7 @@ mod images;
 mod launch;
 mod limits;
 mod listen;
+mod login_page;
 mod metrics;
 pub mod ops;
 mod problem;

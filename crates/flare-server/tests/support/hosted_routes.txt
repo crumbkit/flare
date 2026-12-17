@@ -14,6 +14,7 @@ GET /flare/usage session-or-json-token
 GET /flare/ session
 GET /pages/<name> session
 GET /cli/login open
+POST /cli/login open
 POST /api/tokens/exchange open
 DELETE /api/tokens/<name> token
 POST /api/shares token
