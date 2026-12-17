@@ -27,6 +27,28 @@ fn split_ends_a_block_at_three_dots_too() {
 }
 
 #[test]
+fn split_reads_a_block_whose_lines_end_in_crlf() {
+    assert_eq!(
+        split("---\r\na: 1\r\n---\r\nprose\r\n"),
+        Some(("a: 1\r\n", "prose\r\n"))
+    );
+    assert_eq!(split("---\r\na: 1\r\n...\r\n"), Some(("a: 1\r\n", "")));
+}
+
+#[test]
+fn split_skips_one_byte_order_mark_before_the_opening_line() {
+    assert_eq!(
+        split("\u{feff}---\na: 1\n---\nprose"),
+        Some(("a: 1\n", "prose"))
+    );
+}
+
+#[test]
+fn field_order_reads_keys_from_lines_that_end_in_crlf() {
+    assert_eq!(field_order("$type: t\r\ntitle: x\r\n"), ["$type", "title"]);
+}
+
+#[test]
 fn split_answers_none_for_a_file_without_front_matter() {
     assert_eq!(split("# Title\n"), None);
     assert_eq!(split("---\na: 1\n"), None);

@@ -7,7 +7,9 @@
 //! `FieldName` never starts with `$`, so no editable field collides with it.
 //!
 //! On a write the object becomes a file again: `---`, one `key: <JSON>`
-//! line per field, `---`, then the prose unchanged. JSON values are YAML
+//! line per field, `---`, then the prose unchanged. The front matter that
+//! flare writes ends its lines in `\n` and has no byte-order mark, whatever
+//! the file had before. JSON values are YAML
 //! 1.2 flow values, so board reads each line back as the value written.
 //! `$type` comes first, then the fields in the order the current file has
 //! them, then fields new to the file in sorted order.
@@ -36,14 +38,18 @@ impl MarkdownError {
 }
 
 /// Splits a Markdown file into its front-matter block and the text after
-/// the block's closing line, as board does: the first line is exactly `---`
-/// and the block ends at the next line that is exactly `---` or `...`.
+/// the block's closing line, as board does: after one optional byte-order
+/// mark, the first line is exactly `---`, and the block ends at the next
+/// line that is exactly `---` or `...`. A line may end in `\n` or `\r\n`.
 /// Answers `None` for a file with no such block.
 pub(crate) fn split(text: &str) -> Option<(&str, &str)> {
-    let rest = text.strip_prefix("---\n")?;
+    let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+    let rest = text
+        .strip_prefix("---\n")
+        .or_else(|| text.strip_prefix("---\r\n"))?;
     let mut offset = 0;
     for line in rest.split_inclusive('\n') {
-        let bare = line.strip_suffix('\n').unwrap_or(line);
+        let bare = line.trim_end_matches('\n').trim_end_matches('\r');
         if bare == "---" || bare == "..." {
             let block = rest.get(..offset)?;
             let after = rest.get(offset.checked_add(line.len())?..)?;

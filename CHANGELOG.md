@@ -135,6 +135,11 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- flare reads and edits a Markdown record whose front matter has CRLF line
+  ends or whose file starts with a byte-order mark, as board does. Before,
+  the page showed the record as unavailable and its form could not save
+  it. An edit writes the front matter with LF line ends and no byte-order
+  mark, and keeps the prose after it unchanged.
 - The page list and a page's bindings leave out a name under `/pages` or
   `/bindings` that board cannot make a path of, such as a name that holds
   a tab. Before, one such name made `flare serve`'s index and readiness

@@ -155,6 +155,28 @@ fn a_markdown_task_reads_as_one_json_object_with_its_prose_under_body() {
 }
 
 #[test]
+fn a_markdown_task_with_crlf_line_ends_or_a_byte_order_mark_reads_and_writes() {
+    let crlf = MARKDOWN_TASK.replace('\n', "\r\n");
+    let marked = format!("\u{feff}{MARKDOWN_TASK}");
+    for (text, prose) in [
+        (crlf.as_str(), "\r\nSome prose.\r\n"),
+        (marked.as_str(), "\nSome prose.\n"),
+    ] {
+        let board = ScratchBoard::new();
+        board.seed_text("/tasks/m.md", text);
+        let store = board.store();
+        let record = block_on(store.read(&path("/tasks/m.md"))).unwrap();
+        let mut value: Value = serde_json::from_str(record.body().as_str()).unwrap();
+        assert_eq!(value["title"], "Plan: the week");
+        assert_eq!(value["$body"], prose);
+
+        value["status"] = json!("done");
+        block_on(store.write(&path("/tasks/m.md"), &body(&value), &edit(record.blob()))).unwrap();
+        assert_eq!(object(&store, "/tasks/m.md"), value);
+    }
+}
+
+#[test]
 fn front_matter_the_schema_refuses_is_rejected_and_changes_nothing() {
     let board = ScratchBoard::new();
     board.seed_text("/tasks/m.md", MARKDOWN_TASK);
