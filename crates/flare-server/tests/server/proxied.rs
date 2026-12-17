@@ -132,6 +132,36 @@ async fn a_key_set_that_cannot_be_fetched_for_an_unknown_key_gives_503() {
 }
 
 #[tokio::test]
+async fn an_api_route_answers_503_while_the_key_set_cannot_be_fetched_and_200_for_a_key_the_site_holds()
+ {
+    let site = Proxied::start().await;
+    let token = site.fake.token(Sign::Rs256);
+    let flare = site.share(&token).await;
+    let path = format!("/api/activity?flare={flare}");
+    let unknown = site.fake.token(Sign::UnpublishedKey);
+    site.fake.keys_reply(KeysReply::Down);
+    let sent = [
+        site.get(&path)
+            .cookie(&Proxied::cookie(&unknown))
+            .same_origin(),
+        site.get(&path).bearer(&unknown),
+    ];
+    for call in sent {
+        let reply = call.send().await;
+        assert_eq!(reply.status, 503, "{}", reply.body);
+        assert_eq!(code(&reply).as_deref(), Some("flare::tokens::unavailable"));
+    }
+    // The admitted twin: a token under a key the site already holds.
+    let held = site
+        .get(&path)
+        .cookie(&Proxied::cookie(&token))
+        .same_origin()
+        .send()
+        .await;
+    assert_eq!(held.status, 200, "{}", held.body);
+}
+
+#[tokio::test]
 async fn a_script_on_the_site_reads_activity_with_the_proxy_cookie_only_from_the_same_origin() {
     let site = Proxied::start().await;
     let token = site.fake.token(Sign::Rs256);

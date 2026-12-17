@@ -80,8 +80,8 @@ pub(crate) type Boxed<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
 /// The share API's parts: the [`Flares`] service with its teams and its
 /// creators rule, the token store, the directory that resolves `--with`
-/// identifiers, the admit rule that every token's owner must still pass,
-/// the get flare address that [`Sharing::with_get_flare`] sets, the seen
+/// identifiers, the admit rule that decides who gets any page or API route
+/// that needs a sign-in, the get flare address that [`Sharing::with_get_flare`] sets, the seen
 /// store that [`Sharing::with_seen`] sets, and the access request store
 /// that [`Sharing::with_access_requests`] sets, which also turns on the
 /// no-access page. `P` keeps each granter's past recipients, which
@@ -126,11 +126,14 @@ fn admission(admit: &Admit) -> Admission {
 }
 
 impl<S, G, R, C, U, T, X, M, K, P> Sharing<S, G, R, C, U, T, X, M, K, NoFiles, NoSeen, P> {
-    /// The share API over `flares`, keeping tokens in `tokens`, resolving
-    /// recipients with `recipients` and accepting a token only while
-    /// `admit`, the site's sign-in rule, admits its owner's address. The
-    /// share service writes and reads everyone grants under `admit`. Its
-    /// reading pages link to no get flare address.
+    /// The share API over `flares`, keeping tokens in `tokens` and
+    /// resolving recipients with `recipients`. `admit` decides who gets any
+    /// page or API route of the site that needs a sign-in, also when the
+    /// site's sign-in has a wider rule of its own: the site asks it about
+    /// the person of every session, sign-in token and flare token, and
+    /// about the owner of a login code when the code is exchanged. The share
+    /// service writes and reads everyone grants under `admit`. Its reading
+    /// pages link to no get flare address.
     #[must_use]
     pub fn new(
         flares: Flares<S, G, R, C, U, M, K, P>,
