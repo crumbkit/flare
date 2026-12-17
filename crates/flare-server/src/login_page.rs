@@ -89,8 +89,8 @@ pub(crate) enum PageFailure {
 /// tokens this instance took.
 pub(crate) struct LoginPages {
     keys: Arc<dyn ViewKeys>,
-    /// The digests of the tokens taken here and when each page was drawn,
-    /// oldest first.
+    /// The SHA-256 of the sealed text of each token taken here, after its
+    /// key id, and the time it was taken, oldest first.
     taken: Mutex<VecDeque<(Digest, u64)>>,
 }
 
@@ -140,12 +140,28 @@ impl LoginPages {
         seal_with(&key, LABEL, plain.to_string().into_bytes()).ok_or(PageFailure::Unavailable)
     }
 
-    /// What the token `text` says at `now` seconds since 1970, when it
-    /// opens under a key the store still reads, names this purpose, and
-    /// was drawn less than [`PAGE_LIFE`] ago.
+    /// What the token `text` says at `now` seconds since 1970, when its
+    /// key id is written in its one decimal form, it opens under a key the
+    /// store still reads, names this purpose, and was drawn less than
+    /// [`PAGE_LIFE`] ago.
     pub(crate) async fn open(&self, text: &str, now: u64) -> Result<LoginPage, PageFailure> {
-        let (id, body) = split(text).ok_or(PageFailure::Spent)?;
-        let id = KeyId::new(id).ok_or(PageFailure::Spent)?;
+        self.opened(text, now).await.map(|(page, _)| page)
+    }
+
+    /// [`LoginPages::open`], with the sealed text after the key id.
+    async fn opened<'a>(
+        &self,
+        text: &'a str,
+        now: u64,
+    ) -> Result<(LoginPage, &'a str), PageFailure> {
+        let (number, body) = split(text).ok_or(PageFailure::Spent)?;
+        // "01" or "+1" parses as 1: only the one spelling of a key id
+        // opens, so one page has one token text.
+        let written = text.split_once('.').map_or("", |(id, _)| id);
+        if written != number.to_string() {
+            return Err(PageFailure::Spent);
+        }
+        let id = KeyId::new(number).ok_or(PageFailure::Spent)?;
         let key = self
             .keys
             .get(id, Timestamp::from_secs(now))
@@ -155,17 +171,26 @@ impl LoginPages {
         let plain = open_with(&key, LABEL, body).ok_or(PageFailure::Spent)?;
         let (page, drawn) = parse(&plain).ok_or(PageFailure::Spent)?;
         let live = drawn <= now.saturating_add(AHEAD) && now < drawn.saturating_add(PAGE_LIFE);
-        live.then_some(page).ok_or(PageFailure::Spent)
+        live.then_some((page, body)).ok_or(PageFailure::Spent)
     }
 
-    /// Opens `text` as [`LoginPages::open`] does and marks it taken on
-    /// this instance. A token this instance took before is
-    /// [`PageFailure::Spent`].
-    pub(crate) async fn take(&self, text: &str, now: u64) -> Result<LoginPage, PageFailure> {
-        let page = self.open(text, now).await?;
-        let digest = secret::digest_of_text(text);
+    /// Opens `text` as [`LoginPages::open`] does, checks that the session
+    /// whose digest is `session` drew it, and only then marks it taken on
+    /// this instance, so a post from another session leaves the page
+    /// working. A token this instance took before is [`PageFailure::Spent`].
+    pub(crate) async fn take(
+        &self,
+        text: &str,
+        session: &Digest,
+        now: u64,
+    ) -> Result<LoginPage, PageFailure> {
+        let (page, body) = self.opened(text, now).await?;
+        if !secret::same(&page.session, session) {
+            return Err(PageFailure::Spent);
+        }
+        let digest = secret::digest_of_text(body);
         let mut taken = self.taken.lock().map_err(|_| PageFailure::Unavailable)?;
-        taken.retain(|(_, drawn)| now < drawn.saturating_add(PAGE_LIFE.saturating_add(AHEAD)));
+        taken.retain(|(_, at)| now < at.saturating_add(PAGE_LIFE.saturating_add(AHEAD)));
         if taken.iter().any(|(seen, _)| secret::same(seen, &digest)) {
             return Err(PageFailure::Spent);
         }

@@ -46,7 +46,6 @@ use flare_render::FormToken;
 use http::StatusCode;
 use hyper::body::Incoming;
 use page::Confirm;
-use secrecy::ExposeSecret as _;
 
 /// The shortest and longest state that `flare login` sends.
 const STATE_CHARS: std::ops::RangeInclusive<usize> = 16..=128;
@@ -313,14 +312,17 @@ where
         .as_ref()
         .ok_or(Code::FormsUnavailable)?;
     let page = match token {
-        Some(token) => match pages.take(token.expose_secret(), now.as_secs()).await {
+        Some(token) => match pages
+            .take(secret::sealed_text(&token), &session, now.as_secs())
+            .await
+        {
             Ok(page) => Some(page),
             Err(PageFailure::Spent) => None,
             Err(PageFailure::Unavailable) => return Err(Code::FormsUnavailable.into()),
         },
         None => None,
     };
-    let Some(page) = page.filter(|page| secret::same(&page.session, &session)) else {
+    let Some(page) = page else {
         let menus = assets::menus_entry();
         let html = page::expired(&ctx.look(), &reader(&admitted), menus);
         return Ok(scripted(Reply::html(StatusCode::GONE, html), menus));

@@ -62,6 +62,12 @@ pub(crate) fn hidden_token(token: &FormToken) -> String {
     )
 }
 
+/// The text of a `/cli/login` confirmation page's sealed token, which its
+/// form carries in place of a form-table token.
+pub(crate) fn sealed_text(token: &FormToken) -> &str {
+    token.expose_secret()
+}
+
 /// A form token that carries `secret`.
 pub(crate) fn form_token(secret: &SecretString) -> FormToken {
     FormToken::new(secret.expose_secret())

@@ -211,7 +211,8 @@ async fn cancel_sends_the_listener_the_cancel_mark_and_no_code_and_the_page_is_s
 }
 
 #[tokio::test]
-async fn a_form_posted_with_another_persons_session_or_no_token_issues_no_code() {
+async fn a_form_posted_with_another_persons_session_or_no_token_issues_no_code_and_leaves_the_page_working()
+ {
     let api = Api::start().await;
     let alice = api.session("alice").await;
     let bob = api.session("bob").await;
@@ -221,9 +222,12 @@ async fn a_form_posted_with_another_persons_session_or_no_token_issues_no_code()
         &post(&api, &bob, &pairs).await,
         "bob's post of alice's page",
     );
-    assert_expired(
-        &post(&api, &alice, &pairs).await,
-        "alice's post after bob's",
+    // Bob's post does not use up alice's page.
+    let allowed = post(&api, &alice, &pairs).await;
+    assert_eq!(
+        kind(&allowed),
+        (303, true, true),
+        "alice's post after bob's"
     );
     let bare = [("answer".to_owned(), "allow".to_owned())];
     assert_expired(&post(&api, &alice, &bare).await, "a post with no token");

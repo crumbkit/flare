@@ -10,9 +10,12 @@ use std::sync::{Arc, Mutex};
 /// A time well after 1970, so a page drawn at it is not "ahead".
 const NOW: u64 = 2_000_000_000;
 
+/// The digest of the session that draws [`page`].
+const SESSION: [u8; 32] = [7; 32];
+
 fn page() -> LoginPage {
     LoginPage {
-        session: [7; 32],
+        session: SESSION,
         port: 52_100,
         state: "s".repeat(32),
         code: "KPWD7RQM".to_owned(),
@@ -62,15 +65,18 @@ impl SealingKeys for Shared {
 async fn a_page_drawn_on_one_instance_is_taken_on_another() {
     let (drawer, answerer, _) = pair();
     let text = drawer.seal(&page(), NOW).await.unwrap();
-    assert_eq!(answerer.take(&text, NOW + 10).await, Ok(page()));
+    assert_eq!(answerer.take(&text, &SESSION, NOW + 10).await, Ok(page()));
 }
 
 #[tokio::test]
 async fn an_instance_refuses_a_page_it_already_took() {
     let (drawer, _, _) = pair();
     let text = drawer.seal(&page(), NOW).await.unwrap();
-    assert!(drawer.take(&text, NOW).await.is_ok());
-    assert_eq!(drawer.take(&text, NOW + 1).await, Err(PageFailure::Spent));
+    assert!(drawer.take(&text, &SESSION, NOW).await.is_ok());
+    assert_eq!(
+        drawer.take(&text, &SESSION, NOW + 1).await,
+        Err(PageFailure::Spent)
+    );
 }
 
 #[tokio::test]
@@ -164,7 +170,7 @@ async fn a_page_drawn_just_before_a_rotation_still_works() {
     let later = drawer.seal(&page(), NOW + 60).await.unwrap();
     assert_ne!(split(&text).unwrap().0, split(&later).unwrap().0);
     // Key 1 stays readable for an hour after key 2, so the first page works.
-    assert_eq!(answerer.take(&text, NOW + 120).await, Ok(page()));
+    assert_eq!(answerer.take(&text, &SESSION, NOW + 120).await, Ok(page()));
 }
 
 #[tokio::test]
@@ -200,7 +206,34 @@ async fn an_instance_remembers_at_most_its_bound_of_taken_pages() {
     let (pages, _, _) = pair();
     for at in 0..=TAKEN {
         let text = pages.seal(&page(), NOW + at as u64 / 1000).await.unwrap();
-        pages.take(&text, NOW + at as u64 / 1000).await.unwrap();
+        pages
+            .take(&text, &SESSION, NOW + at as u64 / 1000)
+            .await
+            .unwrap();
     }
     assert_eq!(pages.taken.lock().unwrap().len(), TAKEN);
+}
+
+#[tokio::test]
+async fn a_key_id_spelt_with_a_leading_zero_does_not_open_or_take_the_page_again() {
+    let (pages, _, _) = pair();
+    let text = pages.seal(&page(), NOW).await.unwrap();
+    let respelt = format!("0{text}");
+    assert_eq!(pages.open(&respelt, NOW).await, Err(PageFailure::Spent));
+    assert!(pages.take(&text, &SESSION, NOW).await.is_ok());
+    assert_eq!(
+        pages.take(&respelt, &SESSION, NOW).await,
+        Err(PageFailure::Spent)
+    );
+}
+
+#[tokio::test]
+async fn a_post_from_another_session_does_not_use_up_the_page() {
+    let (pages, _, _) = pair();
+    let text = pages.seal(&page(), NOW).await.unwrap();
+    assert_eq!(
+        pages.take(&text, &[8; 32], NOW).await,
+        Err(PageFailure::Spent)
+    );
+    assert_eq!(pages.take(&text, &SESSION, NOW).await, Ok(page()));
 }
