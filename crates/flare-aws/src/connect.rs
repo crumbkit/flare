@@ -145,9 +145,11 @@ impl std::fmt::Display for ErrorCode {
 
 impl CallFailure {
     /// How the call that gave `error` failed. A dispatch failure that is
-    /// neither a network failure nor a timeout happened before the request
-    /// was sent: the SDK resolves the credentials and signs the request in
-    /// that phase, and reports a failure there as such a dispatch failure.
+    /// neither a network failure nor a timeout gives
+    /// [`CallFailure::DispatchFailed`]. The SDK resolves the credentials and
+    /// signs the request before it sends it, and reports a failure there as
+    /// such a dispatch failure. Any other error with no error code that
+    /// flare prints and no answer gives [`CallFailure::NoAnswer`].
     fn of<E: ProvideErrorMetadata>(error: &SdkError<E, HttpResponse>) -> Self {
         if let SdkError::DispatchFailure(failure) = error
             && !failure.is_io()

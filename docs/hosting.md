@@ -147,9 +147,10 @@ The share API lets people share Markdown files with named people from the
   `flare::stores::unavailable` when it cannot read them. The message says
   whether the DynamoDB table or the S3 bucket could not be read, and does
   not print its name. It then gives the AWS error code, the HTTP status,
-  or says that no answer came back. When no answer came back and the cause
-  was neither the network nor a timeout, it adds that the usual cause is
-  AWS credentials that flare could not find or that have expired.
+  or says that no answer came back. When the AWS SDK reports a dispatch
+  failure that was neither the network nor a timeout, it adds that the
+  usual cause is AWS credentials that flare could not find or that have
+  expired.
 - `creators` says who may share, respond and create a team. Who may
   create is a rule that each app adopting flare supplies: flare-core's
   `Creators` trait, which `Flares::new` takes. The default rule,
