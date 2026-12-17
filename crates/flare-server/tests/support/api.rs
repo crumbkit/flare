@@ -12,7 +12,7 @@ use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
 use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
-    MemorySealingKeys, MemorySequence, MemoryTeamStore, MemoryUsage,
+    MemorySealingKeys, MemorySequence, MemoryTeamStore, MemoryTokenStore, MemoryUsage,
 };
 use flare_core::{
     CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId,
@@ -20,6 +20,7 @@ use flare_core::{
 };
 use flare_server::{ContentHost, GetFlare, PublicOrigin, Sharing, UsagePage, UsageReaders};
 use serde_json::{Value, json};
+use std::sync::Arc;
 use url::Url;
 
 /// The loopback port the tests name as the CLI's.
@@ -37,6 +38,8 @@ pub struct Api {
     pub faults: Faults,
     /// The share store the API keeps its shares in.
     pub shares: FaultyShares,
+    /// The store the API keeps its login codes and tokens in.
+    pub tokens: Arc<MemoryTokenStore>,
     /// The usage counts over the API's share, grant, comment and response
     /// stores, and a team store of its own.
     pub usage: MemoryUsage,
@@ -87,6 +90,14 @@ impl Api {
             |app, _| extra(app),
         )
         .await
+    }
+
+    /// As [`Api::start_admitting`], with the usage page open to everyone
+    /// signed in.
+    pub async fn start_admitting_with_usage(admit: Admit) -> Self {
+        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let readers = Some(UsageReaders::SignedIn);
+        Self::launch_with(admit, None, (false, false), teams, readers, |app, _| app).await
     }
 
     /// The server of [`Api::start`] with a content host named
@@ -284,6 +295,8 @@ impl Api {
             ..FaultyShares::default()
         };
         let store = shares.clone();
+        let tokens = Arc::new(MemoryTokenStore::default());
+        let kept = Arc::clone(&tokens);
         let sequence = MemorySequence::new();
         let grants = MemoryGrantStore::new();
         let responses = MemoryResponseStore::with_sequence(sequence.clone());
@@ -329,10 +342,11 @@ impl Api {
                 fail: switches.past_recipients.clone(),
                 ..FaultyPastRecipients::default()
             });
-            let tokens = FaultyTokens {
+            let mut tokens = FaultyTokens {
                 fail: switches.tokens.clone(),
                 ..FaultyTokens::default()
             };
+            tokens.inner = kept;
             let recipients = FaultyRecipients {
                 fail: switches.recipients.clone(),
             };
@@ -366,6 +380,7 @@ impl Api {
             hosted,
             faults,
             shares,
+            tokens,
             usage,
         }
     }

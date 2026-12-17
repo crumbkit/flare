@@ -49,15 +49,13 @@ where
     // answer a page gets, so the person sees why and is not sent round to
     // the sign-in again.
     let signed_in = match credential {
-        Some(credential @ Credential::Session(_)) => {
-            match ctx.shared.site.sign_in(credential).await {
-                Ok(admitted) => Some(admitted),
-                Err(HostedRefusal::SignInNeeded) => None,
-                Err(refusal) => {
-                    return Ok(ctx.refused(refusal).reply(ctx.headers, &ctx.shared.brand));
-                }
+        Some(credential @ Credential::Session(_)) => match ctx.signed_in(credential).await {
+            Ok(admitted) => Some(admitted),
+            Err(HostedRefusal::SignInNeeded) => None,
+            Err(refusal) => {
+                return Ok(ctx.refused(refusal).reply(ctx.headers, &ctx.shared.brand));
             }
-        }
+        },
         _ => None,
     };
     let Some(principal) = signed_in

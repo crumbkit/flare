@@ -137,8 +137,8 @@ fn shared_out(shared: Shared) -> SharedOut {
         id: shared.share.id,
         title: shared.share.title,
         version: shared.share.version,
-        granted: Some(shared.granted),
-        responds_to: Some(shared.responds_to),
+        granted: shared.granted,
+        responds_to: shared.responds_to,
     }
 }
 

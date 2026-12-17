@@ -8,9 +8,77 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- When `hosted.stores` is set, flare checks its `admit` rule on every
+  request made for a signed-in person: page requests, `/cli/login`,
+  login-code exchange, and every `/api/` route. Under an `emails` rule, a
+  person the list does not name gets the responses described in
+  docs/hosting.md.
 - flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
   hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
   adoption map and index name crumbkit 0.6.10.
+- `login.json`, `labels.json` and `cursors.json` in `<state home>/flare`
+  hold `version`, which is 1. `labels.json` keeps its labels under `labels`,
+  and `cursors.json` its cursors under `cursors`. flare refuses a file that
+  has no version with `flare::state::unusable`, and the recovery names the
+  one step that repairs the file. On a computer whose three files an
+  earlier build wrote, a person notes the label that `labels.json` gives for
+  the server, deletes `labels.json` and `cursors.json`, and then runs `flare
+  login <server> --label <label>`, which replaces `login.json`. The label
+  makes the server revoke the earlier login's token; without it that token
+  stays valid until it expires. A file with a later version is refused with
+  the words "<path> has version <n>, which this flare cannot read; upgrade
+  flare", and `flare login` refuses a `login.json` of a later version before
+  it opens the browser. The recovery of a file whose content flare cannot
+  read is the same step in place of the hint to fix or remove the file.
+- `flare login` checks that the Keychain program starts before it opens the
+  browser. When it does not, as on Linux without `FLARE_KEYCHAIN`, the login
+  fails at once with `flare::keychain::unavailable`, the server issues no
+  token, and the recovery names `FLARE_KEYCHAIN` and the token command of
+  flare's config file in place of a retry. The failure document gives the
+  program in `program`.
+- Every refusal under `/api/` has a code that `ApiCode` in
+  `schema/flare-api.schema.json` lists, with its title, and is a problem
+  document with a recovery whatever the request's `Accept` header says. The
+  schema also accepts a code that it does not list, because a later release
+  may add one. The codes below replace the codes of flare's pages on those
+  paths; a page keeps its own.
+
+  | Earlier code under `/api/` | Code |
+  | --- | --- |
+  | `request::not_found` | `flare::requests::not_found` |
+  | `request::method_not_allowed` | `flare::requests::method_not_allowed` |
+  | `request::host` | `flare::requests::wrong_host` |
+  | `request::peer` | `flare::requests::not_this_machine` |
+  | `request::origin`, `request::cross_site`, `request::framed` | `flare::requests::wrong_origin` |
+  | `request::headers_too_large` | `flare::requests::headers_too_large` |
+  | `request::body_too_large` of a JSON body, over 1 MiB | `flare::requests::body_too_large` |
+  | `request::body_too_large` of an upload, over 4 MiB | `flare::requests::upload_too_large` |
+  | `request::slow` | `flare::requests::slow_body` |
+  | `request::bad_body` | `flare::requests::unreadable_body` |
+  | `auth::bad_credential` | `flare::tokens::bad_credential` |
+  | `server::busy` | `flare::server::busy` |
+  | `server::deadline` | `flare::server::deadline` |
+  | `server::fault` | `flare::server::fault` |
+
+- The `flare` command prints those codes too, each with a recovery for the
+  command that ran. A file that uploads too slowly fails with
+  `flare::requests::slow_body`, which says that the body took longer than
+  10 seconds, in place of `flare::network::bad_answer`.
+- A 5xx answer that the command cannot read, or whose code it does not know,
+  counts as a write that may have happened. After `flare share` the recovery
+  checks `flare shares` before the command runs again, and after `flare
+  comment` or `flare reply` it repeats the command with the key it sent.
+- The server and the `flare` commands that use it are upgraded together,
+  because a command of an earlier build does not know the new codes.
+
+### Removed
+
+- `flare::network::server_error`. A busy, stopped or failed server gives
+  `flare::server::busy`, `flare::server::deadline` or
+  `flare::server::fault`, and the failure document has no `answer` field.
+- `flare::shares::kind_not_served`, which no server sent.
+- flare-server's constants `SERVER_BUSY`, `SERVER_DEADLINE` and
+  `SERVER_FAULT`; flare-contract's `ApiCode` holds the codes.
 
 ### Fixed
 
@@ -90,9 +158,9 @@ This file records the notable changes to flare. The format follows
   owner, and its button posts a same-origin form to `POST /s/<id>/access`.
   A request lives 30 days, and a second press writes nothing. The owner
   sees who asked on the flare's reading page, and `flare requests` lists
-  the live requests on their flares with the `flare grant` command that
-  answers each, from `GET /api/access-requests`, with each value quoted
-  for a POSIX shell. Without the setting a
+  the live requests on their flares from `GET /api/access-requests` and
+  builds the `flare grant` command that answers each, with each value
+  quoted for a POSIX shell. Without the setting a
   person without access still gets the not-found page. flare-core gains
   `AccessRequests` with a contract suite, flare-aws gains
   `DynamoAccessRequests`, and the metric `AccessRequests` counts stored
@@ -279,9 +347,9 @@ This file records the notable changes to flare. The format follows
 - A team in `GET /api/teams`, `GET /api/teams/<name>` and the team
   replies gains `managed_by`, `flare` or `directory`, and a directory team
   leaves out `owner` and `created`, so a client that reads `owner` must
-  handle its absence. A summary without `managed_by` reads as a flare
-  team. `flare teams list --json` and the other team documents print
-  `managed_by`, and `owner` and `created` are null for a directory team.
+  handle its absence. `flare teams list --json` and the other team
+  documents print `managed_by`, and `owner` and `created` are null for a
+  directory team.
 - `Teams::list` and `Teams::show` in flare-core return `TeamView`, whose
   `owner` and `created` are `None` for a directory team, in place of
   `Team`.
@@ -338,18 +406,6 @@ This file records the notable changes to flare. The format follows
   answers as signed out.
 - `OidcAuthenticator::start` and `sign_out` are `async`, and
   `OidcAuthenticator::connect_stored` takes the session and key stores.
-- A flare server's own busy, fault and deadline answers now fail every
-  sharing command with `flare::network::server_error`, in place of
-  `flare::network::bad_answer`, whose repair "check that the server runs
-  flare with the share API" named the wrong cause. The message reads
-  "<server> could not finish the request: <the server's title>", and the
-  fields give `server` and `answer` (`server::busy`, `server::deadline` or
-  `server::fault`). A busy answer recovers with a retry, because the server
-  did no work. A fault or a passed deadline after `flare share` or
-  `flare share --update` may follow a finished write, so it recovers by
-  checking `flare shares` before running again; after any other command it
-  recovers with a retry. Every other code that flare does not know keeps
-  `flare::network::bad_answer`.
 - More failures give their values in fields of the JSON failure document.
   `flare::login::needed` gives `server`, the saved login's server, which is
   null when no login is saved, and `flare::login::failed` gives `server`,
@@ -361,10 +417,13 @@ This file records the notable changes to flare. The format follows
 - `flare::shares::not_found` now recovers with the hint "check the flare
   id" and lists "ask the flare's owner to share it with you" as an
   alternative, in place of one hint that offered both repairs.
-- `flare::state::unusable` now recovers with the hint "fix the state file
-  or directory that the problem names" and lists "remove the state file or
-  directory that the problem names" as an alternative, in place of one
-  hint that offered both repairs.
+- `flare::state::unusable` for a file or directory that the operating
+  system does not let flare read, write or create now recovers with the
+  hint "fix the state file or directory that the problem names" and lists
+  "remove the state file or directory that the problem names" as an
+  alternative, in place of one hint that offered both repairs. A saved
+  login, labels or cursors file whose content flare refuses recovers with
+  the step for that file.
 - flare's convention tests now run each example that needs no board, flare
   server, browser or particular date, including the `flare metrics` and
   `flare share --dry-run` examples on fixture files, and compare its output
@@ -380,8 +439,7 @@ This file records the notable changes to flare. The format follows
   for either file reads "the state directory <path> could not be created:
   <reason>". A file past its size limit gives the reason "it is longer than
   4096 bytes" or "it is longer than 65536 bytes". The `path` field keeps
-  its value. The failure's help line now reads "fix or remove the state
-  file or directory that the problem names".
+  its value.
 - Three failures give the file they name in a field of the JSON failure
   document, so an agent no longer reads the path out of the message.
   `flare::board::program_unavailable` gives `program`, the board program
@@ -674,8 +732,7 @@ This file records the notable changes to flare. The format follows
 - The `hangar` command: `hangar serve`, `hangar open`, `hangar publish`
   and `hangar bind`, built on crumbkit.
 - `BoardStore::check_program` in `hangar-board` checks that the board
-  program can read history, and answers `TooOld` for a board older than
-  crumbkit/board e4ee3333.
+  program can read history.
 - Dropping the future of a `hangar-board` call before it resolves stops
   the board child's process group and waits until the child has ended. A
   caller that gives up on a write, such as a request past its deadline,
@@ -721,6 +778,9 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- A comment on text that did not change no longer says on a later version
+  that the text has moved. Before this fix, the words of the banner that an
+  older version shows above its text counted as part of that version's text.
 - A reader who selects text in a page before its comments have loaded gets
   the comment card once they load. The card did not open, and the selection
   was lost when a comment was already on the same text. An open, empty card

@@ -1,7 +1,7 @@
 //! Every request's path through the server: the listener's checks, the
 //! route table of the request's site, the credential and the handler. Each
 //! handler answers a [`Reply`] or a [`Problem`], and `handle` turns both
-//! into one reply.
+//! into one reply, with `Shared::refuse` for a problem.
 
 mod access;
 mod api;
@@ -77,7 +77,11 @@ where
     };
     if checks::header_bytes(&parts.headers) > shared.limits.header_bytes {
         return (
-            Problem::from(Code::HeadersTooLarge).reply(&parts.headers, &shared.brand),
+            shared.refuse(
+                parts.uri.path(),
+                &parts.headers,
+                &Code::HeadersTooLarge.into(),
+            ),
             "-",
         );
     }
@@ -97,7 +101,8 @@ where
         }
         _ => (Err(Code::NotFound.into()), "-"),
     };
-    let reply = answer.unwrap_or_else(|problem| problem.reply(&parts.headers, &shared.brand));
+    let reply =
+        answer.unwrap_or_else(|problem| shared.refuse(parts.uri.path(), &parts.headers, &problem));
     (reply, pattern)
 }
 
@@ -213,9 +218,7 @@ where
     }
     let credential = credential.ok_or_else(|| ctx.sign_in_needed())?;
     let admitted = ctx
-        .shared
-        .site
-        .sign_in(credential)
+        .signed_in(credential)
         .await
         .map_err(|refusal| ctx.refused(refusal))?;
     match (need, credential) {

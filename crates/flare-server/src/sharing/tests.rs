@@ -3,20 +3,21 @@
 //! get flare address a reading page links to.
 
 use super::tokens::{digest, new_secret, token_text};
-use super::{Api, Call, GetFlare, OwnedRefusal, Sharing, TokenCheck};
+use super::{Api, Call, GetFlare, OwnedRefusal, ReadRefusal, Sharing, TokenCheck};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
-use flare_contract::{ApiCode, Format, VersionRequest};
+use flare_contract::{ApiCode, ExchangeRequest, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryShareStore,
-    MemoryTokenStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
+    MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, ByIdentity, DocumentText, Email, FlareTeams, Flares, Group, IdentityKind,
-    NewFlare, NewToken, Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle,
-    TeamName, Timestamp, TokenId, TokenLabel, TokenStore as _,
+    AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _, FlareTeams,
+    Flares, Group, HtmlFile, IdentityKind, MediaType, NewFile, NewFlare, NewToken, Person,
+    Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName, Timestamp, TokenId,
+    TokenLabel, TokenStore as _,
 };
-use secrecy::SecretString;
+use secrecy::{ExposeSecret as _, SecretString};
 
 const NOW: Timestamp = Timestamp::from_secs(1_800_000_000);
 
@@ -652,4 +653,110 @@ async fn a_cursor_of_the_shared_with_me_list_or_a_malformed_one_is_refused_and_a
     .to_string();
     let owned = api.owned(&ana, Some(&mine)).await.unwrap();
     assert_eq!((owned.total, owned.rows.len()), (1, 1));
+}
+
+#[tokio::test]
+async fn the_content_host_reads_an_html_file_for_a_reader_the_admit_rule_names_and_not_for_its_owner_whom_it_does_not()
+ {
+    let ana = person("ana@example.org");
+    let flares = Flares::new(
+        MemoryShareStore::new(),
+        MemoryGrantStore::new(),
+        MemoryResponseStore::new(),
+        MemoryCommentStore::new(),
+        MemoryCursorStore::new(),
+        AllAdmitted,
+    );
+    let id = ShareId::try_from("0123456789abcdef0123456789abcdef").unwrap();
+    let page = FileId::from_random([4; 16]);
+    let html = ShareContent::Html(HtmlFile::new(page.clone(), 8).unwrap());
+    let new = NewFlare::new(
+        id.clone(),
+        ShareTitle::try_from("Plan").unwrap(),
+        html,
+        Vec::new(),
+        Vec::new(),
+    );
+    flares.share(&ana, new, NOW).await.unwrap();
+    let bob = Person::from(email("bob@example.org"));
+    flares
+        .shares()
+        .grant(&ana, &id, &bob, Role::Reader, NOW)
+        .await
+        .unwrap();
+    let files = MemoryFileStore::new();
+    let media = MediaType::try_from("text/html").unwrap();
+    let bytes = FileBytes::try_from(b"<p>x</p>".to_vec()).unwrap();
+    files
+        .put(NewFile::new(id.clone(), page, media, bytes))
+        .await
+        .unwrap();
+    // The operator takes ana, the owner, off the list.
+    let api = Sharing::new(
+        flares,
+        MemoryTokenStore::default(),
+        ByIdentity(IdentityKind::Email),
+        listing(&["bob@example.org"]),
+    )
+    .with_files(files);
+    assert_eq!(
+        api.html(&ana, id.as_str(), 1).await.unwrap_err(),
+        ReadRefusal::NotFound
+    );
+    // The admitted twin: bob, a reader on the list, gets the file.
+    let read = api
+        .html(&person("bob@example.org"), id.as_str(), 1)
+        .await
+        .unwrap();
+    assert_eq!(read.bytes().as_bytes(), b"<p>x</p>");
+}
+
+/// A person named by the username `name`, whose verified email is
+/// `address`.
+fn username(name: &str, address: &str) -> Principal {
+    Principal::with_person(
+        PrincipalId::try_from(name).unwrap(),
+        IdentityKind::Username.person(name).unwrap(),
+        Some(email(address)),
+    )
+}
+
+#[tokio::test]
+async fn a_login_code_of_a_username_buys_a_token_when_the_list_names_its_email_and_none_when_it_does_not()
+ {
+    let api = Sharing::new(
+        Flares::new(
+            MemoryShareStore::new(),
+            MemoryGrantStore::new(),
+            MemoryResponseStore::new(),
+            MemoryCommentStore::new(),
+            MemoryCursorStore::new(),
+            AllAdmitted,
+        )
+        .with_identity(IdentityKind::Username),
+        MemoryTokenStore::default(),
+        ByIdentity(IdentityKind::Username),
+        listing(&["ana@example.org"]),
+    );
+    let exchanged = |code: SecretString| {
+        let request = ExchangeRequest {
+            code: code.expose_secret().to_owned(),
+            label: "laptop".to_owned(),
+        };
+        api.exchange(request, NOW)
+    };
+    // The list names ana only by the email kept beside her username.
+    let ana = api
+        .issue_code(&username("ana", "ana@example.org"), 49_152, NOW)
+        .await
+        .unwrap();
+    let (status, _) = exchanged(ana).await.unwrap();
+    assert_eq!(status, 201);
+    // The refused twin: rita's email is not on the list.
+    let rita = api
+        .issue_code(&username("rita", "rita@example.org"), 49_152, NOW)
+        .await
+        .unwrap();
+    let refused = exchanged(rita).await.unwrap_err();
+    assert_eq!(refused.code, ApiCode::CodeRefused);
 }

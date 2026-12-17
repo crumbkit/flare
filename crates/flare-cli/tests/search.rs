@@ -58,7 +58,6 @@ fn answer(query: &str, title: &str, partial: bool) -> Value {
         "query": query,
         "parsed": [],
         "results": [summary(FLARE, title)],
-        "next": null,
         "partial": partial,
     })
 }
@@ -193,7 +192,7 @@ fn answer_of(count: usize) -> Value {
     let results: Vec<Value> = (0..count)
         .map(|index| summary(&format!("{FLARE}{index}"), &format!("Share {index}")))
         .collect();
-    json!({"query": "x", "parsed": [], "results": results, "next": null, "partial": false})
+    json!({"query": "x", "parsed": [], "results": results, "partial": false})
 }
 
 #[test]

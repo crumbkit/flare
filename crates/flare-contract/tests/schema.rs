@@ -143,16 +143,18 @@ fn a_directory_team_summary_has_no_owner_or_created_time_and_says_who_keeps_it()
 }
 
 #[test]
-fn a_team_summary_from_a_server_that_predates_managed_by_reads_as_a_flare_team() {
-    use flare_contract::{TeamManagedBy, TeamSummary};
-    let older = serde_json::json!({
+fn a_team_summary_that_does_not_say_who_keeps_the_team_is_refused() {
+    use flare_contract::TeamSummary;
+    let mut summary = serde_json::json!({
         "name": "design",
         "owner": "ana@example.com",
+        "managed_by": "flare",
         "role": "owner",
         "members": 1,
         "created": "2026-11-23T10:00:00Z",
     });
-    let read: TeamSummary = serde_json::from_value(older).unwrap();
-    assert_eq!(read.managed_by, TeamManagedBy::Flare);
-    assert_eq!(read.owner.as_deref(), Some("ana@example.com"));
+    assert!(serde_json::from_value::<TeamSummary>(summary.clone()).is_ok());
+    summary.as_object_mut().unwrap().remove("managed_by");
+    let refused = serde_json::from_value::<TeamSummary>(summary).unwrap_err();
+    assert!(refused.to_string().contains("managed_by"), "{refused}");
 }

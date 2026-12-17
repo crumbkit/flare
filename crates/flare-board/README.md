@@ -3,8 +3,7 @@
 `BoardStore` keeps flare's pages, bindings and record edits in a board. It
 implements flare-core's `PageStore` and `RecordStore` and runs the board
 program for every read and write, so it links no Board crate and runs no
-`git` itself. The board program must be a build of crumbkit/board e4ee3333
-or later, which has `board get --at` and `board log`.
+`git` itself. The board program must be board v0.1.0 or later.
 
 ## What it stores
 

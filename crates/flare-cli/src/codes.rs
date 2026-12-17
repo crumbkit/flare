@@ -10,6 +10,7 @@ pub mod server;
 pub mod sharing;
 pub mod sign_in;
 mod spelled;
+mod state;
 pub mod teams;
 
 #[cfg(test)]
@@ -21,14 +22,14 @@ pub use sharing::{NextRun, Refused, SharingFailed};
 pub use sign_in::SignInAgain;
 pub use spelled::{
     BINDINGS_INVALID, BINDINGS_MISFIT, BINDINGS_NAME_TAKEN, BINDINGS_RECORD_NOT_FOUND,
-    BOARD_NOT_A_BOARD, BOARD_NOT_FOUND, BOARD_PROGRAM_UNAVAILABLE, BOARD_TOO_OLD,
-    BOARD_UNAVAILABLE, CONFIG_IDENTITY_CHANGED, CONFIG_INVALID, CONFIG_TEAMS_CHANGED,
-    CONFIG_UNREADABLE, METRICS_UNREADABLE, OIDC_PROVIDER_UNAVAILABLE, OIDC_SECRET_UNAVAILABLE,
-    OPENER_FAILED, PAGES_INVALID, PAGES_NOT_FOUND, PAGES_TEMPLATE_FLAWS, PAGES_UNKNOWN_FORMAT,
-    PAGES_UNREADABLE, PROXY_KEYS_UNAVAILABLE, SERVER_ALREADY_RUNNING, SERVER_NOT_RUNNING,
-    SERVER_PORT_IN_USE, STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE,
-    TEAMS_DOCUMENT_REFUSED,
+    BOARD_NOT_A_BOARD, BOARD_NOT_FOUND, BOARD_PROGRAM_UNAVAILABLE, BOARD_UNAVAILABLE,
+    CONFIG_IDENTITY_CHANGED, CONFIG_INVALID, CONFIG_TEAMS_CHANGED, CONFIG_UNREADABLE,
+    METRICS_UNREADABLE, OIDC_PROVIDER_UNAVAILABLE, OIDC_SECRET_UNAVAILABLE, OPENER_FAILED,
+    PAGES_INVALID, PAGES_NOT_FOUND, PAGES_TEMPLATE_FLAWS, PAGES_UNKNOWN_FORMAT, PAGES_UNREADABLE,
+    PROXY_KEYS_UNAVAILABLE, SERVER_ALREADY_RUNNING, SERVER_NOT_RUNNING, SERVER_PORT_IN_USE,
+    STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
 };
+pub use state::StateRepair;
 pub use teams::TeamsFailed;
 
 /// Why a `flare` command failed.
@@ -87,19 +88,6 @@ pub enum Failed {
     NotABoard {
         /// The directory.
         path: String,
-    },
-    /// The board program has no `log --at`.
-    #[error(
-        "the board program at {program} has no `log --at`; flare needs a build of crumbkit/board e4ee3333 or later"
-    )]
-    #[failure(
-        code = BOARD_TOO_OLD,
-        hint = "pass --board-program with a board built from crumbkit/board e4ee3333 or later",
-        field(program = program)
-    )]
-    TooOld {
-        /// The program's path.
-        program: String,
     },
     /// The board program was not found or did not answer.
     #[error("the board program {}{problem}", before(.program.as_deref(), ": "))]
@@ -312,6 +300,17 @@ pub enum Failed {
         path: Option<String>,
         /// The whole message, which names the path where flare prints it.
         problem: String,
+    },
+    /// A state file holds content flare does not read, or would pass its size.
+    #[error("{problem}")]
+    #[failure(code = STATE_UNUSABLE, recovery = repair.recovery(path), field(path = path))]
+    StateFileRefused {
+        /// The file.
+        path: String,
+        /// The whole message, which names the path.
+        problem: String,
+        /// The step that repairs the file.
+        repair: StateRepair,
     },
     /// The share API's table or bucket is missing or cannot be read.
     #[error("the share API's stores cannot be used: {problem}")]

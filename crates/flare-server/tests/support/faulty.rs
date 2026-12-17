@@ -98,17 +98,36 @@ impl ShareStore for FaultyShares {
     }
 }
 
+/// What a [`FaultyTokens`] does with a call in place of answering it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stuck {
+    /// Answers it.
+    #[default]
+    No,
+    /// Never answers it, so the request meets its deadline.
+    Waits,
+    /// Panics, so the server catches the handler's panic.
+    Panics,
+}
+
 /// A token store that fails while its switch is on.
 #[derive(Debug, Default)]
 pub struct FaultyTokens {
     /// The store that answers while the switch is off.
-    pub inner: MemoryTokenStore,
+    pub inner: Arc<MemoryTokenStore>,
     /// The switch.
     pub fail: Arc<AtomicBool>,
+    /// What each call does in place of an answer.
+    pub stuck: Stuck,
 }
 
 impl FaultyTokens {
-    fn check(&self) -> Result<(), TokenStoreError> {
+    async fn check(&self) -> Result<(), TokenStoreError> {
+        match self.stuck {
+            Stuck::No => {}
+            Stuck::Waits => std::future::pending().await,
+            Stuck::Panics => panic!("a panicking token store"),
+        }
         if on(&self.fail) {
             Err(TokenStoreError::Unavailable)
         } else {
@@ -119,19 +138,19 @@ impl FaultyTokens {
 
 impl TokenStore for FaultyTokens {
     async fn issue_code(&self, code: LoginCode) -> Result<(), TokenStoreError> {
-        self.check()?;
+        self.check().await?;
         self.inner.issue_code(code).await
     }
     async fn use_code(&self, digest: &Digest, now: Timestamp) -> Result<UsedCode, TokenStoreError> {
-        self.check()?;
+        self.check().await?;
         self.inner.use_code(digest, now).await
     }
     async fn create(&self, token: NewToken) -> Result<Option<TokenId>, TokenStoreError> {
-        self.check()?;
+        self.check().await?;
         self.inner.create(token).await
     }
     async fn get(&self, id: &TokenId) -> Result<StoredToken, TokenStoreError> {
-        self.check()?;
+        self.check().await?;
         self.inner.get(id).await
     }
     async fn revoke(
@@ -140,7 +159,7 @@ impl TokenStore for FaultyTokens {
         owner: &Person,
         at: Timestamp,
     ) -> Result<(), TokenStoreError> {
-        self.check()?;
+        self.check().await?;
         self.inner.revoke(id, owner, at).await
     }
 }

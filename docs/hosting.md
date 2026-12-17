@@ -294,15 +294,20 @@ Routes:
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.
 
-- Every `/api/` route except the exchange needs a bearer token, and the
-  comment routes, activity and the file route also take the session cookie
-  of a same-origin browser request. A missing,
+- Every `/api/` route except the exchange accepts a bearer token. These
+  routes also accept a session cookie from a same-origin browser request: a
+  share's file, responses, and grants (`GET`, `POST`, and `DELETE`),
+  recipients (`GET` and `DELETE`), the teams list, activity, comment
+  routes, the Inbox, and the seen marker. A missing,
   expired or revoked token answers 401 `flare::tokens::sign_in_needed`.
   Under an `emails` admit rule, so does the token of an owner whom the
   list no longer names. Under a `domain` or `anyone` rule a token works
   until it expires or is revoked.
-- Every refusal is an RFC 9457 problem document with a `code` such as
-  `flare::shares::not_found`.
+- Every refusal under `/api/` is an RFC 9457 problem document with a
+  `code` such as `flare::shares::not_found`, whatever the request's
+  `Accept` header says. `ApiCode` in `schema/flare-api.schema.json` lists
+  every code with its title, and the next section says when the server
+  answers those that belong to no one route.
 - A flare the caller may not read answers exactly as a missing one, 404
   `flare::shares::not_found`.
 - Activity shows only responses the caller may read. It gives no count of
@@ -314,6 +319,31 @@ Routes:
   last entry's time and its share id. A cursor flare did not write, or one
   of the other scope, answers 400 `flare::shares::bad_cursor`, and two
   `cursor` values answer 400 `flare::requests::bad_query`.
+
+### Refusals of any route
+
+| The request or the server | Refusal |
+| --- | --- |
+| No route has the path, or the site has no share API | 404 `flare::requests::not_found` |
+| The path does not take the method | 405 `flare::requests::method_not_allowed` |
+| The Host header is not the origin's host | 403 `flare::requests::wrong_host` |
+| The request carries the session cookie without the headers that a page of this site sends, or the browser marks a request with a credential as cross-site or as a frame's | 403 `flare::requests::wrong_origin` |
+| The Authorization header is no single `Bearer <token>`, or the session cookie is malformed or sent twice | 401 `flare::tokens::bad_credential` |
+| The headers are larger than 32 KiB | 431 `flare::requests::headers_too_large` |
+| The body of a route that takes JSON is larger than 1 MiB | 413 `flare::requests::body_too_large` |
+| An upload is larger than its limit, which the next section gives | 413 `flare::requests::upload_too_large` |
+| The body takes longer than 10 seconds to arrive | 408 `flare::requests::slow_body` |
+| The body breaks off | 400 `flare::requests::unreadable_body` |
+| 16 requests are in work | 503 `flare::server::busy`, and the request did not start |
+| The request takes longer than 30 seconds | 503 `flare::server::deadline`; a write may have happened |
+| The server fails while it answers | 500 `flare::server::fault`; a write may have happened |
+
+On the local site, where no route is under `/api/`, such a path answers
+from the same list, with 403 `flare::requests::not_this_machine` for a
+request from another machine.
+
+The content host serves no API, so a request with its name for a path under
+`/api/` gets a plain 404 without a code.
 
 ### Images
 
@@ -333,7 +363,7 @@ it:
 
 | Check | Refusal |
 | --- | --- |
-| The body is at most 4 MiB (`Limits::upload_bytes`), or 4 MiB and 64 KiB when it holds an `html` part | 413 `request::body_too_large` |
+| The body is at most 4 MiB (`Limits::upload_bytes`), or 4 MiB and 64 KiB when it holds an `html` part | 413 `flare::requests::upload_too_large` |
 | Each image is at most 5 MiB | 413 `flare::images::too_large` |
 | There are at most 10 images | 422 `flare::images::too_many` |
 | Each path is relative, with no empty, `.` or `..` segment, no backslash, colon or control character, and at most 255 bytes | 422 `flare::images::bad_path` |
@@ -475,7 +505,7 @@ forwards plain HTTP to `hosted.listen`.
 
 - The proxy must pass the Host header through unchanged. flare refuses a
   request whose Host is not the origin's host with 403
-  `request::host`.
+  `request::host`, and under `/api/` with `flare::requests::wrong_host`.
 - The proxy must pass the Authorization header of `/api/` requests, and of
   `/flare/usage` requests that ask for JSON, through unchanged and must not
   add one to any request. flare refuses an Authorization header anywhere
@@ -577,9 +607,19 @@ is the only limit on sign-in requests:
   after sign-in. A person keeps at most 8 sessions; a ninth sign-in ends the
   one that expires first. Without `hosted.stores` the process holds at most
   1,024 sessions.
-- A person removed from the `admit` rule keeps a live session until it
-  expires, except on the comment and activity routes, which check the
-  share API's admit rule for a cookie as they do for a token. With `hosted.stores`, ending every session of one person means
+- When `hosted.stores` is set, flare checks its `admit` rule on every
+  request made for a signed-in person. Under an `emails` rule, a person the
+  list does not name gets 403 `auth::not_admitted` on a page or
+  `/cli/login`, and 401 `flare::tokens::sign_in_needed` on an `/api/`
+  route. Their login code cannot be exchanged for a token.
+- Flare's own sign-in treats every live session as admitted under a
+  `domain` or `anyone` rule. Under a `domain` rule, a person who leaves the
+  Workspace domain cannot sign in again, but their live session can last up
+  to 7 days after sign-in. While that session is live, they can still get a
+  flare token with `flare login`. Under either rule, that token works until
+  revoked or expired, up to 90 days after issue, as
+  [The share API](#the-share-api) says.
+- With `hosted.stores`, ending every session of one person means
   deleting the items under `SESSOF#<person id>` and the sessions they
   name; without it, restarting the process ends every session.
 

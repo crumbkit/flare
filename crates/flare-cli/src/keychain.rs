@@ -20,7 +20,9 @@
 //!   -a <origin>`, each as separate values with no shell. The origin and
 //!   the token hold no space, quote or backslash, because the origin is a
 //!   parsed URL origin and the token is `flare_` with hex and base64url
-//!   characters; [`save`] refuses any other token.
+//!   characters; [`save`] refuses any other token. `flare login` runs
+//!   `find-generic-password -s flare-cli -a <origin>`, which prints no
+//!   token, before it opens the browser, as [`check`] says.
 //! - **Environment.** Empty. The program inherits no variable.
 //! - **Streams and deadline.** A save's standard input is the one command
 //!   line, which crumbkit-process clears from memory when it drops. A
@@ -35,7 +37,7 @@
 use crate::codes::{Failed, SharingFailed};
 use crate::env::Snapshot;
 use crumbkit_process::{
-    Capture, Escalation, Input, Outcome, RunOptions, Signal, Status, Zeroizing,
+    Capture, Escalation, Input, Outcome, RunError, RunOptions, Signal, Status, Zeroizing,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 use std::path::PathBuf;
@@ -100,10 +102,14 @@ fn run(
         .deadline(deadline)
         .escalation(Escalation::default().step(Signal::Terminate, Duration::from_secs(1)));
     let finished = crumbkit_process::run(command, &options).map_err(|error| {
-        failed(
+        let RunError::Start(error) = error else {
+            return failed(action, error.to_string());
+        };
+        Failed::from(SharingFailed::KeychainNotStarted {
+            program: program.display().to_string(),
             action,
-            format!("{} did not start: {error}", program.display()),
-        )
+            problem: error.to_string(),
+        })
     })?;
     let over_limit = finished.stdout().over_limit();
     let outcome = finished.outcome();
@@ -130,11 +136,28 @@ fn plain(token: &str) -> bool {
             .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_' || byte == b'-')
 }
 
+/// Checks that the program starts and ends within its deadline, so that a
+/// login that could not save its token stops before the browser opens and
+/// before the server issues a token. It looks up the item of `origin`
+/// without its secret and accepts every status, so a Keychain that would
+/// refuse the save is found only by the save.
+///
+/// # Errors
+///
+/// Returns [`SharingFailed::KeychainNotStarted`] for a program that does
+/// not start, and [`SharingFailed::KeychainUnavailable`] for one that runs
+/// past its deadline.
+pub(crate) fn check(env: &Snapshot, origin: &str) -> Result<(), Failed> {
+    let args = ["find-generic-password", "-s", SERVICE, "-a", origin];
+    run(env, "save", &args, Input::Null, false).map(|_| ())
+}
+
 /// Saves `token` as the item of `origin`, replacing an older one.
 ///
 /// # Errors
 ///
-/// Returns [`SharingFailed::KeychainUnavailable`].
+/// Returns [`SharingFailed::KeychainNotStarted`] or
+/// [`SharingFailed::KeychainUnavailable`].
 pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result<(), Failed> {
     if !plain(token.expose_secret()) {
         return Err(failed(
@@ -158,7 +181,8 @@ pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result
 ///
 /// # Errors
 ///
-/// Returns [`SharingFailed::KeychainUnavailable`].
+/// Returns [`SharingFailed::KeychainNotStarted`] or
+/// [`SharingFailed::KeychainUnavailable`].
 pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>, Failed> {
     let args = ["find-generic-password", "-s", SERVICE, "-a", origin, "-w"];
     let ran = run(env, "read", &args, Input::Null, true)?;
@@ -181,7 +205,8 @@ pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>,
 ///
 /// # Errors
 ///
-/// Returns [`SharingFailed::KeychainUnavailable`].
+/// Returns [`SharingFailed::KeychainNotStarted`] or
+/// [`SharingFailed::KeychainUnavailable`].
 pub(crate) fn delete(env: &Snapshot, origin: &str) -> Result<(), Failed> {
     let args = ["delete-generic-password", "-s", SERVICE, "-a", origin];
     let ran = run(env, "delete", &args, Input::Null, false)?;

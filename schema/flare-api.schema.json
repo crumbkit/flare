@@ -28,10 +28,6 @@
           "description": "When the person asked, in RFC 3339 UTC.",
           "type": "string"
         },
-        "grant": {
-          "description": "The `flare grant` command that gives the person access, with the\nflare's id and the person's identifier each quoted so that a POSIX\nshell reads it as one word. It is empty when the identifier holds a\ncomma, which `--with` would split.",
-          "type": "string"
-        },
         "requester": {
           "description": "The identifier of the person who asked.",
           "type": "string"
@@ -49,8 +45,7 @@
         "requester",
         "share",
         "title",
-        "asked",
-        "grant"
+        "asked"
       ],
       "type": "object"
     },
@@ -340,6 +335,436 @@
       ],
       "type": "object"
     },
+    "ApiCode": {
+      "description": "The codes of the JSON API's refusals.",
+      "oneOf": [
+        {
+          "const": "flare::shares::not_found",
+          "description": "No flare with this id is shared with you.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::not_a_creator",
+          "description": "Only the deployment's creators may share.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::invalid",
+          "description": "The share's title or content is not valid.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_large",
+          "description": "A Markdown share holds at most 256 KiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::forbidden",
+          "description": "Your role on this flare does not let you make this change.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_many",
+          "description": "You own as many shares as one person may.",
+          "type": "string"
+        },
+        {
+          "const": "flare::versions::too_many",
+          "description": "A share holds at most 100 versions.",
+          "type": "string"
+        },
+        {
+          "const": "flare::versions::kind_changed",
+          "description": "A new version holds the kind of file that its share holds: Markdown or HTML.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_many_flares",
+          "description": "A request names at most 16 flares.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::partly_shared",
+          "description": "The share was created, and some of its grants or responses were not written.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::no_email",
+          "description": "Your sign-in has no verified email address.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::no_username",
+          "description": "Your sign-in has no username, and this deployment names people by username.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::bad_cursor",
+          "description": "The cursor is not one this flare wrote for this list of shares.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::unavailable",
+          "description": "The share stores did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::everyone_unbounded",
+          "description": "This deployment admits anyone to sign in, so a flare cannot be opened to everyone.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_found",
+          "description": "No team with this name has you as a member.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::invalid_name",
+          "description": "A team's name is 1 to 40 lowercase letters, digits and dashes.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::name_taken",
+          "description": "A team with this name exists, or is being deleted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_a_member",
+          "description": "A team passes only to one of its members.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_a_creator",
+          "description": "Only the deployment's creators may create a team.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::forbidden",
+          "description": "Only the team's owner may make this change.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::owner_cannot_leave",
+          "description": "The team's owner cannot leave the team.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_members",
+          "description": "A team has at most 256 members.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_owned",
+          "description": "One person owns at most 20 teams.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_joined",
+          "description": "One person belongs to at most 32 teams.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::managed_elsewhere",
+          "description": "This deployment manages its teams in its own directory, so flare cannot change them.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::unavailable",
+          "description": "The team store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::too_many",
+          "description": "A flare is shared with at most 256 people.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::changed",
+          "description": "A grant changed while yours was written.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::not_an_address",
+          "description": "Each --with names an email address on this deployment.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::not_a_username",
+          "description": "Each --with names a username on this deployment.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::unavailable",
+          "description": "The recipients directory did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::creators::unavailable",
+          "description": "The directory that says who may share did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::sign_in_needed",
+          "description": "Your token is missing, unknown, expired or revoked, or this server no longer admits its owner.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::code_refused",
+          "description": "This server refused the login code. It may be unknown, already used or expired, or its owner may no longer be admitted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::not_found",
+          "description": "You hold no token with this id.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::unavailable",
+          "description": "The token store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::activity::bad_cursor",
+          "description": "The cursor is not one this flare wrote.",
+          "type": "string"
+        },
+        {
+          "const": "flare::responses::bad_cursor",
+          "description": "The cursor is not one this flare wrote for this flare's responses.",
+          "type": "string"
+        },
+        {
+          "const": "flare::activity::unavailable",
+          "description": "The activity store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::inbox::unavailable",
+          "description": "A store did not answer, so the Inbox could not say what is new.",
+          "type": "string"
+        },
+        {
+          "const": "flare::markers::unavailable",
+          "description": "The seen store did not answer, so the flare may still show as new.",
+          "type": "string"
+        },
+        {
+          "const": "flare::suggestions::unavailable",
+          "description": "Your list of past recipients did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::not_found",
+          "description": "No comment with this id is visible to you.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::not_author",
+          "description": "Only a comment's author edits or deletes it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::reply_depth",
+          "description": "A reply has no replies.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::invalid",
+          "description": "A comment is 1 to 8,000 characters of plain text.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_on_reply",
+          "description": "A reply quotes no text of the page; only a comment does.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_kind",
+          "description": "Only a Markdown flare's text can be quoted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_invalid",
+          "description": "A quote is 3 to 500 characters with at most 64 characters of page text on each side, from a version of the flare.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::too_many",
+          "description": "A flare holds at most 2,000 comments and replies.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::unavailable",
+          "description": "The comment store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::cursors::not_found",
+          "description": "You have saved no cursor with this name.",
+          "type": "string"
+        },
+        {
+          "const": "flare::cursors::too_many",
+          "description": "A person keeps at most 32 named cursors.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_large",
+          "description": "An image holds at most 5 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_many",
+          "description": "A document carries at most 10 images.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::bad_path",
+          "description": "An image's name is a relative path inside the document's folder.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::duplicate",
+          "description": "Two images in one request have the same path.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::unused",
+          "description": "The request carries an image that the document does not show.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::format_refused",
+          "description": "flare accepts PNG, JPEG, GIF and WebP images.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::unreadable",
+          "description": "An image's file is damaged or cut short.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::not_an_image",
+          "description": "An image's file does not decode as the format it starts as.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_many_pixels",
+          "description": "An image is at most 16,384 pixels on a side and 40 million pixels in all, and decodes in at most 256 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::no_content_host",
+          "description": "This deployment has no content host, so it cannot serve uploaded HTML.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::too_large",
+          "description": "An uploaded HTML file holds at most 4 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::not_utf8",
+          "description": "An uploaded HTML file must be valid UTF-8.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::needs_form",
+          "description": "An HTML share is uploaded as a multipart form with an html part.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::bad_body",
+          "description": "The request's body is not the JSON this route takes.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::bad_query",
+          "description": "The request's query is missing a value or holds a malformed one.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::not_found",
+          "description": "This server has no API at this path.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::method_not_allowed",
+          "description": "This API path does not take that method.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::wrong_host",
+          "description": "The request's Host header is not this server's address.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::not_this_machine",
+          "description": "The request did not come from this machine.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::wrong_origin",
+          "description": "The request's Origin, Sec-Fetch or Content-Type headers do not show that a page of this site sent it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::headers_too_large",
+          "description": "The request's headers are larger than 32 KiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::body_too_large",
+          "description": "The request's body is larger than 1 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::upload_too_large",
+          "description": "The request's body, a document with its images or an HTML file, is larger than 4 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::slow_body",
+          "description": "The request's body took longer than 10 seconds to arrive.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::unreadable_body",
+          "description": "The request's body could not be read to its end.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::bad_credential",
+          "description": "The request's credential is malformed or repeated.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::busy",
+          "description": "The server is busy, so it did not start the request.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::deadline",
+          "description": "The request took longer than 30 seconds, and the server stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::fault",
+          "description": "The server failed while answering. The failure is in its log.",
+          "type": "string"
+        },
+        {
+          "const": "flare::search::invalid",
+          "description": "The search has an error, so it did not run.",
+          "type": "string"
+        },
+        {
+          "const": "flare::search::unknown_person",
+          "description": "The search names a person this server does not know.",
+          "type": "string"
+        }
+      ]
+    },
     "Comment": {
       "description": "A top-level comment with its replies.",
       "properties": {
@@ -489,11 +914,23 @@
           "type": "boolean"
         },
         "refusal": {
-          "description": "The code of the refusal an everyone grant would get, such as\n`flare::grants::everyone_unbounded`, or null when it is available.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ApiCode"
+                },
+                {
+                  "description": "A code that a newer server added.",
+                  "type": "string"
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The code of the refusal an everyone grant would get, such as\n`flare::grants::everyone_unbounded`, or null when it is available."
         }
       },
       "required": [
@@ -956,8 +1393,16 @@
       "description": "An RFC 9457 problem document with flare's code and recovery.",
       "properties": {
         "code": {
-          "description": "The stable code, `flare::<area>::<kind>`.",
-          "type": "string"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApiCode"
+            },
+            {
+              "description": "A code that a newer server added.",
+              "type": "string"
+            }
+          ],
+          "description": "The stable code, `flare::<area>::<kind>`. A newer server may send a\ncode that this list does not hold."
         },
         "detail": {
           "description": "What exactly is wrong, when the title does not say. It never holds\nan address or a secret.",
@@ -1330,13 +1775,6 @@
     "SearchAnswer": {
       "description": "`GET /api/search?q=<text>&limit=N`: the shares the caller can open that\nmatch the query.",
       "properties": {
-        "next": {
-          "description": "The cursor of the next page. A search answers one page, so it is\nalways null.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "parsed": {
           "description": "The query's parts, in the order they were typed.",
           "items": {
@@ -1719,7 +2157,7 @@
       "type": "object"
     },
     "Shared": {
-      "description": "The answer to `POST /api/shares` and `POST /api/shares/{id}/grants`.",
+      "description": "The answer to `POST /api/shares` and `POST /api/grants/{id}`.",
       "properties": {
         "granted": {
           "description": "The addresses, `team:<name>` and `everyone` granted Reader by this\nrequest.",
@@ -1793,7 +2231,7 @@
       "oneOf": [
         {
           "const": "flare",
-          "description": "flare keeps the team, and its owner changes it. A summary from a\nserver that predates this field means this.",
+          "description": "flare keeps the team, and its owner changes it.",
           "type": "string"
         },
         {
@@ -1865,7 +2303,6 @@
         },
         "managed_by": {
           "$ref": "#/$defs/TeamManagedBy",
-          "default": "flare",
           "description": "Who keeps the team: `flare` or `directory`."
         },
         "members": {
@@ -1892,6 +2329,7 @@
       },
       "required": [
         "name",
+        "managed_by",
         "role",
         "members"
       ],

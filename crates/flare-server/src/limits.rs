@@ -9,29 +9,33 @@ use std::time::Duration;
 #[non_exhaustive]
 pub struct Limits {
     /// The most bytes of request header names and values together. A larger
-    /// header block answers 431 `request::headers_too_large`. The default is
+    /// header block answers 431 `request::headers_too_large`, and on a path
+    /// under `/api/` `flare::requests::headers_too_large`. The default is
     /// 32 KiB.
     pub header_bytes: usize,
     /// The most bytes of a request body. A larger body answers 413
-    /// `request::body_too_large`, read through `http_body_util::Limited`
-    /// before any parsing. The default is 1 MiB.
+    /// `request::body_too_large`, and on a path under `/api/`
+    /// `flare::requests::body_too_large`, read through
+    /// `http_body_util::Limited` before any parsing. The default is 1 MiB.
     pub body_bytes: usize,
     /// The most bytes of a share or version sent with its images as
     /// `multipart/form-data`. A larger body answers 413
-    /// `request::body_too_large`, read through `http_body_util::Limited`
-    /// before any parsing, whose title names 4 MiB. Each image is also at
+    /// `flare::requests::upload_too_large`, read through
+    /// `http_body_util::Limited` before any parsing, whose title names 4 MiB. Each image is also at
     /// most 5 MiB. The default is [`flare_core::MAX_UPLOAD_BYTES`], 4 MiB.
     /// A form with an `html` part may carry 64 KiB more for its framing.
     pub upload_bytes: usize,
     /// How long the server waits for a request's header block, and then
-    /// for its body. A slower body answers 408 `request::slow`; a slower
-    /// header block closes the connection. The default is 10 seconds.
+    /// for its body. A slower body answers 408 `request::slow`, and on a
+    /// path under `/api/` `flare::requests::slow_body`; a slower header
+    /// block closes the connection. The default is 10 seconds.
     pub read_time: Duration,
     /// The most connections open at once. The next one waits in the accept
     /// queue until one closes. The default is 64.
     pub connections: usize,
     /// The most requests in work at once. The next one answers 503
-    /// `server::busy`. A usage page request that waits for a first usage
+    /// `server::busy`, and on a path under `/api/` `flare::server::busy`. A
+    /// usage page request that waits for a first usage
     /// count gives its slot back before it waits, and does not take it back
     /// to draw its reply, so it holds none from then until it answers. The
     /// default is 16.
@@ -66,7 +70,8 @@ pub struct Limits {
     /// default is 16.
     pub usage_waiters: usize,
     /// How long one request may take, from its route starting to its
-    /// reply. A slower one is dropped and answers 503 `server::deadline`.
+    /// reply. A slower one is dropped and answers 503 `server::deadline`,
+    /// and on a path under `/api/` `flare::server::deadline`.
     /// The request's store calls are dropped before the 503 is sent;
     /// flare-board's stores stop a dropped call's board child and wait for
     /// it to end, so no write commits after the 503. The default is 30

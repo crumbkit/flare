@@ -75,8 +75,12 @@ pub mod api;
 
 #[path = "server/access.rs"]
 mod access;
+#[path = "server/admit.rs"]
+mod admit;
 #[path = "server/anchors.rs"]
 mod anchors;
+#[path = "server/api_refusals.rs"]
+mod api_refusals;
 #[path = "server/api.rs"]
 mod api_routes;
 #[path = "server/authenticators.rs"]

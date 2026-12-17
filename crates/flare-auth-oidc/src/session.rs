@@ -98,10 +98,10 @@ fn digest(secret: &SecretString) -> Digest {
 }
 
 impl Sessions {
-    pub(crate) fn new(store: Arc<dyn DynSessions>, lifetime: Duration) -> Self {
+    pub(crate) fn new(store: Arc<dyn DynSessions>) -> Self {
         Self {
             store,
-            rule: SessionRule::new(lifetime.as_secs()),
+            rule: SessionRule::default(),
         }
     }
 

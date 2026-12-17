@@ -1,6 +1,8 @@
-//! [`Problem`]: every refusal and failure, with its status and code. A
-//! client that asks for JSON gets an RFC 9457 problem document, and a
-//! browser gets a small flare document with the same code.
+//! [`Problem`]: every refusal and failure of the server, with its status
+//! and code. On a page's path, a client that asks for JSON gets an RFC 9457
+//! problem document, and a browser gets a small flare document with the
+//! same code. On a path under `/api/` every client gets a problem document
+//! whose code is an `ApiCode`, which [`Code::on_api`] gives.
 
 use crate::appearance::Look;
 use crate::brand::Branding;
@@ -9,15 +11,9 @@ use crate::reply::Reply;
 use http::StatusCode;
 use http::header::{ACCEPT, HeaderMap};
 
-/// The code of the answer when no work slot is free, so the handler never
-/// ran.
-pub const SERVER_BUSY: &str = "server::busy";
-/// The code of the answer when a request outlived `Limits::request_time`,
-/// which may follow a finished write.
-pub const SERVER_DEADLINE: &str = "server::deadline";
-/// The code of the answer when a handler panicked, which may follow a
-/// finished write.
-pub const SERVER_FAULT: &str = "server::fault";
+mod on_api;
+
+pub(crate) use on_api::document_reply;
 
 /// The refusals and failures, one per code.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,9 +139,9 @@ impl Code {
             Self::OidcUnavailable => (S::SERVICE_UNAVAILABLE, "oidc::unavailable"),
             Self::BadReturn => (S::BAD_REQUEST, "oidc::bad_return"),
             Self::HandoverUnknown => (S::FORBIDDEN, "oidc::handover_unknown"),
-            Self::ServerBusy => (S::SERVICE_UNAVAILABLE, SERVER_BUSY),
-            Self::Deadline => (S::SERVICE_UNAVAILABLE, SERVER_DEADLINE),
-            Self::Fault => (S::INTERNAL_SERVER_ERROR, SERVER_FAULT),
+            Self::ServerBusy => (S::SERVICE_UNAVAILABLE, "server::busy"),
+            Self::Deadline => (S::SERVICE_UNAVAILABLE, "server::deadline"),
+            Self::Fault => (S::INTERNAL_SERVER_ERROR, "server::fault"),
         }
     }
 
@@ -299,9 +295,9 @@ impl Problem {
         Self { code, help }
     }
 
-    /// The reply: a problem document when the request's `Accept` names
-    /// JSON, and a flare document drawn with the deployment's `brand`
-    /// otherwise.
+    /// The reply on a path outside `/api/`: a problem document when the request's
+    /// `Accept` names JSON, and a flare document drawn with the
+    /// deployment's `brand` otherwise.
     pub(crate) fn reply(&self, headers: &HeaderMap, brand: &Branding) -> Reply {
         let (status, code, title) = self.code.facts();
         if wants_json(headers) {
@@ -311,7 +307,7 @@ impl Problem {
                 "status": status.as_u16(),
                 "code": code,
             });
-            return Reply::with_body(status, "application/problem+json", document.to_string());
+            return Reply::with_body(status, PROBLEM, document.to_string());
         }
         let mut main = format!("<div class=\"msg bad\"><b>{}</b>", docs::escape(title));
         match &self.help {
@@ -375,6 +371,9 @@ impl Problem {
         )
     }
 }
+
+/// The media type of an RFC 9457 problem document.
+const PROBLEM: &str = "application/problem+json";
 
 /// Whether the request's `Accept` header names a JSON type.
 pub(crate) fn wants_json(headers: &HeaderMap) -> bool {

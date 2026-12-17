@@ -8,10 +8,10 @@ use flare_core::memory::{
     MemoryShareStore,
 };
 use flare_core::{
-    ActivityPage, AllAdmitted, CreatorList, DocumentText, FileId, FlareError, Flares, ImagePath,
-    MAX_GRANTS, MediaType, NewFlare, NoTeams, Person, Position, Principal, PrincipalId, Role,
-    ShareContent, ShareError, ShareId, ShareTitle, ShareVersion, Timestamp, VersionImage,
-    VersionImages,
+    ActivityItem, ActivityPage, AllAdmitted, CreatorList, DocumentText, FileId, FlareError, Flares,
+    ImagePath, MAX_GRANTS, MediaType, NewFlare, NoTeams, Person, Position, Principal, PrincipalId,
+    ResponseActivity, Role, ShareContent, ShareError, ShareId, ShareTitle, ShareVersion, Timestamp,
+    VersionImage, VersionImages,
 };
 
 type Memory<K = CreatorList> = Flares<
@@ -34,6 +34,14 @@ fn stores<K>(creators: K) -> Memory<K> {
         MemoryCursorStore::new(),
         creators,
     )
+}
+
+/// The response in `item`, when the item is one.
+fn as_response(item: &ActivityItem) -> Option<&ResponseActivity> {
+    match item {
+        ActivityItem::Response(item) => Some(item),
+        _ => None,
+    }
 }
 
 fn email(text: &str) -> Person {
@@ -198,7 +206,7 @@ fn a_response_lists_under_its_flare_with_the_version_it_responds_to() {
     assert_eq!(shared.responds_to, vec![id(1)]);
     let page = activity(&flares, &alice(), 0).unwrap();
     assert_eq!(page.items.len(), 1);
-    let item = page.items[0].as_response().unwrap();
+    let item = as_response(&page.items[0]).unwrap();
     assert_eq!(item.flare, id(1));
     assert_eq!(item.response.id(), &id(2));
     assert_eq!(item.response.owner().as_str(), "bob@example.com");
@@ -210,13 +218,29 @@ fn a_response_lists_under_its_flare_with_the_version_it_responds_to() {
 #[test]
 fn activity_omits_a_response_the_caller_cannot_open_even_when_they_can_open_the_flare() {
     let flares = with_flare();
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(2))).unwrap();
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(2),
+    ))
+    .unwrap();
     // Bob responds and shares the response with alice only.
     block_on(flares.share(&bob(), flare(2, &["alice@example.com"], &[id(1)]), at(3))).unwrap();
     let hidden = activity(&flares, &carol(), 0).unwrap();
     assert!(hidden.items.is_empty());
     // The admitted twin: once carol may open the response, she sees it.
-    block_on(flares.grant(&bob(), &id(2), &[email("carol@example.com")], &[], at(4))).unwrap();
+    block_on(flares.grant_all(
+        &bob(),
+        &id(2),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(4),
+    ))
+    .unwrap();
     let shown = activity(&flares, &carol(), 0).unwrap();
     assert_eq!(shown.items.len(), 1);
 }
@@ -246,7 +270,7 @@ fn granting_a_response_to_a_flare_shares_it_with_the_flare_owner() {
     let flares = with_flare();
     block_on(flares.share(&bob(), flare(2, &[], &[]), at(2))).unwrap();
     assert!(block_on(flares.shares().open(&alice(), &id(2), None)).is_err());
-    block_on(flares.grant(&bob(), &id(2), &[], &[id(1)], at(3))).unwrap();
+    block_on(flares.grant_all(&bob(), &id(2), &[], &[], &[id(1)], at(3))).unwrap();
     assert!(block_on(flares.shares().open(&alice(), &id(2), None)).is_ok());
     assert_eq!(activity(&flares, &alice(), 0).unwrap().items.len(), 1);
 }
@@ -281,7 +305,7 @@ fn an_owner_named_or_already_admin_keeps_one_grant_at_their_role() {
         at(5),
     ))
     .unwrap();
-    block_on(flares.grant(&bob(), &id(3), &[], &[id(1)], at(6))).unwrap();
+    block_on(flares.grant_all(&bob(), &id(3), &[], &[], &[id(1)], at(6))).unwrap();
     assert_eq!(
         grants_on(&flares, &bob(), 3),
         vec![("alice@example.com".to_owned(), Role::Admin)]
@@ -318,14 +342,22 @@ fn a_refused_owner_grant_leaves_the_response_unlinked_and_a_repeat_finishes_it()
             .revoke(&bob(), &id(2), &email("p0@example.com")),
     )
     .unwrap();
-    block_on(flares.grant(&bob(), &id(2), &[], &[id(1)], at(4))).unwrap();
+    block_on(flares.grant_all(&bob(), &id(2), &[], &[], &[id(1)], at(4))).unwrap();
     assert_eq!(activity(&flares, &alice(), 0).unwrap().items.len(), 1);
 }
 
 #[test]
 fn activity_reports_no_count_of_hidden_responses_and_moves_its_cursor_as_it_would_without_them() {
     let flares = with_flare();
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(2))).unwrap();
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(2),
+    ))
+    .unwrap();
     let before = activity(&flares, &carol(), 0).unwrap();
     block_on(flares.share(&bob(), flare(2, &[], &[id(1)]), at(3))).unwrap();
     block_on(flares.share(&carol(), flare(3, &[], &[]), at(4))).unwrap();
@@ -351,13 +383,21 @@ fn a_cursor_returns_only_newer_responses() {
     let none = activity(&flares, &alice(), first.last.get()).unwrap();
     assert!(none.items.is_empty());
     block_on(flares.share(&carol(), flare(3, &[], &[]), at(4))).unwrap();
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(5))).unwrap();
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(5),
+    ))
+    .unwrap();
     block_on(flares.share(&carol(), flare(4, &["alice@example.com"], &[id(1)]), at(6))).unwrap();
     let newer = activity(&flares, &alice(), first.last.get()).unwrap();
     let ids: Vec<_> = newer
         .items
         .iter()
-        .filter_map(|item| item.as_response())
+        .filter_map(as_response)
         .map(|item| item.response.id().clone())
         .collect();
     assert_eq!(ids, vec![id(4)]);
@@ -390,7 +430,7 @@ fn activity_pages_oldest_first_and_says_more_when_the_limit_cuts_it() {
     let ids: Vec<_> = page
         .items
         .iter()
-        .filter_map(|item| item.as_response())
+        .filter_map(as_response)
         .map(|item| item.response.id().clone())
         .collect();
     assert_eq!(ids, vec![id(2), id(3)]);
@@ -399,7 +439,7 @@ fn activity_pages_oldest_first_and_says_more_when_the_limit_cuts_it() {
     let ids: Vec<_> = rest
         .items
         .iter()
-        .filter_map(|item| item.as_response())
+        .filter_map(as_response)
         .map(|item| item.response.id().clone())
         .collect();
     assert_eq!(ids, vec![id(4)]);
@@ -418,13 +458,20 @@ fn a_response_to_two_flares_names_the_other_only_when_the_caller_can_open_it() {
     .unwrap();
     let page = activity(&flares, &alice(), 0).unwrap();
     assert!(
-        page.items[0].as_response().unwrap().also.is_empty(),
+        as_response(&page.items[0]).unwrap().also.is_empty(),
         "alice cannot open flare 5"
     );
-    block_on(flares.grant(&carol(), &id(5), &[email("alice@example.com")], &[], at(4))).unwrap();
+    block_on(flares.grant_all(
+        &carol(),
+        &id(5),
+        &[email("alice@example.com")],
+        &[],
+        &[],
+        at(4),
+    ))
+    .unwrap();
     let page = activity(&flares, &alice(), 0).unwrap();
-    let also: Vec<_> = page.items[0]
-        .as_response()
+    let also: Vec<_> = as_response(&page.items[0])
         .unwrap()
         .also
         .iter()
@@ -442,7 +489,7 @@ fn a_repeated_re_links_once() {
         at(3),
     ))
     .unwrap();
-    block_on(flares.grant(&bob(), &id(2), &[], &[id(1)], at(4))).unwrap();
+    block_on(flares.grant_all(&bob(), &id(2), &[], &[], &[id(1)], at(4))).unwrap();
     assert_eq!(activity(&flares, &alice(), 0).unwrap().items.len(), 1);
 }
 
@@ -457,7 +504,15 @@ fn granting_a_flare_does_not_demote_an_admin() {
         at(2),
     ))
     .unwrap();
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(3))).unwrap();
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(3),
+    ))
+    .unwrap();
     let grants = block_on(flares.shares().grants(&alice(), &id(1))).unwrap();
     let carol = grants
         .iter()
@@ -471,13 +526,21 @@ fn only_the_owner_adds_a_flare_to_what_a_share_responds_to_and_a_reader_is_refus
     let flares = with_flare();
     block_on(flares.share(&carol(), flare(5, &["bob@example.com"], &[]), at(2))).unwrap();
     // Bob reads flare 5 and cannot make it respond to flare 1.
-    let refused = block_on(flares.grant(&bob(), &id(5), &[], &[id(1)], at(3)));
+    let refused = block_on(flares.grant_all(&bob(), &id(5), &[], &[], &[id(1)], at(3)));
     assert_eq!(
         refused.unwrap_err(),
         FlareError::Share(ShareError::Forbidden)
     );
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(3))).unwrap();
-    assert!(block_on(flares.grant(&carol(), &id(5), &[], &[id(1)], at(4))).is_ok());
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(3),
+    ))
+    .unwrap();
+    assert!(block_on(flares.grant_all(&carol(), &id(5), &[], &[], &[id(1)], at(4))).is_ok());
 }
 
 #[test]
@@ -521,7 +584,7 @@ fn pages(flares: &Memory, who: &Principal, ids: &[ShareId], limit: usize) -> Vec
         pages.push(
             page.items
                 .iter()
-                .filter_map(|item| item.as_response())
+                .filter_map(as_response)
                 .map(|item| item.response.id().clone())
                 .collect(),
         );
@@ -546,8 +609,15 @@ fn activity_across_two_flares_returns_every_visible_response_when_hidden_ones_cu
     let flares = with_flare();
     block_on(flares.share(&alice(), flare(5, &["bob@example.com"], &[]), at(2))).unwrap();
     for flare in [id(1), id(5)] {
-        block_on(flares.grant(&alice(), &flare, &[email("carol@example.com")], &[], at(2)))
-            .unwrap();
+        block_on(flares.grant_all(
+            &alice(),
+            &flare,
+            &[email("carol@example.com")],
+            &[],
+            &[],
+            at(2),
+        ))
+        .unwrap();
     }
     // Flare 1 holds two hidden responses and then two visible ones, so a
     // read of three links from flare 1 is cut; flare 5's response is newer.
@@ -567,7 +637,15 @@ fn activity_across_two_flares_returns_every_visible_response_when_hidden_ones_cu
 #[test]
 fn a_page_that_says_more_follow_is_never_empty_when_hidden_responses_fill_a_read() {
     let flares = with_flare();
-    block_on(flares.grant(&alice(), &id(1), &[email("carol@example.com")], &[], at(2))).unwrap();
+    block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[],
+        &[],
+        at(2),
+    ))
+    .unwrap();
     for byte in 2..=4 {
         respond(&flares, byte, id(1), false);
     }
@@ -576,7 +654,7 @@ fn a_page_that_says_more_follow_is_never_empty_when_hidden_responses_fill_a_read
     let ids: Vec<_> = page
         .items
         .iter()
-        .filter_map(|item| item.as_response())
+        .filter_map(as_response)
         .map(|item| item.response.id().clone())
         .collect();
     assert_eq!(ids, vec![id(5)]);
@@ -596,7 +674,8 @@ fn a_grant_whose_first_write_is_a_refused_owner_grant_answers_the_refusal_and_wr
         )
         .unwrap();
     }
-    let refused = block_on(flares.grant(&bob(), &id(2), &[], &[id(1)], at(4))).unwrap_err();
+    let refused =
+        block_on(flares.grant_all(&bob(), &id(2), &[], &[], &[id(1)], at(4))).unwrap_err();
     assert_eq!(refused, FlareError::Share(ShareError::TooManyGrants));
     assert!(activity(&flares, &alice(), 0).unwrap().items.is_empty());
 }
@@ -614,7 +693,7 @@ fn a_creator_whose_principal_id_differs_from_their_address_gets_no_grant_on_a_re
     block_on(flares.share(&alice, flare(2, &[], &[id(1)]), at(2))).unwrap();
     assert!(grants_on(&flares, &alice, 2).is_empty());
     block_on(flares.share(&alice, flare(3, &[], &[]), at(3))).unwrap();
-    block_on(flares.grant(&alice, &id(3), &[], &[id(1)], at(4))).unwrap();
+    block_on(flares.grant_all(&alice, &id(3), &[], &[], &[id(1)], at(4))).unwrap();
     assert!(grants_on(&flares, &alice, 3).is_empty());
 }
 

@@ -180,7 +180,7 @@ async fn serve_board(args: &ServeArgs, env: &Snapshot) -> Result<(Served, Stop),
     let metrics = Metrics::new(config.metrics);
     match config.site {
         Configured::Local { oidc } => local(args, env, (&root, store), oidc, metrics).await,
-        Configured::Hosted(site) => hosted::hosted(&root, store, site, metrics).await,
+        Configured::Hosted(site) => hosted::hosted(&root, store, *site, metrics).await,
     }
 }
 
@@ -201,11 +201,14 @@ async fn local(
     args: &ServeArgs,
     env: &Snapshot,
     (root, store): (&Path, BoardStore),
-    oidc: Option<LocalOidc>,
+    oidc: Option<Box<LocalOidc>>,
     metrics: Metrics,
 ) -> Result<(Served, Stop), Failed> {
     let oidc = match oidc {
-        Some(LocalOidc { config, secret }) => Some(connect(config, &secret, None).await?),
+        Some(oidc) => {
+            let LocalOidc { config, secret } = *oidc;
+            Some(connect(config, &secret, None).await?)
+        }
         None => None,
     };
     if open::answers(root, env).await {

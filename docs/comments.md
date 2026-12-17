@@ -131,22 +131,27 @@ again.
   cursor the server saved under the name. It saves the last cursor of the
   run in the file and then on the server. A cursor only moves forward in
   both places.
-- The file maps each server's origin to its names and holds at most
-  64 KiB. A file that cannot be read or written fails the command with
-  `flare::state::unusable` before it prints, and deleting the file clears
-  it.
+- The file holds `version`, which is 1, and `cursors`, which maps each
+  server's origin to its names. It holds at most 64 KiB. A file that cannot
+  be read or written, or that has no version or a later one, fails the
+  command with `flare::state::unusable` before it prints. The failure names
+  the step that repairs the file, as [tokens.md](tokens.md) lists.
 - A refusal of the server's save leaves a note on standard error and the
   exit code 0, because the file on this computer has the cursor.
 
 ## Browser requests
 
-- The cookie routes are the five comment routes and `GET /api/activity`.
-  Every other API route takes a token only, and the cursor routes are among
-  them.
-- A request with the session cookie needs `Sec-Fetch-Site: same-origin`.
+- These API routes accept a same-origin browser session cookie: the
+  comment routes; `GET /api/activity`; a share's file, responses, and
+  grants (`GET`, `POST`, and `DELETE`); recipients (`GET` and `DELETE`);
+  `GET /api/teams`; `GET /api/inbox`; and `PUT /api/seen/<flare>`. Every
+  other API route requires a token only; this includes the cursor routes.
+  The browser's `/cli/login` page also uses its session.
+- An API request using the session cookie must include
+  `Sec-Fetch-Site: same-origin`.
   One that is not `GET` also needs an `Origin` header equal to the
   site's origin and a JSON `Content-Type`. Any other request fails with
-  `request::origin` (403).
+  `flare::requests::wrong_origin` (403).
 - A request with an `Authorization` header is a token request, whatever
   cookies it holds.
 - A reading page with code or a diagram carries the script policy, which

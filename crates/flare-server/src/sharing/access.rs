@@ -220,8 +220,8 @@ where
     }
 
     /// `GET /api/access-requests`: the live requests on the caller's
-    /// flares, each with its flare's title and the command that answers
-    /// it. A deployment that shows no no-access page holds none.
+    /// flares, each with its flare's title. A deployment that shows no
+    /// no-access page holds none.
     pub(super) async fn access_requests(&self, who: &Principal, now: Timestamp) -> Answer {
         let mut answer = AccessRequestList {
             items: Vec::new(),
@@ -258,7 +258,6 @@ where
                 },
             };
             answer.items.push(AccessRequestRow {
-                grant: grant_line(&request.flare, &request.requester),
                 requester: request.requester.as_str().to_owned(),
                 share: request.flare.as_str().to_owned(),
                 title,
@@ -267,46 +266,6 @@ where
         }
         answer.more = list.more;
         json(200, &answer)
-    }
-}
-
-/// The `flare grant` command that gives `requester` access to `flare`,
-/// with each value quoted so that a POSIX shell reads it as one word, or
-/// the empty string for a requester whose identifier holds a comma. The
-/// requester chose their own address, which may hold any visible ASCII
-/// character, and the owner is asked to paste this line into a shell.
-fn grant_line(flare: &ShareId, requester: &PrincipalId) -> String {
-    // `--with` splits its value on commas, so no line grants a requester
-    // whose identifier holds one; sign-in refuses such an address, so only
-    // a request stored before that holds one.
-    if requester.as_str().contains(',') {
-        return String::new();
-    }
-    format!(
-        "flare grant {} --with {}",
-        shell_word(flare.as_str()),
-        shell_word(requester.as_str())
-    )
-}
-
-/// Returns `word` as a POSIX shell reads it back as one argument: as it is
-/// when it holds only ASCII letters, digits and `-_./:,=+@%`, and otherwise
-/// between single quotes, with each `'` in it written as `'\''`. This is
-/// the rule of crumbkit's `help::quote`, which the `flare` command prints
-/// its own command lines with; the server does not depend on crumbkit.
-//
-// RUST-10: the quoting suits POSIX shells. It misses PowerShell and
-// cmd.exe, which read single quotes and backslashes differently; a line
-// for each shell replaces it if flare supports Windows owners.
-fn shell_word(word: &str) -> String {
-    let plain = !word.is_empty()
-        && word
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || "-_./:,=+@%".contains(c));
-    if plain {
-        word.to_owned()
-    } else {
-        format!("'{}'", word.replace('\'', r"'\''"))
     }
 }
 

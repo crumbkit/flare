@@ -40,9 +40,12 @@
 //! the `flare` command's loopback listener, `POST /api/tokens/exchange`,
 //! which trades the code for a bearer token, and the token routes under
 //! `/api/` that share a file, grant it, list and open shares, read the
-//! responses to flares since a cursor and revoke a token. For an `/api/`
-//! path the hosted checks read no cookie and require no Origin; the
-//! credential is the one `Authorization: Bearer` header. Without
+//! responses to flares since a cursor and revoke a token. A request
+//! for an `/api/` path proves its caller with one `Authorization: Bearer`
+//! header, and then no cookie is read. The routes that the site's own pages
+//! call, such as the comment, grant and Inbox routes, also take the session
+//! cookie of a request that has no Authorization header, when its headers
+//! show that a page of this site sent it, as `hosted.rs` checks. Without
 //! [`Sharing`] these routes answer 404. The lifecycle of login codes and
 //! tokens is in `docs/tokens.md`.
 //!
@@ -221,9 +224,12 @@
 //! 13. The hosted site serves none of `/b/<name>`, `/ready`, `/launch`,
 //!     `/launch/codes`, `/launch/probe` and `/auth/oidc/finish`, writes no
 //!     file or board record, and stores nothing server-side for an
-//!     anonymous request. Its only routes with another method than GET
-//!     are under `/api/`, and each takes a bearer token, or a login code
-//!     for the exchange, and never a cookie.
+//!     anonymous request. Its routes with another method than GET are
+//!     `/flare/appearance`, `/s/<id>/access` and those under `/api/`.
+//!     Under `/api/` the exchange takes a login code, and each other one
+//!     takes a bearer token. The comment, grant, seen and recipient routes
+//!     also take the session cookie, with the site's exact Origin,
+//!     `Sec-Fetch-Site: same-origin` and a JSON `Content-Type`.
 //! 14. At most [`Limits::token_calls`] callbacks are in work at once. The
 //!     next waits for a slot, in arrival order, for up to
 //!     [`Limits::token_wait`], and at most [`Limits::token_waiters`] wait
@@ -288,7 +294,6 @@ pub use content::ContentHost;
 pub use limits::Limits;
 pub use listen::{BindError, Listeners, ServeError, Stopped};
 pub use metrics::{METRICS_TARGET, Metrics, Totals};
-pub use problem::{SERVER_BUSY, SERVER_DEADLINE, SERVER_FAULT};
 pub use schemas::Schemas;
 pub use sharing::{
     BodyRefused, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing, check_html,

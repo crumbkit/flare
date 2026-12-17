@@ -35,7 +35,6 @@ impl Writer<'_> {
     /// drawing, or the source and a note saying why it is not drawn;
     /// elsewhere it holds the source.
     fn diagram(&mut self, kind: Kind, source: &str) {
-        self.diagrams = true;
         if !self.draw {
             self.out.push_str("<figure class=\"diagram\">\n");
             self.source(kind, source);

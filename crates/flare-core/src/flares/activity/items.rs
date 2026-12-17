@@ -26,15 +26,6 @@ impl ActivityItem {
             Self::Comment(item) => item.position,
         }
     }
-
-    /// The response, when the item is one.
-    #[must_use]
-    pub fn as_response(&self) -> Option<&ResponseActivity> {
-        match self {
-            Self::Response(item) => Some(item),
-            Self::Comment(_) => None,
-        }
-    }
 }
 
 /// A comment event on a flare that the caller can open.

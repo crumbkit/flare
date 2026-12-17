@@ -36,13 +36,11 @@ pub const LOGIN_TOKEN_COMMAND_TIMEOUT: Code<'static> =
 /// The config's token command printed no token on its first line.
 pub const LOGIN_TOKEN_COMMAND_OUTPUT: Code<'static> =
     Code::from_spelling("flare::login::token_command_output");
-/// The Keychain could not save, read or delete the token.
+/// The Keychain program did not start, or it could not save, read or delete
+/// the token.
 pub const KEYCHAIN_UNAVAILABLE: Code<'static> = Code::from_spelling("flare::keychain::unavailable");
 /// The server did not answer.
 pub const NETWORK_UNREACHABLE: Code<'static> = Code::from_spelling("flare::network::unreachable");
-/// The server answered that it was too busy for the request, or failed or
-/// stopped while it ran.
-pub const NETWORK_SERVER_ERROR: Code<'static> = Code::from_spelling("flare::network::server_error");
 /// The server answered with something that is not the share API's answer.
 pub const NETWORK_BAD_ANSWER: Code<'static> = Code::from_spelling("flare::network::bad_answer");
 /// The file to share could not be read.
@@ -144,6 +142,26 @@ pub enum SharingFailed {
         /// What is wrong with the output, never the output itself.
         problem: &'static str,
     },
+    /// The program that keeps the token in the Keychain did not start, as on
+    /// Linux, which has no `/usr/bin/security`.
+    #[error(
+        "the Keychain program {program} did not start, so flare cannot {action} its token: {problem}"
+    )]
+    #[failure(
+        code = KEYCHAIN_UNAVAILABLE,
+        hint = "set FLARE_KEYCHAIN to a program that takes the same commands as macOS's /usr/bin/security",
+        field(program = program),
+        field(action = *action),
+        alternative = Recovery::hint("name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login")
+    )]
+    KeychainNotStarted {
+        /// The program: `FLARE_KEYCHAIN`, or `/usr/bin/security`.
+        program: String,
+        /// `save`, `read` or `delete`.
+        action: &'static str,
+        /// Why it did not start.
+        problem: String,
+    },
     /// The Keychain could not save, read or delete the token.
     #[error("the Keychain could not {action} the flare token: {problem}")]
     #[failure(
@@ -171,26 +189,6 @@ pub enum SharingFailed {
         /// What went wrong.
         problem: String,
         /// What the silence means for running the command again.
-        next: NextRun,
-    },
-    /// The server was too busy for the request, or failed or stopped while
-    /// it ran.
-    #[error("{server} could not finish the request: {title}")]
-    #[failure(
-        code = NETWORK_SERVER_ERROR,
-        recovery = retry(next),
-        field(server = server),
-        field(answer = *answer)
-    )]
-    ServerError {
-        /// The server.
-        server: String,
-        /// The server's code: `server::busy`, `server::deadline` or
-        /// `server::fault`.
-        answer: &'static str,
-        /// The server's title.
-        title: String,
-        /// What the answer means for running the command again.
         next: NextRun,
     },
     /// The server's answer is not the share API's answer.

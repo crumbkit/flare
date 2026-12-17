@@ -72,13 +72,6 @@ impl SessionRule {
         self.cap
     }
 
-    /// The same rule with another cap.
-    #[must_use]
-    pub const fn with_cap(mut self, cap: u64) -> Self {
-        self.cap = cap;
-        self
-    }
-
     /// The expiry of a session created at `created`.
     #[must_use]
     pub fn first_expiry(&self, created: Timestamp) -> Timestamp {

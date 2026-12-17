@@ -10,15 +10,15 @@ use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::schemas::Schemas;
 use crate::sharing::{Api, Refusal, TokenCheck, bearer_of};
-use crate::sign_in::HostedSignIn;
+use crate::sign_in::{HostedRefusal, HostedSignIn};
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
 use flare_core::{Credential, PageStore, Principal, RecordStore, Timestamp};
 use http::StatusCode;
 
 /// The caller that the request's bearer token or, on a route that takes
-/// one, session cookie proves. A cookie's person must still pass the admit
-/// rule, as a token's owner does.
+/// one, session cookie proves. The site's admit rule must admit the caller,
+/// whichever credential names them.
 pub(super) async fn caller<P, R, S, K, H>(
     ctx: &Ctx<'_, P, R, S, K, H>,
     api: &dyn Api,
@@ -35,21 +35,38 @@ where
     let credential = credential.ok_or(ApiCode::SignInNeeded)?;
     if matches!(credential, Credential::Session(_)) {
         // `hosted::check` passes a cookie only to the routes that take one.
-        return match ctx.shared.site.authenticate(credential).await {
-            Ok(admitted) if api.admits(&admitted.principal) => Ok(admitted.principal),
-            Ok(_) | Err(flare_core::AuthError::Rejected) => Err(ApiCode::SignInNeeded.into()),
-            Err(_) => Err(ApiCode::TokensUnavailable.into()),
-        };
+        return signed_in(ctx, credential)
+            .await
+            .and_then(|who| match who.person() {
+                Some(_) => Ok(who),
+                None => Err(ApiCode::SignInNeeded.into()),
+            });
     }
     let token = bearer_of(credential).ok_or(ApiCode::SignInNeeded)?;
     match api.authenticate(token, now).await {
         TokenCheck::Principal(principal) => Ok(principal),
         TokenCheck::Refused(code) => Err(code.into()),
-        TokenCheck::NotOurs => match ctx.shared.site.authenticate(credential).await {
-            Ok(admitted) => Ok(admitted.principal),
-            Err(flare_core::AuthError::Rejected) => Err(ApiCode::SignInNeeded.into()),
-            Err(_) => Err(ApiCode::TokensUnavailable.into()),
-        },
+        TokenCheck::NotOurs => signed_in(ctx, credential).await,
+    }
+}
+
+/// The person that the site's sign-in and its admit rule both accept for
+/// `credential`.
+async fn signed_in<P, R, S, K, H>(
+    ctx: &Ctx<'_, P, R, S, K, H>,
+    credential: &Credential,
+) -> Result<Principal, Refusal>
+where
+    P: PageStore,
+    R: RecordStore,
+    S: Schemas,
+    K: OidcClock,
+    H: HostedSignIn<K>,
+{
+    match ctx.signed_in(credential).await {
+        Ok(admitted) => Ok(admitted.principal),
+        Err(HostedRefusal::Unavailable) => Err(ApiCode::TokensUnavailable.into()),
+        Err(_) => Err(ApiCode::SignInNeeded.into()),
     }
 }
 

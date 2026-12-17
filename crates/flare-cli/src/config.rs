@@ -80,10 +80,10 @@ pub(crate) enum Site {
     /// section.
     Local {
         /// The OpenID Connect settings.
-        oidc: Option<LocalOidc>,
+        oidc: Option<Box<LocalOidc>>,
     },
     /// The hosted site.
-    Hosted(Hosted),
+    Hosted(Box<Hosted>),
 }
 
 /// The local site's OpenID Connect settings and where its secret is.
@@ -202,19 +202,23 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
         .map_err(Problem::Invalid)?;
     let site = match (file.hosted, file.oidc, file.proxy) {
         (None, oidc, None) => Site::Local {
-            oidc: oidc.map(local_oidc).transpose().map_err(Problem::Invalid)?,
+            oidc: oidc
+                .map(local_oidc)
+                .transpose()
+                .map_err(Problem::Invalid)?
+                .map(Box::new),
         },
         (None, _, Some(_)) => {
             return Err(invalid(
                 "a proxy section needs a hosted section, because only the hosted site signs people in through a proxy",
             ));
         }
-        (Some(hosted), Some(oidc), None) => {
-            Site::Hosted(self::hosted(hosted, HostedSignIn::Oidc(oidc)).map_err(Problem::Invalid)?)
-        }
-        (Some(hosted), None, Some(proxy)) => Site::Hosted(
+        (Some(hosted), Some(oidc), None) => Site::Hosted(Box::new(
+            self::hosted(hosted, HostedSignIn::Oidc(oidc)).map_err(Problem::Invalid)?,
+        )),
+        (Some(hosted), None, Some(proxy)) => Site::Hosted(Box::new(
             self::hosted(hosted, HostedSignIn::Proxy(proxy)).map_err(Problem::Invalid)?,
-        ),
+        )),
         (Some(_), oidc, _) => {
             let what = if oidc.is_some() { "both" } else { "neither" };
             return Err(invalid(&format!(
