@@ -129,10 +129,9 @@ pub(crate) struct LoggedOut {
     /// The server's origin.
     #[row(column)]
     pub(crate) server: String,
-    /// The label of the revoked token, which is empty when nothing was
-    /// revoked.
+    /// The label of the saved login, or null when no login was saved.
     #[row(column)]
-    pub(crate) label: String,
+    pub(crate) label: Option<String>,
     /// Whether a saved token was revoked and deleted. It is false when no
     /// token was saved, as with a token command and no earlier login.
     #[row(column)]

@@ -217,7 +217,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
         if let Some(client) = crate::config::load(None, env)?.client {
             return Ok(LoggedOut {
                 server: client.server,
-                label: String::new(),
+                label: None,
                 revoked: false,
             });
         }
@@ -245,7 +245,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
     saved::forget(env)?;
     Ok(LoggedOut {
         server: saved.server,
-        label: saved.label,
+        label: Some(saved.label),
         revoked,
     })
 }

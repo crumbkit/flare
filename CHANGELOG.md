@@ -71,6 +71,9 @@ This file records the notable changes to flare. The format follows
 - The server and the `flare` commands that use it are upgraded together,
   because a command of an earlier build does not know the new codes.
 
+- `flare logout --json` prints `"label": null` when no login was saved, in
+  place of an empty label.
+
 ### Removed
 
 - `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
