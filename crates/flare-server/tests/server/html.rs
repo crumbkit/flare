@@ -105,10 +105,11 @@ const DENIED_FEATURES: [&str; 20] = [
 
 /// Checks the headers every content reply carries, whatever its status:
 /// `content_type`, the policy that `csp_start` begins, no cache, no
-/// referrer, no browser feature, its own browsing context group, HSTS, and
-/// no frame refusal, cookie or CORS header.
+/// referrer, no browser feature, no DNS prefetching, its own browsing
+/// context group, HSTS, and no frame refusal, cookie or CORS header.
 fn assert_content_headers(api: &Api, reply: &Reply, content_type: &str, csp_start: &str) {
     assert_eq!(reply.header("content-type"), Some(content_type));
+    assert_eq!(reply.header("x-dns-prefetch-control"), Some("off"));
     assert_eq!(reply.header("x-content-type-options"), Some("nosniff"));
     assert_eq!(reply.header("cache-control"), Some("private, no-store"));
     assert_eq!(reply.header("referrer-policy"), Some("no-referrer"));
@@ -174,6 +175,28 @@ async fn a_reader_sees_the_uploaded_page_in_a_sandboxed_frame_and_the_content_ho
     );
     let csp = served.header("content-security-policy").unwrap();
     assert!(csp.contains("connect-src 'none'"));
+}
+
+/// An uploaded page is served with DNS prefetching off and peer
+/// connections refused by its policy, beside the sources its policy and
+/// the frame's sandbox already refuse.
+#[tokio::test]
+async fn an_uploaded_page_is_served_with_dns_prefetching_off_and_peer_connections_refused() {
+    let api = Api::start_with_content_host().await;
+    let (_, src) = shared(&api).await;
+    let served = framed(&api, &content_path(&src)).send().await;
+    assert_eq!(served.status, 200, "{}", served.body);
+    assert_eq!(served.header("x-dns-prefetch-control"), Some("off"));
+    let csp = served.header("content-security-policy").unwrap();
+    for directive in [
+        "default-src 'none'",
+        "connect-src 'none'",
+        "webrtc 'block'",
+        "frame-src 'none'",
+        "worker-src 'none'",
+    ] {
+        assert!(csp.contains(directive), "{directive} in {csp}");
+    }
 }
 
 #[tokio::test]

@@ -265,6 +265,7 @@ impl Reply {
 }
 
 const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
+const DNS_PREFETCH_CONTROL: HeaderName = HeaderName::from_static("x-dns-prefetch-control");
 
 /// The content host's `Permissions-Policy`: an empty allowlist for each
 /// feature a page could use, so neither the uploaded page nor a frame
@@ -274,9 +275,9 @@ const DENY_FEATURES: &str = "accelerometer=(), autoplay=(), camera=(), clipboard
 
 impl Reply {
     /// The response of the content host, with its policy, no cache, no
-    /// referrer, no permission for any browser feature, a separate browsing
-    /// context group and `Strict-Transport-Security`. An invalid policy
-    /// turns the reply into an empty 500.
+    /// referrer, no permission for any browser feature, no DNS prefetching,
+    /// a separate browsing context group and `Strict-Transport-Security`.
+    /// An invalid policy turns the reply into an empty 500.
     fn into_view_response(self) -> Response<Body> {
         let policy = self
             .view
@@ -296,6 +297,7 @@ impl Reply {
         headers.insert(X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
         headers.insert(REFERRER_POLICY, HeaderValue::from_static("no-referrer"));
         headers.insert(PERMISSIONS_POLICY, HeaderValue::from_static(DENY_FEATURES));
+        headers.insert(DNS_PREFETCH_CONTROL, HeaderValue::from_static("off"));
         headers.insert(COOP, HeaderValue::from_static("same-origin"));
         headers.insert(STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
         response

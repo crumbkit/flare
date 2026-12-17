@@ -28,9 +28,11 @@ fn refusal_policy(flare: &str) -> String {
 /// The policy of an uploaded page, which the frame's own sandbox repeats:
 /// scripts and styles in the file run, and nothing loads from anywhere or
 /// leaves the frame. `data:` images and fonts are the only other sources.
+/// `webrtc 'block'` refuses peer connections in a browser that knows the
+/// directive; a browser that does not ignores it.
 fn page_policy(flare: &str) -> String {
     format!(
-        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors {flare}"
+        "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; form-action 'none'; frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; webrtc 'block'; frame-ancestors {flare}"
     )
 }
 

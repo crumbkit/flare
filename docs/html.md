@@ -47,10 +47,13 @@ runs in a sandboxed frame. flare stores the file unchanged.
 - The reply is `text/html; charset=utf-8` with `nosniff`, `Cache-Control:
   private, no-store`, `Referrer-Policy: no-referrer`, a `Permissions-Policy`
   that gives an empty allowlist to each of 20 features, such as `camera=()`
-  and `sync-xhr=()`, `Cross-Origin-Opener-Policy: same-origin`,
-  `Strict-Transport-Security`, and a Content-Security-Policy that begins
-  `sandbox allow-scripts` with `default-src 'none'`, inline script and style, `data:`
-  images and fonts, `connect-src 'none'` and `frame-ancestors <site origin>`.
+  and `sync-xhr=()`, `X-DNS-Prefetch-Control: off`,
+  `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security`,
+  and a Content-Security-Policy that begins `sandbox allow-scripts` with
+  `default-src 'none'`, inline script and style, `data:` images and fonts,
+  `connect-src 'none'`, `webrtc 'block'` and `frame-ancestors <site
+  origin>`. A browser that does not know the `webrtc` directive ignores
+  it.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.
