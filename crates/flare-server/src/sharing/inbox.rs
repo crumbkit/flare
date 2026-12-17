@@ -145,7 +145,7 @@ where
         json(
             200,
             &InboxList {
-                rows: inbox.rows.iter().map(row).collect(),
+                items: inbox.rows.iter().map(row).collect(),
                 more: inbox.more,
             },
         )

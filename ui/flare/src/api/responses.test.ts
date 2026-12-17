@@ -23,7 +23,7 @@ function json(status: number, body: unknown): Response {
 
 const list = {
   flare: "f1",
-  responses: [
+  items: [
     {
       id: "r1",
       title: "Counter-proposal: hold by wave height as well as gust",

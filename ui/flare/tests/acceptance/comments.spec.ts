@@ -104,8 +104,8 @@ test("a signed-in reader comments on a shared page and replies, and both stay af
     { headers: own },
   );
   expect(listed.status()).toBe(200);
-  const thread: { comments: { id: string; body?: string | null }[] } = await listed.json();
-  const posted = thread.comments.find((each) => each.body === comment);
+  const thread: { items: { id: string; body?: string | null }[] } = await listed.json();
+  const posted = thread.items.find((each) => each.body === comment);
   if (posted === undefined) throw new Error("the comment is not in the thread");
   const deleted = await page.request.delete(
     `${origin}/api/comments/${encodeURIComponent(posted.id)}`,
@@ -436,7 +436,7 @@ for (const [way, selectText] of Object.entries(ways)) {
       const response = await route.fetch({
         headers: { ...route.request().headers(), "Sec-Fetch-Site": "same-origin" },
       });
-      const thread: { comments: unknown[] } = await response.json();
+      const thread: { items: unknown[] } = await response.json();
       const added = arrived.map((each) => ({
         id: each.id,
         flare: share,
@@ -449,7 +449,7 @@ for (const [way, selectText] of Object.entries(ways)) {
       }));
       await route.fulfill({
         response,
-        json: { ...thread, comments: [...thread.comments, ...added] },
+        json: { ...thread, items: [...thread.items, ...added] },
       });
     });
     let now = Date.now();

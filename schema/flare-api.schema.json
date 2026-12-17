@@ -895,21 +895,21 @@
     "CommentThread": {
       "description": "`GET /api/comments?flare=<id>`: a flare's comments with their replies,\noldest first.",
       "properties": {
-        "comments": {
-          "description": "Its comments.",
+        "flare": {
+          "description": "The flare.",
+          "type": "string"
+        },
+        "items": {
+          "description": "Its comments, oldest first.",
           "items": {
             "$ref": "#/$defs/Comment"
           },
           "type": "array"
-        },
-        "flare": {
-          "description": "The flare.",
-          "type": "string"
         }
       },
       "required": [
         "flare",
-        "comments"
+        "items"
       ],
       "type": "object"
     },
@@ -1186,20 +1186,20 @@
     "InboxList": {
       "description": "`GET /api/inbox`: every flare granted to the caller directly or through\na team, newest activity first. Flares open to everyone signed in are\nleft out.",
       "properties": {
-        "more": {
-          "description": "Whether more flares are shared with the caller than the 500 most\nrecently shared that the list holds.",
-          "type": "boolean"
-        },
-        "rows": {
+        "items": {
           "description": "The rows, newest activity first.",
           "items": {
             "$ref": "#/$defs/InboxRow"
           },
           "type": "array"
+        },
+        "more": {
+          "description": "Whether more flares are shared with the caller than the 500 most\nrecently shared that the list holds.",
+          "type": "boolean"
         }
       },
       "required": [
-        "rows",
+        "items",
         "more"
       ],
       "type": "object"
@@ -1708,7 +1708,7 @@
           "description": "The flare's id.",
           "type": "string"
         },
-        "responses": {
+        "items": {
           "description": "The responses, newest first.",
           "items": {
             "$ref": "#/$defs/ResponseRow"
@@ -1718,7 +1718,7 @@
       },
       "required": [
         "flare",
-        "responses"
+        "items"
       ],
       "type": "object"
     },
@@ -1836,6 +1836,13 @@
     "SearchAnswer": {
       "description": "`GET /api/search?q=<text>&limit=N`: the shares the caller can open that\nmatch the query.",
       "properties": {
+        "items": {
+          "description": "The matching shares, newest first.",
+          "items": {
+            "$ref": "#/$defs/ShareSummary"
+          },
+          "type": "array"
+        },
         "parsed": {
           "description": "The query's parts, in the order they were typed.",
           "items": {
@@ -1850,19 +1857,12 @@
         "query": {
           "description": "The query's canonical text.",
           "type": "string"
-        },
-        "results": {
-          "description": "The matching shares, newest first.",
-          "items": {
-            "$ref": "#/$defs/ShareSummary"
-          },
-          "type": "array"
         }
       },
       "required": [
         "query",
         "parsed",
-        "results",
+        "items",
         "partial"
       ],
       "type": "object"
@@ -1924,7 +1924,7 @@
     "SearchFields": {
       "description": "`GET /api/search/fields`: every field a search can filter on.",
       "properties": {
-        "fields": {
+        "items": {
           "description": "The fields, in the order a builder offers them.",
           "items": {
             "$ref": "#/$defs/SearchField"
@@ -1933,7 +1933,7 @@
         }
       },
       "required": [
-        "fields"
+        "items"
       ],
       "type": "object"
     },

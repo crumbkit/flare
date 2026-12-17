@@ -21,7 +21,7 @@ export const wireResponseRow = z.object({
 
 export const wireResponseList = z.object({
   flare: z.string(),
-  responses: z.array(wireResponseRow),
+  items: z.array(wireResponseRow),
   before: z.string().nullish(),
 });
 
@@ -56,7 +56,7 @@ export function responsesLoader(flare: string): LoadResponses {
     const query = before === undefined ? "" : `?before=${encodeURIComponent(before)}`;
     try {
       const wire = await request(`${path}${query}`, wireResponseList);
-      const rows = wire.responses.map(row);
+      const rows = wire.items.map(row);
       return {
         kind: "page",
         page: wire.before == null ? { rows } : { rows, before: wire.before },

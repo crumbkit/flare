@@ -145,7 +145,7 @@ export function testServer(
       );
     }
     expect(url).toBe("/api/comments?flare=f1");
-    return answer(next.read.shift(), () => json(200, { flare: "f1", comments }));
+    return answer(next.read.shift(), () => json(200, { flare: "f1", items: comments }));
   });
 
   return {

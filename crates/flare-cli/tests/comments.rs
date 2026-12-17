@@ -72,7 +72,7 @@ fn comments_prints_each_comment_then_its_replies_and_asks_for_the_flares_thread(
         "GET",
         "/api/comments",
         200,
-        &json!({"flare": FLARE, "comments": [first]}),
+        &json!({"flare": FLARE, "items": [first]}),
     );
     let ran = home.sharing(&["comments", FLARE]);
     ran.assert_ok();
@@ -96,7 +96,7 @@ fn comments_prints_the_quote_before_the_body_of_an_anchored_comment_and_none_for
         "suffix": " and passengers", "version": 2,
     });
     let whole = comment(REPLY, "Looks good");
-    let thread = json!({"flare": FLARE, "comments": [anchored, whole]});
+    let thread = json!({"flare": FLARE, "items": [anchored, whole]});
     api.route("GET", "/api/comments", 200, &thread);
     api.route("GET", "/api/comments", 200, &thread);
     let ran = home.sharing(&["comments", FLARE]);

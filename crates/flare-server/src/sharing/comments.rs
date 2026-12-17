@@ -108,7 +108,7 @@ pub(super) fn one(comment: &Comment) -> CommentOrReply {
 fn thread(flare: &ShareId, threads: &[CommentThread]) -> WireThread {
     WireThread {
         flare: flare.as_str().to_owned(),
-        comments: threads
+        items: threads
             .iter()
             .map(|one| {
                 let replies = one

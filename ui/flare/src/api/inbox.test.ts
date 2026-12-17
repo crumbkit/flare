@@ -22,7 +22,7 @@ function json(status: number, body: unknown): Response {
 }
 
 const list = {
-  rows: [
+  items: [
     {
       id: "f1",
       title: "Weather holds for the island ferry",

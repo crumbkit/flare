@@ -64,7 +64,7 @@ function show(...answers: Response[]) {
 const page = (responses: unknown[], before?: string) =>
   json(200, {
     flare: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
-    responses,
+    items: responses,
     ...(before ? { before } : {}),
   });
 

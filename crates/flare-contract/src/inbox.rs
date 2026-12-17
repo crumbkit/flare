@@ -60,7 +60,7 @@ pub struct InboxRow {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct InboxList {
     /// The rows, newest activity first.
-    pub rows: Vec<InboxRow>,
+    pub items: Vec<InboxRow>,
     /// Whether more flares are shared with the caller than the 500 most
     /// recently shared that the list holds.
     pub more: bool,

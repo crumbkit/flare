@@ -80,7 +80,7 @@ function show(...answers: Response[]) {
 describe("the Inbox page", () => {
   it("names the flares and the new ones, with the three filters", async () => {
     const { onFresh } = show(
-      json(200, { rows: [weather, review, flight, gusts, roster], more: false }),
+      json(200, { items: [weather, review, flight, gusts, roster], more: false }),
     );
     expect(await screen.findByRole("heading", { level: 1, name: "Inbox" })).toBeVisible();
     expect(
@@ -98,7 +98,7 @@ describe("the Inbox page", () => {
   });
 
   it("draws a new row with a dot, its meta line and one chip, as artboard 05 does", async () => {
-    show(json(200, { rows: [weather, review, flight], more: false }));
+    show(json(200, { items: [weather, review, flight], more: false }));
     const list = await screen.findByRole("list", { name: "Flares shared with you" });
     const [first, second, third] = within(list).getAllByRole("listitem");
     if (!first || !second || !third) throw new Error("three rows");
@@ -131,7 +131,7 @@ describe("the Inbox page", () => {
   });
 
   it("draws a row with nothing new with no dot and its comment count", async () => {
-    show(json(200, { rows: [gusts, roster], more: false }));
+    show(json(200, { items: [gusts, roster], more: false }));
     const list = await screen.findByRole("list", { name: "Flares shared with you" });
     const [first, second] = within(list).getAllByRole("listitem");
     if (!first || !second) throw new Error("two rows");
@@ -145,7 +145,7 @@ describe("the Inbox page", () => {
 
   it("New and Responses to mine filter the rows in the page", async () => {
     const user = userEvent.setup();
-    const { fetch } = show(json(200, { rows: [weather, review, gusts], more: false }));
+    const { fetch } = show(json(200, { items: [weather, review, gusts], more: false }));
     await user.click(await screen.findByRole("button", { name: "Responses to mine 1" }));
     expect(screen.getAllByRole("listitem")).toHaveLength(1);
     expect(screen.getByRole("button", { name: "Responses to mine 1" })).toHaveClass("blue");
@@ -155,18 +155,18 @@ describe("the Inbox page", () => {
   });
 
   it("an Inbox past its 500 says only the most recent show", async () => {
-    show(json(200, { rows: [roster], more: true }));
+    show(json(200, { items: [roster], more: true }));
     expect(await screen.findByText(/Only the 500 flares most recently shared/)).toBeVisible();
   });
 
   it("an empty Inbox says nothing is shared yet", async () => {
-    show(json(200, { rows: [], more: false }));
+    show(json(200, { items: [], more: false }));
     expect(await screen.findByText(/No flare is shared with you yet/)).toBeVisible();
   });
 
   it("a read with no answer offers Retry, which reads again", async () => {
     const user = userEvent.setup();
-    const { fetch } = show(json(503, {}), json(200, { rows: [roster], more: false }));
+    const { fetch } = show(json(503, {}), json(200, { items: [roster], more: false }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The Inbox did not load because Flare did not answer.",
     );

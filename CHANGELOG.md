@@ -128,6 +128,33 @@ This file records the notable changes to flare. The format follows
   as `by` now. `flare comments`, `flare comment`, `flare reply`, `flare
   comment-edit` and `flare comment-delete` print the `by` column in place
   of the `author` column.
+- Every list in an answer of the API is `items`. These lists are renamed:
+
+  | Answer | Earlier field | Field |
+  | --- | --- | --- |
+  | `GET /api/inbox` | `rows` | `items` |
+  | `GET /api/shares/<id>/responses` | `responses` | `items` |
+  | `GET /api/search` | `results` | `items` |
+  | `GET /api/comments` | `comments` | `items` |
+  | `GET /api/search/fields` | `fields` | `items` |
+
+  A comment's `replies` and a team's `members` keep their names, because
+  they are parts of one object. The `flare` command's own JSON keeps its
+  lists under `data`, as every crumbkit tool does.
+- The server, every installed `flare` command and every open reading page
+  are upgraded together past these renames. A `flare` command of
+  an earlier build cannot read the new server's comments, search results,
+  access requests, grant lists, or an activity page that holds a response,
+  and a command of this build cannot read them from an earlier server. An
+  earlier command that gets `flare::shares::partly_shared` from the new
+  server does not name the flare that the server created. A reading page
+  that was open during the upgrade cannot load its Inbox, its responses or
+  its comments until it is reloaded. No request body, query parameter or
+  flag is renamed, but `--fields` takes column names. A script passes
+  `--fields by` to a comment command in place of `--fields author`,
+  `--fields response` to `flare activity` and `--fields flare` to `flare
+  requests` in place of `--fields share`, and `--fields flare` to `flare
+  revoke` in place of `--fields id`.
 
 ### Removed
 

@@ -336,6 +336,8 @@ every route:
   `response`.
 - A flare's owner is `owner`. The person who wrote or did something, such
   as the writer of a comment, is `by`, beside the time `at`.
+- The list that an answer holds is `items`. A list inside one object, such
+  as a comment's `replies` or a team's `members`, keeps its own name.
 
 The path `/api/shares`, the command `flare shares` and codes such as
 `flare::shares::not_found` keep the word "share".

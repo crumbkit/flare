@@ -267,7 +267,7 @@ pub struct ResponseList {
     /// The flare's id.
     pub flare: String,
     /// The responses, newest first.
-    pub responses: Vec<ResponseRow>,
+    pub items: Vec<ResponseRow>,
     /// The cursor to pass as `before` for the page that follows, present
     /// only when more responses may follow. A page can hold fewer than
     /// `limit` responses and still name one, when the call read past many

@@ -59,7 +59,7 @@ async fn a_person_who_can_open_a_flare_comments_and_replies_and_the_thread_nests
         .await;
     assert_eq!(status, 200, "{thread}");
     assert_eq!(thread["flare"], flare.as_str());
-    let first = &thread["comments"][0];
+    let first = &thread["items"][0];
     assert_eq!(first["id"], id);
     assert_eq!(first["body"], "text one");
     assert!(first.get("deleted").is_none(), "{thread}");
@@ -93,7 +93,7 @@ async fn the_same_key_answers_the_first_comment_with_200_and_writes_nothing_more
     let (_, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(&alice))
         .await;
-    assert_eq!(thread["comments"].as_array().unwrap().len(), 1);
+    assert_eq!(thread["items"].as_array().unwrap().len(), 1);
 }
 
 #[tokio::test]
@@ -164,7 +164,7 @@ async fn only_the_author_edits_or_deletes_and_a_delete_erases_the_text_and_keeps
     let (_, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(&bob))
         .await;
-    let first = &thread["comments"][0];
+    let first = &thread["items"][0];
     assert!(first.get("body").is_none(), "{thread}");
     assert_eq!(first["replies"][0]["id"], reply["id"]);
     assert_eq!(first["replies"][0]["body"], "text two");
@@ -339,7 +339,7 @@ async fn a_signed_in_browser_reads_and_writes_comments_with_its_cookie_and_same_
     let (_, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(&alice))
         .await;
-    assert_eq!(thread["comments"][0]["by"], "bob@example.com");
+    assert_eq!(thread["items"][0]["by"], "bob@example.com");
 }
 
 #[tokio::test]

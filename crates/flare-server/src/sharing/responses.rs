@@ -78,7 +78,7 @@ where
             200,
             &ResponseList {
                 flare: id.as_str().to_owned(),
-                responses: rows,
+                items: rows,
                 before: before.map(|cursor| cursor.to_string()),
             },
         )

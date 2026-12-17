@@ -30,7 +30,7 @@ export const wireInboxRow = z.object({
 });
 
 export const wireInboxList = z.object({
-  rows: z.array(wireInboxRow),
+  items: z.array(wireInboxRow),
   more: z.boolean(),
 });
 
@@ -60,7 +60,7 @@ export function inboxLoader(): () => Promise<InboxResult> {
   return async () => {
     try {
       const wire = await request("/api/inbox", wireInboxList);
-      return { kind: "page", page: { rows: wire.rows.map(row), more: wire.more } };
+      return { kind: "page", page: { rows: wire.items.map(row), more: wire.more } };
     } catch (error) {
       const signedOut = error instanceof ApiError && error.kind === "signed-out";
       return { kind: "failed", failure: signedOut ? "signed-out" : "no-answer" };

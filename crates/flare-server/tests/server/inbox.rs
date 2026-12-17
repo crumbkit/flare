@@ -72,7 +72,7 @@ async fn a_flare_shared_with_the_reader_is_a_new_share_until_its_page_is_opened(
     let (status, list) = inbox(&api, &bob).await;
     assert_eq!(status, 200, "{list}");
     assert_eq!(list["more"], false);
-    let row = &list["rows"][0];
+    let row = &list["items"][0];
     assert_eq!(row["id"], flare.as_str());
     assert_eq!(row["title"], "Plan");
     assert_eq!(row["format"], "markdown");
@@ -84,7 +84,7 @@ async fn a_flare_shared_with_the_reader_is_a_new_share_until_its_page_is_opened(
     assert!(row["at"].as_str().unwrap().ends_with('Z'));
     open(&api, &bob, &flare).await;
     let (_, after) = inbox(&api, &bob).await;
-    assert!(after["rows"][0].get("new").is_none(), "{after}");
+    assert!(after["items"][0].get("new").is_none(), "{after}");
 }
 
 #[tokio::test]
@@ -101,8 +101,8 @@ async fn a_comment_by_someone_else_after_the_page_was_opened_makes_the_row_new_a
         .await;
     assert_eq!(reply.status, 201, "{}", reply.body);
     let (_, own) = inbox(&api, &bob).await;
-    assert!(own["rows"][0].get("new").is_none(), "{own}");
-    assert_eq!(own["rows"][0]["comments"], 1);
+    assert!(own["items"][0].get("new").is_none(), "{own}");
+    assert_eq!(own["items"][0]["comments"], 1);
     let (status, _) = api
         .json(
             "POST",
@@ -114,11 +114,11 @@ async fn a_comment_by_someone_else_after_the_page_was_opened_makes_the_row_new_a
     assert_eq!(status, 201);
     let (_, theirs) = inbox(&api, &bob).await;
     assert_eq!(
-        theirs["rows"][0]["new"],
+        theirs["items"][0]["new"],
         json!({"kind": "comments", "count": 1})
     );
-    assert!(theirs["rows"][0].get("new_comments").is_none(), "{theirs}");
-    assert_eq!(theirs["rows"][0]["comments"], 2);
+    assert!(theirs["items"][0].get("new_comments").is_none(), "{theirs}");
+    assert_eq!(theirs["items"][0]["comments"], 2);
 }
 
 #[tokio::test]
@@ -157,7 +157,7 @@ async fn the_inbox_lists_a_team_share_by_its_team_and_leaves_out_one_open_to_eve
     let bob = api.session("bob").await;
     let (status, list) = inbox(&api, &bob).await;
     assert_eq!(status, 200, "{list}");
-    let rows = list["rows"].as_array().unwrap();
+    let rows = list["items"].as_array().unwrap();
     assert_eq!(rows.len(), 1, "{list}");
     assert_eq!(rows[0]["id"], team.as_str());
     assert_eq!(rows[0]["team"], "design");
@@ -238,7 +238,7 @@ async fn reading_the_inbox_writes_no_marker() {
     for _ in 0..2 {
         let (status, list) = inbox(&api, &bob).await;
         assert_eq!(
-            (status, &list["rows"][0]["new"]),
+            (status, &list["items"][0]["new"]),
             (200, &json!({"kind": "share"}))
         );
     }

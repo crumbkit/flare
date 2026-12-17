@@ -75,8 +75,8 @@ pub struct Reply {
 pub struct CommentThread {
     /// The flare.
     pub flare: String,
-    /// Its comments.
-    pub comments: Vec<Comment>,
+    /// Its comments, oldest first.
+    pub items: Vec<Comment>,
 }
 
 /// The answer to writing, editing or deleting one comment or reply, tagged

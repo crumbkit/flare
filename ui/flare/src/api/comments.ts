@@ -50,7 +50,7 @@ export const wireComment = z.object({
 
 export const wireThread = z.object({
   flare: z.string(),
-  comments: z.array(wireComment),
+  items: z.array(wireComment),
 });
 
 export const wirePosted = z.discriminatedUnion("kind", [
@@ -104,7 +104,7 @@ function comment(wire: WireComment): Comment | undefined {
 }
 
 function thread(wire: z.infer<typeof wireThread>): Thread {
-  return wire.comments.flatMap((each) => comment(each) ?? []);
+  return wire.items.flatMap((each) => comment(each) ?? []);
 }
 
 /** The thread of flare `flare`, oldest comment first. */

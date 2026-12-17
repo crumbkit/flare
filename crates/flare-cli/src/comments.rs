@@ -151,7 +151,7 @@ pub(crate) async fn comments(
     let target = format!("/api/comments?flare={}", flare.as_str());
     let answer: Option<CommentThread> = api.send(Method::GET, &target, None::<&()>).await?;
     let mut rows = Vec::new();
-    for mut comment in body(&api, answer)?.comments {
+    for mut comment in body(&api, answer)?.items {
         let replies = std::mem::take(&mut comment.replies);
         rows.push(comment_row(comment));
         rows.extend(replies.into_iter().map(reply_row));
