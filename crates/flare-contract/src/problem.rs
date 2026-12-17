@@ -138,7 +138,7 @@ codes! {
         |_| Recovery::Retry),
     SignInNeeded => ("flare::tokens::sign_in_needed", 401, "Your token is missing, unknown, expired or revoked, or this server no longer admits its owner.",
         |server| Recovery::Run { call: format!("flare login {server}") }),
-    CodeRefused => ("flare::tokens::code_refused", 403, "The login code is unknown, used or expired, or this server no longer admits its owner.",
+    CodeRefused => ("flare::tokens::code_refused", 403, "This server refused the login code. It may be unknown, already used or expired, or its owner may no longer be admitted.",
         |server| Recovery::Run { call: format!("flare login {server}") }),
     TokenNotFound => ("flare::tokens::not_found", 404, "You hold no token with this id.",
         |_| hint("name one of your own tokens")),

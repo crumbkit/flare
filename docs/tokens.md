@@ -43,10 +43,10 @@ command its token from that program instead, and saves nothing;
 | used | The CLI exchanges the code at `POST /api/tokens/exchange` | none | The used mark, kept until the expiry passes, then deleted |
 | expired | 60 seconds pass with no exchange | none | Treated as absent on read; DynamoDB's time-to-live deletes the item |
 
-- The server checks its `admit` rule before it issues a code and again when
-  the code is exchanged. Under an `emails` rule, `/cli/login` answers a person
-  whom the list does not name 403 `auth::not_admitted`, and the exchange
-  answers 403 `flare::tokens::code_refused`.
+- The server checks its `admit` rule both before issuing a code and when
+  exchanging it. Under an `emails` rule, a person the list does not name
+  gets 403 `auth::not_admitted` from `/cli/login`; exchanging their code
+  returns 403 `flare::tokens::code_refused`.
 - A code item carries `expires_at`, the attribute the table's time-to-live
   setting reads. DynamoDB deletes an expired item some time after its
   expiry, usually within a few days. Every read compares the expiry with the
@@ -104,4 +104,5 @@ command its token from that program instead, and saves nothing;
   request.
 - A token authenticates as its owner's verified address and no other.
 - Login codes and tokens live in the DynamoDB table, so they survive a
-  restart of the server, as browser sessions do.
+  server restart. Browser sessions also survive a restart when
+  `hosted.stores` is set.

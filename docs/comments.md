@@ -140,14 +140,13 @@ again.
 
 ## Browser requests
 
-- The API routes that take the session cookie are the comment routes,
-  `GET /api/activity`, a share's file, its responses, its grants
-  (`GET`, `POST` and `DELETE`), the recipients (`GET` and `DELETE`),
-  `GET /api/teams`, `GET /api/inbox` and `PUT /api/seen/<flare>`. Every
-  other API route takes a token only, and the cursor routes are among them.
-  `/cli/login` reads the session of the browser that opens it, as a page
-  does.
-- A request to one of these API routes with the session cookie needs
+- These API routes accept a same-origin browser session cookie: the
+  comment routes; `GET /api/activity`; a share's file, responses, and
+  grants (`GET`, `POST`, and `DELETE`); recipients (`GET` and `DELETE`);
+  `GET /api/teams`; `GET /api/inbox`; and `PUT /api/seen/<flare>`. Every
+  other API route requires a token only; this includes the cursor routes.
+  The browser's `/cli/login` page also uses its session.
+- An API request using the session cookie must include
   `Sec-Fetch-Site: same-origin`.
   One that is not `GET` also needs an `Origin` header equal to the
   site's origin and a JSON `Content-Type`. Any other request fails with

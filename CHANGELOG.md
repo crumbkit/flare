@@ -8,10 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
-- A hosted site with `hosted.stores` checks its `admit` rule on each request
-  that acts for a person: every page, `/cli/login`, the exchange of a login
-  code and every `/api/` route. docs/hosting.md says what a person whom an
-  `emails` rule does not name gets.
+- When `hosted.stores` is set, flare checks its `admit` rule on every
+  request made for a signed-in person: page requests, `/cli/login`,
+  login-code exchange, and every `/api/` route. Under an `emails` rule, a
+  person the list does not name gets the responses described in
+  docs/hosting.md.
 - flare takes the 2026-12-15 cargo group (crumbkit crates, aws-sdk-s3, http,
   hyper and rcgen updates) with every crumbkit crate at 0.6.10, and its
   adoption map and index name crumbkit 0.6.10.

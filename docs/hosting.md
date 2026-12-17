@@ -294,11 +294,11 @@ Routes:
   and `GET` and `PUT /api/cursors/<name>` read and write comments and named
   cursors. `docs/comments.md` gives their life.
 
-- Every `/api/` route except the exchange takes a bearer token. These
-  routes also take the session cookie of a same-origin browser request: a
-  share's file, its responses, its grants (`GET`, `POST` and `DELETE`), the
-  recipients (`GET` and `DELETE`), the list of teams, activity, the
-  comment routes, the Inbox and the seen marker. A missing,
+- Every `/api/` route except the exchange accepts a bearer token. These
+  routes also accept a session cookie from a same-origin browser request: a
+  share's file, responses, and grants (`GET`, `POST`, and `DELETE`),
+  recipients (`GET` and `DELETE`), the teams list, activity, comment
+  routes, the Inbox, and the seen marker. A missing,
   expired or revoked token answers 401 `flare::tokens::sign_in_needed`.
   Under an `emails` admit rule, so does the token of an owner whom the
   list no longer names. Under a `domain` or `anyone` rule a token works
@@ -579,17 +579,17 @@ is the only limit on sign-in requests:
   after sign-in. A person keeps at most 8 sessions; a ninth sign-in ends the
   one that expires first. Without `hosted.stores` the process holds at most
   1,024 sessions.
-- With `hosted.stores`, flare checks the `admit` rule on each request that
-  acts for a person. Under an `emails` rule, a person whom the list does not
-  name gets 403 `auth::not_admitted` on a page and on `/cli/login`, and 401
-  `flare::tokens::sign_in_needed` on an `/api/` route, and a login code of
-  theirs buys no token.
-- With flare's own sign-in under a `domain` or an `anyone` rule, the check
-  admits every live session. Under a `domain` rule, a person who leaves the
-  Workspace domain cannot sign in again, but keeps a live session for at
-  most 7 days after sign-in. During that session they can still get a flare
-  token with `flare login`. Under either rule that token works until it is
-  revoked or expires, up to 90 days after it was issued, as
+- When `hosted.stores` is set, flare checks its `admit` rule on every
+  request made for a signed-in person. Under an `emails` rule, a person the
+  list does not name gets 403 `auth::not_admitted` on a page or
+  `/cli/login`, and 401 `flare::tokens::sign_in_needed` on an `/api/`
+  route. Their login code cannot be exchanged for a token.
+- Flare's own sign-in treats every live session as admitted under a
+  `domain` or `anyone` rule. Under a `domain` rule, a person who leaves the
+  Workspace domain cannot sign in again, but their live session can last up
+  to 7 days after sign-in. While that session is live, they can still get a
+  flare token with `flare login`. Under either rule, that token works until
+  revoked or expired, up to 90 days after issue, as
   [The share API](#the-share-api) says.
 - With `hosted.stores`, ending every session of one person means
   deleting the items under `SESSOF#<person id>` and the sessions they
