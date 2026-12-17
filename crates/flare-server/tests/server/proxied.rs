@@ -260,6 +260,7 @@ async fn cli_login_with_a_refused_or_unadmitted_cookie_answers_like_a_page_and_d
     let location = reply.header("location").unwrap_or_default();
     assert!(
         location.starts_with(&format!("http://127.0.0.1:{CLI_PORT}/")),
-        "{location}"
+        "the redirect goes to {}",
+        location.split('?').next().unwrap_or_default()
     );
 }

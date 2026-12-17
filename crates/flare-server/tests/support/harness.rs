@@ -815,6 +815,14 @@ impl Call {
         self.header("Content-Type", content_type)
     }
 
+    /// The method and the path, for a failure message. The headers, the
+    /// query and the fragment are left out, because they can hold a session
+    /// cookie, a token or a code.
+    pub fn told(&self) -> String {
+        let path = self.path.split(['?', '#']).next().unwrap_or_default();
+        format!("{} {path}", self.method)
+    }
+
     /// The request's bytes.
     pub fn bytes(&self) -> Vec<u8> {
         let mut out = format!("{} {} HTTP/1.1\r\n", self.method, self.path);
@@ -877,6 +885,84 @@ impl Reply {
     }
 }
 
+/// `cookies`, as `Set-Cookie` values, with each value left out, for a
+/// failure message: the name and the attributes of each. CI's logs are
+/// public, and a value can be a session or a sign-in state.
+///
+/// A cookie without `=` before its first `;` prints as a cookie without a
+/// name, because the whole text could be a value. Each attribute prints by
+/// its name. Path, Domain and Expires can hold any text that the server
+/// under test writes there, so they print without their value. `SameSite`
+/// prints its value only when it is `Strict`, `Lax` or `None`, and `Max-Age`
+/// only when it is a whole number. `Secure`, `HttpOnly` and `Partitioned`
+/// hold no value. Any other attribute, such as the rest of a quoted value
+/// that holds a `;`, prints as an unknown attribute.
+pub fn cookies_told(cookies: &[&str]) -> String {
+    cookies
+        .iter()
+        .map(|cookie| {
+            let mut parts = cookie.split(';');
+            let pair = parts.next().unwrap_or_default();
+            let name = pair
+                .split_once('=')
+                .map_or("a cookie without a name", |(name, _)| name.trim());
+            let mut told = vec![name.to_owned()];
+            told.extend(parts.map(attribute_told));
+            told.join("; ")
+        })
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// One attribute of a `Set-Cookie` value, for [`cookies_told`].
+fn attribute_told(attribute: &str) -> String {
+    let (name, value) = attribute
+        .split_once('=')
+        .map_or((attribute.trim(), None), |(name, value)| {
+            (name.trim(), Some(value.trim()))
+        });
+    let fixed = ["Path", "Domain", "Expires", "SameSite", "Max-Age"]
+        .into_iter()
+        .chain(["Secure", "HttpOnly", "Partitioned"])
+        .find(|known| known.eq_ignore_ascii_case(name));
+    match (fixed, value) {
+        (Some("SameSite"), Some(value))
+            if ["Strict", "Lax", "None"]
+                .iter()
+                .any(|kept| kept.eq_ignore_ascii_case(value)) =>
+        {
+            format!("SameSite={value}")
+        }
+        (Some("Max-Age"), Some(value))
+            if !value.is_empty()
+                && value
+                    .strip_prefix('-')
+                    .unwrap_or(value)
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit()) =>
+        {
+            format!("Max-Age={value}")
+        }
+        (Some("Secure" | "HttpOnly" | "Partitioned"), Some(_)) | (None, _) => {
+            "an unknown attribute".to_owned()
+        }
+        (Some(known), _) => known.to_owned(),
+    }
+}
+
+/// The kinds of the `secrets` that `text` holds, joined with commas for a
+/// failure message, or an empty text when it holds none. Each secret is a
+/// `(kind, value)` pair, and only its kind is printed: CI's logs are
+/// public, so a failure message never prints the value or the whole text.
+pub fn kinds_held(text: &str, secrets: &[(&str, &str)]) -> String {
+    secrets
+        .iter()
+        .filter(|(_, value)| text.contains(value))
+        .map(|(kind, _)| *kind)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 /// The `name=value` pair of the cookie `name` that the reply sets.
 pub fn cookie_pair(reply: &Reply, name: &str) -> Option<String> {
     reply
@@ -905,7 +991,11 @@ pub fn parse(raw: &[u8]) -> Reply {
     let split = raw
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
-        .unwrap_or_else(|| panic!("no header end in {:?}", String::from_utf8_lossy(raw)));
+        .unwrap_or_else(|| {
+            // The raw reply can hold a Set-Cookie value, so only its length
+            // is printed.
+            panic!("the reply of {} bytes has no end of its headers", raw.len())
+        });
     let head = String::from_utf8_lossy(&raw[..split]).into_owned();
     let rest = &raw[split + 4..];
     let mut lines = head.split("\r\n");

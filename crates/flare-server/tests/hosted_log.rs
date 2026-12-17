@@ -49,7 +49,7 @@ pub mod tls_front;
 pub mod hosted;
 
 use fake_provider::CLIENT_SECRET;
-use harness::cookie_pair;
+use harness::{cookie_pair, kinds_held};
 use hosted::{Hosted, KEPT, SESSION};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
@@ -86,10 +86,16 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
     let hosted = Hosted::start().await;
     let session = hosted.sign_in().await;
     let good = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(good.contains("status=303"), "{good}");
+    // No message prints the log: a failure is exactly when it can hold a
+    // secret, and CI's logs are public.
+    assert!(
+        good.contains("status=303"),
+        "the log of {} lines has no request with status 303",
+        good.lines().count()
+    );
     assert!(
         !good.contains("sign-in was refused"),
-        "a good sign-in logs no refusal: {good}"
+        "a good sign-in logs a refusal"
     );
     hosted.fake.set_email("eve@example.com");
     let (_, location, kept) = hosted.start_sign_in().await;
@@ -103,9 +109,13 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
     assert!(cookie_pair(&refused, SESSION).is_none());
     assert_eq!(hosted.read_home(&session).await, 200);
     let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
-    assert!(text.contains("sign-in was refused"), "{text}");
-    assert!(text.contains("oidc::refused"), "{text}");
-    assert!(text.contains("NotAllowed"), "{text}");
+    for part in ["sign-in was refused", "oidc::refused", "NotAllowed"] {
+        assert!(
+            text.contains(part),
+            "the log of {} lines has no {part}",
+            text.lines().count()
+        );
+    }
     let state = location
         .query_pairs()
         .find(|(name, _)| name == "state")
@@ -115,15 +125,18 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
         .find(|(name, _)| name == "code")
         .map(|(_, code)| code.into_owned())
         .unwrap();
-    for secret in [
-        state,
-        code,
-        value_of(&kept),
-        value_of(&session),
-        CLIENT_SECRET.to_owned(),
-        "eve@example.com".to_owned(),
-    ] {
-        assert!(!text.contains(&secret), "the log holds a secret: {text}");
-    }
-    assert!(!text.contains(KEPT), "the log names the cookie: {text}");
+    let (kept, session) = (value_of(&kept), value_of(&session));
+    let held = kinds_held(
+        &text,
+        &[
+            ("the sign-in state", &state),
+            ("the provider's code", &code),
+            ("the kept state", &kept),
+            ("the session", &session),
+            ("the client secret", CLIENT_SECRET),
+            ("the refused address", "eve@example.com"),
+        ],
+    );
+    assert!(held.is_empty(), "the log holds {held}");
+    assert!(!text.contains(KEPT), "the log names the kept-state cookie");
 }
