@@ -195,6 +195,39 @@ fn a_markdown_task_whose_keys_yaml_would_read_as_other_scalars_keeps_them_on_an_
 }
 
 #[test]
+fn a_float_with_seventeen_significant_digits_reads_and_writes_unchanged() {
+    let board = ScratchBoard::new();
+    // The test writes the batch line as text, because parsing the record
+    // here would round the floats before board saw them.
+    board.batch(&[r#"{"path":"/notes/n","expect":"none","record":{"$type":"notes/note/v1","x":977354.5159749731,"y":94377245.94695349,"text":"a"}}"#.to_owned()]);
+    board.seed_text(
+        "/notes/m.md",
+        "---\n$type: notes/note/v1\nx: 977354.5159749731\ntext: a\n---\n",
+    );
+    let store = board.store();
+
+    let record = block_on(store.read(&path("/notes/n"))).unwrap();
+    let mut value: Value = serde_json::from_str(record.body().as_str()).unwrap();
+    value["text"] = json!("b");
+    block_on(store.write(&path("/notes/n"), &body(&value), &edit(record.blob()))).unwrap();
+    let file = board.file("notes/n.json");
+    assert!(file.contains("977354.5159749731"), "{file}");
+    assert!(file.contains("94377245.94695349"), "{file}");
+
+    let record = block_on(store.read(&path("/notes/m.md"))).unwrap();
+    assert!(
+        record.body().as_str().contains("977354.5159749731"),
+        "{}",
+        record.body().as_str()
+    );
+    let mut value: Value = serde_json::from_str(record.body().as_str()).unwrap();
+    value["text"] = json!("b");
+    block_on(store.write(&path("/notes/m.md"), &body(&value), &edit(record.blob()))).unwrap();
+    let file = board.file("notes/m.md");
+    assert!(file.contains("x: 977354.5159749731\n"), "{file}");
+}
+
+#[test]
 fn front_matter_the_schema_refuses_is_rejected_and_changes_nothing() {
     let board = ScratchBoard::new();
     board.seed_text("/tasks/m.md", MARKDOWN_TASK);

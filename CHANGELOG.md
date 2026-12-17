@@ -135,6 +135,10 @@ This file records the notable changes to flare. The format follows
 
 ### Fixed
 
+- flare reads and writes every float in a record exactly, as board does.
+  Before, a float with 16 or 17 significant digits could change in its last
+  digit on the page, and an edit to another field of the record wrote the
+  changed value back to the board.
 - An edit to a Markdown record whose front matter has a key such as
   `"true"`, `"null"` or `"123"` writes that key in quotes, so board reads it
   as the same string. Before, flare wrote the key plain, board refused the

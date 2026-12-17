@@ -84,7 +84,10 @@ secrecy = "0.10.3"
 serde = { version = "1.0.229", features = ["derive"] }
 # Parses the JSON that serde's derived types read. flare-render reads
 # record bodies and schemas with it and writes the new body of an edit.
-serde_json = "1.0.154"
+# float_roundtrip makes it read every float exactly, as board does, so a
+# float with 16 or 17 significant digits reaches the page and goes back to
+# the board unchanged.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 # Typed error enums with source() and Display derived.
 thiserror = "2.0.21"
 # Builds the authorisation URL and parses the callback query.
