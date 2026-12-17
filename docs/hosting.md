@@ -601,13 +601,25 @@ server {
 }
 ```
 
-Caddy passes Host through and adds no Authorization header by default:
+Caddy passes Host through and adds no Authorization header by default.
+It streams request bodies to flare unless `request_buffers` is set, and it
+buffers replies only in part unless `response_buffers` is set. This example
+reads up to 5 MiB of each body and each reply into a buffer, which holds
+every request body flare accepts:
 
 ```text
 flare.example.com {
-	reverse_proxy 127.0.0.1:8080
+	reverse_proxy 127.0.0.1:8080 {
+		request_buffers 5MiB
+		response_buffers 5MiB
+	}
 }
 ```
+
+Caddy's documentation does not say what Caddy does with the part of a
+reply past the buffer's size. A client that reads a reply larger than
+5 MiB slowly may therefore still hold one of flare's connections. Caddy's
+documentation advises against both settings for performance reasons.
 
 Stock Caddy has no per-client rate limit, so this example sets none. To
 add one, build Caddy with the third-party `rate_limit` module from
@@ -619,9 +631,12 @@ On fly.io, the edge proxy terminates TLS and passes Host through. Set
 `0.0.0.0` or `[::]` so the edge can reach it. That address is also
 reachable from every other machine in the same fly.io organisation over
 its private network, without the edge proxy, so run flare in an
-organisation that holds no machine you do not trust. The configuration
-below sets no per-client rate limit, so on fly.io flare's callback queue
-is the only limit on sign-in requests:
+organisation that holds no machine you do not trust. It is not known
+whether fly.io's edge proxy buffers request bodies and replies, so it is
+not known whether one client can hold flare's connections there with slow
+bodies or slow reads. The configuration below sets no per-client rate
+limit, so on fly.io flare's callback queue is the only limit on sign-in
+requests:
 
 ```toml
 [http_service]

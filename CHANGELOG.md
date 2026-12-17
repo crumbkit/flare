@@ -11,6 +11,8 @@ This file records the notable changes to flare. The format follows
 - docs/hosting.md says what happens when 64 connections are open, and
   that without a proxy that buffers bodies and replies one client can
   hold all 64.
+- The Caddy example in docs/hosting.md buffers request bodies and replies
+  up to 5 MiB each.
 - flare reads at most 8 bodies of routes that need a sign-in at once,
   `Limits::body_reads`, and at most 2 bodies of `/api/tokens/exchange` and
   `/flare/appearance`, which need none, `Limits::open_body_reads`. A
