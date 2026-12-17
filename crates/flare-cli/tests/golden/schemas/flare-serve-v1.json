@@ -26,7 +26,7 @@
       "type": "object",
       "properties": {
         "board": {
-          "description": "The board's directory.",
+          "description": "The board's directory. A hosted site does not use a board, so its document leaves this field out.",
           "type": "string"
         },
         "stopped": {
@@ -35,7 +35,6 @@
         }
       },
       "required": [
-        "board",
         "stopped"
       ]
     }

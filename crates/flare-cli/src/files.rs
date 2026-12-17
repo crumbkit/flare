@@ -60,7 +60,7 @@ pub(crate) const FILES_SWEEP: Document<Swept> = Document::new(
 pub(crate) async fn sweep(args: &SweepArgs, env: &Snapshot) -> Result<Swept, Failed> {
     let loaded = config::load(args.config.as_deref(), env)?;
     let stores = match loaded.site {
-        Site::Hosted(hosted) => hosted.sharing.map(|sharing| sharing.stores),
+        Site::Hosted(hosted) => Some(hosted.sharing.stores),
         Site::Local { .. } => None,
     };
     let Some(stores) = stores else {

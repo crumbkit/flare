@@ -8,7 +8,7 @@ Serve a board's pages and bindings on this machine, open them in a browser, publ
 
 ### Commands
 
-- [`flare serve`](#flare-serve): Serve a board's pages and bindings, locally or behind a TLS proxy, until Ctrl-C
+- [`flare serve`](#flare-serve): Serve a board's pages on this machine, or the hosted share API behind a TLS proxy, until Ctrl-C
 - [`flare open`](#flare-open): Open the running server's index, a page or a binding in a browser
 - [`flare publish`](#flare-publish): Publish a page version from an HTML or Markdown file
 - [`flare bind`](#flare-bind): Save a binding that fills a page's slots
@@ -47,14 +47,14 @@ Serve a board's pages and bindings on this machine, open them in a browser, publ
 
 ## `flare serve`
 
-Serve a board's pages and bindings, locally or behind a TLS proxy, until Ctrl-C
+Serve a board's pages on this machine, or the hosted share API behind a TLS proxy, until Ctrl-C
 
 ### Arguments
 
 - `--board <DIR>`: The board's directory; without it, the nearest directory at or above the current one that holds .board/board.json
 - `--board-program <PATH>`: The board program; without it, FLARE\_BOARD, then the first board on PATH
 - `--port <N>`: The launch host's port on 127.0.0.1; 0 picks a free port. A hosted server listens on hosted.listen instead. Default: `0`.
-- `--config <PATH>`: The config file, whose hosted section serves the pages behind a TLS proxy; without it, $XDG\_CONFIG\_HOME/flare/config.json or \~/.config/flare/config.json
+- `--config <PATH>`: The config file, whose hosted section serves the share API behind a TLS proxy; without it, $XDG\_CONFIG\_HOME/flare/config.json or \~/.config/flare/config.json
 - `--idle-exit <DURATION>`: Stop after this long without a request, such as 30m or 8h. A hosted server never stops by itself. Default: `8h`.
 
 ### Examples
@@ -73,7 +73,7 @@ flare serve --board ../notes --idle-exit 1h
 
 ### Columns
 
-- `board`: The board's directory.
+- `board`: The board's directory. A hosted site does not use a board, so its document leaves this field out.
 - `stopped`: Why the server stopped: `shutdown` after SIGTERM, `interrupted` after Ctrl-C or `idle` after the idle period.
 
 Effects: additive, not idempotent, closed-world.

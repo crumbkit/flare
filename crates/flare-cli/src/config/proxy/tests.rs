@@ -4,7 +4,7 @@
 
 use super::super::{Problem, SignIn, Site, parse};
 
-const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080"},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256","ES256"],"admit":{"domain":"example.com","reach":"everything"},"sign_in_url":"https://sso.example.com/sign-in"}}"#;
+const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256","ES256"],"admit":{"domain":"example.com","reach":"everything"},"sign_in_url":"https://sso.example.com/sign-in"}}"#;
 
 const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}"#;
 
@@ -50,7 +50,7 @@ fn a_hosted_section_with_both_or_neither_sign_in_is_refused() {
 #[test]
 fn a_proxy_section_without_a_hosted_section_is_refused() {
     let alone = PROXY.replacen(
-        r#""hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080"},"#,
+        r#""hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"#,
         "",
         1,
     );

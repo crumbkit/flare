@@ -25,7 +25,7 @@ pub(crate) struct ServeArgs {
     /// The launch host's port on 127.0.0.1; 0 picks a free port. A hosted server listens on hosted.listen instead
     #[arg(long, value_name = "N", default_value_t = 0)]
     pub(crate) port: u16,
-    /// The config file, whose hosted section serves the pages behind a TLS proxy; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
+    /// The config file, whose hosted section serves the share API behind a TLS proxy; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
     #[arg(long, value_name = "PATH")]
     pub(crate) config: Option<PathBuf>,
     /// Stop after this long without a request, such as 30m or 8h. A hosted server never stops by itself

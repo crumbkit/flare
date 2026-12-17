@@ -1,10 +1,15 @@
-//! The hosted site of `flare serve`: it checks the share API's stores, the
-//! identifier kind and the teams their table records, reads the teams
-//! document that `hosted.teams` names, connects the sign-in, and only then
-//! binds the listen address.
+//! The hosted site of `flare serve`: it builds the share API's store
+//! clients, which sends no request, connects the sign-in, which reads the
+//! client secret and reaches the provider or the proxy's key set, then
+//! checks the stores, the identifier kind and the teams their table
+//! records, reads the teams document that `hosted.teams` names, and only
+//! then binds the listen address. It reads no board and runs no child
+//! process; its page and record stores are empty and in memory, so
+//! `/flare/` lists no pages.
 
 use super::teams::{HostedTeams, hosted_teams, teams_kind};
 use super::{Persisted, Signals, Stop, bind_failed, connect, serve};
+use crate::cli::ServeArgs;
 use crate::codes::{Failed, HeldPort, TeamsFailed};
 use crate::config::{
     Hosted, HostedCreators, NoAccess, Secret, Sharing as SharingConfig, SignIn, TeamsSource,
@@ -17,22 +22,21 @@ use flare_aws::{
     DynamoRecipientStore, DynamoResponseStore, DynamoSeenStore, DynamoShareStore, DynamoTokenStore,
     IdentityError, S3FileStore, Stores, TeamsKindError,
 };
-use flare_board::BoardStore;
+use flare_core::memory::{MemoryPageStore, MemoryRecordStore};
 use flare_core::{Flares, IdentityKind, NamedRecipients};
 use flare_server::{
-    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests,
+    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests, NoSchemas,
     PublicOrigin, Sharing, Site, UsagePage,
 };
 use std::net::SocketAddr;
-use std::path::Path;
 
 /// Serves the hosted site: connects its sign-in and checks its stores
-/// before it binds.
+/// before it binds. `args` says only whether `--board` or
+/// `--board-program` was given, which the site ignores with a warning.
 pub(super) async fn hosted(
-    root: &Path,
-    store: BoardStore,
     hosted: Hosted,
     metrics: Metrics,
+    args: &ServeArgs,
 ) -> Result<(Served, Stop), Failed> {
     let Hosted {
         origin,
@@ -44,62 +48,53 @@ pub(super) async fn hosted(
     } = hosted;
     let admit = sign_in.admit().clone();
     let kind = sign_in.identity().kind();
-    let stores = match &sharing {
-        Some(config) => {
-            let stores = Stores::connect(&config.stores).await;
-            Some(checked(stores, kind, &config.teams).await?)
-        }
-        None => None,
-    };
-    let teams = match (&sharing, &stores) {
-        (Some(config), Some(stores)) => Some(hosted_teams(&config.teams, stores, kind).await?),
-        _ => None,
-    };
-    let persisted = stores.as_ref().map(|stores| Persisted {
-        sessions: stores.sessions.clone(),
-        keys: stores.keys.clone(),
-    });
+    // Building the clients sends no request, and the sign-in does not touch
+    // the session and key stores while it connects, so a bad secret, an
+    // unreachable provider or an unreachable key set fails before any
+    // request reaches the table or the bucket.
+    let stores = Stores::connect(&sharing.stores).await;
     let sign_in = match sign_in {
         SignIn::Oidc {
             config,
             secret_file,
-        } => Connected::Oidc(connect(config, &Secret::File(secret_file), persisted).await?),
+        } => {
+            let persisted = Persisted {
+                sessions: stores.sessions.clone(),
+                keys: stores.keys.clone(),
+            };
+            Connected::Oidc(connect(config, &Secret::File(secret_file), Some(persisted)).await?)
+        }
         SignIn::Proxy(config) => Connected::Proxy(connect_proxy(config).await?),
     };
-    if sharing.as_ref().is_some_and(|config| config.open_to_anyone) {
+    let stores = checked(stores, kind, &sharing.teams).await?;
+    let teams = hosted_teams(&sharing.teams, &stores, kind).await?;
+    if sharing.open_to_anyone {
         tracing::warn!(
             "hosted.creators is \"anyone admitted\" under an anyone admit rule, so any account the issuer verifies can sign in and share"
         );
     }
-    let mut content = None;
-    let mut usage_page = None;
-    let sharing = match (sharing, stores, teams) {
-        (Some(config), Some(stores), Some(teams)) => {
-            usage_page = usage.map(|readers| {
-                let page = UsagePage::new(stores.usage.clone(), *readers);
-                // A teams document's teams are not in the table.
-                match config.teams {
-                    TeamsSource::Stored => page,
-                    TeamsSource::File(_) | TeamsSource::Object(_) => page.without_teams(),
-                }
-            });
-            content = config
-                .content_origin
-                .clone()
-                .map(|origin| ContentHost::new(origin, stores.keys.clone()));
-            Some(share_api(*config, stores, teams, admit, kind))
+    let usage = usage.map(|readers| {
+        let page = UsagePage::new(stores.usage.clone(), *readers);
+        // A teams document's teams are not in the table.
+        match sharing.teams {
+            TeamsSource::Stored => page,
+            TeamsSource::File(_) | TeamsSource::Object(_) => page.without_teams(),
         }
-        _ => None,
-    };
+    });
+    let content = sharing
+        .content_origin
+        .clone()
+        .map(|origin| ContentHost::new(origin, stores.keys.clone()));
+    let sharing = share_api(*sharing, stores, teams, admit, kind);
+    let board_flags = args.board.board.is_some() || args.board.board_program.is_some();
     let start = Start {
-        root,
-        store,
+        board_flags,
         origin,
         listen,
         metrics,
         sharing,
         content,
-        usage: usage_page,
+        usage,
         brand,
     };
     match sign_in {
@@ -171,43 +166,50 @@ async fn connect_proxy(config: ProxyConfig) -> Result<ProxyAuthenticator, Failed
 }
 
 /// What the hosted site serves with, once its sign-in is connected.
-struct Start<'a> {
-    root: &'a Path,
-    store: BoardStore,
+struct Start {
+    /// Whether `--board` or `--board-program` was given.
+    board_flags: bool,
     origin: PublicOrigin,
     listen: SocketAddr,
     metrics: Metrics,
-    sharing: Option<HostedApi>,
+    sharing: HostedApi,
     content: Option<ContentHost>,
     usage: Option<UsagePage>,
     brand: Box<Brand>,
 }
 
-impl Start<'_> {
+impl Start {
     /// Binds the listen address and serves the hosted site with `sign_in`.
     async fn serve<H: HostedSignIn>(self, sign_in: H) -> Result<(Served, Stop), Failed> {
         let mut signals = Signals::install()?;
+        log::start();
+        if self.board_flags {
+            tracing::warn!(
+                "a hosted site does not use a board, so flare serve ignores --board and --board-program"
+            );
+        }
         let listeners = Listeners::bind_hosted(self.listen)
             .map_err(|error| bind_failed(error, |_| HeldPort::Hosted))?;
-        log::start();
         tracing::info!(
-            board = %self.root.display(),
             origin = self.origin.as_str(),
-            "flare serves this board as a hosted site behind a TLS proxy"
+            "flare serves the hosted site, which needs a TLS proxy in front of it"
         );
         let site = Site::Hosted {
             origin: self.origin,
             sign_in,
         };
-        let store = self.store;
-        let app: App<_, _, _, _, H> =
-            App::new(store.clone(), store.clone(), store, site, Limits::default())
-                .with_metrics(self.metrics)
-                .with_brand(*self.brand);
+        let app: App<_, _, _, _, H> = App::new(
+            MemoryPageStore::new(),
+            MemoryRecordStore::new(),
+            NoSchemas,
+            site,
+            Limits::default(),
+        )
+        .with_metrics(self.metrics)
+        .with_brand(*self.brand);
         let app = match self.sharing {
-            Some(HostedApi::NotFound(sharing)) => app.with_sharing(sharing),
-            Some(HostedApi::AskOwner(sharing)) => app.with_sharing(sharing),
-            None => app,
+            HostedApi::NotFound(sharing) => app.with_sharing(sharing),
+            HostedApi::AskOwner(sharing) => app.with_sharing(sharing),
         };
         let app = match self.content {
             Some(content) => app.with_content_host(content),
@@ -217,7 +219,7 @@ impl Start<'_> {
             Some(usage) => app.with_usage(usage),
             None => app,
         };
-        serve(self.root, listeners, app, &mut signals).await
+        serve(None, listeners, app, &mut signals).await
     }
 }
 

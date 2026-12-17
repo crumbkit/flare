@@ -1,18 +1,20 @@
-//! `flare serve`: checks the board program, the config and the client
-//! secret before it binds, then serves the board until Ctrl-C, SIGTERM or,
-//! on the local site, the idle exit.
+//! `flare serve`: checks the config, the client secret and, on the local
+//! site, the board program before it binds, then serves until Ctrl-C,
+//! SIGTERM or, on the local site, the idle exit.
 //!
 //! Without a `hosted` section in the config it serves the local site and
 //! prints one line that names the board and says to run `flare open`; it
 //! never prints the launch host, a launch URL or the token. With one, it
 //! serves the hosted site on the configured address behind a TLS proxy,
-//! writes no server file and has no idle exit. A hosted site signs people
-//! in through flare's OpenID Connect sign-in, whose client secret it reads
-//! from the configured file, or through the signed token of a single
-//! sign-on proxy, whose key set it fetches before it binds. When the hosted section names its stores, it checks
-//! the DynamoDB table and the S3 bucket before it binds and serves the share
-//! API from them, with the images of shares kept in the bucket, and reads
-//! the teams document that `hosted.teams` names, when it names one.
+//! reads no board, runs no board program, writes no server file and has no
+//! idle exit. A hosted site signs people in through flare's OpenID Connect
+//! sign-in, whose client secret it reads from the configured file, or
+//! through the signed token of a single sign-on proxy, whose key set it
+//! fetches before it binds. After the sign-in connects, it checks the
+//! DynamoDB table and the S3 bucket that the hosted section's stores name
+//! before it binds and serves the share API from them, with the images of
+//! shares kept in the bucket, and reads the teams document that
+//! `hosted.teams` names, when it names one.
 
 mod hosted;
 mod teams;
@@ -31,8 +33,10 @@ use flare_auth_oidc::{
 };
 use flare_aws::{DynamoSealingKeys, DynamoSessionStore};
 use flare_board::BoardStore;
+use flare_core::{PageStore, RecordStore};
 use flare_server::{
-    App, BindError, Gate, HostedSignIn, Limits, Listeners, Metrics, ServeError, Site, Stopped,
+    App, BindError, Gate, HostedSignIn, Limits, Listeners, Metrics, Schemas, ServeError, Site,
+    Stopped,
 };
 use std::path::Path;
 use std::sync::OnceLock;
@@ -153,35 +157,60 @@ impl Signals {
 ///
 /// Returns the failure that stopped it before or while it served.
 pub(crate) async fn run(args: &ServeArgs, env: &Snapshot) -> Result<(Served, Stop), Failed> {
-    serve_board(args, env).await.map_err(|failed| {
-        failed
+    let failed = |failed: Failed, site: Kind| match site {
+        Kind::Local => failed
             .for_board(args.board.board.as_deref())
-            .serving_again(again(args))
-    })
+            .serving_again(again(args, site)),
+        Kind::Hosted => failed.serving_again(again(args, site)),
+    };
+    // A config failure names neither the board nor a held port.
+    let config = config::load(args.config.as_deref(), env)?;
+    let metrics = Metrics::new(config.metrics);
+    match config.site {
+        Configured::Local { oidc } => local_board(args, env, oidc, metrics)
+            .await
+            .map_err(|error| failed(error, Kind::Local)),
+        Configured::Hosted(site) => hosted::hosted(*site, metrics, args)
+            .await
+            .map_err(|error| failed(error, Kind::Hosted)),
+    }
+}
+
+/// Which site a failure came from, which decides its recovery.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Kind {
+    Local,
+    Hosted,
 }
 
 /// `flare serve` with the arguments of `args` except `--port`, which a
-/// held port's recovery leaves out.
-fn again(args: &ServeArgs) -> Call {
+/// held port's recovery leaves out. On the hosted site it also leaves out
+/// `--board` and `--board-program`, which a hosted site ignores.
+fn again(args: &ServeArgs, site: Kind) -> Call {
     let path = |call: Call, name: &'static str, value: Option<&Path>| match value {
         Some(value) => call.value(name, value.display().to_string()),
         None => call,
     };
-    let call = path(Call::new(&["serve"]), "board", args.board.board.as_deref());
-    let call = path(call, "board_program", args.board.board_program.as_deref());
+    let call = match site {
+        Kind::Local => {
+            let call = path(Call::new(&["serve"]), "board", args.board.board.as_deref());
+            path(call, "board_program", args.board.board_program.as_deref())
+        }
+        Kind::Hosted => Call::new(&["serve"]),
+    };
     let call = path(call, "config", args.config.as_deref());
     call.value("idle_exit", crate::duration::text(args.idle_exit))
 }
 
-/// Serves the board that `args` names.
-async fn serve_board(args: &ServeArgs, env: &Snapshot) -> Result<(Served, Stop), Failed> {
+/// Checks the board that `args` names and serves it as the local site.
+async fn local_board(
+    args: &ServeArgs,
+    env: &Snapshot,
+    oidc: Option<Box<LocalOidc>>,
+    metrics: Metrics,
+) -> Result<(Served, Stop), Failed> {
     let (root, store) = board::checked_store(&args.board, env).await?;
-    let config = config::load(args.config.as_deref(), env)?;
-    let metrics = Metrics::new(config.metrics);
-    match config.site {
-        Configured::Local { oidc } => local(args, env, (&root, store), oidc, metrics).await,
-        Configured::Hosted(site) => hosted::hosted(&root, store, *site, metrics).await,
-    }
+    local(args, env, (&root, store), oidc, metrics).await
 }
 
 /// The failure of a bind, where `held` says which port a held `port` is.
@@ -244,16 +273,24 @@ async fn local(
         board = %root.display(),
         "flare serves this board; run `flare open` to open it in a browser"
     );
-    serve(root, listeners, app, &mut signals).await
+    serve(Some(root), listeners, app, &mut signals).await
 }
 
 /// Serves `app` until a signal or, on the local site, the idle exit.
-async fn serve<H: HostedSignIn>(
-    root: &Path,
+/// `root` is the board's directory on the local site, and `None` on the
+/// hosted site, which reads no board.
+async fn serve<P, R, S, H>(
+    root: Option<&Path>,
     listeners: Listeners,
-    app: App<BoardStore, BoardStore, BoardStore, flare_auth_oidc::SystemClock, H>,
+    app: App<P, R, S, flare_auth_oidc::SystemClock, H>,
     signals: &mut Signals,
-) -> Result<(Served, Stop), Failed> {
+) -> Result<(Served, Stop), Failed>
+where
+    P: PageStore + 'static,
+    R: RecordStore + 'static,
+    S: Schemas + 'static,
+    H: HostedSignIn,
+{
     let caught = OnceLock::new();
     let shutdown = async {
         let _ = caught.set(signals.wait().await);
@@ -270,7 +307,7 @@ async fn serve<H: HostedSignIn>(
         _ => caught.get().copied().unwrap_or(Stop::Shutdown),
     };
     let served = Served {
-        board: root.display().to_string(),
+        board: root.map(|root| root.display().to_string()),
         stopped: match stop {
             Stop::Shutdown => "shutdown",
             Stop::Interrupted => "interrupted",
