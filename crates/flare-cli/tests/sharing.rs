@@ -30,7 +30,7 @@ pub mod run;
 
 use api::{CODE, FLARE, FakeApi, Fakes as _, TOKEN, TOKEN_ID, problem};
 use flare_contract::{ApiCode, ProblemDocument};
-use run::{Home, write};
+use run::{Home, Ran, write};
 use serde_json::{Value, json};
 
 /// A home whose person is logged in to `api`.
@@ -1103,7 +1103,9 @@ fn a_login_to_another_server_revokes_the_replaced_logins_token() {
         &Value::Null,
     );
     second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
-    home.sharing(&["login", &second.origin]).assert_ok();
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert!(!ran.stderr.contains("could not revoke"), "{}", ran.all());
     let revoked = first.requests_to(&format!("/api/tokens/{TOKEN_ID}"));
     assert_eq!(revoked.len(), 1, "{:?}", first.requests());
     assert_eq!(revoked[0].method, "DELETE");
@@ -1135,6 +1137,53 @@ fn a_login_to_another_server_revokes_the_replaced_logins_token() {
     );
 }
 
+/// Checks that `ran` printed on standard error the one line that says the
+/// token of the login to `first` could not be revoked, and that the line
+/// holds no token, code or path.
+fn assert_unrevoked_line(ran: &Ran, home: &Home, first: &FakeApi) {
+    let line = format!(
+        "flare could not revoke the token of the earlier login to {}, so that token stays active there until it expires or the next flare login to that server revokes it",
+        first.origin
+    );
+    let printed: Vec<&str> = ran
+        .stderr
+        .lines()
+        .filter(|printed| printed.contains("could not revoke"))
+        .collect();
+    assert_eq!(printed, [line.as_str()], "{}", ran.all());
+    for secret in [TOKEN, TOKEN_ID, SECOND_TOKEN, SECOND_TOKEN_ID, CODE] {
+        assert!(!ran.all().contains(secret), "{}", ran.all());
+    }
+    assert!(
+        !ran.stderr.contains(home.path().to_str().unwrap()),
+        "{}",
+        ran.all()
+    );
+}
+
+#[test]
+fn a_login_whose_replaced_server_refuses_the_revocation_says_so_on_one_line_with_no_token() {
+    let first = FakeApi::start();
+    let second = FakeApi::start();
+    let home = logged_in(&first);
+    first.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        500,
+        &server_problem(&first, ApiCode::ServerFault),
+    );
+    second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
+    let ran = home.sharing(&["login", &second.origin]);
+    ran.assert_ok();
+    assert_unrevoked_line(&ran, &home, &first);
+    // The token that could not be revoked stays in the Keychain.
+    let items = home.keychain_item().unwrap();
+    assert!(
+        items.contains(&format!("{} {TOKEN}", first.origin)),
+        "{items}"
+    );
+}
+
 #[test]
 fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token() {
     let first = FakeApi::start();
@@ -1143,8 +1192,10 @@ fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token(
     first.route_hanging("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
     second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
     let started = std::time::Instant::now();
-    home.sharing(&["login", &second.origin]).assert_ok();
+    let ran = home.sharing(&["login", &second.origin]);
     let took = started.elapsed();
+    ran.assert_ok();
+    assert_unrevoked_line(&ran, &home, &first);
     assert!(took < std::time::Duration::from_secs(20), "{took:?}");
     assert_eq!(
         first.requests_to(&format!("/api/tokens/{TOKEN_ID}")).len(),

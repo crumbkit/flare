@@ -33,6 +33,7 @@ use flare_core::{TokenId, TokenLabel};
 use reqwest::Method;
 use saved::Saved;
 use secrecy::{ExposeSecret as _, SecretString};
+use std::io::Write as _;
 use std::time::Duration;
 
 /// How long `flare login` waits for the browser to come back.
@@ -92,12 +93,46 @@ fn new_label() -> Result<TokenLabel, Failed> {
     checked_label(&label)
 }
 
+/// A finished login, and the server of the login it replaced when that
+/// server's token could not be revoked.
+pub(crate) struct SignedIn {
+    /// What `flare login` reports.
+    pub(crate) document: LoggedIn,
+    /// The server whose token stays active because it could not be revoked.
+    pub(crate) unrevoked: Option<ServerOrigin>,
+}
+
+/// The line on standard error that tells the person the token of the login
+/// to `server` that this login replaced could not be revoked. It names the
+/// server by its scheme, host and port, and holds no token, code or path.
+pub(crate) fn unrevoked_line(server: &ServerOrigin) -> String {
+    format!(
+        "flare could not revoke the token of the earlier login to {}, so that token stays active there until it expires or the next flare login to that server revokes it",
+        redacted(server.as_str())
+    )
+}
+
+/// Writes [`unrevoked_line`] to standard error when the login left a token
+/// active, and returns what `flare login` reports.
+pub(crate) fn reported(signed: SignedIn) -> LoggedIn {
+    if let Some(server) = &signed.unrevoked {
+        #[expect(
+            clippy::disallowed_methods,
+            reason = "crumbkit's output has no note for a command that succeeds, and this line must reach the person whatever format the document takes (CLI-1)"
+        )]
+        let mut stderr = std::io::stderr();
+        // A closed standard error loses the line and leaves the login done.
+        let _ = writeln!(stderr, "{}", unrevoked_line(server));
+    }
+    signed.document
+}
+
 /// Runs `flare login`.
 ///
 /// # Errors
 ///
 /// Returns the failure that stopped it.
-pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
+pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<SignedIn, Failed> {
     let origin = login_server(args.server.as_deref(), BUILT_IN)?;
     // Running `flare login` again starts a new browser sign-in, so every
     // failure from here on hands its retry to a person.
@@ -111,7 +146,7 @@ async fn signing_in(
     args: &LoginArgs,
     env: &Snapshot,
     origin: &ServerOrigin,
-) -> Result<LoggedIn, Failed> {
+) -> Result<SignedIn, Failed> {
     // Checked before anything is saved or the browser opens, so a label
     // that the server would refuse costs no sign-in and is not kept.
     let named = args.label.as_deref().map(checked_label).transpose()?;
@@ -171,7 +206,7 @@ async fn finish(
     origin: &ServerOrigin,
     code: &SecretString,
     label: &TokenLabel,
-) -> Result<LoggedIn, Failed> {
+) -> Result<SignedIn, Failed> {
     let issued = exchange(origin, code, label).await?;
     let token_id = TokenId::try_from(issued.id.as_str()).map_err(|error| {
         Failed::from(SharingFailed::BadAnswer {
@@ -197,33 +232,24 @@ async fn finish(
             owner: issued.owner.clone(),
         },
     )?;
-    if let Some(replaced) = replaced {
-        // The new login is saved whatever happens here. A token that cannot
-        // be revoked within its time stays in the Keychain and active on its
-        // server until it expires or the next login there revokes it by its
-        // label.
-        let problem = match tokio::time::timeout(REPLACED_WAIT, revoke(env, &replaced)).await {
+    // The new login is saved whatever happens here. A token that cannot be
+    // revoked within its time stays in the Keychain and active on its server
+    // until it expires or the next login there revokes it by its label.
+    let unrevoked = match replaced {
+        Some(replaced) => match tokio::time::timeout(REPLACED_WAIT, revoke(env, &replaced)).await {
             Ok(Ok(_)) => None,
-            Ok(Err(failed)) => Some(failed.to_string()),
-            Err(_) => Some(format!(
-                "{} did not answer within {} seconds",
-                replaced.server,
-                REPLACED_WAIT.as_secs()
-            )),
-        };
-        if let Some(problem) = problem {
-            tracing::warn!(
-                server = %replaced.server,
-                %problem,
-                "the token of the replaced login was not revoked and stays active until it expires"
-            );
-        }
-    }
-    Ok(LoggedIn {
-        server: origin.to_string(),
-        owner: issued.owner,
-        label: label.as_str().to_owned(),
-        expires: issued.expires,
+            Ok(Err(_)) | Err(_) => Some(replaced.server),
+        },
+        None => None,
+    };
+    Ok(SignedIn {
+        document: LoggedIn {
+            server: origin.to_string(),
+            owner: issued.owner,
+            label: label.as_str().to_owned(),
+            expires: issued.expires,
+        },
+        unrevoked,
     })
 }
 

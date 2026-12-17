@@ -23,8 +23,12 @@ This file records the notable changes to flare. The format follows
   that server's token and deletes it from the Keychain once the new login
   is saved. Before, the earlier token stayed active for up to 90 days and
   no flare command could reach it. The login waits up to 5 seconds for the
-  earlier server. When that server does not answer in time, the login
-  still succeeds and the earlier token stays as before.
+  earlier server. When that server refuses the revocation or does not
+  answer in time, the login still succeeds, the earlier token stays as
+  before, and the command prints one line on standard error that names the
+  earlier server by its scheme, host and port and says its token could not
+  be revoked and stays active until it expires or the next flare login to
+  that server revokes it. The line holds no token, code or path.
 - `flare logout` revokes the id at the start of the token that the
   Keychain holds, and the id in `login.json` only when the token holds
   none. Before, after a `flare login` that stopped between saving the new

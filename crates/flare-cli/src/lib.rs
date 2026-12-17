@@ -94,7 +94,7 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             crumbkit::finish(run, documents::BIND, result)
         }
         Verb::Login(args) => {
-            let result = block_on(false, login::login(&args, &env));
+            let result = block_on(false, login::login(&args, &env)).map(login::reported);
             crumbkit::finish(run, documents::LOGIN, result)
         }
         Verb::Logout(args) => {

@@ -35,7 +35,12 @@ command its token from that program instead, and saves nothing;
    command waits up to 5 seconds for that server. A server that does not
    answer in time leaves the earlier token in the Keychain and active
    until it expires or the next login to that server revokes it by its
-   label. The command prints nothing about it.
+   label. When the earlier server refuses the revocation or does not
+   answer in time, the command still succeeds and prints one line on
+   standard error: "flare could not revoke the token of the earlier login
+   to `<server>`, so that token stays active there until it expires or the
+   next flare login to that server revokes it". The line names the earlier
+   server by its scheme, host and port, and holds no token, code or path.
 
 - The command waits 300 seconds for the browser, then fails with
   `flare::login::failed`. It reads one connection to its port at a time
