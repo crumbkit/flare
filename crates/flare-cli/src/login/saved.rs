@@ -24,6 +24,7 @@
 use crate::board::state_home;
 use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
+use crate::origin::ServerOrigin;
 use crumbkit_durable::{Mode, PathLock, write_atomically};
 use flare_auth_loopback::StateError;
 use flare_core::{TokenId, TokenLabel};
@@ -60,8 +61,8 @@ struct Versioned<'a, T> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Saved {
-    /// The server's origin.
-    pub(crate) server: String,
+    /// The server's origin, which is checked when the file is read.
+    pub(crate) server: ServerOrigin,
     /// The token's id, which `flare logout` revokes. A file whose id is not
     /// 32 lower-case hexadecimal characters is refused when it is read, so
     /// no other text reaches the path of the revoke.
@@ -333,7 +334,7 @@ struct Labels {
 }
 
 /// The labels file, for a login to `server`.
-fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
+fn labels(env: &Snapshot, server: &ServerOrigin) -> Result<Labels, Failed> {
     let labels = StateFile::Labels.load(env);
     Ok(labels
         .map_err(|failed| keeping_the_label(failed, server))?
@@ -342,7 +343,7 @@ fn labels(env: &Snapshot, server: &str) -> Result<Labels, Failed> {
 
 /// `failed` of the labels file in a login to `server`. A repair that deletes
 /// the file also says how the sign-in keeps the server's label.
-fn keeping_the_label(failed: Failed, server: &str) -> Failed {
+fn keeping_the_label(failed: Failed, server: &ServerOrigin) -> Failed {
     match failed {
         Failed::StateFileRefused {
             path,
@@ -352,7 +353,7 @@ fn keeping_the_label(failed: Failed, server: &str) -> Failed {
             path,
             problem,
             repair: StateRepair::DeleteLabels {
-                server: server.to_owned(),
+                server: server.to_string(),
             },
         },
         other => other,
@@ -367,10 +368,10 @@ fn keeping_the_label(failed: Failed, server: &str) -> Failed {
 /// # Errors
 ///
 /// Returns the failures of [`StateFile::load`].
-pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<TokenLabel>, Failed> {
+pub(crate) fn label(env: &Snapshot, server: &ServerOrigin) -> Result<Option<TokenLabel>, Failed> {
     Ok(labels(env, server)?
         .labels
-        .remove(server)
+        .remove(server.as_str())
         .and_then(|label| TokenLabel::try_from(label.as_str()).ok()))
 }
 
@@ -381,17 +382,17 @@ pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<TokenLabel>, 
 /// Returns the failures of [`StateFile::update`].
 pub(crate) fn remember_label(
     env: &Snapshot,
-    server: &str,
+    server: &ServerOrigin,
     label: &TokenLabel,
 ) -> Result<(), Failed> {
     StateFile::Labels
         .update(env, |labels: &mut Labels| {
-            if labels.labels.get(server).map(String::as_str) == Some(label.as_str()) {
+            if labels.labels.get(server.as_str()).map(String::as_str) == Some(label.as_str()) {
                 return Ok(false);
             }
             labels
                 .labels
-                .insert(server.to_owned(), label.as_str().to_owned());
+                .insert(server.to_string(), label.as_str().to_owned());
             Ok(true)
         })
         .map_err(|failed| keeping_the_label(failed, server))

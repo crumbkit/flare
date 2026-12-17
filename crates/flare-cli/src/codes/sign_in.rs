@@ -103,7 +103,7 @@ pub(super) fn sign_in(server: Option<&str>) -> Recovery {
 pub(crate) fn sign_in_or_built_in(server: Option<&str>, built_in: Option<&str>) -> Recovery {
     match server
         .map(str::to_owned)
-        .or_else(|| built_in::server(built_in))
+        .or_else(|| built_in::server(built_in).map(String::from))
     {
         Some(server) => Recovery::Terminal(login(&server)),
         None => Recovery::hint(

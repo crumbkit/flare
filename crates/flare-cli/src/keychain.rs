@@ -37,6 +37,7 @@
 
 use crate::codes::{Failed, SharingFailed};
 use crate::env::Snapshot;
+use crate::origin::ServerOrigin;
 use crumbkit_process::{
     Capture, Escalation, Input, Outcome, RunError, RunOptions, Signal, Status, Zeroizing,
 };
@@ -149,8 +150,14 @@ fn plain(token: &str) -> bool {
 /// Returns [`SharingFailed::KeychainNotStarted`] for a program that does
 /// not start, and [`SharingFailed::KeychainUnavailable`] for one that runs
 /// past its deadline.
-pub(crate) fn check(env: &Snapshot, origin: &str) -> Result<(), Failed> {
-    let args = ["find-generic-password", "-s", SERVICE, "-a", origin];
+pub(crate) fn check(env: &Snapshot, origin: &ServerOrigin) -> Result<(), Failed> {
+    let args = [
+        "find-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+    ];
     run(env, "save", &args, Input::Null, false).map(|_| ())
 }
 
@@ -160,7 +167,11 @@ pub(crate) fn check(env: &Snapshot, origin: &str) -> Result<(), Failed> {
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result<(), Failed> {
+pub(crate) fn save(
+    env: &Snapshot,
+    origin: &ServerOrigin,
+    token: &SecretString,
+) -> Result<(), Failed> {
     if !plain(token.expose_secret()) {
         return Err(failed(
             "save",
@@ -185,8 +196,15 @@ pub(crate) fn save(env: &Snapshot, origin: &str, token: &SecretString) -> Result
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn read(env: &Snapshot, origin: &str) -> Result<Option<SecretString>, Failed> {
-    let args = ["find-generic-password", "-s", SERVICE, "-a", origin, "-w"];
+pub(crate) fn read(env: &Snapshot, origin: &ServerOrigin) -> Result<Option<SecretString>, Failed> {
+    let args = [
+        "find-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+        "-w",
+    ];
     let ran = run(env, "read", &args, Input::Null, true)?;
     match ran.status {
         Some(0) => {
@@ -217,8 +235,14 @@ pub(crate) fn token_id(token: &SecretString) -> Option<TokenId> {
 ///
 /// Returns [`SharingFailed::KeychainNotStarted`] or
 /// [`SharingFailed::KeychainUnavailable`].
-pub(crate) fn delete(env: &Snapshot, origin: &str) -> Result<(), Failed> {
-    let args = ["delete-generic-password", "-s", SERVICE, "-a", origin];
+pub(crate) fn delete(env: &Snapshot, origin: &ServerOrigin) -> Result<(), Failed> {
+    let args = [
+        "delete-generic-password",
+        "-s",
+        SERVICE,
+        "-a",
+        origin.as_str(),
+    ];
     let ran = run(env, "delete", &args, Input::Null, false)?;
     match ran.status {
         Some(0 | NOT_FOUND) => Ok(()),

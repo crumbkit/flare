@@ -14,7 +14,8 @@
 mod tests;
 
 use crate::codes::{Failed, SharingFailed};
-use crate::login::{checked_origin, origin};
+use crate::login::origin;
+use crate::origin::ServerOrigin;
 use clap::Arg;
 use std::sync::LazyLock;
 
@@ -59,15 +60,15 @@ const fn holds_an_at(value: Option<&str>) -> bool {
 
 /// The origin of the server in `built_in`, when there is one and it passes
 /// the check that a server a person names passes.
-pub(crate) fn server(built_in: Option<&str>) -> Option<String> {
-    built_in.and_then(|value| checked_origin(value).ok())
+pub(crate) fn server(built_in: Option<&str>) -> Option<ServerOrigin> {
+    built_in.and_then(|value| ServerOrigin::parse(value).ok())
 }
 
 /// `value` as flare prints it: the origin that a login contacts, or a value
 /// that is no origin with its control characters escaped, because clap
 /// prints help and the version as they are.
 fn shown(value: &str) -> String {
-    server(Some(value)).unwrap_or_else(|| value.escape_debug().to_string())
+    server(Some(value)).map_or_else(|| value.escape_debug().to_string(), String::from)
 }
 
 /// The crate's version, and the default server of a custom build.
@@ -100,14 +101,17 @@ pub(crate) fn login_arg(arg: Arg, built_in: Option<&str>) -> Arg {
 /// Returns [`SharingFailed::InvalidServer`] for a server that is not an
 /// origin, and [`SharingFailed::LoginNeeded`] with neither server, which
 /// the parser refuses first in a stock build.
-pub(crate) fn login_server(named: Option<&str>, built_in: Option<&str>) -> Result<String, Failed> {
+pub(crate) fn login_server(
+    named: Option<&str>,
+    built_in: Option<&str>,
+) -> Result<ServerOrigin, Failed> {
     if let Some(named) = named {
         return origin(named);
     }
     let Some(value) = built_in else {
         return Err(SharingFailed::LoginNeeded { server: None }.into());
     };
-    checked_origin(value).map_err(|reason| {
+    ServerOrigin::parse(value).map_err(|reason| {
         SharingFailed::InvalidServer {
             server: shown(value),
             problem: format!(

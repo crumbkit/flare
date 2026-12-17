@@ -3,6 +3,7 @@ use super::{
 };
 use crate::codes::Failed;
 use crate::env::Snapshot;
+use crate::origin::ServerOrigin;
 use crumbkit::{Failure as _, Field, Recovery, Then};
 use flare_core::{TokenId, TokenLabel};
 use std::collections::BTreeMap;
@@ -17,6 +18,9 @@ use std::path::PathBuf;
 mod scratch;
 
 use scratch::{Scratch, mode};
+
+/// A made-up token id that the tests save and read back.
+const TEST_TOKEN_ID: &str = "0123456789abcdef0123456789abcdef";
 
 /// The message and the fields of `failed`.
 fn shown(failed: &Failed) -> (String, Vec<Field<'_>>) {
@@ -40,6 +44,11 @@ fn labels_of(labels: BTreeMap<String, String>) -> Vec<u8> {
     serde_json::to_vec_pretty(&serde_json::json!({"version": 1, "labels": labels})).unwrap()
 }
 
+/// `text` as a server's origin.
+fn origin(text: &str) -> ServerOrigin {
+    ServerOrigin::parse(text).unwrap()
+}
+
 /// `text` as a label.
 fn good(text: &str) -> TokenLabel {
     TokenLabel::try_from(text).unwrap()
@@ -48,8 +57,8 @@ fn good(text: &str) -> TokenLabel {
 /// A saved login, for the tests that store one.
 fn saved() -> super::Saved {
     super::Saved {
-        server: "https://flare.example".to_owned(),
-        token_id: TokenId::try_from("0123456789abcdef0123456789abcdef").unwrap(),
+        server: origin("https://flare.example"),
+        token_id: TokenId::try_from(TEST_TOKEN_ID).unwrap(),
         label: "label".to_owned(),
         owner: "owner@example.com".to_owned(),
     }
@@ -118,7 +127,7 @@ fn a_labels_file_that_is_not_json_is_refused_as_the_login_labels_file_and_not_th
     let file = flare.join("labels.json");
     put(&file, b"not json");
     let name = file.display().to_string();
-    let failed = label(&env, "https://flare.example").unwrap_err();
+    let failed = label(&env, &origin("https://flare.example")).unwrap_err();
     assert_eq!(
         shown(&failed),
         (
@@ -139,7 +148,7 @@ fn a_labels_file_longer_than_64_kib_is_refused_with_a_message_that_starts_with_i
     put(&file, &vec![b' '; 64 * 1024 + 1]);
     let name = file.display().to_string();
     assert_eq!(
-        shown(&label(&env, "https://flare.example").unwrap_err()),
+        shown(&label(&env, &origin("https://flare.example")).unwrap_err()),
         (
             format!(
                 "the login labels file {name} could not be used: it is longer than 65536 bytes"
@@ -163,7 +172,8 @@ fn a_label_that_would_take_the_labels_file_past_64_kib_is_refused_with_its_path_
     assert_eq!(u64::try_from(bytes.len()).unwrap(), MAX_LABEL_BYTES);
     put(&file, &bytes);
     let name = file.display().to_string();
-    let refused = remember_label(&env, "https://flare.example", &good("label")).unwrap_err();
+    let refused =
+        remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap_err();
     assert_eq!(
         shown(&refused),
         (
@@ -235,8 +245,8 @@ fn read(file: StateFile, env: &Snapshot) -> Result<bool, Failed> {
     const SERVER: &str = "https://flare.example";
     match file {
         StateFile::Login => load(env).map(|login| login == Some(saved())),
-        StateFile::Labels => label(env, SERVER).map(|label| label == Some(good("label"))),
-        StateFile::Cursors => crate::cursors::read(env, SERVER, "inbox")
+        StateFile::Labels => label(env, &origin(SERVER)).map(|label| label == Some(good("label"))),
+        StateFile::Cursors => crate::cursors::read(env, &origin(SERVER), "inbox")
             .map(|cursor| cursor.is_some_and(|cursor| cursor.to_string() == "fc1.AAAAAAAAAAE")),
     }
 }
@@ -325,9 +335,9 @@ fn each_state_file_is_written_with_version_1_first() {
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);
     store(&env, &saved()).unwrap();
-    remember_label(&env, "https://flare.example", &good("label")).unwrap();
+    remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap();
     let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();
-    crate::cursors::save(&env, "https://flare.example", "inbox", cursor).unwrap();
+    crate::cursors::save(&env, &origin("https://flare.example"), "inbox", cursor).unwrap();
     for (file, name, _, mut content) in files() {
         assert!(read(file, &env).unwrap(), "{name}");
         let text = std::fs::read_to_string(flare.join(name)).unwrap();
@@ -352,9 +362,9 @@ fn a_saved_label_that_no_token_can_have_counts_as_none() {
             ("https://other.example".to_owned(), "work laptop".to_owned()),
         ])),
     );
-    assert_eq!(label(&env, "https://flare.example").unwrap(), None);
+    assert_eq!(label(&env, &origin("https://flare.example")).unwrap(), None);
     assert_eq!(
-        label(&env, "https://other.example").unwrap(),
+        label(&env, &origin("https://other.example")).unwrap(),
         Some(good("work laptop"))
     );
 }
@@ -375,7 +385,9 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
             clippy::disallowed_methods,
             reason = "the test joins the thread before it ends"
         )]
-        std::thread::spawn(move || remember_label(&env, "https://flare.example", &good("label")))
+        std::thread::spawn(move || {
+            remember_label(&env, &origin("https://flare.example"), &good("label"))
+        })
     };
     #[expect(
         clippy::disallowed_methods,
@@ -389,7 +401,7 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
     drop(held);
     changing.join().unwrap().unwrap();
     assert_eq!(
-        label(&env, "https://flare.example").unwrap(),
+        label(&env, &origin("https://flare.example")).unwrap(),
         Some(good("label"))
     );
 }
@@ -412,7 +424,7 @@ fn logins_to_several_servers_at_once_keep_every_label() {
             )]
             std::thread::spawn(move || {
                 barrier.wait();
-                remember_label(&env, &server, &good("label"))
+                remember_label(&env, &origin(&server), &good("label"))
             })
         })
         .collect();
@@ -421,7 +433,7 @@ fn logins_to_several_servers_at_once_keep_every_label() {
     }
     for server in &servers {
         assert_eq!(
-            label(&env, server).unwrap(),
+            label(&env, &origin(server)).unwrap(),
             Some(good("label")),
             "{server}"
         );
@@ -446,7 +458,7 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
             reason = "the test joins the thread before it ends"
         )]
         std::thread::spawn(move || {
-            crate::cursors::save(&env, "https://flare.example", "inbox", cursor)
+            crate::cursors::save(&env, &origin("https://flare.example"), "inbox", cursor)
         })
     };
     #[expect(
@@ -461,7 +473,7 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     drop(held);
     saving.join().unwrap().unwrap();
     assert!(
-        crate::cursors::read(&env, "https://flare.example", "inbox")
+        crate::cursors::read(&env, &origin("https://flare.example"), "inbox")
             .unwrap()
             .is_some()
     );
@@ -502,6 +514,50 @@ fn a_login_file_whose_token_id_is_not_one_is_refused_and_signing_in_repairs_it()
                 }
             ),
             "{id}: {refused:?}"
+        );
+    }
+}
+
+#[test]
+fn a_login_file_whose_server_is_not_an_origin_is_refused_and_signing_in_repairs_it() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    let file = flare.join("login.json");
+    for server in [
+        "http://flare.example",
+        "https://user:pass@flare.example",
+        "https://flare.example/path",
+        "flare.example",
+    ] {
+        put(
+            &file,
+            serde_json::json!({
+                "version": 1,
+                "server": server,
+                "token_id": TEST_TOKEN_ID,
+                "label": "label",
+                "owner": "owner@example.com",
+            })
+            .to_string()
+            .as_bytes(),
+        );
+        let refused = load(&env).unwrap_err();
+        assert!(
+            refused.to_string().starts_with(&format!(
+                "the saved login {} could not be used: the server {server} is not an origin",
+                file.display()
+            )),
+            "{server}: {refused}"
+        );
+        assert!(
+            matches!(
+                refused,
+                Failed::StateFileRefused {
+                    repair: crate::codes::StateRepair::SignIn,
+                    ..
+                }
+            ),
+            "{server}: {refused:?}"
         );
     }
 }

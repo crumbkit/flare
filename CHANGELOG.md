@@ -8,6 +8,12 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare checks the server in `login.json` when it reads the file, as it
+  checks a server named on the command line, and refuses a server that is
+  not an `https` origin or a loopback `http` origin with
+  `flare::state::unusable`, whose recovery is to sign in again. Before, a
+  server edited into the file reached the Keychain and every request
+  unchecked.
 - A `flare login` that replaces a saved login to another server revokes
   that server's token and deletes it from the Keychain once the new login
   is saved. Before, the earlier token stayed active for up to 90 days and

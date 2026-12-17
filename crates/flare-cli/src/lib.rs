@@ -37,6 +37,7 @@ mod login;
 mod metrics;
 mod open;
 mod opener;
+mod origin;
 mod pages;
 mod publish;
 mod recipients;

@@ -8,6 +8,7 @@
 //! images goes as a `multipart/form-data` body that [`form`] writes.
 
 use crate::codes::{Failed, NextRun, Refused, SharingFailed};
+use crate::origin::ServerOrigin;
 use crate::sharing::LocalPart;
 use flare_contract::{ApiCode, ProblemDocument};
 use reqwest::{Client, Method, StatusCode};
@@ -22,7 +23,7 @@ const DEADLINE: Duration = Duration::from_secs(30);
 /// A client of one server's share API.
 pub(crate) struct Api {
     client: Client,
-    origin: String,
+    origin: ServerOrigin,
     token: Option<SecretString>,
     /// The token command that gave `token`, when the config names one.
     helper: Option<String>,
@@ -34,7 +35,7 @@ impl Api {
     /// # Errors
     ///
     /// Returns [`Failed::System`] when the HTTP client cannot be built.
-    pub(crate) fn new(origin: &str, token: Option<SecretString>) -> Result<Self, Failed> {
+    pub(crate) fn new(origin: &ServerOrigin, token: Option<SecretString>) -> Result<Self, Failed> {
         let client = Client::builder()
             .redirect(reqwest::redirect::Policy::none())
             .timeout(DEADLINE)
@@ -44,7 +45,7 @@ impl Api {
             })?;
         Ok(Self {
             client,
-            origin: origin.to_owned(),
+            origin: origin.clone(),
             token,
             helper: None,
         })
@@ -58,6 +59,11 @@ impl Api {
 
     /// The server's origin.
     pub(crate) fn origin(&self) -> &str {
+        self.origin.as_str()
+    }
+
+    /// The server's origin as the checked type.
+    pub(crate) fn server(&self) -> &ServerOrigin {
         &self.origin
     }
 
@@ -70,7 +76,7 @@ impl Api {
     fn bad(&self, status: StatusCode, problem: impl Into<String>) -> Failed {
         let maybe_done = status.is_success() || status.is_server_error();
         SharingFailed::BadAnswer {
-            server: self.origin.clone(),
+            server: self.origin.to_string(),
             problem: problem.into(),
             next: if maybe_done {
                 NextRun::MaybeDone
@@ -150,7 +156,7 @@ impl Api {
     ) -> Result<Option<T>, Failed> {
         let reply = request.send().await.map_err(|error| {
             Failed::from(SharingFailed::Unreachable {
-                server: self.origin.clone(),
+                server: self.origin.to_string(),
                 problem: without_url(&error),
                 // A refused connection sent nothing; any other failure may
                 // follow a request the server received.
@@ -184,7 +190,7 @@ impl Api {
             )
         })?;
         match ApiCode::from_text(&problem.code) {
-            Some(code) => Err(Refused::new(code, problem.detail, &self.origin)
+            Some(code) => Err(Refused::new(code, problem.detail, self.origin.as_str())
                 .naming(problem.share.as_deref())
                 .with_errors(problem.errors)
                 .with_helper(self.helper.as_deref())

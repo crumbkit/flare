@@ -75,7 +75,7 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
         .args(args)
         .env_clear()
         .envs(env.vars())
-        .env("FLARE_SERVER", &client.server);
+        .env("FLARE_SERVER", client.server.as_str());
     let until = Instant::now()
         .checked_add(*deadline)
         .ok_or_else(|| failed("has a deadline too far away".to_owned()))?;

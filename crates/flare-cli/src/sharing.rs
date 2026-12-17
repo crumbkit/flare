@@ -107,7 +107,7 @@ pub(crate) fn session(env: &Snapshot) -> Result<Api, Failed> {
     }
     let saved = saved::required(env)?;
     let token = keychain::read(env, &saved.server)?.ok_or_else(|| SharingFailed::LoginNeeded {
-        server: Some(saved.server.clone()),
+        server: Some(saved.server.to_string()),
     })?;
     Api::new(&saved.server, Some(token))
 }

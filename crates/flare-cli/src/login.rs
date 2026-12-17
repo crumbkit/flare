@@ -24,12 +24,13 @@ use crate::client::Api;
 use crate::codes::{Failed, NextRun, SharingFailed};
 use crate::documents::{LoggedIn, LoggedOut};
 use crate::env::Snapshot;
+use crate::origin::ServerOrigin;
 use crate::{keychain, opener};
 use callback::Callback;
 use flare_auth_loopback::Nonce;
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued};
 use flare_core::{TokenId, TokenLabel};
-use reqwest::{Method, Url};
+use reqwest::Method;
 use saved::Saved;
 use secrecy::{ExposeSecret as _, SecretString};
 use std::time::Duration;
@@ -43,36 +44,14 @@ const LOGIN_WAIT: Duration = Duration::from_secs(300);
 /// # Errors
 ///
 /// Returns [`SharingFailed::InvalidServer`].
-pub(crate) fn origin(server: &str) -> Result<String, Failed> {
-    checked_origin(server).map_err(|problem| {
+pub(crate) fn origin(server: &str) -> Result<ServerOrigin, Failed> {
+    ServerOrigin::parse(server).map_err(|problem| {
         SharingFailed::InvalidServer {
             server: server.to_owned(),
             problem: problem.to_owned(),
         }
         .into()
     })
-}
-
-/// The origin of `server`, as [`origin`] gives it.
-///
-/// # Errors
-///
-/// Returns the reason that `server` is not an origin.
-pub(crate) fn checked_origin(server: &str) -> Result<String, &'static str> {
-    let url = Url::parse(server).map_err(|_| "it is not a URL")?;
-    let loopback = matches!(url.host_str(), Some("127.0.0.1" | "localhost" | "[::1]"));
-    match url.scheme() {
-        "https" => {}
-        "http" if loopback => {}
-        _ => return Err("flare sends its token only over https"),
-    }
-    if !url.username().is_empty() || url.password().is_some() {
-        return Err("it holds a user name or password");
-    }
-    if url.path() != "/" || url.query().is_some() || url.fragment().is_some() {
-        return Err("it holds a path, a query or a fragment");
-    }
-    Ok(url.origin().ascii_serialization())
 }
 
 fn random_hex(env_problem: &str) -> Result<String, Failed> {
@@ -118,26 +97,29 @@ pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, 
     // failure from here on hands its retry to a person.
     signing_in(args, env, &origin)
         .await
-        .map_err(|failed| failed.in_a_sign_in(&origin))
+        .map_err(|failed| failed.in_a_sign_in(origin.as_str()))
 }
 
 /// [`login`] once its server is known.
-async fn signing_in(args: &LoginArgs, env: &Snapshot, origin: &str) -> Result<LoggedIn, Failed> {
-    let origin = origin.to_owned();
+async fn signing_in(
+    args: &LoginArgs,
+    env: &Snapshot,
+    origin: &ServerOrigin,
+) -> Result<LoggedIn, Failed> {
     // Checked before anything is saved or the browser opens, so a label
     // that the server would refuse costs no sign-in and is not kept.
     let named = args.label.as_deref().map(checked_label).transpose()?;
     // Checked first, so a computer with no Keychain program, such as one
     // that runs Linux, opens no browser and gets no token it cannot keep.
-    keychain::check(env, &origin)?;
+    keychain::check(env, origin)?;
     saved::refuse_newer(env)?;
-    let label = match (named, saved::label(env, &origin)?) {
+    let label = match (named, saved::label(env, origin)?) {
         (Some(label), _) | (None, Some(label)) => label,
         (None, None) => new_label()?,
     };
     // Recorded before the exchange, so a token whose answer is lost or that
     // the Keychain refuses is revoked by the next login with this label.
-    saved::remember_label(env, &origin, &label)?;
+    saved::remember_label(env, origin, &label)?;
     let state = random_hex("the login state")?;
     let callback = Callback::bind().await?;
     let url = format!("{origin}/cli/login?port={}&state={state}", callback.port());
@@ -151,7 +133,7 @@ async fn signing_in(args: &LoginArgs, env: &Snapshot, origin: &str) -> Result<Lo
     };
     // An opener that fails ends the login at once; one that succeeds
     // leaves the wait for the browser running.
-    let waiting = callback.code(&origin, &state, LOGIN_WAIT);
+    let waiting = callback.code(origin.as_str(), &state, LOGIN_WAIT);
     tokio::pin!(waiting);
     let (code, opened) = tokio::select! {
         code = &mut waiting => (code, None),
@@ -165,9 +147,9 @@ async fn signing_in(args: &LoginArgs, env: &Snapshot, origin: &str) -> Result<Lo
         let opened = opening.await;
         let code = code?;
         joined(opened)?;
-        return finish(env, &origin, &code, &label).await;
+        return finish(env, origin, &code, &label).await;
     }
-    finish(env, &origin, &code?, &label).await
+    finish(env, origin, &code?, &label).await
 }
 
 /// The opener's result from its thread.
@@ -180,27 +162,26 @@ fn joined(opened: Result<Result<(), Failed>, tokio::task::JoinError>) -> Result<
 /// Exchanges the code, saves the token and the login, and reports it.
 async fn finish(
     env: &Snapshot,
-    origin: &str,
+    origin: &ServerOrigin,
     code: &SecretString,
     label: &TokenLabel,
 ) -> Result<LoggedIn, Failed> {
-    let origin = origin.to_owned();
-    let issued = exchange(&origin, code, label).await?;
+    let issued = exchange(origin, code, label).await?;
     let token_id = TokenId::try_from(issued.id.as_str()).map_err(|error| {
         Failed::from(SharingFailed::BadAnswer {
-            server: origin.clone(),
+            server: origin.to_string(),
             problem: format!("the exchange answered with a token id that is not one: {error}"),
             next: NextRun::MaybeDone,
         })
     })?;
     let token = SecretString::from(issued.token);
-    keychain::save(env, &origin, &token)?;
+    keychain::save(env, origin, &token)?;
     // This login replaces a saved login to another server, whose token no
     // flare command reads once login.json names this server.
     let replaced = saved::load(env)
         .ok()
         .flatten()
-        .filter(|earlier| earlier.server != origin);
+        .filter(|earlier| earlier.server != *origin);
     saved::store(
         env,
         &Saved {
@@ -217,7 +198,7 @@ async fn finish(
         let _ = revoke(env, &replaced).await;
     }
     Ok(LoggedIn {
-        server: origin,
+        server: origin.to_string(),
         owner: issued.owner,
         label: label.as_str().to_owned(),
         expires: issued.expires,
@@ -226,7 +207,7 @@ async fn finish(
 
 /// Trades the login code for a token.
 async fn exchange(
-    origin: &str,
+    origin: &ServerOrigin,
     code: &SecretString,
     label: &TokenLabel,
 ) -> Result<TokenIssued, Failed> {
@@ -240,7 +221,7 @@ async fn exchange(
         .and_then(|answer| {
             answer.ok_or_else(|| {
                 SharingFailed::BadAnswer {
-                    server: origin.to_owned(),
+                    server: origin.to_string(),
                     problem: "the exchange answered with no token".to_owned(),
                     next: NextRun::MaybeDone,
                 }
@@ -299,7 +280,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
     let Some(saved) = saved::load(env)? else {
         if let Some(client) = crate::config::load(None, env)?.client {
             return Ok(LoggedOut {
-                server: client.server,
+                server: client.server.into(),
                 label: None,
                 revoked: false,
             });
@@ -309,7 +290,7 @@ pub(crate) async fn logout(env: &Snapshot) -> Result<LoggedOut, Failed> {
     let revoked = revoke(env, &saved).await?;
     saved::forget(env)?;
     Ok(LoggedOut {
-        server: saved.server,
+        server: saved.server.into(),
         label: Some(saved.label),
         revoked,
     })
