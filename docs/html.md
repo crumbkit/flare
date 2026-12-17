@@ -56,9 +56,7 @@ runs in a sandboxed frame. flare stores the file unchanged.
   scripts from opening WebRTC peer connections, so that route stays open.
   Through it the page's scripts can send a server of the author's choosing
   anything the page holds, such as what the reader types into it,
-  together with the reader's address and the time. They can send it over a
-  WebRTC data channel, or in a STUN server's host name, which the author's
-  DNS server sees when the reader's resolver looks it up. A `preconnect`
+  together with the reader's address and the time. A `preconnect`
   link in the page tells the author's server that the page was opened,
   when, and from which address. A `dns-prefetch` link, which the page's
   scripts can also add at run time, tells the author's DNS server that the
@@ -68,8 +66,8 @@ runs in a sandboxed frame. flare stores the file unchanged.
   Content-Security-Policy, and its `dns-prefetch` path checks only the
   browser's own setting, so `X-DNS-Prefetch-Control: off` does not stop a
   `dns-prefetch` link (`PreloadHelper` in Chromium's
-  `third_party/blink/renderer/core/loader/preload_helper.cc`). Firefox and
-  Safari were not checked.
+  `third_party/blink/renderer/core/loader/preload_helper.cc`). Other
+  browsers may differ.
   It sets no cookie and no CORS header, and reads no cookie.
 - The access log names the route `/v/{token}`, never the token.
 - The key store is read on every token mint and open, with no cache.

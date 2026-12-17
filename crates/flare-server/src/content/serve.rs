@@ -25,9 +25,10 @@ fn refusal_policy(flare: &str) -> String {
     format!("default-src 'none'; sandbox; frame-ancestors {flare}")
 }
 
-/// The frame sandbox repeats this policy for an uploaded page: scripts and
-/// styles in the file run, the page may load only `data:` images and
-/// fonts, and its scripts may open no request, form, frame or worker. No
+/// This policy governs an uploaded page, and the frame's `sandbox`
+/// attribute repeats its `sandbox allow-scripts` part: scripts and styles
+/// in the file run, the page may load only `data:` images and fonts, and
+/// its scripts may open no request, form, frame or worker. No
 /// directive that a current browser enforces governs WebRTC peer
 /// connections, so the page's scripts can open them to any address.
 fn page_policy(flare: &str) -> String {
