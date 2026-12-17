@@ -110,6 +110,10 @@ This file records the notable changes to flare. The format follows
   `everyone` choice in `GET /api/grants/<id>`. The choice is an object
   tagged by `kind`: `{"kind":"available","audience":"example.com"}`, or
   `{"kind":"refused","code":"flare::grants::everyone_unbounded"}`.
+  `flare grants` no longer reads the choice, which it never printed, so
+  it lists a share's grants from a server of any build. A `flare grants`
+  of an earlier build, run by the share's owner, cannot read the list from
+  the new server.
 - The `new_comments` field of an Inbox row in `GET /api/inbox`. A row's
   `new` is an object tagged by `kind`, and the `comments` kind holds the
   count: `{"kind":"comments","count":3}`, or `{"kind":"version"}`.

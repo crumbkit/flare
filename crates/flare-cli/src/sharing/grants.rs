@@ -6,8 +6,19 @@ use crate::codes::Failed;
 use crate::documents::{GrantRow, RevokedOut};
 use crate::env::Snapshot;
 use crumbkit::Listing;
-use flare_contract::{GrantList, GrantRole, GrantState, GranteeKind, RevokeRequest, Revoked};
+use flare_contract::{GrantEntry, GrantRole, GrantState, GranteeKind, RevokeRequest, Revoked};
 use reqwest::Method;
+use serde::Deserialize;
+
+/// The part of `GET /api/grants/{id}` that `flare grants` prints. The
+/// command reads only the grants, so the owner's everyone choice, which it
+/// never prints, cannot fail the listing against an older or a newer
+/// server.
+#[derive(Deserialize)]
+struct ListedGrants {
+    /// The grants, oldest first.
+    items: Vec<GrantEntry>,
+}
 
 /// Runs `flare revoke`.
 ///
@@ -39,7 +50,7 @@ pub(crate) async fn grants(args: &GrantsArgs, env: &Snapshot) -> Result<Listing<
     let api = session(env)?;
     let id = share_id(&api, &args.id)?;
     let target = format!("/api/grants/{}", id.as_str());
-    let answer: Option<GrantList> = api.send(Method::GET, &target, None::<&()>).await?;
+    let answer: Option<ListedGrants> = api.send(Method::GET, &target, None::<&()>).await?;
     let mut items = body(&api, answer)?.items;
     items.sort_by_key(|entry| entry.state != GrantState::Dormant);
     let rows = items

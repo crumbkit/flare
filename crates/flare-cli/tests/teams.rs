@@ -380,6 +380,31 @@ fn grants_lists_people_teams_and_everyone_with_their_state() {
 }
 
 #[test]
+fn an_owners_grants_list_reads_any_everyone_choice_because_the_command_never_prints_it() {
+    for everyone in [
+        json!({"available": true, "audience": "example.org", "refusal": null}),
+        json!({"kind": "available", "audience": "example.org"}),
+        json!({"kind": "a-later-kind"}),
+    ] {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        api.route(
+            "GET",
+            &format!("/api/grants/{FLARE}"),
+            200,
+            &json!({"share": FLARE, "everyone": everyone, "items": [
+                {"grantee": "jo@example.org", "kind": "person", "role": "reader",
+                 "state": "active", "granted_by": "ana@example.org",
+                 "created": "2026-11-23T10:00:00Z"},
+            ]}),
+        );
+        let ran = home.sharing(&["grants", FLARE]);
+        ran.assert_ok();
+        assert!(ran.stdout.contains("jo@example.org"), "{}", ran.all());
+    }
+}
+
+#[test]
 fn shares_with_me_everyone_asks_for_the_shares_open_to_everyone_too() {
     let api = FakeApi::start();
     let home = logged_in(&api);
