@@ -51,16 +51,16 @@ runs in a sandboxed frame. flare stores the file unchanged.
   `Cross-Origin-Opener-Policy: same-origin`, `Strict-Transport-Security`,
   and a Content-Security-Policy that begins `sandbox allow-scripts` with
   `default-src 'none'`, inline script and style, `data:` images and fonts,
-  `connect-src 'none'`, `webrtc 'block'` and `frame-ancestors <site
-  origin>`. A browser that does not know the `webrtc` directive ignores
-  it. In such a browser an uploaded page can tell its author's server
-  that it was opened, when, and from which address. A `preconnect` link
-  in the page can tell the author's server the same. A `dns-prefetch` link
-  can tell the author's DNS server that the page was opened and when, and
-  the address of the reader's DNS resolver. Chromium has been reported not
-  to apply the Content-Security-Policy to these two links, so they may
-  work in a browser that enforces `webrtc 'block'`. It is not known whether
-  current versions of Chromium apply it. Chromium's DNS-prefetching design
+  `connect-src 'none'` and `frame-ancestors <site origin>`. No current
+  browser offers a control that a server can send to stop the page's
+  scripts from opening WebRTC peer connections, so that route stays open.
+  Through it an uploaded page can tell its author's server that it was
+  opened, when, and from which address. A `preconnect` link in the page
+  can tell the author's server the same. A `dns-prefetch` link can tell
+  the author's DNS server that the page was opened and when, and the
+  address of the reader's DNS resolver. Chromium has been reported not to
+  apply the Content-Security-Policy to these two links, and it is not
+  known whether current versions of Chromium apply it. Chromium's DNS-prefetching design
   document says that `X-DNS-Prefetch-Control: off` applies only to
   hyperlinks and not to a `dns-prefetch` link, so the reply's header may
   not stop such a link.

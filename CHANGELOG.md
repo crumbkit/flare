@@ -24,9 +24,10 @@ This file records the notable changes to flare. The format follows
   person with 403 `auth::not_admitted`, because its `admit` rule names
   people. Every sign-in of flare's hosted site names a person.
 - The content host serves an uploaded HTML page with
-  `X-DNS-Prefetch-Control: off`, and the page's Content-Security-Policy
-  holds `webrtc 'block'`, which a browser that does not know the directive
-  ignores.
+  `X-DNS-Prefetch-Control: off`. No current browser offers a control that a
+  server can send to stop an uploaded page's scripts from opening WebRTC
+  peer connections, so that route stays open, and docs/html.md says what a
+  page can reveal through it.
 - flare closes a connection when the client has taken nothing more of a
   reply for 30 seconds, `Limits::write_time`, and does not send the rest
   of that reply. A client that goes on reading, however slowly, keeps its

@@ -177,11 +177,11 @@ async fn a_reader_sees_the_uploaded_page_in_a_sandboxed_frame_and_the_content_ho
     assert!(csp.contains("connect-src 'none'"));
 }
 
-/// An uploaded page is served with DNS prefetching off and peer
-/// connections refused by its policy, beside the sources its policy and
-/// the frame's sandbox already refuse.
+/// An uploaded page is served with DNS prefetching off, beside the sources
+/// its policy and the frame's sandbox refuse. Its policy names no `webrtc`
+/// directive, which no current browser knows.
 #[tokio::test]
-async fn an_uploaded_page_is_served_with_dns_prefetching_off_and_peer_connections_refused() {
+async fn an_uploaded_page_is_served_with_dns_prefetching_off() {
     let api = Api::start_with_content_host().await;
     let (_, src) = shared(&api).await;
     let served = framed(&api, &content_path(&src)).send().await;
@@ -191,12 +191,12 @@ async fn an_uploaded_page_is_served_with_dns_prefetching_off_and_peer_connection
     for directive in [
         "default-src 'none'",
         "connect-src 'none'",
-        "webrtc 'block'",
         "frame-src 'none'",
         "worker-src 'none'",
     ] {
         assert!(csp.contains(directive), "{directive} in {csp}");
     }
+    assert!(!csp.contains("webrtc"), "{csp}");
 }
 
 #[tokio::test]
