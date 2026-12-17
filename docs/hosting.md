@@ -10,7 +10,7 @@ to them. This page says what the operator sets up around it, and
 ## What the hosted site serves
 
 - `/up`, for health checks. It answers 200 with no sign-in.
-- The site serves the stylesheet, and `/`, which leads to the Inbox.
+- The site serves its stylesheet and `/`, which leads to the Inbox.
 - `/flare/` and `/pages/<name>` answer 404.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
