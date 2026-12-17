@@ -510,7 +510,7 @@
         },
         {
           "const": "flare::tokens::code_refused",
-          "description": "The login code is unknown, used or expired.",
+          "description": "This server refused the login code. It may be unknown, already used or expired, or its owner may no longer be admitted.",
           "type": "string"
         },
         {
