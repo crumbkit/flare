@@ -519,8 +519,9 @@ forwards plain HTTP to `hosted.listen`.
   `/flare/usage` requests that ask for JSON, through unchanged and must not
   add one to any request. flare refuses an Authorization header anywhere
   else with 401 `auth::bad_credential`.
-- flare reads no `X-Forwarded-*` or `Forwarded` header, and it does not
-  use the peer address.
+- flare reads no `X-Forwarded-*` or `Forwarded` header. The hosted site
+  makes no decision on a connection's peer address, because behind the
+  proxy every connection comes from the proxy's address.
 - Only the proxy may reach `hosted.listen`. Bind it to a loopback or
   private address, or firewall it. A client that reaches it directly
   skips the proxy's rate limits.
@@ -557,9 +558,10 @@ forwards plain HTTP to `hosted.listen`.
   it opens connections and sends each header block slowly, which holds
   each connection for up to 10 seconds, or it asks for large replies and
   reads a few bytes of each every 30 seconds. Every other client then
-  waits in the accept queue. flare reads no peer address, so it cannot
-  limit connections per client itself, and it sets no minimum transfer
-  rate, which would cut off readers on slow networks. The local site of
+  waits in the accept queue. Behind a proxy every connection comes from
+  the proxy's address, so flare cannot limit connections per client
+  itself, and it sets no minimum transfer rate, which would cut off
+  readers on slow networks. The local site of
   `flare serve` listens only on 127.0.0.1, so only programs on the same
   computer reach it.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
