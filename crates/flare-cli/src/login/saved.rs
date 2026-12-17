@@ -22,6 +22,7 @@ use crate::codes::{Failed, SharingFailed, StateRepair};
 use crate::env::Snapshot;
 use crumbkit_durable::{Mode, write_atomically};
 use flare_auth_loopback::StateError;
+use flare_core::TokenLabel;
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -292,13 +293,19 @@ fn keeping_the_label(failed: Failed, server: &str) -> Failed {
     }
 }
 
-/// The label of the last login to `server`, or `None`.
+/// The label of the last login to `server`, or `None`. A saved label that
+/// no token can have counts as none: an earlier build saved such a label
+/// before the server refused it, so no token has it, and the login draws a
+/// new one.
 ///
 /// # Errors
 ///
 /// Returns the failures of [`StateFile::load`].
-pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Failed> {
-    Ok(labels(env, server)?.labels.remove(server))
+pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<TokenLabel>, Failed> {
+    Ok(labels(env, server)?
+        .labels
+        .remove(server)
+        .and_then(|label| TokenLabel::try_from(label.as_str()).ok()))
 }
 
 /// Records `label` as the label of the last login to `server`.
@@ -306,12 +313,18 @@ pub(crate) fn label(env: &Snapshot, server: &str) -> Result<Option<String>, Fail
 /// # Errors
 ///
 /// Returns the failures of [`StateFile::load`] and [`StateFile::store`].
-pub(crate) fn remember_label(env: &Snapshot, server: &str, label: &str) -> Result<(), Failed> {
+pub(crate) fn remember_label(
+    env: &Snapshot,
+    server: &str,
+    label: &TokenLabel,
+) -> Result<(), Failed> {
     let mut labels = labels(env, server)?;
-    if labels.labels.get(server).map(String::as_str) == Some(label) {
+    if labels.labels.get(server).map(String::as_str) == Some(label.as_str()) {
         return Ok(());
     }
-    labels.labels.insert(server.to_owned(), label.to_owned());
+    labels
+        .labels
+        .insert(server.to_owned(), label.as_str().to_owned());
     StateFile::Labels
         .store(env, &labels)
         .map_err(|failed| keeping_the_label(failed, server))

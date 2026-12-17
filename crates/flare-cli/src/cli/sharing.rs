@@ -21,7 +21,7 @@ pub(crate) struct LoginArgs {
     // build with a default server.
     #[arg(value_name = "SERVER", required = true)]
     pub(crate) server: Option<String>,
-    /// The token's label; without it, the label of this computer's earlier login to the server, else a new flare-cli-<hex>
+    /// The token's label, 1 to 64 visible ASCII characters and spaces; without it, the label of this computer's earlier login to the server, else a new flare-cli-<hex>
     #[arg(long, value_name = "LABEL")]
     pub(crate) label: Option<String>,
 }

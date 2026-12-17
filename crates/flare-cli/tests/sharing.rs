@@ -156,6 +156,62 @@ fn a_second_login_keeps_the_first_logins_label_so_the_server_revokes_the_old_tok
 }
 
 #[test]
+fn a_login_refuses_a_label_that_no_token_can_have_before_it_saves_it_or_opens_the_browser() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.issue();
+    for label in ["Jos\u{e9}\u{2019}s Mac", "", &"x".repeat(65), "tab\there"] {
+        let ran = home.sharing(&["login", &api.origin, "--label", label, "--json"]);
+        let printed = failure(&ran, "flare::login::invalid_label");
+        assert_eq!(
+            printed["recovery"],
+            json!({"kind": "hint", "text": "name a label of 1 to 64 visible ASCII characters and spaces, such as --label \"work laptop\""}),
+            "{}",
+            ran.all()
+        );
+    }
+    let ran = home.sharing(&["login", &api.origin, "--label", "tab\there", "--json"]);
+    let printed = failure(&ran, "flare::login::invalid_label");
+    assert_eq!(
+        printed["message"],
+        "the label \"tab\\there\" cannot name a flare token: token label must be visible ASCII characters and spaces",
+        "{printed}"
+    );
+    assert!(
+        !home.path().join("opened.txt").exists(),
+        "the browser opened"
+    );
+    assert!(api.requests().is_empty(), "{:?}", api.requests());
+    assert!(!home.state().join("flare").join("labels.json").exists());
+
+    // The same login with a good label signs in and sends it.
+    home.sharing(&["login", &api.origin, "--label", "work laptop"])
+        .assert_ok();
+    let exchanged = api.requests_to("/api/tokens/exchange");
+    assert_eq!(exchanged[0].json()["label"], "work laptop");
+}
+
+#[test]
+fn a_login_whose_saved_label_no_token_can_have_draws_a_new_label() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let flare = home.state().join("flare");
+    std::fs::create_dir_all(&flare).unwrap();
+    write(
+        &flare.join("labels.json"),
+        &json!({"version": 1, "labels": {api.origin.clone(): "Jos\u{e9}'s Mac"}}).to_string(),
+    );
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+    let exchanged = api.requests_to("/api/tokens/exchange");
+    let label = exchanged[0].json()["label"].as_str().unwrap().to_owned();
+    assert!(label.starts_with("flare-cli-"), "{label}");
+    let saved: Value =
+        serde_json::from_str(&std::fs::read_to_string(flare.join("labels.json")).unwrap()).unwrap();
+    assert_eq!(saved["labels"][&api.origin], label);
+}
+
+#[test]
 fn a_login_whose_exchange_answer_is_lost_gives_its_label_to_the_next_login() {
     let api = FakeApi::start();
     let home = Home::new();

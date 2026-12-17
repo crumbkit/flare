@@ -26,6 +26,7 @@ use crate::{keychain, opener};
 use callback::Callback;
 use flare_auth_loopback::Nonce;
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued};
+use flare_core::TokenLabel;
 use reqwest::{Method, Url};
 use saved::Saved;
 use secrecy::{ExposeSecret as _, SecretString};
@@ -80,6 +81,30 @@ fn random_hex(env_problem: &str) -> Result<String, Failed> {
         })
 }
 
+/// `label` as a token's label.
+///
+/// # Errors
+///
+/// Returns [`SharingFailed::InvalidLabel`].
+fn checked_label(label: &str) -> Result<TokenLabel, Failed> {
+    TokenLabel::try_from(label).map_err(|error| {
+        SharingFailed::InvalidLabel {
+            label: format!("\"{}\"", label.escape_debug()),
+            problem: error.to_string(),
+        }
+        .into()
+    })
+}
+
+/// A new label, `flare-cli-<8 hex>`.
+fn new_label() -> Result<TokenLabel, Failed> {
+    let label = format!(
+        "flare-cli-{}",
+        random_hex("the label")?.get(..8).unwrap_or("0")
+    );
+    checked_label(&label)
+}
+
 /// Runs `flare login`.
 ///
 /// # Errors
@@ -87,17 +112,16 @@ fn random_hex(env_problem: &str) -> Result<String, Failed> {
 /// Returns the failure that stopped it.
 pub(crate) async fn login(args: &LoginArgs, env: &Snapshot) -> Result<LoggedIn, Failed> {
     let origin = login_server(args.server.as_deref(), BUILT_IN)?;
+    // Checked before anything is saved or the browser opens, so a label
+    // that the server would refuse costs no sign-in and is not kept.
+    let named = args.label.as_deref().map(checked_label).transpose()?;
     // Checked first, so a computer with no Keychain program, such as one
     // that runs Linux, opens no browser and gets no token it cannot keep.
     keychain::check(env, &origin)?;
     saved::refuse_newer(env)?;
-    let label = match (&args.label, saved::label(env, &origin)?) {
-        (Some(label), _) => label.clone(),
-        (None, Some(earlier)) => earlier,
-        (None, None) => format!(
-            "flare-cli-{}",
-            random_hex("the label")?.get(..8).unwrap_or("0")
-        ),
+    let label = match (named, saved::label(env, &origin)?) {
+        (Some(label), _) | (None, Some(label)) => label,
+        (None, None) => new_label()?,
     };
     // Recorded before the exchange, so a token whose answer is lost or that
     // the Keychain refuses is revoked by the next login with this label.
@@ -146,7 +170,7 @@ async fn finish(
     env: &Snapshot,
     origin: &str,
     code: &SecretString,
-    label: &str,
+    label: &TokenLabel,
 ) -> Result<LoggedIn, Failed> {
     let origin = origin.to_owned();
     let issued = exchange(&origin, code, label).await?;
@@ -157,21 +181,25 @@ async fn finish(
         &Saved {
             server: origin.clone(),
             token_id: issued.id,
-            label: label.to_owned(),
+            label: label.as_str().to_owned(),
             owner: issued.owner.clone(),
         },
     )?;
     Ok(LoggedIn {
         server: origin,
         owner: issued.owner,
-        label: label.to_owned(),
+        label: label.as_str().to_owned(),
         expires: issued.expires,
     })
 }
 
 /// Trades the login code for a token. Running `flare login` again starts
 /// a new browser sign-in, so every failure hands its retry to a person.
-async fn exchange(origin: &str, code: &SecretString, label: &str) -> Result<TokenIssued, Failed> {
+async fn exchange(
+    origin: &str,
+    code: &SecretString,
+    label: &TokenLabel,
+) -> Result<TokenIssued, Failed> {
     send_exchange(origin, code, label)
         .await
         .map_err(|failed| failed.in_a_sign_in(origin))
@@ -181,12 +209,12 @@ async fn exchange(origin: &str, code: &SecretString, label: &str) -> Result<Toke
 async fn send_exchange(
     origin: &str,
     code: &SecretString,
-    label: &str,
+    label: &TokenLabel,
 ) -> Result<TokenIssued, Failed> {
     let api = Api::new(origin, None)?;
     let request = ExchangeRequest {
         code: code.expose_secret().to_owned(),
-        label: label.to_owned(),
+        label: label.as_str().to_owned(),
     };
     api.send(Method::POST, "/api/tokens/exchange", Some(&request))
         .await

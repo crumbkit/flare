@@ -32,7 +32,12 @@ command its token from that program instead, and saves nothing;
 - The command waits 300 seconds for the browser, then fails with
   `flare::login::failed`.
 - The label is `--label`, else the label of the last login to that server
-  in `labels.json`, else `flare-cli-<8 hex>`.
+  in `labels.json`, else `flare-cli-<8 hex>`. A label is 1 to 64 visible
+  ASCII characters and spaces. The command checks `--label` before it
+  records it or opens the browser, and refuses any other label with
+  `flare::login::invalid_label`. A label in `labels.json` that breaks the
+  rule counts as none, because no token has it, so the login draws a new
+  label.
 - The server revokes an owner's older token with the same label when it
   issues a new one. The label is recorded before the exchange, so the next
   login also revokes a token that the command never received or never

@@ -8,6 +8,13 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare login --label` checks the label before it records the label or
+  opens the browser. A label must be 1 to 64 visible ASCII characters and
+  spaces, and any other label is refused with
+  `flare::login::invalid_label`. Before, the command saved the label, the
+  server refused it after the whole browser sign-in, and every later login
+  sent it again. A label that an earlier build saved and that breaks the
+  rule counts as none, so the next login draws a new label.
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
   login-code exchange, and every `/api/` route. Under an `emails` rule, a
