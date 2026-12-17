@@ -72,10 +72,14 @@ impl AllowList {
     ///
     /// # Errors
     ///
-    /// Returns [`ConfigError::DuplicateEmail`] when two entries name one
-    /// person, or [`ConfigError::DuplicatePrincipal`] when two share one
-    /// principal.
+    /// Returns [`ConfigError::EmptyAllowList`] when the list names no one,
+    /// because then no one could sign in, [`ConfigError::DuplicateEmail`]
+    /// when two entries name one person, or
+    /// [`ConfigError::DuplicatePrincipal`] when two share one principal.
     pub fn new(entries: Vec<AllowEntry>) -> Result<Self, ConfigError> {
+        if entries.is_empty() {
+            return Err(ConfigError::EmptyAllowList);
+        }
         let mut people = HashSet::new();
         let mut principals = HashSet::new();
         for entry in &entries {

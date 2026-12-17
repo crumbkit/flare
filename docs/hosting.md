@@ -60,6 +60,8 @@ and [sign-in.md](sign-in.md) describes the proxy sign-in.
   it. A hosted site also takes `{ "anyone": true, "reach": ... }`, which
   admits every Google account with a verified address and needs
   `hosted.creators`.
+- An `emails` admit rule with an empty list is refused, because no one
+  could sign in.
 - An `emails` admit rule admits any Google account that says a listed
   address is verified, whatever Workspace domain the account belongs to.
   A personal Google account can be created on an address at any domain and

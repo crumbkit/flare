@@ -750,3 +750,16 @@ fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
     assert!(!message.contains("first-client-value"), "{message}");
     assert!(!message.contains("second-client-value"), "{message}");
 }
+
+#[test]
+fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_in() {
+    let empty = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[]}}}"#;
+    let message = invalid(empty);
+    assert!(message.contains("names no one"), "{message}");
+    let hosted = HOSTED.replacen(
+        r#""admit":{"domain":"example.com","reach":"everything"}"#,
+        r#""admit":{"emails":[]}"#,
+        1,
+    );
+    assert!(invalid(&hosted).contains("names no one"));
+}

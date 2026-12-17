@@ -13,6 +13,10 @@ This file records the notable changes to flare. The format follows
   the key, such as `oidc.admit`, and the line of the second one, and
   repeats neither value. Before, flare used the last of the two, so a
   second `admit` rule replaced the first without a warning.
+- `flare serve` refuses an `emails` admit rule whose list is empty, in the
+  `oidc` and the `proxy` section, with `flare::config::invalid`, because
+  no one could sign in. flare-auth-oidc's `AllowList::new` refuses an empty
+  list with `ConfigError::EmptyAllowList`.
 
 - When `hosted.stores` is set, flare checks its `admit` rule on every
   request made for a signed-in person: page requests, `/cli/login`,
