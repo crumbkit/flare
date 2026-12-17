@@ -8,6 +8,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- docs/hosting.md says what happens when 64 connections are open, and
+  that without a proxy that buffers bodies and replies one client can
+  hold all 64.
 - flare reads at most 8 request bodies at once, `Limits::body_reads`. A
   request with a body that finds 8 bodies being read answers 503
   `server::busy` before its body is read, and writes nothing.

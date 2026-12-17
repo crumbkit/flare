@@ -535,14 +535,25 @@ forwards plain HTTP to `hosted.listen`.
   It takes a slot when the request starts, lets it go while it reads the
   body, for up to 10 seconds, and takes a slot again once the whole body
   has arrived. At most 8 bodies are read at once; the next request with a
-  body answers 503 `server::busy` before its body is read. A client that sends bodies slowly therefore holds
-  connections, at most 64 of them, and no in-work slot. A proxy that
-  buffers request bodies, as nginx does by default, sends flare each body
-  whole.
+  body answers 503 `server::busy` before its body is read.
 - flare closes a connection when the client has taken none of a reply for
   30 seconds, and the rest of that reply is not sent. A client that goes
-  on reading, however slowly, keeps its connection. A proxy that buffers
-  replies, as nginx does by default, takes each reply at once.
+  on reading, however slowly, keeps its connection.
+- flare keeps at most 64 connections open. When 64 are open, each new
+  connection waits in the listener's accept queue until one closes, and
+  its request is not read until then.
+- Run flare behind a proxy that buffers request bodies and replies, as
+  nginx does by default. Such a proxy sends flare each body whole and
+  takes each reply at once, so a slow client holds only the proxy's
+  connection. Without such a proxy one client can hold all 64 connections:
+  it opens connections and sends each header block slowly, which holds
+  each connection for up to 10 seconds, or it asks for large replies and
+  reads a few bytes of each every 30 seconds. Every other client then
+  waits in the accept queue. flare reads no peer address, so it cannot
+  limit connections per client itself, and it sets no minimum transfer
+  rate, which would cut off readers on slow networks. The local site of
+  `flare serve` listens only on 127.0.0.1, so only programs on the same
+  computer reach it.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.
