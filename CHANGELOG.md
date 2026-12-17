@@ -197,9 +197,10 @@ This file records the notable changes to flare. The format follows
 
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server
   when `flare login` is run without a server argument, and shows that server
-  in `--version`. A value that holds a user name, a password, a path, a
-  query or a fragment fails the build with a message that names the
-  variable and does not print the value.
+  in `--version`. A value that does not start with `https://` or
+  `http://`, or that holds a user name, a password, a path, a query or a
+  fragment, fails the build with a message that names the variable and
+  does not print the value.
 - A hosted site can turn on `/flare/usage`, a page of counts read from its
   table: documents, versions published, people who have shared, documents
   shared with everyone signed in, comments, responses and active teams,

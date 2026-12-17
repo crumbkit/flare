@@ -215,6 +215,12 @@ fn a_built_in_value_that_holds_more_than_an_origin_fails_the_build() {
         "https://flare.acme.example/?key=1",
         "https://flare.acme.example#key",
         "https://flare.acme.example\\key",
+        "https:flare.acme.example/key",
+        "https:/flare.acme.example/key",
+        "https:flare.acme.example",
+        "flare.acme.example",
+        "HTTPS://flare.acme.example",
+        "ftp://flare.acme.example",
     ] {
         assert!(holds_more_than_an_origin(Some(value)), "{value}");
         let refused = std::panic::catch_unwind(|| checked(Some(value)));
@@ -224,7 +230,7 @@ fn a_built_in_value_that_holds_more_than_an_origin_fails_the_build() {
         ACME,
         "https://flare.acme.example/",
         "https://flare.acme.example:8443",
-        "flare.acme.example",
+        "http://127.0.0.1:4000",
     ] {
         assert!(!holds_more_than_an_origin(Some(value)), "{value}");
         assert_eq!(checked(Some(value)), Some(value));

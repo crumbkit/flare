@@ -48,31 +48,31 @@ const fn given(value: Option<&'static str>) -> Option<&'static str> {
 const fn checked(value: Option<&'static str>) -> Option<&'static str> {
     assert!(
         !holds_more_than_an_origin(value),
-        "FLARE_BUILD_DEFAULT_SERVER holds a user name, password, path, query or fragment, which would be built into flare; set it to the server's origin alone, such as https://flare.example.org"
+        "FLARE_BUILD_DEFAULT_SERVER does not start with https:// or http://, or holds a user name, password, path, query or fragment, which would be built into flare; set it to the server's origin alone, such as https://flare.example.org"
     );
     value
 }
 
-/// Whether `value` holds a character or a part that an origin never holds:
-/// `@`, which starts a user name or password, `?`, `#`, `\`, or a `/` after
-/// the two of `://` other than one at the end. Such a value can only be a
-/// mistake, and a key or password in it would be built into the binary even
-/// where flare never prints it.
+/// Whether `value` is anything but `https://` or `http://` followed by a
+/// host that holds none of `@`, which starts a user name or password, `?`,
+/// `#`, `\` and `/`, except one `/` at the end. The URL parser reads
+/// spellings such as `https:host/key` as `https://host/key`, so a value
+/// that does not start with `https://` or `http://` is refused too. Such a
+/// value can only be a mistake, and a key or password in it would be built
+/// into the binary even where flare never prints it.
 const fn holds_more_than_an_origin(value: Option<&str>) -> bool {
     let Some(value) = value else {
         return false;
     };
-    let mut rest = value.as_bytes();
-    let mut slashes: u32 = 0;
+    let mut rest = match value.as_bytes() {
+        [b'h', b't', b't', b'p', b's', b':', b'/', b'/', host @ ..]
+        | [b'h', b't', b't', b'p', b':', b'/', b'/', host @ ..] => host,
+        _ => return true,
+    };
     while let [first, others @ ..] = rest {
         match *first {
             b'@' | b'?' | b'#' | b'\\' => return true,
-            b'/' => {
-                slashes = slashes.saturating_add(1);
-                if slashes > 2 && !others.is_empty() {
-                    return true;
-                }
-            }
+            b'/' if !others.is_empty() => return true,
             _ => {}
         }
         rest = others;
