@@ -26,7 +26,7 @@ fn kind(reply: &Reply) -> (u16, bool, bool) {
 fn assert_expired(reply: &Reply, case: &str) {
     assert_eq!(kind(reply), (410, false, false), "{case}");
     for words in [
-        "<title>Sign-in page expired \u{2013} ",
+        "<title>Sign-in page expired - ",
         "This sign-in page has expired or was already used",
         "This page did not sign in the <code>flare</code> command.",
         "A sign-in page works once, and only for 5 minutes after it opens. Run <code>flare login</code> again in your terminal to get a new page.",
@@ -67,7 +67,7 @@ async fn the_cli_login_link_draws_the_confirmation_page_and_issues_no_login_code
     let page = api.cli_login(Some(&cookie)).await;
     assert_eq!(kind(&page), (200, false, false), "the GET");
     for words in [
-        "<title>Sign in the flare command \u{2013} ",
+        "<title>Sign in the flare command - ",
         "Sign in the flare command on this computer?",
         "A <code>flare login</code> command is asking to use your ",
         " account. Press Allow only if you started it on this computer just now and the code below matches the code in your terminal.",

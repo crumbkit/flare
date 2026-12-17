@@ -30,8 +30,8 @@ pub(crate) const CLI_LOGIN_CSS: &str = r#"
 "#;
 
 /// The separator between a page's title and the site's name in these
-/// pages' tab titles.
-const BETWEEN: &str = " \u{2013} ";
+/// pages' tab titles, the hyphen of the other hosted pages.
+const BETWEEN: &str = " - ";
 
 /// What the confirmation page shows.
 pub(super) struct Confirm<'a> {
