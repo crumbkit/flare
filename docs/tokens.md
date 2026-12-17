@@ -28,11 +28,31 @@ command its token from that program instead, and saves nothing;
    the service `flare-cli` and the account that is the server's origin. It
    writes the server, the token's id, the label and the owner to
    `<state home>/flare/login.json`, with mode 0600.
+7. When `login.json` named another server, the command revokes that
+   server's token with `DELETE /api/tokens/{id}` and deletes it from the
+   Keychain, because `login.json` holds one login and no flare command
+   reads that token any more. The new login is saved first, and the
+   command waits up to 5 seconds for that server. A server that does not
+   answer in time leaves the earlier token in the Keychain and active
+   until it expires or the next login to that server revokes it by its
+   label. When the earlier server refuses the revocation or does not
+   answer in time, the command still succeeds and prints one line on
+   standard error: "flare could not revoke the token of the earlier login
+   to `<server>`, so that token stays active there until it expires or the
+   next flare login to that server revokes it". The line names the earlier
+   server by its scheme, host and port, and holds no token, code or path.
 
 - The command waits 300 seconds for the browser, then fails with
-  `flare::login::failed`.
+  `flare::login::failed`. It reads one connection to its port at a time
+  and gives each one 5 seconds to send its request, so a connection that
+  sends nothing does not hold the browser's callback behind it.
 - The label is `--label`, else the label of the last login to that server
-  in `labels.json`, else `flare-cli-<8 hex>`.
+  in `labels.json`, else `flare-cli-<8 hex>`. A label is 1 to 64 visible
+  ASCII characters and spaces. The command checks `--label` before it
+  records it or opens the browser, and refuses any other label with
+  `flare::login::invalid_label`. A label in `labels.json` that breaks the
+  rule counts as none, because no token has it, so the login draws a new
+  label.
 - The server revokes an owner's older token with the same label when it
   issues a new one. The label is recorded before the exchange, so the next
   login also revokes a token that the command never received or never
@@ -44,13 +64,20 @@ command its token from that program instead, and saves nothing;
 
 `login.json`, `labels.json` and the `cursors.json` of
 [comments.md](comments.md) are JSON objects in `<state home>/flare` whose
-`version` is 1. A command that needs a file it cannot use fails with
-`flare::state::unusable`, and the failure names the step that repairs it:
+`version` is 1. A command that changes `labels.json` or `cursors.json`
+holds the lock file `labels.lock` or `cursors.lock` beside it from its
+read to its write, so two commands that run at once both keep their
+change. It waits up to 5 seconds for another command's lock. When the
+other command still holds it, the command fails with `flare::state::busy`,
+which says another flare command is changing the file, and its recovery is
+to run the command again when that one finishes. A command that needs a file it cannot use
+fails with `flare::state::unusable`, and the failure names the step that
+repairs it:
 
 | The file | The step |
 | --- | --- |
 | Any of the three has a version above 1 | Upgrade flare |
-| `login.json` has no version, is not JSON, is longer than 4 KiB or holds other fields | Sign in again with `flare login <server>` |
+| `login.json` has no version, is not JSON, is longer than 4 KiB, holds other fields, holds a `token_id` that is not 32 lower-case hexadecimal characters, or holds a `server` that is not an `https` origin or a loopback `http` origin | Sign in again with `flare login <server>` |
 | A sign-in would make `login.json` longer than 4 KiB | Check that the server runs flare, because a flare server's answer fits |
 | `cursors.json` has no version, is not JSON, passes 64 KiB or holds other fields | Delete the file and run the command again |
 | `labels.json` has no version, is not JSON, passes 64 KiB or holds other fields | Note the label it gives for the server, delete the file and run `flare login <server> --label <label>` |
@@ -111,11 +138,11 @@ command its token from that program instead, and saves nothing;
 - Under a `domain` or `anyone` rule the server cannot tell from an address
   whether its account still belongs to the domain, so a token keeps working
   until it expires or its owner revokes it.
-- `flare logout --yes` revokes the token, deletes the Keychain item and
-  forgets `login.json`. A token the server no longer knows still counts as
-  logged out. `revoked` is false when the Keychain held no token. With a
-  token command and no saved login it revokes nothing, sends no request
-  and prints `revoked: false`.
+- `flare logout --yes` revokes the token whose id the Keychain's token
+  holds, deletes the Keychain item and forgets `login.json`. A token the
+  server no longer knows still counts as logged out. `revoked` is false
+  when the Keychain held no token. With a token command and no saved login
+  it revokes nothing, sends no request and prints `revoked: false`.
 
 ## Crash points
 
@@ -130,6 +157,12 @@ command its token from that program instead, and saves nothing;
 4. Two exchanges of one code race. The store marks the code used with a
    conditional write, so exactly one exchange wins and the other gets
    `flare::tokens::code_refused`.
+5. The command stops after it saves the new token in the Keychain and
+   before it writes `login.json`, or the write fails. `login.json` still
+   names the token of the earlier login to that server, which the
+   exchange revoked by its label. `flare logout` revokes the id at the
+   start of the Keychain's token, so it revokes the new token, and it
+   uses the id in `login.json` only when the token holds none.
 
 ## Invariants
 

@@ -1,13 +1,14 @@
-//! A failure of `flare login`'s token exchange. Running `flare login` again
-//! starts a new browser sign-in, which only a person can finish, so every
-//! step that would run the login again hands it to a person in a terminal.
+//! A failure of `flare login` once its server is known. Running `flare
+//! login` again starts a new browser sign-in, which only a person can
+//! finish, so every step that would run the login again hands it to a
+//! person in a terminal.
 
 use super::Failed;
 use crate::built_in::{self, BUILT_IN};
 use crumbkit::{Call, Code, Failure, Field, Recovery, Then};
 use std::fmt;
 
-/// A failure of `flare login`'s token exchange with `server`. It keeps the
+/// A failure of `flare login` with `server`. It keeps the
 /// failure's code, message and fields, and its recovery hands a retry to a
 /// person as a `terminal` `flare login <server>`.
 #[derive(Debug)]
@@ -17,7 +18,7 @@ pub struct SignInAgain {
 }
 
 impl Failed {
-    /// The same failure from `flare login`'s token exchange with `server`.
+    /// The same failure from `flare login` with `server`.
     pub(crate) fn in_a_sign_in(self, server: &str) -> Self {
         Self::SignIn(SignInAgain {
             failed: Box::new(self),
@@ -102,7 +103,7 @@ pub(super) fn sign_in(server: Option<&str>) -> Recovery {
 pub(crate) fn sign_in_or_built_in(server: Option<&str>, built_in: Option<&str>) -> Recovery {
     match server
         .map(str::to_owned)
-        .or_else(|| built_in::server(built_in))
+        .or_else(|| built_in::server(built_in).map(String::from))
     {
         Some(server) => Recovery::Terminal(login(&server)),
         None => Recovery::hint(

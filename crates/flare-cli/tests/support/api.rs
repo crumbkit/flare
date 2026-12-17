@@ -4,8 +4,9 @@
 //! The fake API answers each request with the first route that matches its
 //! method and path, and drops that route, so two routes for one path
 //! answer two calls in order. It keeps every request. The Keychain program
-//! keeps one item in a file and logs each command line it is given, so a
-//! test can show that no token is on a command line. The login opener
+//! keeps one item per account, one line each, in a file and logs each
+//! command line it is given, so a test can show that no token is on a
+//! command line. The login opener
 //! follows `/cli/login` as a signed-in browser would: it calls the
 //! command's loopback listener with a code and the state from the URL.
 
@@ -141,6 +142,30 @@ impl FakeApi {
         });
     }
 
+    /// Reads the next `method` request to `path`, keeps the connection open
+    /// and never answers, as a server that hangs would. A route with
+    /// status 1 stands for this.
+    pub fn route_hanging(&self, method: &'static str, path: &str) {
+        self.route_raw(method, path, 1, "", 0);
+    }
+
+    /// Answers the next exchange with the token `token`, whose id is `id`,
+    /// for `ana@example.org`.
+    pub fn issue_token(&self, id: &str, token: &str) {
+        self.route(
+            "POST",
+            "/api/tokens/exchange",
+            201,
+            &json!({
+                "id": id,
+                "token": token,
+                "owner": "ana@example.org",
+                "label": "ignored",
+                "expires": "2027-02-21T10:00:00Z",
+            }),
+        );
+    }
+
     /// Answers the next exchange with [`TOKEN`] for `ana@example.org`.
     pub fn issue(&self) {
         self.route(
@@ -212,6 +237,18 @@ impl FakeApi {
         if route.as_ref().is_some_and(|route| route.status == 0) {
             return;
         }
+        if route.as_ref().is_some_and(|route| route.status == 1) {
+            // A server that reads the request and never answers. This
+            // thread answers nothing more for a minute, which outlasts
+            // every test that uses it.
+            #[expect(
+                clippy::disallowed_methods,
+                reason = "the fake stands for a server that hangs, which only a held connection shows"
+            )]
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            drop(stream);
+            return;
+        }
         let (status, content_type, body, length) = route.map_or_else(
             || (404, "text/plain", "no route".to_owned(), 8),
             |route| (route.status, route.content_type, route.body, route.length),
@@ -239,7 +276,8 @@ pub fn problem(code: &str, status: u16, server: &str) -> Value {
 pub trait Fakes {
     /// The fake `security` program.
     fn keychain(&self) -> PathBuf;
-    /// The item the fake Keychain holds, as `<account> <secret>`.
+    /// The items the fake Keychain holds, one `<account> <secret>` line
+    /// each.
     fn keychain_item(&self) -> Option<String>;
     /// Every command line the fake Keychain was given.
     fn keychain_calls(&self) -> String;
@@ -272,19 +310,28 @@ while [ $# -gt 0 ]; do
     *) shift ;;
   esac
 done
+others() {{ [ -f "$item" ] && awk -v a="$account" '$1 != a' "$item"; true; }}
+mine() {{ [ -f "$item" ] && awk -v a="$account" '$1 == a {{ print $2 }}' "$item"; }}
 case "$command" in
-  add-generic-password) printf '%s %s\n' "$account" "$secret" > "$item" ;;
+  add-generic-password)
+    others > "$item.new"
+    printf '%s %s\n' "$account" "$secret" >> "$item.new"
+    mv "$item.new" "$item" ;;
   find-generic-password)
-    [ -f "$item" ] || exit 44
-    set -- $(cat "$item")
-    [ "$1" = "$account" ] || exit 44
-    printf '%s\n' "$2" ;;
-  delete-generic-password) [ -f "$item" ] || exit 44; rm "$item" ;;
+    secret=$(mine)
+    [ -n "$secret" ] || exit 44
+    printf '%s\n' "$secret" ;;
+  delete-generic-password)
+    [ -f '{refuse_delete}' ] && exit 1
+    [ -n "$(mine)" ] || exit 44
+    others > "$item.new"
+    if [ -s "$item.new" ]; then mv "$item.new" "$item"; else rm -f "$item" "$item.new"; fi ;;
   *) exit 2 ;;
 esac
 "#,
                 item = item.display(),
                 calls = calls.display(),
+                refuse_delete = self.path().join("keychain-refuses-delete").display(),
             ),
         )
     }

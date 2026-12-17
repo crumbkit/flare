@@ -185,7 +185,7 @@ Sign in to a flare server and keep its token in the Keychain
 ### Arguments
 
 - `<SERVER>`: The flare server, such as https://flare.example.org. Required.
-- `--label <LABEL>`: The token's label; without it, the label of this computer's earlier login to the server, else a new flare-cli-\<hex\>
+- `--label <LABEL>`: The token's label, 1 to 64 visible ASCII characters and spaces; without it, the label of this computer's earlier login to the server, else a new flare-cli-\<hex\>
 
 ### Examples
 
