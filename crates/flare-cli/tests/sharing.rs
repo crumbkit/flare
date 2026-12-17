@@ -1998,7 +1998,7 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
         json!({
             "kind": "hint",
             "text": format!(
-                "note the label for this server in {}, delete the file, then run `flare login {} --label <the noted label>`; without that label, the earlier login's token stays valid until it expires",
+                "note the label of every server that {} lists and delete the file; then run `flare login <server> --label <its noted label>` for each of them, ending with {}; without its label, a server's earlier token stays valid until it expires",
                 labels.display(),
                 api.origin
             ),

@@ -538,6 +538,30 @@ fn sent_key(api: &FakeApi, index: usize) -> String {
 }
 
 #[test]
+fn a_comment_a_5xx_answered_without_a_known_code_recovers_by_repeating_the_command_with_its_key() {
+    let unknown = json!({
+        "type": "about:blank",
+        "title": "Something new.",
+        "status": 500,
+        "code": "flare::future::thing",
+    });
+    for answer in [json!("lost"), unknown] {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        api.route("POST", "/api/comments", 500, &answer);
+        let ran = home.sharing(&["comment", FLARE, "--body", "Looks good", "--json"]);
+        ran.assert_failed("flare::network::bad_answer");
+        let key = sent_key(&api, 0);
+        let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+        assert_eq!(
+            printed["recovery"],
+            json!({"kind": "run", "call": format!("flare comment {FLARE} --body <TEXT> --key {key}")}),
+            "{answer}: {printed}"
+        );
+    }
+}
+
+#[test]
 fn a_comment_the_server_failed_on_recovers_by_repeating_the_command_with_the_key_it_drew() {
     let api = FakeApi::start();
     let home = logged_in(&api);

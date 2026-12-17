@@ -37,7 +37,7 @@ impl StateRepair {
             ),
             Self::Delete => Recovery::after(format!("delete {path}"), Then::Retry),
             Self::DeleteLabels { server } => Recovery::hint(format!(
-                "note the label for this server in {path}, delete the file, then run `flare login {} --label <the noted label>`; without that label, the earlier login's token stays valid until it expires",
+                "note the label of every server that {path} lists and delete the file; then run `flare login <server> --label <its noted label>` for each of them, ending with {}; without its label, a server's earlier token stays valid until it expires",
                 quote(server)
             )),
         }
