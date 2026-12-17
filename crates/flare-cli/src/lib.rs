@@ -45,6 +45,7 @@ mod requests;
 mod search;
 mod serve;
 mod sharing;
+mod state_home;
 mod teams;
 mod token_command;
 
