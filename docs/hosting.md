@@ -342,8 +342,8 @@ every route:
   `revoked`, `granted`, `changed`, `parsed` and `errors` in the answers
   that hold them.
 
-The path `/api/shares`, the command `flare shares` and codes such as
-`flare::shares::not_found` keep the word "share".
+The API path `/api/shares`, the `flare shares` command and codes such as
+`flare::shares::not_found` keep `share` in their names.
 
 ### Refusals of any route
 
