@@ -152,12 +152,10 @@ pub(crate) struct LogRow {
 }
 
 /// The `summary` of `board/log-report/v2`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
 pub(crate) struct LogSummary {
     /// Whether the walk saw every commit it needed: false when it stopped
-    /// after 100,000 commits or reached a shallow clone's boundary. A
-    /// report without it counts as incomplete.
-    #[serde(default)]
+    /// after 100,000 commits or reached a shallow clone's boundary.
     pub(crate) complete: bool,
 }
 
@@ -167,9 +165,7 @@ pub(crate) struct LogSummary {
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub(crate) struct LogReport {
     pub(crate) data: Vec<LogRow>,
-    #[serde(default)]
     pub(crate) truncated: bool,
-    #[serde(default)]
     pub(crate) summary: LogSummary,
 }
 

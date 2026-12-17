@@ -241,7 +241,7 @@ fn hidden_links_that_fill_the_examined_limit_give_a_short_page_that_says_more_fo
     let owners: Vec<Person> = (0..4)
         .map(|n| email(&format!("p{n}@example.com")))
         .collect();
-    block_on(flares.grant(&alice(), &id(1), &owners, &[], at(2))).unwrap();
+    block_on(flares.grant_all(&alice(), &id(1), &owners, &[], &[], at(2))).unwrap();
     let hidden = u32::try_from(MAX_EXAMINED).unwrap() + 1;
     for number in 0..hidden {
         let owner = person(&format!("p{}@example.com", number % 4));
@@ -277,7 +277,7 @@ fn a_page_that_fills_early_reads_its_hidden_links_in_full_batches() {
     let owners: Vec<Person> = (0..4)
         .map(|n| email(&format!("p{n}@example.com")))
         .collect();
-    block_on(flares.grant(&alice(), &id(1), &owners, &[], at(2))).unwrap();
+    block_on(flares.grant_all(&alice(), &id(1), &owners, &[], &[], at(2))).unwrap();
     for number in 0..60 {
         let owner = person(&format!("p{}@example.com", number % 4));
         block_on(flares.share(&owner, new_flare(wide_id(number), &[], &[id(1)]), at(3))).unwrap();

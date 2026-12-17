@@ -28,10 +28,6 @@
           "description": "When the person asked, in RFC 3339 UTC.",
           "type": "string"
         },
-        "grant": {
-          "description": "The `flare grant` command that gives the person access, with the\nflare's id and the person's identifier each quoted so that a POSIX\nshell reads it as one word. It is empty when the identifier holds a\ncomma, which `--with` would split.",
-          "type": "string"
-        },
         "requester": {
           "description": "The identifier of the person who asked.",
           "type": "string"
@@ -49,8 +45,7 @@
         "requester",
         "share",
         "title",
-        "asked",
-        "grant"
+        "asked"
       ],
       "type": "object"
     },
@@ -1780,13 +1775,6 @@
     "SearchAnswer": {
       "description": "`GET /api/search?q=<text>&limit=N`: the shares the caller can open that\nmatch the query.",
       "properties": {
-        "next": {
-          "description": "The cursor of the next page. A search answers one page, so it is\nalways null.",
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "parsed": {
           "description": "The query's parts, in the order they were typed.",
           "items": {
@@ -2169,7 +2157,7 @@
       "type": "object"
     },
     "Shared": {
-      "description": "The answer to `POST /api/shares` and `POST /api/shares/{id}/grants`.",
+      "description": "The answer to `POST /api/shares` and `POST /api/grants/{id}`.",
       "properties": {
         "granted": {
           "description": "The addresses, `team:<name>` and `everyone` granted Reader by this\nrequest.",
@@ -2243,7 +2231,7 @@
       "oneOf": [
         {
           "const": "flare",
-          "description": "flare keeps the team, and its owner changes it. A summary from a\nserver that predates this field means this.",
+          "description": "flare keeps the team, and its owner changes it.",
           "type": "string"
         },
         {
@@ -2315,7 +2303,6 @@
         },
         "managed_by": {
           "$ref": "#/$defs/TeamManagedBy",
-          "default": "flare",
           "description": "Who keeps the team: `flare` or `directory`."
         },
         "members": {
@@ -2342,6 +2329,7 @@
       },
       "required": [
         "name",
+        "managed_by",
         "role",
         "members"
       ],

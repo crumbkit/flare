@@ -1,5 +1,5 @@
 //! The body of `GET /api/access-requests`: the live requests for access on
-//! the flares the caller owns, each with the command that answers it.
+//! the flares the caller owns.
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -15,11 +15,6 @@ pub struct AccessRequestRow {
     pub title: String,
     /// When the person asked, in RFC 3339 UTC.
     pub asked: String,
-    /// The `flare grant` command that gives the person access, with the
-    /// flare's id and the person's identifier each quoted so that a POSIX
-    /// shell reads it as one word. It is empty when the identifier holds a
-    /// comma, which `--with` would split.
-    pub grant: String,
 }
 
 /// `GET /api/access-requests`: the live requests on every flare the

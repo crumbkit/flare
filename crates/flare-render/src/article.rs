@@ -10,7 +10,6 @@ use crate::render::{MAX_OUTPUT_BYTES, RenderError};
 pub struct Article {
     html: Html,
     code: bool,
-    diagrams: bool,
 }
 
 impl Article {
@@ -18,19 +17,6 @@ impl Article {
     #[must_use]
     pub fn html(&self) -> &Html {
         &self.html
-    }
-
-    /// Whether the article holds a code block, which a script colours.
-    #[must_use]
-    pub fn has_code(&self) -> bool {
-        self.code
-    }
-
-    /// Whether the article holds a Mermaid diagram, which the server drew
-    /// or showed as its source.
-    #[must_use]
-    pub fn has_diagrams(&self) -> bool {
-        self.diagrams
     }
 
     /// Whether the page needs its script: it holds code, which the script
@@ -64,7 +50,6 @@ pub fn article(markdown: &str, images: &ImageSources) -> Result<Article, RenderE
     Ok(Article {
         html: Html::trusted(rendered.html),
         code: rendered.code,
-        diagrams: rendered.diagrams,
     })
 }
 

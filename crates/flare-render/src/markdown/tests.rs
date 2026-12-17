@@ -213,7 +213,7 @@ fn each_allowed_mermaid_type_becomes_a_figure_that_holds_its_source() {
             rendered.html
         );
         assert!(!found.iter().any(|(name, _)| name == "code"), "{kind}");
-        assert!(rendered.diagrams && !rendered.code, "{kind}");
+        assert!(!rendered.code, "{kind}");
         assert!(text_of(&rendered.html).contains("a --> b"), "{kind}");
         // Only the reading page draws a diagram.
         assert!(!rendered.html.contains("<svg"), "{kind}");
@@ -236,14 +236,14 @@ fn a_mermaid_fence_of_another_type_renders_as_code_and_its_twin_as_a_figure() {
         ("Flowchart LR", "flowchart LR"),
     ] {
         let code = render(&format!("```mermaid\n{refused}\n```\n"));
-        assert!(code.code && !code.diagrams, "{refused}: {}", code.html);
+        assert!(code.code, "{refused}: {}", code.html);
         assert!(
             !has(&start_tags(&code.html), "figure", "class", "diagram"),
             "{refused}"
         );
         let figure = render(&format!("```mermaid\n{admitted}\n```\n"));
         assert!(
-            figure.diagrams && !figure.code,
+            has(&start_tags(&figure.html), "figure", "class", "diagram") && !figure.code,
             "{admitted}: {}",
             figure.html
         );
@@ -253,8 +253,13 @@ fn a_mermaid_fence_of_another_type_renders_as_code_and_its_twin_as_a_figure() {
 #[test]
 fn a_flowchart_under_another_fence_language_renders_as_code() {
     let rendered = render("```text\nflowchart LR\n  a --> b\n```\n");
-    assert!(rendered.code && !rendered.diagrams, "{}", rendered.html);
-    assert!(render(FLOWCHART).diagrams);
+    let figure = |html: &str| has(&start_tags(html), "figure", "class", "diagram");
+    assert!(
+        rendered.code && !figure(&rendered.html),
+        "{}",
+        rendered.html
+    );
+    assert!(figure(&render(FLOWCHART).html));
 }
 
 #[test]
@@ -309,9 +314,9 @@ fn an_indented_block_and_an_unlabelled_fence_are_plain_text_code() {
 }
 
 #[test]
-fn a_page_with_no_code_or_diagram_says_so() {
+fn a_page_with_no_code_block_says_so() {
     let rendered = render("# Title\n\nText with `inline code`.\n\n| a |\n|---|\n| 1 |\n");
-    assert!(!rendered.code && !rendered.diagrams);
+    assert!(!rendered.code);
 }
 
 #[test]

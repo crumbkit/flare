@@ -1,4 +1,4 @@
-use super::{Failure, GetReport, Got, Ran, parse};
+use super::{Failure, GetReport, Got, LogReport, Ran, parse};
 
 fn ran(stdout: &[u8], code: i32) -> Ran {
     Ran {
@@ -58,4 +58,16 @@ fn a_report_that_lists_failures_with_exit_status_2_is_a_child_failure() {
         "board/get-report/v2",
     );
     assert!(matches!(answer, Err(Failure::Child(_))), "{answer:?}");
+}
+
+#[test]
+fn a_log_report_that_does_not_say_how_far_its_walk_went_is_a_child_failure() {
+    for report in [
+        &br#"{"schema":"board/log-report/v2","data":[],"summary":{"complete":true}}"#[..],
+        br#"{"schema":"board/log-report/v2","data":[],"truncated":false}"#,
+        br#"{"schema":"board/log-report/v2","data":[],"truncated":false,"summary":{}}"#,
+    ] {
+        let answer = parse::<LogReport>(&ran(report, 0), "board/log-report/v2");
+        assert!(matches!(answer, Err(Failure::Child(_))), "{answer:?}");
+    }
 }

@@ -84,8 +84,8 @@ One search reads at most 500 of your own shares and 500 of the shares
 granted to you, counting the shares open to everyone signed in among the
 granted ones when the search asks for them. When either list holds more,
 the answer's `partial` is true, `flare search` says that a match may be
-missing, and a narrower search finds it. One answer holds at most 500 shares, set by `limit`, and
-`next` is always null in this version.
+missing, and a narrower search finds it. A search answers one page, which
+holds at most 500 shares, set by `limit`.
 
 `GET /api/search/fields` lists the filters, with what kind of value each
 takes and the values a search builder offers.

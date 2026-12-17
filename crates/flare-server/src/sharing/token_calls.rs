@@ -70,6 +70,10 @@ where
             .use_code(&code, now)
             .await
             .map_err(token_error)?;
+        // A login code acts for a person, so its exchange asks the rule.
+        if !self.admit.admits(&used.owner, used.email.as_ref()) {
+            return Err(ApiCode::CodeRefused.into());
+        }
         for _ in 0..DRAWS {
             let id = TokenId::from_random(random_id().ok_or(ApiCode::TokensUnavailable)?);
             let secret = new_secret().ok_or(ApiCode::TokensUnavailable)?;

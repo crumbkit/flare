@@ -124,11 +124,8 @@
           "type": "string"
         },
         "grant": {
-          "description": "The `flare grant` command that grants them the flare, which flare\nbuilds from the share and the requester with each value quoted for a\nPOSIX shell. It is null for a requester whose identifier holds a\ncomma, because `--with` splits its value on commas; sign-in refuses\nsuch an address, so only a request stored before that holds one.",
-          "type": [
-            "string",
-            "null"
-          ]
+          "description": "The `flare grant` command that grants them the flare, which flare\nbuilds from the share and the requester with each value quoted for a\nPOSIX shell.",
+          "type": "string"
         },
         "requester": {
           "description": "Who asked for access.",

@@ -68,7 +68,7 @@ impl<S, G, R, C, U, T, K, P> Flares<S, G, R, C, U, T, K, P> {
     }
 
     /// The share service, for reads and lists. A grant or a revoke made
-    /// through it writes no activity index entry; use [`Flares::grant`]
+    /// through it writes no activity index entry; use [`Flares::grant_all`]
     /// and [`Flares::revoke`].
     #[must_use]
     pub fn shares(&self) -> &Shares<S, G, T> {

@@ -134,7 +134,9 @@ impl Hosted {
         Self::serve_behind(front, oidc, fake, clock, limits, attach).await
     }
 
-    async fn serve(
+    /// A hosted server that signs people in with `oidc`, for a test that
+    /// gives it stores of its own.
+    pub async fn serve(
         oidc: OidcAuthenticator<TestClock>,
         fake: Fake,
         clock: TestClock,

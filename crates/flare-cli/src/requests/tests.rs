@@ -2,6 +2,21 @@
 //! count line.
 
 use super::{RequestsSummary, day};
+use crate::codes::{Failed, SharingFailed};
+use flare_contract::AccessRequestRow;
+use flare_core::{Person, ShareId};
+
+const SHARE: &str = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
+
+/// `requester`'s request for `share`, as the server sends it.
+fn sent(share: &str, requester: &str) -> AccessRequestRow {
+    AccessRequestRow {
+        requester: requester.to_owned(),
+        share: share.to_owned(),
+        title: "Plan".to_owned(),
+        asked: "2026-12-13T10:00:00Z".to_owned(),
+    }
+}
 
 #[test]
 fn a_day_is_written_with_its_number_short_month_and_year() {
@@ -45,30 +60,30 @@ fn each_row_prints_its_grant_command_as_its_one_child_line() {
         title: "Plan".to_owned(),
         share: "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6".to_owned(),
         asked: "2026-12-13T10:00:00Z".to_owned(),
-        grant: Some(
-            "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with sam@example.org".to_owned(),
-        ),
+        grant: "flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with sam@example.org".to_owned(),
     };
     let children = super::RequestRow::CHILDREN.expect("child lines");
-    assert_eq!(children.lines_for(&row), vec![row.grant.clone().unwrap()]);
+    assert_eq!(children.lines_for(&row), vec![row.grant.clone()]);
 }
 
 #[test]
 fn the_grant_line_renders_against_flares_own_grant_command_and_quotes_each_value() {
     use clap::CommandFactory as _;
     let mut flare = crate::cli::Cli::command();
-    let share = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
+    let share = ShareId::try_from(SHARE).unwrap();
+    let mut line =
+        |requester| super::grant_call(&share, &Person::try_from(requester).unwrap(), &mut flare);
     assert_eq!(
-        super::grant_call(share, "sam@example.org", &mut flare),
-        format!("flare grant {share} --with sam@example.org")
+        line("sam@example.org"),
+        format!("flare grant {SHARE} --with sam@example.org")
     );
     assert_eq!(
-        super::grant_call(share, "o'brien$(x)@x.example", &mut flare),
-        format!("flare grant {share} --with 'o'\\''brien$(x)@x.example'")
+        line("o'brien$(x)@x.example"),
+        format!("flare grant {SHARE} --with 'o'\\''brien$(x)@x.example'")
     );
     // The render goes through flare's commands, not the fallback: a call
     // that names a command flare lacks is refused.
-    let missing = crumbkit::Call::new(&["grants-of"]).value("id", share);
+    let missing = crumbkit::Call::new(&["grants-of"]).value("id", SHARE);
     assert!(crumbkit::RenderCall::render(&missing, &mut flare).is_err());
 }
 
@@ -122,35 +137,22 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
     use crate::cli::{Cli, Verb};
     use clap::{CommandFactory as _, Parser as _};
     use crumbkit::Row as _;
-    let share = "3f9c0a17e2b44d6f8a1c5b7e9d20f4a6";
-    // Addresses are stored in lower case. Each one with a comma has no
-    // runnable line; every other one has exactly one.
-    for (name, requester, runnable) in [
-        ("plain", "sam@example.org", true),
-        ("backtick", "a`>pwned`|x@x.example", true),
-        ("quote", "o'brien$(>pwned)@x.example", true),
-        ("everyone", "everyone,a@corp.example", false),
-        ("team", "team:x,a@corp.example", false),
-        ("braces", "{a,b}|>pwned;x${ifs}@x.example", false),
+    // Addresses are stored in lower case.
+    for (name, requester) in [
+        ("plain", "sam@example.org"),
+        ("username", "sam.lee"),
+        ("backtick", "a`>pwned`|x@x.example"),
+        ("quote", "o'brien$(>pwned)@x.example"),
+        ("hyphens", "--everyone@x.example"),
     ] {
-        let item = flare_contract::AccessRequestRow {
-            requester: requester.to_owned(),
-            share: share.to_owned(),
-            title: "Plan".to_owned(),
-            asked: "2026-12-13T10:00:00Z".to_owned(),
-            grant: "flare grant x --with everyone".to_owned(),
-        };
-        let row = super::row(item, &mut Cli::command());
+        let row = super::row(
+            sent(SHARE, requester),
+            "https://flare.example",
+            &mut Cli::command(),
+        )
+        .unwrap();
         let children = super::RequestRow::CHILDREN.expect("child lines");
-        let lines: Vec<String> = children
-            .lines_for(&row)
-            .into_iter()
-            .filter(|line| line.starts_with("flare "))
-            .collect();
-        if !runnable {
-            assert!(lines.is_empty(), "{name}: {lines:?}");
-            continue;
-        }
+        let lines = children.lines_for(&row);
         assert_eq!(lines.len(), 1, "{name}: {lines:?}");
         let (arguments, files) = run_in_shell(&lines[0], name);
         assert!(files.is_empty(), "{name}: {} made {files:?}", lines[0]);
@@ -159,7 +161,7 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
         let Verb::Grant(grant) = parsed.command else {
             panic!("{name}: {} is not flare grant", lines[0]);
         };
-        assert_eq!(grant.id, share, "{name}");
+        assert_eq!(grant.id, SHARE, "{name}");
         assert_eq!(
             grant.with,
             vec![requester.to_owned()],
@@ -168,5 +170,28 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
         );
         assert!(!grant.everyone, "{name}: {}", lines[0]);
         assert!(grant.re.is_empty(), "{name}: {}", lines[0]);
+    }
+}
+
+#[test]
+fn no_grant_command_is_built_from_a_request_that_names_more_than_one_flare_and_one_person() {
+    use clap::CommandFactory as _;
+    let mut flare = crate::cli::Cli::command();
+    for (share, requester) in [
+        (SHARE, "everyone,a@corp.example"),
+        (SHARE, "team:x,a@corp.example"),
+        (SHARE, "{a,b}|>pwned;x${ifs}@x.example"),
+        (SHARE, "everyone"),
+        (SHARE, "team:design"),
+        (SHARE, "--everyone"),
+        (SHARE, ""),
+        ("--everyone", "sam@example.org"),
+        ("", "sam@example.org"),
+    ] {
+        let row = super::row(sent(share, requester), "https://flare.example", &mut flare);
+        assert!(
+            matches!(row, Err(Failed::Sharing(SharingFailed::BadAnswer { .. }))),
+            "{share:?} {requester:?}: {row:?}"
+        );
     }
 }

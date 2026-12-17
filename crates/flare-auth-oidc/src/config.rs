@@ -190,14 +190,13 @@ pub struct OidcConfig {
     pub(crate) redirect_uri: RedirectUri,
     pub(crate) admit: Admit,
     pub(crate) identity: Identity,
-    pub(crate) session_lifetime: Duration,
     pub(crate) deadlines: Deadlines,
 }
 
 impl OidcConfig {
-    /// A config that admits the accounts `admit` names, with sessions that
-    /// last 12 hours and requests to the provider with a 5 second connect
-    /// deadline and a 10 second total deadline.
+    /// A config that admits the accounts `admit` names, with requests to the
+    /// provider that have a 5 second connect deadline and a 10 second total
+    /// deadline.
     #[must_use]
     pub fn new(
         issuer: IssuerUrl,
@@ -211,7 +210,6 @@ impl OidcConfig {
             redirect_uri,
             admit,
             identity: Identity::Email,
-            session_lifetime: Duration::from_secs(12 * 60 * 60),
             deadlines: Deadlines {
                 connect: Duration::from_secs(5),
                 total: Duration::from_secs(10),
@@ -243,13 +241,6 @@ impl OidcConfig {
     #[must_use]
     pub fn with_identity(mut self, identity: Identity) -> Self {
         self.identity = identity;
-        self
-    }
-
-    /// Sets how long a session lasts from its sign-in.
-    #[must_use]
-    pub fn with_session_lifetime(mut self, lifetime: Duration) -> Self {
-        self.session_lifetime = lifetime;
         self
     }
 

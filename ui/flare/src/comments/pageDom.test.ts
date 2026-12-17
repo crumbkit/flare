@@ -20,6 +20,15 @@ describe("reading the page", () => {
     );
   });
 
+  it("leaves out the banner of an older version", () => {
+    const doc = article("<p>Each vessel has a gust limit.</p>");
+    doc.insertAdjacentHTML(
+      "afterbegin",
+      '\n<div class="older" role="note"><span>You are reading version 1. The latest is version 2.</span><span class="row"><a href="/s/f1">Read the latest</a><a href="/s/f1/compare?from=1&amp;to=2">Compare with the latest</a></span></div>\n',
+    );
+    expect(readPage(doc).text.text).toBe("Each vessel has a gust limit.");
+  });
+
   it("gives text in a table cell or a diagram the kind a comment may not quote", () => {
     const doc = article(
       '<table><tbody><tr><td>Curlew</td></tr></tbody></table><figure class="dg"><svg><text>Gust</text></svg></figure><p>Prose</p>',
