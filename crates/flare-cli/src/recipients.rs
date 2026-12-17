@@ -22,8 +22,7 @@ const SEGMENT: &AsciiSet = &NON_ALPHANUMERIC
     .remove(b'~');
 
 /// The note under a list of 20 people, the most the server returns.
-const CAPPED_NOTE: &str =
-    "The server returns at most 20 people and does not say whether it keeps more.";
+const CAPPED_NOTE: &str = "The server returned its maximum of 20; there may be more past recipients, but this command cannot tell.";
 
 /// Runs `flare recipients list`. The server answers at most 20 people,
 /// the most one call returns, most recently shared first.
