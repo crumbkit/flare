@@ -27,7 +27,7 @@ fn hosted(text: &str) -> Hosted {
     match parse(text) {
         Ok(config) => match config.site {
             Some(hosted) => hosted,
-            None => panic!("a local site"),
+            None => panic!("no hosted site"),
         },
         Err(problem) => panic!("refused: {problem}"),
     }
