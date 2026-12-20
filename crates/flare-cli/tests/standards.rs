@@ -15,9 +15,7 @@ use std::process::{Command, Output};
 /// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
 /// check is the `skill` job, and KIT-1 and KIT-3, which a review in
 /// standards.toml judges instead. The shared lane's clippy, deny and tests
-/// judge the Rust standards' rules too. PROC-1 also takes the `flare` job's
-/// result, because that job runs the `serve` and flare-board tests that its
-/// binding names, which the lane leaves out.
+/// judge the Rust standards' rules too.
 const JOB_RULES: [(&str, &[&str]); 14] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
@@ -31,8 +29,8 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
     ("rust-standards/DUR-4", &["lane"]),
     ("rust-standards/SVC-1", &["lane"]),
     ("rust-standards/SVC-12", &["lane"]),
+    ("rust-standards/PROC-1", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
-    ("rust-standards/PROC-1", &["lane", "flare"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
@@ -46,11 +44,11 @@ const UNJUDGED_RULE: &str = "rust-standards/BASE-24";
 /// The cases of the suite `gates`, in the order the script prints them. Each
 /// is the job of ci.yml with that name, and the ruleset of main requires all
 /// of them.
-const GATES: [&str; 6] = ["board", "lane", "flare", "reading", "ui", "hosted"];
+const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 
 /// The jobs whose results the script takes, in the order CI passes them:
 /// the cases of the suite `gates` and the `skill` job, which is not required.
-const JOBS: [&str; 7] = ["board", "lane", "flare", "reading", "ui", "hosted", "skill"];
+const JOBS: [&str; 6] = ["lane", "flare", "reading", "ui", "hosted", "skill"];
 
 /// Each profile of crumbkit 0.6.10 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
@@ -350,18 +348,15 @@ fn each_bound_rust_rule_is_judged_once_or_named_as_unjudged() {
 }
 
 #[test]
-fn the_lane_and_flare_jobs_run_the_checks_that_their_rules_name() {
+fn the_lane_job_calls_the_shared_lane_and_the_flare_job_runs_the_serve_tests() {
     assert!(
         ci_job("lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
         "the `lane` job calls the shared lane, which runs clippy, deny and the tests"
     );
-    let flare = ci_job("flare");
-    for tests in ["package(flare-board)", "binary_id(flare-cli::serve)"] {
-        assert!(
-            flare.contains(tests),
-            "PROC-1: the `flare` job runs the tests {tests}"
-        );
-    }
+    assert!(
+        ci_job("flare").contains("-E 'binary_id(flare-cli::serve)'"),
+        "the `flare` job runs the serve tests, which the lane leaves out"
+    );
 }
 
 /// Returns the lines of the job `name` in .github/workflows/ci.yml, from its
@@ -587,34 +582,6 @@ fn the_script_marks_each_id_not_run_when_one_of_its_jobs_did_not_finish() {
                     assert_eq!(entry["result"], "pass", "{unfinished}={result}: {entry}");
                 }
             }
-        }
-    }
-}
-
-#[test]
-fn a_failed_job_fails_proc_1_when_its_other_job_did_not_finish() {
-    for (failed, unfinished) in [("lane", "flare"), ("flare", "lane")] {
-        for result in ["skipped", "cancelled"] {
-            let args: Vec<String> = JOBS
-                .iter()
-                .map(|job| {
-                    let given = if *job == failed {
-                        "failure"
-                    } else if *job == unfinished {
-                        result
-                    } else {
-                        "success"
-                    };
-                    format!("{job}={given}")
-                })
-                .collect();
-            let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            let entries = entries(&results(&args));
-            let entry = entries
-                .iter()
-                .find(|entry| entry["id"] == "rust-standards/PROC-1")
-                .expect("the script prints PROC-1");
-            assert_eq!(entry["result"], "fail", "{args:?}: {entry}");
         }
     }
 }

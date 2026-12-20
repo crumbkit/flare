@@ -1,8 +1,8 @@
 //! Unit tests of `hosted.brand`: each limit and refusal names its key, and
 //! each refused value has an accepted twin.
 
+use super::super::parse;
 use super::super::tests::{HOSTED, hosted_with};
-use super::super::{Site, parse};
 use flare_server::{Accent, Brand, BrandLink, BrandName, Logo};
 
 /// The absolute path of the brand fixture `name`.
@@ -19,8 +19,8 @@ fn branded(brand: &str) -> String {
 fn brand(text: &str) -> Result<Brand, String> {
     match parse(text) {
         Ok(config) => match config.site {
-            Site::Hosted(hosted) => Ok(*hosted.brand),
-            Site::Local { .. } => panic!("{text} is not a hosted config"),
+            Some(hosted) => Ok(*hosted.brand),
+            None => panic!("{text} is not a hosted config"),
         },
         Err(problem) => Err(problem.to_string()),
     }

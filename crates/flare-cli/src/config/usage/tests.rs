@@ -1,4 +1,4 @@
-use crate::config::{Site, parse};
+use crate::config::parse;
 use flare_core::Person;
 use flare_server::UsageReaders;
 
@@ -12,7 +12,7 @@ fn hosted_with(extra: &str) -> String {
 }
 
 fn readers(extra: &str) -> Option<UsageReaders> {
-    let Site::Hosted(hosted) = parse(&hosted_with(extra)).unwrap().site else {
+    let Some(hosted) = parse(&hosted_with(extra)).unwrap().site else {
         panic!("a hosted config");
     };
     hosted.usage.map(|readers| *readers)
@@ -130,7 +130,7 @@ fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_ad
         assert_eq!(message, expected);
     }
     // The twin: the same proxy config admitting the domain is accepted.
-    let Site::Hosted(hosted) = parse(&proxy_with(&extra)).unwrap().site else {
+    let Some(hosted) = parse(&proxy_with(&extra)).unwrap().site else {
         panic!("a hosted config");
     };
     assert_eq!(
@@ -143,7 +143,7 @@ fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_ad
 fn readers_admins_on_a_site_that_admits_anyone_is_admitted() {
     let extra =
         format!(r#"{CREATORS},"usage":{{"readers":"admins"}},"admins":["ana@example.com"]"#);
-    let Site::Hosted(hosted) = parse(&admitting(ANYONE, &extra)).unwrap().site else {
+    let Some(hosted) = parse(&admitting(ANYONE, &extra)).unwrap().site else {
         panic!("a hosted config");
     };
     let ana = Person::try_from("ana@example.com").unwrap();
@@ -158,7 +158,7 @@ fn readers_signed_in_on_a_site_that_admits_a_list_of_addresses_is_admitted() {
     let list =
         r#"{"emails":[{"email":"ana@example.com","principal":"google:ana","reach":"everything"}]}"#;
     let extra = r#""usage":{"readers":"signed in"}"#;
-    let Site::Hosted(hosted) = parse(&admitting(list, extra)).unwrap().site else {
+    let Some(hosted) = parse(&admitting(list, extra)).unwrap().site else {
         panic!("a hosted config");
     };
     assert_eq!(

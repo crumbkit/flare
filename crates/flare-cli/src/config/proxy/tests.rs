@@ -2,7 +2,7 @@
 //! `proxy`, and each refused value names its key. Each refusal has a twin
 //! that shows the admitted case.
 
-use super::super::{Problem, SignIn, Site, parse};
+use super::super::{Problem, SignIn, parse};
 
 const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256","ES256"],"admit":{"domain":"example.com","reach":"everything"},"sign_in_url":"https://sso.example.com/sign-in"}}"#;
 
@@ -17,7 +17,7 @@ fn refusal(text: &str) -> String {
 
 #[test]
 fn a_hosted_section_with_a_proxy_section_signs_people_in_through_the_proxy() {
-    let Site::Hosted(hosted) = parse(PROXY).unwrap().site else {
+    let Some(hosted) = parse(PROXY).unwrap().site else {
         panic!("not a hosted site");
     };
     let SignIn::Proxy(proxy) = &hosted.sign_in else {

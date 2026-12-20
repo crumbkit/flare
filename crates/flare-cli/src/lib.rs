@@ -1,14 +1,12 @@
-//! The `flare` command: serve a board's pages and bindings on this machine,
-//! open them in a browser, publish pages and save bindings, and share files
-//! through a flare server's share API.
+//! The `flare` command: share files through a flare server's share API, and
+//! serve that server behind a TLS proxy.
 //!
 //! The library holds the whole command, so its tests can pass the parser
 //! and the tool record to crumbkit-test. The binary calls [`run`].
 //!
 //! The command is thin. [`run`] parses with crumbkit, reads the environment
-//! once into a snapshot, and each command builds flare-board's store,
-//! flare-auth-loopback's state and flare-auth-oidc's authenticator and
-//! calls flare-server. `login`, `logout`, `share`, `show`, `grant`,
+//! once into a snapshot, and each command builds the stores and the
+//! authenticator it needs and calls flare-server. `login`, `logout`, `share`, `show`, `grant`,
 //! `shares`, `activity`, `comments`, `comment`, `reply`, `comment-edit`,
 //! `comment-delete`, `search`, `teams` and `recipients` call a flare server's share API with the token that
 //! `login` keeps in the Keychain; `share --dry-run` calls no server.
@@ -18,8 +16,6 @@
 //! others run to their end on a runtime of their own.
 
 mod activity;
-mod bind;
-mod board;
 mod built_in;
 mod cli;
 mod client;
@@ -28,23 +24,20 @@ mod comments;
 mod config;
 mod cursors;
 mod documents;
-mod duration;
 mod env;
 mod files;
 mod keychain;
 mod log;
 mod login;
 mod metrics;
-mod open;
 mod opener;
 mod origin;
-mod pages;
-mod publish;
 mod recipients;
 mod requests;
 mod search;
 mod serve;
 mod sharing;
+mod state_home;
 mod teams;
 mod token_command;
 
@@ -79,20 +72,6 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             }
             result => crumbkit::finish(run, documents::SERVE, result.map(|(served, _)| served)),
         },
-        Verb::Open(args) => {
-            let result = block_on(false, open::run(&args, &env));
-            crumbkit::finish(run, documents::OPEN, result)
-        }
-        Verb::Publish(args) => {
-            let dry_run = run.is_dry_run();
-            let result = block_on(false, publish::run(&args, dry_run, &env));
-            crumbkit::finish(run, documents::PUBLISH, result)
-        }
-        Verb::Bind(args) => {
-            let dry_run = run.is_dry_run();
-            let result = block_on(false, bind::run(&args, dry_run, &env));
-            crumbkit::finish(run, documents::BIND, result)
-        }
         Verb::Login(args) => {
             let result = block_on(false, login::login(&args, &env)).map(login::reported);
             crumbkit::finish(run, documents::LOGIN, result)

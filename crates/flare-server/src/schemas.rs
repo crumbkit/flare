@@ -1,13 +1,10 @@
 //! [`Schemas`]: where the server reads a record type's JSON Schema.
 
-use flare_board::BoardStore;
 use flare_core::{ReadError, RecordType};
 use std::future::Future;
 
 /// Reads the JSON Schema text of a record type, which the edit form and
-/// the post check need. `BoardStore::schema` is an inherent method and the
-/// server takes its stores as generics, so the server names this trait and
-/// implements it for [`BoardStore`].
+/// the post check need.
 pub trait Schemas: Send + Sync {
     /// The schema of `record_type`, as JSON Schema 2020-12 text.
     ///
@@ -30,14 +27,5 @@ pub struct NoSchemas;
 impl Schemas for NoSchemas {
     async fn schema(&self, _record_type: &RecordType) -> Result<String, ReadError> {
         Err(ReadError::NotFound)
-    }
-}
-
-impl Schemas for BoardStore {
-    fn schema(
-        &self,
-        record_type: &RecordType,
-    ) -> impl Future<Output = Result<String, ReadError>> + Send {
-        BoardStore::schema(self, record_type)
     }
 }

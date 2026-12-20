@@ -1,6 +1,6 @@
 [package]
 name = "flare-cli"
-description = "The flare command: serve pages and bindings from a board, open them, publish pages, save bindings and share files"
+description = "The flare command: share files with named people through a flare server, and run that server behind a TLS proxy"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -29,7 +29,6 @@ crumbkit-skills.workspace = true
 crumbkit-usage.workspace = true
 flare-auth-loopback.workspace = true
 flare-auth-oidc.workspace = true
-flare-board.workspace = true
 # The DynamoDB and S3 stores behind the hosted site's share API.
 flare-aws.workspace = true
 # The share API's request, response and problem types, which the sharing

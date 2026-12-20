@@ -1,17 +1,10 @@
 //! `flare metrics` totals the Flare EMF lines of a log by day and metric,
 //! skips every other line and says how many it skipped, and reads files or
-//! standard input. `flare serve` with `log.metrics` writes those lines as
-//! bare JSON on standard error, and without it writes none.
+//! standard input. The `hosted_stores` test shows that `flare serve` with
+//! `log.metrics` writes those lines as bare JSON on standard error, and
+//! without it writes none.
 #![cfg(test)]
 
-#[path = "../../flare-board/tests/support/scratch.rs"]
-#[expect(
-    clippy::missing_panics_doc,
-    clippy::must_use_candidate,
-    clippy::new_without_default,
-    reason = "the scratch board is flare-board's test support, and these tests use part of it"
-)]
-pub mod board_scratch;
 #[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
@@ -29,13 +22,10 @@ pub mod loopback_scratch;
 )]
 pub mod run;
 
-use board_scratch::ScratchBoard;
-use flare_auth_loopback::StateDir;
 use run::{Home, Ran};
 use serde_json::{Value, json};
-use std::io::{Read as _, Write as _};
+use std::io::Write as _;
 use std::process::Stdio;
-use std::time::{Duration, Instant};
 
 /// 2026-11-23T09:00:00Z and 2026-11-24T09:00:00Z, in milliseconds.
 const MONDAY: u64 = 1_795_424_400_000;
@@ -198,83 +188,4 @@ fn run_with_input(home: &Home, args: &[&str], input: &str) -> Ran {
         .write_all(input.as_bytes())
         .unwrap();
     Ran::from(child.wait_with_output().unwrap())
-}
-
-/// Starts `flare serve` on `board`, opens its index once, which makes a
-/// few requests, stops it with SIGTERM and returns its standard error.
-fn serve_once(home: &Home, board: &ScratchBoard) -> String {
-    let root = board.root().to_str().unwrap().to_owned();
-    let program = board.program().to_str().unwrap().to_owned();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test starts the built binary and stops it with a signal"
-    )]
-    let mut child = home
-        .command(&["serve", "--board", &root, "--board-program", &program])
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    let state = StateDir::for_board(&home.state(), &board.root());
-    let deadline = Instant::now() + Duration::from_secs(30);
-    while state.read_server().ok().flatten().is_none() {
-        assert!(
-            Instant::now() < deadline,
-            "flare serve wrote no server.json"
-        );
-        std::thread::yield_now();
-    }
-    home.run(&["open", "--board", &root]).assert_ok();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test stops the built binary with a signal"
-    )]
-    let status = std::process::Command::new("kill")
-        .args(["-TERM", &child.id().to_string()])
-        .status()
-        .unwrap();
-    assert!(status.success());
-    let mut stderr = String::new();
-    child
-        .stderr
-        .take()
-        .unwrap()
-        .read_to_string(&mut stderr)
-        .unwrap();
-    assert_eq!(child.wait().unwrap().code(), Some(0), "{stderr}");
-    stderr
-}
-
-#[test]
-fn serve_with_log_metrics_writes_bare_emf_lines_that_flare_metrics_totals_and_without_it_writes_none()
- {
-    let home = Home::new();
-    let board = ScratchBoard::new();
-    let off = serve_once(&home, &board);
-    assert!(off.contains(" served "), "{off}");
-    assert!(!off.contains("_aws"), "metrics are off by default: {off}");
-    for line in off.lines().filter(|line| line.contains(" served ")) {
-        assert!(line.contains("  INFO served request="), "{line}");
-    }
-
-    home.write_config(r#"{"log":{"metrics":true}}"#);
-    let on = serve_once(&home, &board);
-    let served = on.lines().filter(|line| line.contains(" served ")).count();
-    assert!(served > 0, "{on}");
-    let metric_lines: Vec<&str> = on.lines().filter(|line| line.contains("_aws")).collect();
-    assert_eq!(metric_lines.len(), served, "{on}");
-    for line in &metric_lines {
-        assert!(line.starts_with('{') && line.ends_with('}'), "{line}");
-        let _: Value = serde_json::from_str(line).unwrap();
-    }
-    let read = document(&run_with_input(&home, &["metrics", "--json"], &on));
-    assert_eq!(
-        totals(&read),
-        [("Requests".to_owned(), u64::try_from(served).unwrap())],
-        "{read}"
-    );
-    assert_eq!(
-        read["summary"]["skipped"].as_u64().unwrap(),
-        u64::try_from(on.lines().count() - served).unwrap()
-    );
 }

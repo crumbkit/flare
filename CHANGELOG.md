@@ -23,14 +23,12 @@ This file records the notable changes to flare. The format follows
   that it waits up to 5 minutes. A wait that runs out says "no response
   came back from the browser within 5 minutes".
 - A hosted site now starts without a board: `flare serve` with a `hosted`
-  section reads no board directory and runs no board program, and it logs a
-  warning when it is given `--board` or `--board-program`. A `hosted`
+  section reads no board directory and runs no board program. A `hosted`
   section without `stores` is refused with `flare::config::invalid`. A
   hosted site reads its client secret and reaches its provider or proxy
   before it checks its table and bucket. The hosted site's `/flare/` and
   `/pages/<name>` answer 404, and the brand mark on its pages leads to
-  `/`. `flare/serve/v1` leaves out `board` for a hosted site, and
-  its schema types `board` as an optional string.
+  `/`.
 - A server address that `flare login` refuses is printed by its scheme and
   host alone, such as `https://flare.example.org`, and text that is no URL
   is printed as "the address". Before, the refusal printed the whole
@@ -323,6 +321,16 @@ This file records the notable changes to flare. The format follows
 
 ### Removed
 
+- flare no longer reads or writes a board. The crate flare-board, `flare
+  publish`, `flare bind` and `flare open` are gone, and so are the local
+  site, its launch host and its Google sign-in: `flare serve` serves only a
+  hosted site and refuses a config without a `hosted` section. `--board`,
+  `--board-program`, `--port`, `--idle-exit` and `FLARE_BOARD` are gone,
+  and so are the codes `flare::board::*`, `flare::server::not_running`,
+  `flare::server::already_running`, `flare::bindings::*`,
+  `flare::pages::not_found`, `flare::pages::template_flaws`,
+  `flare::pages::unknown_format` and `flare::pages::unreadable`.
+  `flare/serve/v1` has only `stopped`.
 - `flare grant --everyone` and `flare revoke --everyone`. `--with everyone`
   grants and ends the grant to everyone signed in, as it does for `flare
   share`. `flare shares --everyone` and `flare search --everyone` stay,

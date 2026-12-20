@@ -3,14 +3,12 @@
 # trew/results/v1 document on standard output. CI's `results` job runs it
 # with each job's result, as GitHub Actions reports it in `needs`:
 #
-#   sh scripts/compliance-results.sh board=success lane=success \
-#     flare=success reading=success ui=success hosted=success skill=success
+#   sh scripts/compliance-results.sh lane=success flare=success \
+#     reading=success ui=success hosted=success skill=success
 #
 # The shared lane's clippy, deny and tests, in the `lane` job, judge the
 # rules in `lane_rules`, and the `skill` job's skill check judges the rule in
-# `skill_rules`, so each rule takes its job's result. Both `lane` and `flare`
-# check the rule in `lane_and_flare_rules`, so it passes only when both jobs
-# did.
+# `skill_rules`, so each rule takes its job's result.
 # KIT-1 and KIT-3 have no lane check in full, so a review in standards.toml
 # judges them. Each job in `gates` is also the case `gates/<job>` of
 # standards.toml's suite `gates`, printed after the rules.
@@ -24,20 +22,18 @@ set -eu
 
 # The jobs that are the cases of the suite `gates`, in the order printed.
 # The ruleset of main requires each of them.
-gates="board lane flare reading ui hosted"
+gates="lane flare reading ui hosted"
 
 # Every job whose result the script takes.
 jobs="$gates skill"
 
 # The rules that each job checks, in the order printed. `lane` runs clippy,
-# deny and the tests of the default filter, and `flare` runs the serve and
-# flare-board tests that PROC-1's binding in rust-standards.toml also names.
+# deny and the tests of the default filter.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   crumbkit/KIT-7 crumbkit/KIT-DUR-1 crumbkit/KIT-DUR-2 crumbkit/KIT-PROC-1
   rust-standards/DUR-1 rust-standards/DUR-4 rust-standards/SVC-1
-  rust-standards/SVC-12"
+  rust-standards/SVC-12 rust-standards/PROC-1"
 skill_rules="crumbkit/KIT-SKILL-1"
-lane_and_flare_rules="rust-standards/PROC-1"
 
 refuse() {
   echo "compliance-results: $1" >&2
@@ -112,9 +108,6 @@ for rule in $lane_rules; do
 done
 for rule in $skill_rules; do
   add "$rule" skill
-done
-for rule in $lane_and_flare_rules; do
-  add "$rule" "lane flare"
 done
 for job in $gates; do
   add "gates/$job" "$job"

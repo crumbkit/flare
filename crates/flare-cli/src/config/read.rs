@@ -2,7 +2,7 @@
 //! `XDG_CONFIG_HOME`, else `HOME`, and its text, at most 64 KiB, which
 //! `parse` reads.
 
-use super::{Config, Problem, Site, parse};
+use super::{Config, Problem, parse};
 use crate::codes::Failed;
 use crate::env::{Snapshot, Var};
 use std::io::Read as _;
@@ -28,19 +28,20 @@ pub(crate) fn path(given: Option<&Path>, env: &Snapshot) -> Option<PathBuf> {
 const MAX_BYTES: u64 = 64 * 1024;
 
 /// Reads and parses the config file. A missing file at the default path
-/// means loopback only; a missing file that `--config` names is refused.
+/// means a config with no section; a missing file that `--config` names is
+/// refused.
 ///
 /// # Errors
 ///
 /// Returns [`Failed::ConfigUnreadable`] or [`Failed::ConfigInvalid`].
 pub(crate) fn load(given: Option<&Path>, env: &Snapshot) -> Result<Config, Failed> {
-    let local = || Config {
-        site: Site::Local { oidc: None },
+    let empty = || Config {
+        site: None,
         metrics: false,
         client: None,
     };
     let Some(path) = path(given, env) else {
-        return Ok(local());
+        return Ok(empty());
     };
     let shown = path.display().to_string();
     let unreadable = |problem: String| Failed::ConfigUnreadable {
@@ -50,7 +51,7 @@ pub(crate) fn load(given: Option<&Path>, env: &Snapshot) -> Result<Config, Faile
     let file = match std::fs::File::open(&path) {
         Ok(file) => file,
         Err(error) if error.kind() == std::io::ErrorKind::NotFound && given.is_none() => {
-            return Ok(local());
+            return Ok(empty());
         }
         Err(error) => return Err(unreadable(error.to_string())),
     };

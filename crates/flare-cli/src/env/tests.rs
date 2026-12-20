@@ -26,18 +26,18 @@ fn the_environment_page_lists_every_variable_the_command_reads_and_no_other() {
 
 #[test]
 fn an_empty_variable_counts_as_unset() {
-    assert_eq!(Snapshot::with_var(Var::Board, "").get(Var::Board), None);
+    assert_eq!(Snapshot::with_var(Var::Opener, "").get(Var::Opener), None);
     assert_eq!(
-        Snapshot::with_var(Var::Board, "/bin/board")
-            .get(Var::Board)
+        Snapshot::with_var(Var::Opener, "/bin/opener")
+            .get(Var::Opener)
             .and_then(|value| value.to_str()),
-        Some("/bin/board")
+        Some("/bin/opener")
     );
 }
 
 #[test]
 fn a_configured_program_gets_exactly_the_snapshots_variables() {
-    let env = Snapshot::with_var(Var::User, "ana");
+    let env = Snapshot::with_var(Var::Home, "/home/ana");
     #[expect(
         clippy::disallowed_methods,
         reason = "the test builds a command to read its variables and never starts it"
@@ -46,5 +46,5 @@ fn a_configured_program_gets_exactly_the_snapshots_variables() {
     command.env("STRAY", "1");
     env.hand_to(&mut command);
     let given: Vec<(&OsStr, Option<&OsStr>)> = command.get_envs().collect();
-    assert_eq!(given, [(OsStr::new("USER"), Some(OsStr::new("ana")))]);
+    assert_eq!(given, [(OsStr::new("HOME"), Some(OsStr::new("/home/ana")))]);
 }

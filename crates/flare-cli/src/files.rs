@@ -13,7 +13,7 @@
 
 use crate::cli::SweepArgs;
 use crate::codes::Failed;
-use crate::config::{self, Site};
+use crate::config;
 use crate::env::Snapshot;
 use crumbkit::{Document, Row};
 use flare_aws::Stores;
@@ -59,10 +59,7 @@ pub(crate) const FILES_SWEEP: Document<Swept> = Document::new(
 /// the bucket is missing or cannot be read.
 pub(crate) async fn sweep(args: &SweepArgs, env: &Snapshot) -> Result<Swept, Failed> {
     let loaded = config::load(args.config.as_deref(), env)?;
-    let stores = match loaded.site {
-        Site::Hosted(hosted) => Some(hosted.sharing.stores),
-        Site::Local { .. } => None,
-    };
+    let stores = loaded.site.map(|hosted| hosted.sharing.stores);
     let Some(stores) = stores else {
         return Err(Failed::ConfigInvalid {
             path: config::path(args.config.as_deref(), env).map_or_else(

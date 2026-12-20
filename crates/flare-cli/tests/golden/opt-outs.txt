@@ -1,28 +1,24 @@
-flare has 5 opt-outs from the conventions and sets 2 budgets.
+flare has 4 opt-outs from the conventions and sets 2 budgets.
 
 listings/show-ids: flare show
   Reason: flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id
   Cost: An agent runs the command once for each id.
-
-documents/rows-whole: flare serve
-  Reason: The hosted serve document leaves out the board field, because a hosted site does not use a board.
-  Cost: --json prints every field of each row, so the document costs more tokens than the compact columns.
 
 exit-codes/shared-exit: flare search
   Reason: the query is the command line's one argument, so a query with an error is a refused command line, and exit code 2 keeps that meaning
   Cost: The exit code has two meanings, so an agent must read the failure's code to learn which one applies.
 
 suite/skip: Check::Recoveries
-  Reason: The recovery of server::not_running is `flare serve`, which does not exit, the other recoveries need a scratch board, and the sharing commands' recoveries need a flare server; tests/open.rs, tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.
+  Reason: The sharing commands' recoveries need a flare server; tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.
   Cost: No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention.
 
 suite/skip: Check::Twins
-  Reason: Each refusal needs a scratch board or a running server, so tests/pages.rs, tests/serve.rs, tests/open.rs and tests/sharing.rs pair each refused command line with its admitted twin.
+  Reason: Each refusal needs a running server, so tests/serve.rs and tests/sharing.rs pair each refused command line with its admitted twin.
   Cost: No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention.
 
 help-budget/root: flare
   Budget: 2100 bytes, where the default is 1500 bytes.
-  Reason: The root lists 21 verbs, five of them the comment commands, and 7 groups, and each needs a line.
+  Reason: The root lists 18 verbs, five of them the comment commands, and 7 groups, and each needs a line.
   Cost: Each read of the page can cost 600 bytes more than the default, about 150 tokens.
 
 path-budget/command: flare skills print
@@ -30,32 +26,14 @@ path-budget/command: flare skills print
   Reason: It prints the 6,406-byte skill.
   Cost: An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens.
 
-flare has 53 declarations.
+flare has 47 declarations.
 
-root-verbs: flare serve, flare open, flare publish, flare bind, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare requests, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics
+root-verbs: flare serve, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare requests, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
-  Reason: each command names what a person does with the board flare serves, the server flare shares through or the log a flare server writes
+  Reason: each command names what a person does with the server flare shares through or the log a flare server writes
 
-example-precondition: flare serve
-  Declares: The example runs only in a test run that provides board.
-
-example-precondition: flare serve --board ../notes --idle-exit 1h
-  Declares: The example runs only in a test run that provides board.
-
-example-precondition: flare open
-  Declares: The example runs only in a test run that provides board and server.
-
-example-precondition: flare open kitchen
-  Declares: The example runs only in a test run that provides board and server.
-
-example-precondition: flare publish card.html --name task-card --slots slots.json
-  Declares: The example runs only in a test run that provides board.
-
-example-precondition: flare publish card.md --name task-card --dry-run
-  Declares: The example runs only in a test run that provides board.
-
-example-precondition: flare bind task-card --name kitchen task=/tasks/tap
-  Declares: The example runs only in a test run that provides board.
+example-precondition: flare serve --config /etc/flare/config.json
+  Declares: The example runs only in a test run that provides hosted.
 
 example-precondition: flare login https://flare.example.org
   Declares: The example runs only in a test run that provides server and browser.
