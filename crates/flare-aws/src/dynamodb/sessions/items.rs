@@ -4,14 +4,14 @@
 //! verified address, the person they signed in as when that is not the
 //! address (a username), the domain whose `domain` rule admitted the
 //! sign-in when one did, when the session was created and when it expires,
-//! and the expiry again in the attribute that the table's TTL reads. A link item,
-//! under `SESSOF#<person>`, sorts by the session's expiry, so a query of a
-//! person's links lists their live sessions from the earliest to expire. A
-//! guard item beside the links carries a random `rev` that every sign-in of
-//! the person replaces from the `rev` it read, so two sign-ins of one
-//! person cannot both stay below the limit. The guard's TTL is the session
-//! cap after the latest sign-in, and an end of all of a person's sessions
-//! deletes it.
+//! and the expiry again in the attribute that the table's TTL reads. A link
+//! item, under `SESSOF#<person>`, sorts by the session's expiry, so a query
+//! of a person's links lists their live sessions from the earliest to
+//! expire. A guard item beside the links carries a random `rev` that every
+//! sign-in of the person replaces from the `rev` it read, so two sign-ins
+//! of one person cannot both stay below the limit. The guard's TTL is the
+//! session cap after the latest sign-in, and an end of all of a person's
+//! sessions deletes it.
 
 use crate::dynamodb::items::{
     Item, ItemKind, Malformed, Rev, admit_domain, attr, keyed, number, read_admit_domain,

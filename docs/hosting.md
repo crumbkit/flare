@@ -73,13 +73,13 @@ to them. This page says what the operator sets up around it, and
 - Under a `domain` rule, a CLI token keeps working after its owner's
   account is suspended or leaves the Workspace domain, until the token
   expires up to 90 days after it was issued. The server checks the
-  owner's address and the domain whose rule admitted them on each request,
-  and neither shows that the account left. To end such a person's access sooner, delete
-  their token items from the table: each has the partition key
-  `TOKEN#<id>`, the sort key `TOKEN` and the person's address in `owner`.
-  A deleted token answers 401 `flare::tokens::sign_in_needed`. The other
-  remedy is to switch to an `emails` rule that leaves the person off and
-  restart the server.
+  owner's address and the domain whose rule admitted them on each
+  request, and neither shows that the account left. To end such a
+  person's access sooner, delete their token items from the table: each
+  has the partition key `TOKEN#<id>`, the sort key `TOKEN` and the
+  person's address in `owner`. A deleted token answers 401
+  `flare::tokens::sign_in_needed`. The other remedy is to switch to an
+  `emails` rule that leaves the person off and restart the server.
 - Register `<origin>/auth/oidc/callback` as the redirect URI of the Google
   client, such as `https://flare.example.com/auth/oidc/callback`.
 - `log.metrics` set to `true` writes a CloudWatch metric line on standard
@@ -711,8 +711,8 @@ requests:
   gets 401 `flare::tokens::sign_in_needed`. When the operator changes the
   rule, every session and token made under the old name is refused, so
   everyone signs in again and runs `flare login` again.
-- After this upgrade, everyone on a site with a `domain` rule signs in
-  once and runs `flare login` once.
+- After the upgrade to flare 0.1.0, everyone on a site with a `domain`
+  rule must sign in again and run `flare login` again.
 - Under a `domain` rule, a person who leaves the Workspace domain cannot
   sign in again, but their live session can last up to 7 days after
   sign-in. While that session is live, they can still get a flare token
