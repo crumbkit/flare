@@ -72,14 +72,14 @@ to them. This page says what the operator sets up around it, and
   the Workspace domain, so it avoids this.
 - Under a `domain` rule, a CLI token keeps working after its owner's
   account is suspended or leaves the Workspace domain, until the token
-  expires up to 90 days after it was issued. The server checks only the
-  owner's address on each request, and an address alone does not show
-  that the account left. To end such a person's access sooner, delete
-  their token items from the table: each has the partition key
-  `TOKEN#<id>`, the sort key `TOKEN` and the person's address in `owner`.
-  A deleted token answers 401 `flare::tokens::sign_in_needed`. The other
-  remedy is to switch to an `emails` rule that leaves the person off and
-  restart the server.
+  expires up to 90 days after it was issued. The server checks the
+  owner's address and the domain whose rule admitted them on each
+  request, and neither shows that the account left. To end such a
+  person's access sooner, delete their token items from the table: each
+  has the partition key `TOKEN#<id>`, the sort key `TOKEN` and the
+  person's address in `owner`. A deleted token answers 401
+  `flare::tokens::sign_in_needed`. The other remedy is to switch to an
+  `emails` rule that leaves the person off and restart the server.
 - Register `<origin>/auth/oidc/callback` as the redirect URI of the Google
   client, such as `https://flare.example.com/auth/oidc/callback`.
 - `log.metrics` set to `true` writes a CloudWatch metric line on standard
@@ -318,8 +318,9 @@ Routes:
   routes, the Inbox, and the seen marker. A missing,
   expired or revoked token answers 401 `flare::tokens::sign_in_needed`.
   Under an `emails` admit rule, so does the token of an owner whom the
-  list no longer names. Under a `domain` or `anyone` rule a token works
-  until it expires or is revoked.
+  list no longer names. Under a `domain` rule, so does a token made under
+  another rule. Under an `anyone` rule a token works until it expires or
+  is revoked.
 - Every refusal under `/api/` is an RFC 9457 problem document with a
   `code` such as `flare::shares::not_found`, whatever the request's
   `Accept` header says. `ApiCode` in `schema/flare-api.schema.json` lists
@@ -704,13 +705,19 @@ requests:
   `auth::not_admitted` on a page or `/cli/login`, and 401
   `flare::tokens::sign_in_needed` on an `/api/` route. Their login code
   cannot be exchanged for a token.
-- Flare's own sign-in treats every live session as admitted under a
-  `domain` or `anyone` rule. Under a `domain` rule, a person who leaves the
-  Workspace domain cannot sign in again, but their live session can last up
-  to 7 days after sign-in. While that session is live, they can still get a
-  flare token with `flare login`. Under either rule, that token works until
-  revoked or expired, up to 90 days after issue, as
-  [The share API](#the-share-api) says.
+- Under a `domain` rule, a credential is admitted only when its
+  `admit_domain` equals the rule's domain. A credential without the field
+  is refused. A refused session gets the sign-in page, and a refused token
+  gets 401 `flare::tokens::sign_in_needed`. When the operator changes the
+  rule, every session and token made under the old name is refused, so
+  everyone signs in again and runs `flare login` again.
+- After the upgrade to flare 0.1.0, everyone on a site with a `domain`
+  rule must sign in again and run `flare login` again.
+- Under a `domain` rule, a person who leaves the Workspace domain cannot
+  sign in again, but their live session can last up to 7 days after
+  sign-in. While that session is live, they can still get a flare token
+  with `flare login`. That token works until revoked or expired, up to 90
+  days after issue, as [The share API](#the-share-api) says.
 - Ending every session of one person means deleting the items under
   `SESSOF#<person id>` and the sessions they name.
 

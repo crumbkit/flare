@@ -2,7 +2,9 @@ use super::token::{self, Claims, LIFETIME, Refused};
 use super::{ContentHost, ViewFailure};
 use crate::site::PublicOrigin;
 use flare_core::memory::MemorySealingKeys;
-use flare_core::{Email, KeyBytes, KeyId, Person, Principal, PrincipalId, SealingKey, Timestamp};
+use flare_core::{
+    Email, KeyBytes, KeyId, MailDomain, Person, Principal, PrincipalId, SealingKey, Timestamp,
+};
 
 fn key(id: u32, byte: u8) -> SealingKey {
     SealingKey::new(
@@ -19,6 +21,7 @@ fn viewer() -> Principal {
         Person::Email(address.clone()),
         Some(address),
     )
+    .with_admit_domain(Some(MailDomain::try_from("example.com").unwrap()))
 }
 
 fn claims() -> Claims {

@@ -3,7 +3,7 @@
 
 use crate::config::ConfigError;
 use crate::refusal::SignInRefusal;
-use flare_core::{Email, Person, Principal, PrincipalId, Resource, Username};
+use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, Resource, Username};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fmt;
@@ -137,7 +137,7 @@ const MAX_LABEL: usize = 63;
 /// form and the crate only compares the two. A deployer configures an
 /// internationalised domain by its `xn--` form.
 #[derive(Clone, PartialEq, Eq)]
-pub struct WorkspaceDomain(String);
+pub struct WorkspaceDomain(MailDomain);
 
 /// Whether `label` is 1 to 63 letters, digits or hyphens that neither
 /// starts nor ends with a hyphen.
@@ -162,7 +162,10 @@ impl TryFrom<&str> for WorkspaceDomain {
         if text.len() > MAX_DOMAIN || labels < 2 || !text.split('.').all(is_label) {
             return Err(ConfigError::Domain);
         }
-        Ok(Self(text.to_ascii_lowercase()))
+        // Every name that passes the checks above is a mail domain.
+        MailDomain::try_from(text)
+            .map(Self)
+            .map_err(|_| ConfigError::Domain)
     }
 }
 
@@ -170,14 +173,14 @@ impl WorkspaceDomain {
     /// The domain in lower case.
     #[must_use]
     pub fn as_str(&self) -> &str {
-        &self.0
+        self.0.as_str()
     }
 
     /// Whether a signed `hd` claim names this domain: a JSON string equal
     /// to it without regard to ASCII letter case. Nothing is trimmed, and no
     /// subdomain, parent domain or suffix matches.
     fn is_named_by(&self, hd: &Value) -> bool {
-        matches!(hd, Value::String(hd) if hd.eq_ignore_ascii_case(&self.0))
+        matches!(hd, Value::String(hd) if hd.eq_ignore_ascii_case(self.as_str()))
     }
 
     /// Whether `email` is an address of this domain: the part after its
@@ -187,7 +190,7 @@ impl WorkspaceDomain {
         email
             .as_str()
             .rsplit_once('@')
-            .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(&self.0))
+            .is_some_and(|(_, domain)| domain.eq_ignore_ascii_case(self.as_str()))
     }
 }
 
@@ -234,7 +237,37 @@ impl DomainRule {
         // The email's own domain is not compared: an account of the
         // organisation may have an email in a secondary domain.
         let email = Email::try_from(email).map_err(|_| SignInRefusal::NotAllowed)?;
-        Ok(Principal::with_email(email.principal_id(), email))
+        let principal = Principal::with_email(email.principal_id(), email);
+        Ok(principal.with_admit_domain(Some(self.domain.0.clone())))
+    }
+}
+
+/// Why the admit rule refuses the owner of a stored session, login code or
+/// token.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
+pub enum AdmitRefusal {
+    /// The `emails` rule names neither the owner nor their address.
+    NotListed,
+    /// The `domain` rule refuses a credential that the `domain` rule of
+    /// another domain admitted.
+    OtherDomain,
+    /// The `domain` rule refuses a credential that no `domain` rule
+    /// admitted, such as one made under an `anyone` rule.
+    NoDomain,
+}
+
+impl AdmitRefusal {
+    /// The cause that the operator's log names for a refusal by the
+    /// `domain` rule: `other_domain` or `no_domain`. `None` for any other
+    /// refusal.
+    #[must_use]
+    pub fn domain_cause(self) -> Option<&'static str> {
+        match self {
+            Self::NotListed => None,
+            Self::OtherDomain => Some("other_domain"),
+            Self::NoDomain => Some("no_domain"),
+        }
     }
 }
 
@@ -284,21 +317,50 @@ impl Admit {
         }
     }
 
-    /// Whether the rule admits `owner`, whose verified email is `email`,
-    /// judged from those alone, as a CLI token's check does on every
-    /// request. Under [`Admit::Emails`] the owner or the email must be on
-    /// the list. The [`Admit::Domain`] and [`Admit::Anyone`] rules admit
-    /// every owner, because the `hd` claim that decides a domain sign-in is
-    /// only in an ID token.
-    #[must_use]
-    pub fn admits(&self, owner: &Person, email: Option<&Email>) -> bool {
+    /// Whether the rule admits the owner of a stored session, login code
+    /// or token: `owner`, whose verified email is `email`, and whom the
+    /// `domain` rule of `admit_domain` admitted when the credential was
+    /// made, if one did. Every request with such a credential asks this.
+    ///
+    /// Under [`Admit::Emails`] the owner or the email must be on the list.
+    /// Under [`Admit::Domain`] the credential must have been made under the
+    /// `domain` rule of this rule's domain, because the `hd` claim that
+    /// decides a domain sign-in is only in an ID token. A person who leaves
+    /// the domain is still admitted, because the credential was made under
+    /// this domain's rule. [`Admit::Anyone`] admits every owner.
+    ///
+    /// # Errors
+    ///
+    /// Returns the [`AdmitRefusal`] that says why the rule refuses.
+    pub fn admits(
+        &self,
+        owner: &Person,
+        email: Option<&Email>,
+        admit_domain: Option<&MailDomain>,
+    ) -> Result<(), AdmitRefusal> {
         match self {
             Self::Emails(allow) => {
-                allow.by_person(owner).is_some()
-                    || email.is_some_and(|email| allow.by_email(email).is_some())
+                let listed = allow.by_person(owner).is_some()
+                    || email.is_some_and(|email| allow.by_email(email).is_some());
+                if listed {
+                    Ok(())
+                } else {
+                    Err(AdmitRefusal::NotListed)
+                }
             }
-            Self::Domain(_) | Self::Anyone(_) => true,
+            Self::Domain(rule) => match admit_domain {
+                Some(domain) if *domain == rule.domain.0 => Ok(()),
+                Some(_) => Err(AdmitRefusal::OtherDomain),
+                None => Err(AdmitRefusal::NoDomain),
+            },
+            Self::Anyone(_) => Ok(()),
         }
+    }
+
+    /// The domain that a principal this rule admits carries: the rule's own
+    /// under [`Admit::Domain`], and `None` under any other rule.
+    fn admitted_domain(&self) -> Option<MailDomain> {
+        self.domain().map(|domain| domain.0.clone())
     }
 
     /// The principal of an address that a proxy's signed token names,
@@ -314,7 +376,7 @@ impl Admit {
             Self::Domain(_) => return None,
             Self::Anyone(_) => email.principal_id(),
         };
-        Some(Principal::with_email(id, email))
+        Some(Principal::with_email(id, email).with_admit_domain(self.admitted_domain()))
     }
 
     /// The principal of a username that a proxy's signed token names,
@@ -337,7 +399,8 @@ impl Admit {
             Self::Domain(_) => return None,
             Self::Anyone(_) => person.principal_id(),
         };
-        Some(Principal::with_person(id, person, email))
+        let principal = Principal::with_person(id, person, email);
+        Some(principal.with_admit_domain(self.admitted_domain()))
     }
 
     /// Whether a principal that [`Admit::principal_of_address`] gave

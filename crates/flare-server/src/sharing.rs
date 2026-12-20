@@ -64,7 +64,7 @@ pub(crate) use tokens::{LoginRedirect, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
 
 use crate::clock::Clock;
-use flare_auth_oidc::Admit;
+use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
     Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, StoredFile,
@@ -222,8 +222,9 @@ pub(crate) trait Api: Send + Sync {
     -> Boxed<'a, TokenCheck>;
 
     /// Whether the site's admit rule still admits `who`, which a session
-    /// cookie must pass as a bearer token does.
-    fn admits(&self, who: &Principal) -> bool;
+    /// cookie must pass as a bearer token does, or why it does not. A
+    /// principal with no person is refused as not listed.
+    fn admits(&self, who: &Principal) -> Result<(), AdmitRefusal>;
 
     /// Issues a login code for the person `who` signed in as, and the CLI
     /// on `port`.
@@ -307,6 +308,20 @@ pub(crate) trait Api: Send + Sync {
         id: &'a str,
         version: u32,
     ) -> Boxed<'a, Result<StoredFile, ReadRefusal>>;
+}
+
+/// Writes the operator's log line for a credential that the `domain` rule
+/// refused because another rule admitted it, when `refusal` is such a
+/// refusal. `credential` is `session`, `code` or `token`. The line holds no
+/// address, domain or token id.
+pub(crate) fn log_domain_refusal(credential: &'static str, refusal: AdmitRefusal) {
+    if let Some(cause) = refusal.domain_cause() {
+        tracing::info!(
+            credential,
+            cause,
+            "the admit rule refused a credential that has no matching admitted domain"
+        );
+    }
 }
 
 #[cfg(test)]

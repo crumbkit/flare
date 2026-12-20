@@ -9,6 +9,7 @@ use super::{
     Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
 };
 use crate::clock::Clock;
+use flare_auth_oidc::AdmitRefusal;
 use flare_contract::{ApiCode, ExchangeRequest, ShareRequest, VersionRequest};
 use flare_core::{
     AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore,
@@ -153,9 +154,9 @@ where
     E: SeenStore,
     A: AccessRequests,
 {
-    fn admits(&self, who: &Principal) -> bool {
-        who.person()
-            .is_some_and(|person| self.admit.admits(person, who.email()))
+    fn admits(&self, who: &Principal) -> Result<(), AdmitRefusal> {
+        let person = who.person().ok_or(AdmitRefusal::NotListed)?;
+        self.admit.admits(person, who.email(), who.admit_domain())
     }
 
     fn authenticate<'a>(

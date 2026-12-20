@@ -157,7 +157,7 @@ repairs it:
 
 | State | Entered when | Leaves to | Stored |
 | --- | --- | --- | --- |
-| active | A code exchange succeeds | revoked, expired | SHA-256 hash, owner address, label, created time, expiry 90 days after creation |
+| active | A code exchange succeeds | revoked, expired | SHA-256 hash, owner address, label, created time, expiry 90 days after creation, and under a `domain` rule that rule's domain |
 | revoked | `flare logout`, `DELETE /api/tokens/{id}` by its owner, or a new token for the same owner with the same label | none | Revoked time; the hash stays so a revoked token answers 401 |
 | expired | The expiry passes | none | Nothing changes; every check compares the expiry with the clock |
 
@@ -173,9 +173,11 @@ repairs it:
   works again. Under `hosted.identity`'s `username_claim`, the rule admits
   the owner when it lists the username or the verified email kept beside
   it.
-- Under a `domain` or `anyone` rule the server cannot tell from an address
-  whether its account still belongs to the domain, so a token keeps working
-  until it expires or its owner revokes it.
+- Under a `domain` rule a token made under another rule answers 401
+  `flare::tokens::sign_in_needed`. Under a `domain` or `anyone` rule the
+  server cannot tell from an address whether its account still belongs to
+  the domain, so a token made under the current rule keeps working until it
+  expires or its owner revokes it.
 - `flare logout --yes` revokes the token whose id the Keychain's token
   holds, deletes the Keychain item and forgets `login.json`. A token the
   server no longer knows still counts as logged out. `revoked` is false

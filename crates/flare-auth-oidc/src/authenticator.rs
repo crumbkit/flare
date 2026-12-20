@@ -211,7 +211,8 @@ impl<C: Clock> OidcAuthenticator<C> {
                 admitted.id().clone(),
                 Person::Username(username),
                 admitted.email().cloned(),
-            ),
+            )
+            .with_admit_domain(admitted.admit_domain().cloned()),
             None => admitted,
         };
         self.sessions

@@ -1,16 +1,20 @@
 //! The [`SessionStore`] contract suite. Every function creates the sessions
 //! it needs, so the caller passes a new, empty store.
 
-use super::{Clause, People, Violation, ensure, unexpected};
+use super::{Clause, People, Violation, ensure, fixture, unexpected};
 use crate::{
-    Digest, NewSession, Principal, SESSION_CAP, SESSION_IDLE, SessionRule, SessionStore, Timestamp,
+    Digest, MailDomain, NewSession, Principal, SESSION_CAP, SESSION_IDLE, SessionRule,
+    SessionStore, Timestamp,
 };
 
 const START: u64 = 1_000_000;
 const MINUTE: u64 = 60;
 const HOUR: u64 = 60 * MINUTE;
 
-/// The people that the suite signs in.
+/// The people that the suite signs in. The person was admitted by the
+/// `domain` rule of example.com, so each clause that reads their session
+/// back checks that the store keeps that domain. The other person was
+/// admitted by no `domain` rule.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct SessionFixture {
@@ -38,7 +42,9 @@ impl SessionFixture {
     /// type, which means this crate is broken.
     pub fn of(people: People) -> Result<Self, Violation> {
         Ok(Self {
-            person: people.principal("person")?,
+            person: people
+                .principal("person")?
+                .with_admit_domain(Some(fixture(MailDomain::try_from("example.com"))?)),
             other: people.principal("other")?,
         })
     }

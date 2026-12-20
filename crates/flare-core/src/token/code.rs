@@ -5,6 +5,7 @@ use super::{CODE_LIFE, Digest};
 use crate::email::Email;
 use crate::person::Person;
 use crate::share::HiddenPrincipal;
+use crate::teams::MailDomain;
 use crate::time::Timestamp;
 use std::fmt;
 
@@ -14,6 +15,7 @@ pub struct LoginCode {
     digest: Digest,
     owner: Person,
     email: Option<Email>,
+    admit_domain: Option<MailDomain>,
     port: u16,
     expires: Timestamp,
 }
@@ -27,6 +29,7 @@ impl LoginCode {
             digest,
             owner,
             email: None,
+            admit_domain: None,
             port,
             expires: Timestamp::from_secs(issued.as_secs().saturating_add(CODE_LIFE)),
         }
@@ -39,6 +42,21 @@ impl LoginCode {
     pub fn with_email(mut self, email: Option<Email>) -> Self {
         self.email = email.filter(|_| self.owner.as_email().is_none());
         self
+    }
+
+    /// The same code, made by a sign-in that the `domain` rule of `domain`
+    /// admitted, or that no `domain` rule admitted when it is `None`.
+    #[must_use]
+    pub fn with_admit_domain(mut self, domain: Option<MailDomain>) -> Self {
+        self.admit_domain = domain;
+        self
+    }
+
+    /// The Google Workspace domain whose `domain` rule admitted the sign-in
+    /// that made the code, if one did.
+    #[must_use]
+    pub fn admit_domain(&self) -> Option<&MailDomain> {
+        self.admit_domain.as_ref()
     }
 
     /// The digest of the code.
@@ -84,6 +102,7 @@ impl LoginCode {
         UsedCode {
             owner: self.owner.clone(),
             email: self.email().cloned(),
+            admit_domain: self.admit_domain.clone(),
             port: self.port,
         }
     }
@@ -109,6 +128,9 @@ pub struct UsedCode {
     pub owner: Person,
     /// The email address the owner's sign-in verified, if any.
     pub email: Option<Email>,
+    /// The Google Workspace domain whose `domain` rule admitted the sign-in
+    /// that made the code, if one did.
+    pub admit_domain: Option<MailDomain>,
     /// The CLI's loopback port the code was issued for.
     pub port: u16,
 }
@@ -119,7 +141,12 @@ impl UsedCode {
     #[must_use]
     pub fn new(owner: Person, port: u16) -> Self {
         let email = owner.as_email().cloned();
-        Self { owner, email, port }
+        Self {
+            owner,
+            email,
+            admit_domain: None,
+            port,
+        }
     }
 
     /// The same answer, with `email` kept beside an owner named by
@@ -129,6 +156,14 @@ impl UsedCode {
         if self.owner.as_email().is_none() {
             self.email = email;
         }
+        self
+    }
+
+    /// The same answer, from a code that the `domain` rule of `domain`
+    /// admitted, or that no `domain` rule admitted when it is `None`.
+    #[must_use]
+    pub fn with_admit_domain(mut self, domain: Option<MailDomain>) -> Self {
+        self.admit_domain = domain;
         self
     }
 }

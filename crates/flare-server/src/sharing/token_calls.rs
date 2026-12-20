@@ -4,7 +4,7 @@
 use super::run::{json, token_error};
 use super::tokens::{code_digest, digest, new_secret, random_id, same, split, token_text};
 use super::upload::DRAWS;
-use super::{Answer, Refusal, Sharing, TokenCheck};
+use super::{Answer, Refusal, Sharing, TokenCheck, log_domain_refusal};
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued, utc};
 use flare_core::{
     LoginCode, NewToken, Principal, Timestamp, TokenId, TokenLabel, TokenStore, TokenStoreError,
@@ -25,16 +25,19 @@ where
             Err(_) => return TokenCheck::Refused(ApiCode::TokensUnavailable),
         };
         let owner = stored.owner();
-        let admitted = self.admit.admits(owner, stored.email());
-        if !same(stored.digest(), &presented) || !stored.is_active(now) || !admitted {
+        if !same(stored.digest(), &presented) || !stored.is_active(now) {
+            return TokenCheck::Refused(ApiCode::SignInNeeded);
+        }
+        let admitted = self
+            .admit
+            .admits(owner, stored.email(), stored.admit_domain());
+        if let Err(refusal) = admitted {
+            log_domain_refusal("token", refusal);
             return TokenCheck::Refused(ApiCode::SignInNeeded);
         }
         let email = stored.email().cloned();
-        TokenCheck::Principal(Principal::with_person(
-            owner.principal_id(),
-            owner.clone(),
-            email,
-        ))
+        let principal = Principal::with_person(owner.principal_id(), owner.clone(), email);
+        TokenCheck::Principal(principal.with_admit_domain(stored.admit_domain().cloned()))
     }
 
     pub(super) async fn code(
@@ -47,7 +50,8 @@ where
         for _ in 0..DRAWS {
             let code = new_secret().ok_or(ApiCode::TokensUnavailable)?;
             let login = LoginCode::new(digest(&code), owner.clone(), port, now)
-                .with_email(who.email().cloned());
+                .with_email(who.email().cloned())
+                .with_admit_domain(who.admit_domain().cloned());
             match self.tokens.issue_code(login).await {
                 Ok(()) => return Ok(code),
                 Err(TokenStoreError::Taken) => {}
@@ -71,7 +75,11 @@ where
             .await
             .map_err(token_error)?;
         // A login code acts for a person, so its exchange asks the rule.
-        if !self.admit.admits(&used.owner, used.email.as_ref()) {
+        let admitted =
+            self.admit
+                .admits(&used.owner, used.email.as_ref(), used.admit_domain.as_ref());
+        if let Err(refusal) = admitted {
+            log_domain_refusal("code", refusal);
             return Err(ApiCode::CodeRefused.into());
         }
         for _ in 0..DRAWS {
@@ -84,7 +92,8 @@ where
                 label.clone(),
                 now,
             )
-            .with_email(used.email.clone());
+            .with_email(used.email.clone())
+            .with_admit_domain(used.admit_domain.clone());
             let expires = token.clone().stored().expires();
             match self.tokens.create(token).await {
                 Ok(_) => {

@@ -13,15 +13,16 @@ use crate::proxied::Proxied;
 use aws_lc_rs::digest::{SHA256, digest};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, OidcAuthenticator, Reach, TestClock};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
     MemorySealingKeys, MemorySessionStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, Digest, Email, Flares, KeyBytes, KeyId, LoginCode, NewSession, NewToken,
-    Principal, PrincipalId, SealingKey, SealingKeys, SealingKeysError, SessionRule, SessionStore,
-    SessionStoreError, Timestamp, TokenId, TokenLabel, TokenStore as _,
+    AllAdmitted, Digest, Email, FileCursor, FileId, FilePage, FileStore, FileStoreError, Flares,
+    KeyBytes, KeyId, LoginCode, NewFile, NewSession, NewToken, Principal, PrincipalId, SealingKey,
+    SealingKeys, SealingKeysError, SessionRule, SessionStore, SessionStoreError, ShareId,
+    StoredFile, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
-use flare_server::Sharing;
+use flare_server::{ContentHost, PublicOrigin, Sharing};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -83,10 +84,10 @@ fn digest_of(secret: &str) -> Digest {
 }
 
 /// The credentials of one signed-in person.
-struct Held {
-    cookie: String,
-    code: String,
-    token: String,
+pub(crate) struct Held {
+    pub(crate) cookie: String,
+    pub(crate) code: String,
+    pub(crate) token: String,
 }
 
 /// A login code and a token of `owner` in `tokens`, beside `cookie`, their
@@ -191,7 +192,7 @@ async fn asked(
 /// fit. A person whom the rule does not name, as `named` says, must get the
 /// refusal. One whom it names must get no 401, no 403 outside
 /// [`ADMITTED_AND_FORBIDDEN`] and no 5xx.
-async fn misjudged(
+pub(crate) async fn misjudged(
     request: &impl Fn(&str, &str) -> Call,
     served: impl Fn(&str) -> bool,
     id: &str,
@@ -326,6 +327,31 @@ impl SessionStore for KeptSessions {
     }
 }
 
+/// Files that outlast the server that stored them.
+struct KeptFiles(Arc<MemoryFileStore>);
+
+impl FileStore for KeptFiles {
+    async fn put(&self, file: NewFile) -> Result<(), FileStoreError> {
+        self.0.put(file).await
+    }
+    async fn get(&self, share: &ShareId, id: &FileId) -> Result<StoredFile, FileStoreError> {
+        self.0.get(share, id).await
+    }
+    async fn delete(&self, share: &ShareId, id: &FileId) -> Result<(), FileStoreError> {
+        self.0.delete(share, id).await
+    }
+    async fn list(
+        &self,
+        after: Option<&FileCursor>,
+        limit: usize,
+    ) -> Result<FilePage, FileStoreError> {
+        self.0.list(after, limit).await
+    }
+    fn cursor_at(&self, share: &ShareId) -> Option<FileCursor> {
+        self.0.cursor_at(share)
+    }
+}
+
 /// Sealing keys that every server of one site reads.
 struct KeptKeys(Arc<MemorySealingKeys>);
 
@@ -350,24 +376,26 @@ impl SealingKeys for KeptKeys {
 }
 
 /// What outlasts a server: its stores, the provider and the clock.
-struct Kept {
-    fake: Fake,
+pub(crate) struct Kept {
+    pub(crate) fake: Fake,
     clock: TestClock,
     sessions: Arc<MemorySessionStore>,
     keys: Arc<MemorySealingKeys>,
     tokens: Arc<MemoryTokenStore>,
+    files: Arc<MemoryFileStore>,
     shares: FaultyShares,
     grants: MemoryGrantStore,
 }
 
 impl Kept {
-    async fn new() -> Self {
+    pub(crate) async fn new() -> Self {
         Self {
             fake: Fake::start().await,
             clock: TestClock::new(),
             sessions: Arc::new(MemorySessionStore::new()),
             keys: Arc::new(MemorySealingKeys::new()),
             tokens: Arc::new(MemoryTokenStore::default()),
+            files: Arc::new(MemoryFileStore::new()),
             shares: FaultyShares::default(),
             grants: MemoryGrantStore::new(),
         }
@@ -376,8 +404,25 @@ impl Kept {
     /// A server on these stores, whose sign-in and share API both have the
     /// admit rule that lists `names`.
     async fn serve(&self, names: &[&str]) -> Hosted {
+        self.serve_under(listing(names)).await
+    }
+
+    /// A server on these stores, whose sign-in and share API both have the
+    /// admit rule `admit`.
+    pub(crate) async fn serve_under(&self, admit: Admit) -> Hosted {
+        self.serve_on(admit, false).await
+    }
+
+    /// The server of [`Kept::serve_under`], which also keeps HTML shares'
+    /// files on these stores and serves them on a content host named
+    /// `content.localhost` on its port, under these sealing keys.
+    pub(crate) async fn serve_html(&self, admit: Admit) -> Hosted {
+        self.serve_on(admit, true).await
+    }
+
+    async fn serve_on(&self, admit: Admit, html: bool) -> Hosted {
         let oidc = OidcAuthenticator::connect_with_stores(
-            config_with(&self.fake, listing(names)),
+            config_with(&self.fake, admit.clone()),
             &secret(),
             self.clock.clone(),
             KeptSessions(Arc::clone(&self.sessions)),
@@ -397,12 +442,21 @@ impl Kept {
             inner: Arc::clone(&self.tokens),
             ..FaultyTokens::default()
         };
-        let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), listing(names))
+        let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), admit)
             .with_seen(FaultySeen::default());
         let (fake, clock) = (self.fake.clone(), self.clock.clone());
         let keys = KeptKeys(Arc::clone(&self.keys));
-        Hosted::serve(oidc, fake, clock, None, |app, _| {
-            app.with_sharing(sharing).with_sealing_keys(keys)
+        let content = KeptKeys(Arc::clone(&self.keys));
+        let files = KeptFiles(Arc::clone(&self.files));
+        Hosted::serve(oidc, fake, clock, None, move |app, port| {
+            if !html {
+                return app.with_sharing(sharing).with_sealing_keys(keys);
+            }
+            let origin = format!("http://content.localhost:{port}");
+            let origin = PublicOrigin::loopback_http(&origin).unwrap();
+            app.with_sharing(sharing.with_files(files))
+                .with_sealing_keys(keys)
+                .with_content_host(ContentHost::new(origin, content))
         })
         .await
     }
@@ -410,7 +464,7 @@ impl Kept {
 
 /// The login code that Allow on the confirmation page gives the browser
 /// that holds `cookie`.
-async fn code_for(site: &Hosted, cookie: &str) -> String {
+pub(crate) async fn code_for(site: &Hosted, cookie: &str) -> String {
     let (_, allowed) = confirm(&|method, path| site.request(method, path), cookie, "allow").await;
     code_in(&allowed)
 }

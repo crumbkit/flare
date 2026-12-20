@@ -7,8 +7,8 @@
 use crate::dynamodb::keys::{Key, entry_of, grantee_of};
 use aws_sdk_dynamodb::types::AttributeValue;
 use flare_core::{
-    DocumentText, FileId, Grant, HtmlFile, PrincipalId, Role, Share, ShareContent, ShareId,
-    ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
+    DocumentText, FileId, Grant, HtmlFile, MailDomain, PrincipalId, Role, Share, ShareContent,
+    ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -114,6 +114,28 @@ pub(crate) fn read_text<'a>(
         Some(AttributeValue::S(value)) => Ok(value),
         _ => Err(Malformed(kind)),
     }
+}
+
+/// Reads the `admit_domain` attribute: `None` when the item has none,
+/// which every item made under no `domain` rule and every item from before
+/// the attribute is. A value that is not a text domain is malformed.
+pub(crate) fn read_admit_domain(
+    item: &Item,
+    kind: ItemKind,
+) -> Result<Option<MailDomain>, Malformed> {
+    match item.get(attr::ADMIT_DOMAIN) {
+        None => Ok(None),
+        Some(AttributeValue::S(value)) => MailDomain::try_from(value.as_str())
+            .map(Some)
+            .map_err(|_| Malformed(kind)),
+        Some(_) => Err(Malformed(kind)),
+    }
+}
+
+/// The `admit_domain` attribute of an item made under the `domain` rule of
+/// `domain`, or nothing when no `domain` rule admitted it.
+pub(crate) fn admit_domain(domain: Option<&MailDomain>) -> Option<(String, AttributeValue)> {
+    domain.map(|domain| (attr::ADMIT_DOMAIN.to_owned(), text(domain.as_str())))
 }
 
 /// Reads the number attribute `name`.

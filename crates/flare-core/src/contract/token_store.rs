@@ -3,15 +3,19 @@
 
 use super::{Clause, People, RunTogether, Violation, ensure, fixture, unexpected};
 use crate::{
-    Digest, Email, LoginCode, NewToken, Person, TOKEN_LIFE, Timestamp, TokenId, TokenLabel,
-    TokenStore, TokenStoreError,
+    Digest, Email, LoginCode, MailDomain, NewToken, Person, TOKEN_LIFE, Timestamp, TokenId,
+    TokenLabel, TokenStore, TokenStoreError,
 };
 
-/// The owners and labels that the suite uses.
+/// The owners and labels that the suite uses. Every code, and every token
+/// of the owner, was made under the `domain` rule of example.com, so each
+/// clause that reads one back checks that the store keeps that domain. The
+/// other owner's tokens were made under no `domain` rule.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct TokenFixture {
     owner: Person,
+    domain: MailDomain,
     other_owner: Person,
     label: TokenLabel,
     other_label: TokenLabel,
@@ -38,6 +42,7 @@ impl TokenFixture {
     pub fn of(people: People) -> Result<Self, Violation> {
         Ok(Self {
             owner: people.person("owner")?,
+            domain: fixture(MailDomain::try_from("example.com"))?,
             other_owner: people.person("other")?,
             label: fixture(TokenLabel::try_from("flare on studio"))?,
             other_label: fixture(TokenLabel::try_from("flare on laptop"))?,
@@ -63,6 +68,7 @@ impl TokenFixture {
             Timestamp::from_secs(issued),
         )
         .with_email(Self::email_of(&self.owner))
+        .with_admit_domain(Some(self.domain.clone()))
     }
 
     fn token(&self, tag: u8, owner: &Person, label: &TokenLabel, created: u64) -> NewToken {
@@ -74,6 +80,7 @@ impl TokenFixture {
             Timestamp::from_secs(created),
         )
         .with_email(Self::email_of(owner))
+        .with_admit_domain((*owner == self.owner).then(|| self.domain.clone()))
     }
 }
 
