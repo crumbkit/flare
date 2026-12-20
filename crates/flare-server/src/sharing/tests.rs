@@ -13,9 +13,9 @@ use flare_core::memory::{
 };
 use flare_core::{
     AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _, FlareTeams,
-    Flares, Group, HtmlFile, IdentityKind, MediaType, NewFile, NewFlare, NewToken, Person,
-    Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName, Timestamp, TokenId,
-    TokenLabel, TokenStore as _,
+    Flares, Group, HtmlFile, IdentityKind, MailDomain, MediaType, NewFile, NewFlare, NewToken,
+    Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName, Timestamp,
+    TokenId, TokenLabel, TokenStore as _,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 
@@ -40,11 +40,13 @@ fn listing(addresses: &[&str]) -> Admit {
     Admit::Emails(AllowList::new(entries).unwrap())
 }
 
-/// A token of `owner`: its id, its secret and the token's text.
+/// A token of `owner`: its id, its secret, the domain whose `domain` rule
+/// admitted the owner if one did, and the token's text.
 struct Minted {
     id: TokenId,
     secret: SecretString,
     owner: Email,
+    domain: Option<MailDomain>,
     text: SecretString,
 }
 
@@ -56,6 +58,7 @@ fn mint(id: &str, owner: &str) -> Minted {
         id,
         secret,
         owner: email(owner),
+        domain: None,
         text,
     }
 }
@@ -82,7 +85,8 @@ async fn sharing(
             minted.owner.clone().into(),
             TokenLabel::try_from("test").unwrap(),
             NOW,
-        );
+        )
+        .with_admit_domain(minted.domain.clone());
         store.create(token).await.unwrap();
     }
     let flares = Flares::new(
@@ -129,6 +133,27 @@ async fn a_token_whose_owner_left_the_admit_list_answers_sign_in_needed_and_a_li
         owner_of(after.authenticate(&bob.text, NOW).await),
         Some(bob.owner.clone())
     );
+}
+
+#[tokio::test]
+async fn a_tokens_principal_carries_the_domain_whose_rule_admitted_its_owner() {
+    let domain = MailDomain::try_from("example.org").unwrap();
+    let ana = Minted {
+        domain: Some(domain.clone()),
+        ..mint("0123456789abcdef0123456789abcdef", "ana@example.org")
+    };
+    let bob = mint("fedcba9876543210fedcba9876543210", "bob@example.org");
+    let api = sharing(&[&ana, &bob], Admit::Anyone(Reach::Everything)).await;
+    let carried = |check: TokenCheck| match check {
+        TokenCheck::Principal(principal) => Some(principal.admit_domain().cloned()),
+        _ => None,
+    };
+    assert_eq!(
+        carried(api.authenticate(&ana.text, NOW).await),
+        Some(Some(domain))
+    );
+    // The twin without a domain signs in, and its principal has none.
+    assert_eq!(carried(api.authenticate(&bob.text, NOW).await), Some(None));
 }
 
 #[tokio::test]
