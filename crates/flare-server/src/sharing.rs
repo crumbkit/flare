@@ -319,7 +319,7 @@ pub(crate) fn log_domain_refusal(credential: &'static str, refusal: AdmitRefusal
         tracing::info!(
             credential,
             cause,
-            "the admit rule refused a credential made under another domain rule"
+            "the admit rule refused a credential that has no matching admitted domain"
         );
     }
 }
