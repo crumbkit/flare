@@ -16,7 +16,7 @@ use std::process::{Command, Output};
 /// check is the `skill` job, and KIT-1 and KIT-3, which a review in
 /// standards.toml judges instead. The shared lane's clippy, deny and tests
 /// judge the Rust standards' rules too.
-const JOB_RULES: [(&str, &[&str]); 14] = [
+const JOB_RULES: [(&str, &[&str]); 15] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -30,16 +30,13 @@ const JOB_RULES: [(&str, &[&str]); 14] = [
     ("rust-standards/SVC-1", &["lane"]),
     ("rust-standards/SVC-12", &["lane"]),
     ("rust-standards/PROC-1", &["lane"]),
+    ("rust-standards/BASE-24", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
 /// version pin in its index.
 const PINNED_RULE: &str = "rust-standards/BASE-58";
-
-/// The bound rule that no job or review judges, so the report reads it as
-/// stale. standards.toml says what it needs.
-const UNJUDGED_RULE: &str = "rust-standards/BASE-24";
 
 /// The cases of the suite `gates`, in the order the script prints them. Each
 /// is the job of ci.yml with that name, and the ruleset of main requires all
@@ -330,7 +327,7 @@ fn each_crumbkit_rule_takes_a_jobs_result_or_a_review_and_never_both() {
 }
 
 #[test]
-fn each_bound_rust_rule_is_judged_once_or_named_as_unjudged() {
+fn each_bound_rust_rule_is_judged_once() {
     let map = table("rust-standards.toml");
     let bound: BTreeSet<String> = tables(&map, "binding")
         .into_iter()
@@ -340,7 +337,7 @@ fn each_bound_rust_rule_is_judged_once_or_named_as_unjudged() {
     for rule in reviewed_rules()
         .into_iter()
         .filter(|rule| rule.starts_with("rust-standards/"))
-        .chain([PINNED_RULE.to_owned(), UNJUDGED_RULE.to_owned()])
+        .chain([PINNED_RULE.to_owned()])
     {
         assert!(covered.insert(rule.clone()), "{rule} is judged twice");
     }
@@ -625,4 +622,196 @@ fn the_script_refuses_a_missing_repeated_or_unknown_job_and_admits_each_job_once
         let output = script(&args);
         assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
     }
+}
+
+/// The method of `secrecy::ExposeSecret` that reads a secret's value. Rule
+/// BASE-24 allows a call of it only in the files that its binding in
+/// rust-standards.toml lists as owners, and in test files.
+const EXPOSE_SECRET: &str = "expose_secret";
+
+/// Returns the path of `path` relative to the repository root, with `/`
+/// between its parts.
+fn relative(path: &Path) -> String {
+    path.strip_prefix(root())
+        .expect("the file is in the repository")
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// Returns every `.rs` file under `directory`.
+fn rust_files(directory: &Path) -> Vec<PathBuf> {
+    let mut files = Vec::new();
+    let entries = std::fs::read_dir(directory)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", directory.display()));
+    for entry in entries {
+        let path = entry.expect("a directory entry is readable").path();
+        if path.is_dir() {
+            files.extend(rust_files(&path));
+        } else if path.extension().is_some_and(|extension| extension == "rs") {
+            files.push(path);
+        }
+    }
+    files
+}
+
+/// Whether BASE-24's rule for tests covers the file at `relative`: a file
+/// under a `tests/` folder or named `tests.rs`. A test's secrets are
+/// stand-ins that the test makes for its own run, so a test may read them
+/// back.
+fn is_a_test_file(relative: &str) -> bool {
+    relative
+        .split('/')
+        .any(|part| part == "tests" || part == "tests.rs")
+}
+
+/// Whether `text` calls `expose_secret` on a line that is not a comment.
+///
+/// This reads text and resolves nothing, as the BASE-24 binding's checks
+/// say. It skips a line whose first characters other than spaces are `//`,
+/// so it misses a call written after a `//` comment on the same line, and
+/// it counts a mention in a string or a `/* */` comment as a call. It sees
+/// `expose_secret_mut` as a call, because that name holds `expose_secret`.
+/// It sees no read of a secret through another name: a macro that another
+/// file defines, a glob or renamed import used without the method name, or
+/// an owner's function that hands the value out to its caller.
+fn calls_expose_secret(text: &str) -> bool {
+    text.lines()
+        .any(|line| !line.trim_start().starts_with("//") && line.contains(EXPOSE_SECRET))
+}
+
+/// Returns every `.rs` file under crates/ that calls `expose_secret` and
+/// that the rule for tests does not cover, relative to the repository root.
+fn files_that_call_expose_secret() -> BTreeSet<String> {
+    rust_files(&root().join("crates"))
+        .into_iter()
+        .map(|path| (relative(&path), path))
+        .filter(|(relative, _)| !is_a_test_file(relative))
+        .filter(|(_, path)| {
+            let text = std::fs::read_to_string(path)
+                .unwrap_or_else(|error| panic!("{} is readable: {error}", path.display()));
+            calls_expose_secret(&text)
+        })
+        .map(|(relative, _)| relative)
+        .collect()
+}
+
+/// Returns the owners of the BASE-24 binding in rust-standards.toml.
+fn base_24_owners() -> BTreeSet<String> {
+    let map = table("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == "BASE-24")
+        .expect("rust-standards.toml binds BASE-24");
+    strings(binding, "owners")
+}
+
+/// Returns each file in `callers` that `owners` does not list.
+fn unlisted(callers: &BTreeSet<String>, owners: &BTreeSet<String>) -> Vec<String> {
+    callers.difference(owners).cloned().collect()
+}
+
+#[test]
+fn every_expose_secret_call_outside_tests_is_in_a_listed_owner() {
+    let unlisted = unlisted(&files_that_call_expose_secret(), &base_24_owners());
+
+    assert!(
+        unlisted.is_empty(),
+        "BASE-24: these files call expose_secret and are not owners of the BASE-24 binding in \
+         rust-standards.toml: {unlisted:?}. Read the secret through a file that the binding \
+         lists, or add the file to its owners and say in the binding's note why it reads the \
+         secret's value"
+    );
+}
+
+#[test]
+fn every_listed_owner_still_calls_expose_secret() {
+    let owners = base_24_owners();
+    let idle = unlisted(&owners, &files_that_call_expose_secret());
+
+    assert!(
+        idle.is_empty(),
+        "BASE-24: these owners of the BASE-24 binding in rust-standards.toml call no \
+         expose_secret outside a comment, or are test files that the rule for tests covers: \
+         {idle:?}. Remove them from the binding's owners and from its note"
+    );
+}
+
+#[test]
+fn an_owner_list_that_names_a_file_with_no_call_leaves_that_file_over() {
+    let callers = BTreeSet::from(["crates/a/src/reads.rs".to_owned()]);
+    let owners = BTreeSet::from([
+        "crates/a/src/reads.rs".to_owned(),
+        "crates/a/src/gone.rs".to_owned(),
+    ]);
+
+    assert_eq!(unlisted(&owners, &callers), ["crates/a/src/gone.rs"]);
+    assert_eq!(unlisted(&callers, &owners), Vec::<String>::new());
+}
+
+#[test]
+fn a_call_in_a_comment_is_no_call_and_a_test_file_is_one_under_tests_or_named_tests_rs() {
+    assert!(!calls_expose_secret(
+        "    // value.expose_secret()\n/// expose_secret\n"
+    ));
+    assert!(calls_expose_secret("let token = secret.expose_secret();\n"));
+    assert!(is_a_test_file("crates/a/tests/support/fake.rs"));
+    assert!(is_a_test_file("crates/a/src/seal/tests.rs"));
+    assert!(is_a_test_file("crates/a/src/images/tests/png.rs"));
+    assert!(!is_a_test_file("crates/a/src/seal.rs"));
+    assert!(!is_a_test_file("crates/a/src/contests.rs"));
+}
+
+/// Returns the file that declares the module at `module`, a path under a
+/// crate's src/ folder without its `.rs`, such as `crates/a/src/seal` for
+/// `seal/tests.rs`: `seal.rs`, `seal/mod.rs`, or for the crate root
+/// `lib.rs` or `main.rs`.
+fn declaring_file(module: &str) -> PathBuf {
+    let candidates = if module.ends_with("/src") {
+        vec![format!("{module}/lib.rs"), format!("{module}/main.rs")]
+    } else {
+        vec![format!("{module}.rs"), format!("{module}/mod.rs")]
+    };
+    candidates
+        .iter()
+        .map(|candidate| root().join(candidate))
+        .find(|path| path.is_file())
+        .unwrap_or_else(|| panic!("a file declares the module {module}: {candidates:?}"))
+}
+
+/// Whether the file at `declaring` declares its module `tests` with
+/// `#[cfg(test)]` on the line before, the way flare declares every unit
+/// test module (rust-7).
+fn declares_tests_for_tests_only(declaring: &Path) -> bool {
+    let text = std::fs::read_to_string(declaring)
+        .unwrap_or_else(|error| panic!("{} is readable: {error}", declaring.display()));
+    let lines: Vec<&str> = text.lines().map(str::trim).collect();
+    lines.windows(2).any(|pair| {
+        pair[0] == "#[cfg(test)]"
+            && pair[1]
+                .strip_suffix("mod tests;")
+                .is_some_and(|start| start.is_empty() || start.starts_with("pub"))
+    })
+}
+
+#[test]
+fn every_test_file_under_src_that_calls_expose_secret_is_compiled_only_for_tests() {
+    let not_test_only: Vec<String> = rust_files(&root().join("crates"))
+        .into_iter()
+        .map(|path| relative(&path))
+        .filter(|relative| relative.contains("/src/") && is_a_test_file(relative))
+        .filter(|relative| calls_expose_secret(&text(relative)))
+        .filter(|relative| {
+            let (module, _) = relative
+                .split_once("/tests/")
+                .or_else(|| relative.split_once("/tests.rs"))
+                .expect("a test file under src/ is in a tests module");
+            !declares_tests_for_tests_only(&declaring_file(module))
+        })
+        .collect();
+
+    assert!(
+        not_test_only.is_empty(),
+        "BASE-24: these files call expose_secret under the rule for tests, but their module \
+         `tests` is not declared with #[cfg(test)] on the line before: {not_test_only:?}"
+    );
 }

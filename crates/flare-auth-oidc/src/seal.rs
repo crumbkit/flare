@@ -20,8 +20,8 @@ use aws_lc_rs::rand;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use flare_core::{KeyBytes, KeyId, SealingKey, Timestamp};
+use secrecy::SecretString;
 use secrecy::zeroize::Zeroize as _;
-use secrecy::{ExposeSecret as _, SecretString};
 use std::fmt;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, SystemTime};
@@ -187,9 +187,7 @@ impl Sealer {
         rand::fill(&mut nonce).map_err(|_| SignInRefusal::NoRandomness)?;
         let mut sealed = Vec::with_capacity(FIXED_LEN + pending.return_to.as_str().len() + 16);
         sealed.extend_from_slice(&pending.issued().to_be_bytes());
-        for value in [&pending.state, &pending.nonce, &pending.verifier] {
-            sealed.extend_from_slice(value.expose_secret().as_bytes());
-        }
+        pending.append_secrets(&mut sealed);
         sealed.extend_from_slice(pending.return_to.as_str().as_bytes());
         let aad = Aad::from(self.aad.as_slice());
         if aead
