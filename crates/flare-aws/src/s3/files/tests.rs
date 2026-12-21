@@ -1,7 +1,7 @@
 //! How the file store builds a put and reads S3's answers.
 
 use super::{delete_failure, get_failure, put_failure};
-use crate::dynamodb::retry::Sent;
+use crate::dynamodb::retry::{Resend, Sent};
 use crate::s3::Bucket;
 use crate::s3::keys::file_of_key;
 use flare_core::{FileBytes, FileId, FileStoreError, MediaType, NewFile, ShareId};
@@ -39,9 +39,9 @@ fn a_taken_key_is_id_taken_and_a_conflicting_put_is_retried() {
 
 #[test]
 fn a_put_whose_answer_is_lost_or_failed_on_the_server_has_an_unknown_outcome() {
-    assert_eq!(put_failure(None), Sent::Unknown);
-    assert_eq!(put_failure(Some(500)), Sent::Unknown);
-    assert_eq!(put_failure(Some(503)), Sent::Unknown);
+    assert_eq!(put_failure(None), Sent::Unknown(Resend::AfterGap));
+    assert_eq!(put_failure(Some(500)), Sent::Unknown(Resend::AfterGap));
+    assert_eq!(put_failure(Some(503)), Sent::Unknown(Resend::AfterGap));
 }
 
 #[test]
@@ -77,9 +77,9 @@ fn a_listed_key_names_its_share_and_file_and_a_key_flare_did_not_write_names_non
 
 #[test]
 fn a_delete_whose_answer_is_lost_is_sent_again_and_a_refused_delete_is_unavailable() {
-    assert_eq!(delete_failure(None), Sent::Unknown);
-    assert_eq!(delete_failure(Some(500)), Sent::Unknown);
-    assert_eq!(delete_failure(Some(503)), Sent::Unknown);
+    assert_eq!(delete_failure(None), Sent::Unknown(Resend::AfterGap));
+    assert_eq!(delete_failure(Some(500)), Sent::Unknown(Resend::AfterGap));
+    assert_eq!(delete_failure(Some(503)), Sent::Unknown(Resend::AfterGap));
     assert_eq!(delete_failure(Some(403)), Sent::Unavailable);
     assert_eq!(delete_failure(Some(400)), Sent::Unavailable);
 }

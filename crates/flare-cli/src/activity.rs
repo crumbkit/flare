@@ -5,7 +5,7 @@
 use crate::cli::ActivityArgs;
 use crate::client::Api;
 use crate::codes::sharing::activity_call;
-use crate::codes::{Failed, Refused};
+use crate::codes::{Failed, NextRun, Refused, SharingFailed};
 use crate::cursors;
 use crate::documents::{ActivityRow, Next};
 use crate::env::Snapshot;
@@ -126,6 +126,19 @@ fn next_step(flares: &[ShareId], next: &Next) -> Step {
     Step::new(sentence).call(call)
 }
 
+/// The server's `cursor` as the activity cursor it must be. Any other text
+/// is an answer flare cannot use.
+fn page_cursor(api: &Api, cursor: &str) -> Result<Cursor, Failed> {
+    Cursor::try_from(cursor).map_err(|_| {
+        SharingFailed::BadAnswer {
+            server: api.origin().as_str().to_owned(),
+            problem: format!("the cursor {cursor} is not one that flare wrote"),
+            next: NextRun::MaybeDone,
+        }
+        .into()
+    })
+}
+
 /// The cursor name that `--since-last` gives, which the server and this
 /// computer's file both key by.
 fn cursor_name(api: &Api, text: &str) -> Result<CursorName, Failed> {
@@ -192,16 +205,17 @@ pub(crate) async fn activity(
             .await
             .map_err(|failed| failed.for_flares(&flares))?;
         let page = body(&api, answer)?;
+        let cursor = page_cursor(&api, &page.cursor)?;
         rows.extend(page.items.into_iter().filter_map(activity_row));
         let mut next = Next {
-            cursor: page.cursor,
+            cursor: cursor.to_string(),
             saved_as: None,
             more: page.more,
         };
         if args.page.limit().is_some() || !next.more {
             let more = next.more;
             let note = match &name {
-                Some(name) => save(&api, env, name, &mut next).await?,
+                Some(name) => save(&api, env, name, cursor, &mut next).await?,
                 None => None,
             };
             let step = next_step(&flares, &next);
@@ -218,20 +232,19 @@ pub(crate) async fn activity(
     }
 }
 
-/// Saves `next`'s cursor under `name` on this computer, then on the server.
-/// It returns the note for a server that refused.
+/// Saves `cursor` under `name` on this computer, then on the server. It
+/// returns the note for a server that refused.
 async fn save(
     api: &Api,
     env: &Snapshot,
     name: &CursorName,
+    cursor: Cursor,
     next: &mut Next,
 ) -> Result<Option<String>, Failed> {
-    let cursor = Cursor::try_from(next.cursor.as_str())
-        .map_err(|_| Refused::new(ApiCode::BadCursor, None, api.origin().as_str()))?;
     cursors::save(env, api.origin(), name.as_str(), cursor)?;
     next.saved_as = Some(name.to_string());
     let request = NamedCursor {
-        cursor: next.cursor.clone(),
+        cursor: cursor.to_string(),
     };
     let target = format!("/api/cursors/{name}");
     Ok(api

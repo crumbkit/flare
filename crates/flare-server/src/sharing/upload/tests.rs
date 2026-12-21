@@ -1,6 +1,7 @@
 //! Unit tests of an upload's writes: what it stores, what it deletes at
 //! each crash point, and what the sweep later finds.
 
+mod dynamodb;
 mod stores;
 
 use super::super::Api;
@@ -9,6 +10,7 @@ use super::super::{ReadRefusal, Sharing};
 use super::prepare::tests::png;
 use super::{COMMIT_WINDOW, ImagePart, Upload, Uploaded};
 use crate::clock::{Clock, SystemClock};
+use dynamodb::{Table, Write};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
 use flare_contract::{ApiCode, Format, ShareRequest, Shared, VersionRequest};
 use flare_core::memory::{
@@ -16,14 +18,15 @@ use flare_core::memory::{
 };
 use flare_core::{
     AllAdmitted, ByIdentity, Creators, Email, FileId, FileStore as _, Flares, IdentityKind,
-    NoTeams, Principal, PrincipalId, ShareId, ShareStore as _, ShareStoreError, ShareVersion,
-    SweepReport, Timestamp, sweep_files,
+    NoTeams, Principal, PrincipalId, ShareContent, ShareId, ShareStore, ShareStoreError,
+    ShareVersion, SweepReport, Timestamp, sweep_files,
 };
 use hyper::body::Bytes;
+use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use stores::{Commit, Delete, Files, Lapsing, Put, Shares, Steps};
 
 /// The wall-clock time of every upload and every stored file.
@@ -51,8 +54,8 @@ fn admit() -> Admit {
     Admit::Emails(AllowList::new(entries).unwrap())
 }
 
-type Site<K> = Sharing<
-    Shares,
+type Site<K, S = Shares> = Sharing<
+    S,
     MemoryGrantStore,
     MemoryResponseStore,
     MemoryCommentStore,
@@ -65,7 +68,7 @@ type Site<K> = Sharing<
 >;
 
 /// The share API over `shares` and `files`, with `creators`.
-fn site<K: Creators>(shares: &Shares, files: &Files, creators: K) -> Site<K> {
+fn site<K: Creators, S: ShareStore + Clone>(shares: &S, files: &Files, creators: K) -> Site<K, S> {
     let flares = Flares::new(
         shares.clone(),
         MemoryGrantStore::new(),
@@ -133,8 +136,8 @@ fn publish(id: &ShareId, paths: &[&str]) -> Upload {
 const FIVE: [&str; 5] = ["img/a.png", "b.png", "c.png", "d.png", "e.png"];
 const TWO: [&str; 2] = ["img/a.png", "b.png"];
 
-async fn run<K: Creators>(
-    site: &Site<K>,
+async fn run<K: Creators, S: ShareStore>(
+    site: &Site<K, S>,
     who: &str,
     upload: Upload,
     clock: &dyn Clock,
@@ -156,7 +159,7 @@ fn created(uploaded: &Uploaded) -> ShareId {
     ShareId::try_from(shared.share.id.as_str()).unwrap()
 }
 
-async fn sweep(shares: &Shares, files: &Files, minutes: u64) -> SweepReport {
+async fn sweep<S: ShareStore>(shares: &S, files: &Files, minutes: u64) -> SweepReport {
     let first = ShareId::from_random([0; 16]);
     sweep_files(
         shares,
@@ -575,4 +578,210 @@ async fn a_site_with_no_file_store_refuses_an_image_and_writes_no_share_and_admi
         )
         .await;
     created(&admitted);
+}
+
+/// An upload of an HTML share.
+fn create_html() -> Upload {
+    let request = ShareRequest {
+        title: "Page".to_owned(),
+        format: Format::Html,
+        content: String::new(),
+        with: Vec::new(),
+        re: Vec::new(),
+    };
+    Upload::CreateHtml(request, Bytes::from_static(b"<!doctype html><p>Hello</p>"))
+}
+
+/// The ids of the files that version `number` of `id` names.
+async fn named_files<S: ShareStore>(shares: &S, id: &ShareId, number: ShareVersion) -> Vec<FileId> {
+    let version = shares.version(id, number).await.unwrap();
+    match version.content() {
+        ShareContent::Html(html) => vec![html.file().clone()],
+        ShareContent::Document(_) => {
+            let rows = version.images().rows();
+            rows.iter().map(|row| row.file().clone()).collect()
+        }
+        other => panic!("the upload saved other content: {other:?}"),
+    }
+}
+
+/// Sends `upload` to the DynamoDB stores on a table whose writes follow
+/// `script` and then all do `then`, and checks that it saved one share and
+/// that the stored files are the ones that the share names.
+async fn saves_one_share_with_its_files(upload: Upload, script: &[Write], then: Write) {
+    let (table, dynamodb) = Table::start(script, then);
+    let (_, files) = stores();
+    let site = site(&dynamodb.shares, &files, AllAdmitted);
+    let uploaded = run(&site, ANA, upload, &SystemClock).await;
+    let id = created(&uploaded);
+    assert_eq!(table.applied(), 1, "{script:?} then {then:?}");
+    let named: HashSet<_> = named_files(&dynamodb.shares, &id, ShareVersion::first())
+        .await
+        .into_iter()
+        .map(|file| (id.clone(), file))
+        .collect();
+    let stored: HashSet<_> = files.stored().await.into_iter().collect();
+    assert!(!named.is_empty());
+    assert_eq!(stored, named, "{script:?} then {then:?}");
+}
+
+/// Sends `upload` to a table whose writes follow `script` and then all do
+/// `then`, and checks that the upload is refused, that no share is saved,
+/// and that the sweep deletes the files once they are 30 minutes old.
+async fn refuses_and_leaves_files_to_the_sweep(upload: Upload, script: &[Write], then: Write) {
+    let (table, dynamodb) = Table::start(script, then);
+    let (_, files) = stores();
+    let site = site(&dynamodb.shares, &files, AllAdmitted);
+    let uploaded = run(&site, ANA, upload, &SystemClock).await;
+    assert_eq!(code(&uploaded), Some(ApiCode::SharesUnavailable));
+    assert_eq!(table.applied(), 0);
+    let left = files.stored().await.len();
+    assert!(left > 0);
+    assert_eq!(sweep(&dynamodb.shares, &files, 29).await.deleted, 0);
+    assert_eq!(sweep(&dynamodb.shares, &files, 31).await.deleted, left);
+    assert!(files.stored().await.is_empty());
+}
+
+#[tokio::test]
+async fn a_share_whose_saves_answer_is_lost_before_throttles_is_saved_once_and_keeps_its_files() {
+    use Write::{Answer, LoseAnswer, Throttle};
+    let brief = [LoseAnswer, Throttle, Throttle, Throttle];
+    tokio::join!(
+        saves_one_share_with_its_files(create(&TWO), &brief, Answer),
+        saves_one_share_with_its_files(create_html(), &brief, Answer),
+        saves_one_share_with_its_files(create(&TWO), &[LoseAnswer], Throttle),
+        saves_one_share_with_its_files(create_html(), &[LoseAnswer], Throttle),
+    );
+}
+
+#[tokio::test]
+async fn a_share_whose_save_is_throttled_once_is_saved_once_with_its_files() {
+    let script = [Write::Throttle];
+    saves_one_share_with_its_files(create(&TWO), &script, Write::Answer).await;
+    saves_one_share_with_its_files(create_html(), &script, Write::Answer).await;
+}
+
+#[tokio::test]
+async fn a_share_whose_every_save_is_throttled_is_refused_and_the_sweep_deletes_its_files() {
+    tokio::join!(
+        refuses_and_leaves_files_to_the_sweep(create(&TWO), &[], Write::Throttle),
+        refuses_and_leaves_files_to_the_sweep(create_html(), &[], Write::Throttle),
+        // A server error leaves the outcome unknown, and no throttle after
+        // it tells the upload that nothing was written.
+        refuses_and_leaves_files_to_the_sweep(create(&TWO), &[Write::Fail], Write::Throttle),
+        refuses_and_leaves_files_to_the_sweep(create_html(), &[Write::Fail], Write::Throttle),
+    );
+}
+
+#[tokio::test]
+async fn a_share_whose_save_meets_up_to_four_server_errors_is_saved_without_the_6_second_wait() {
+    let started = Instant::now();
+    for error in [Write::Fail, Write::Down, Write::LoseAnswer] {
+        for count in 1..=4 {
+            saves_one_share_with_its_files(create(&TWO), &vec![error; count], Write::Answer).await;
+        }
+    }
+    let took = started.elapsed();
+    assert!(took < Duration::from_secs(6), "{took:?}");
+}
+
+/// Saves a document and an HTML share on tables whose writes follow
+/// `script` and then all do `then`, and checks that neither save waits the 6
+/// seconds that follow a timeout.
+async fn saves_both_kinds_without_the_6_second_wait(script: &[Write], then: Write) {
+    for upload in [create(&TWO), create_html()] {
+        let started = Instant::now();
+        saves_one_share_with_its_files(upload, script, then).await;
+        let took = started.elapsed();
+        assert!(
+            took < Duration::from_secs(6),
+            "{script:?} then {then:?}: {took:?}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_share_whose_save_meets_up_to_four_closed_connections_is_saved_once_without_a_6_second_wait()
+ {
+    for closed in [Write::Close, Write::CloseAfter, Write::CutAnswer] {
+        for count in 1..=4 {
+            saves_both_kinds_without_the_6_second_wait(&vec![closed; count], Write::Answer).await;
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_share_whose_saves_connection_closes_before_throttles_is_saved_once_and_keeps_its_files()
+{
+    saves_both_kinds_without_the_6_second_wait(&[Write::CloseAfter], Write::Throttle).await;
+}
+
+#[tokio::test]
+async fn a_share_whose_save_is_still_in_progress_twice_is_saved_once_without_a_6_second_wait() {
+    use Write::{Answer, CloseAfter, InProgress};
+    saves_both_kinds_without_the_6_second_wait(&[InProgress, InProgress], Answer).await;
+    saves_both_kinds_without_the_6_second_wait(&[CloseAfter, InProgress, InProgress], Answer).await;
+}
+
+#[tokio::test]
+async fn a_share_whose_save_runs_into_its_timeout_is_sent_again_after_6_more_seconds() {
+    let started = Instant::now();
+    saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer).await;
+    let took = started.elapsed();
+    let (timeout, gap) = (Duration::from_secs(6), Duration::from_secs(6));
+    assert!(took >= timeout + gap, "{took:?}");
+    assert!(took < Duration::from_secs(20), "{took:?}");
+}
+
+/// Creates a share with `first`, sends `upload` as its version 100, the
+/// last one a share may have, loses the answer before three throttles, and
+/// checks that the version is published once and that its files stay.
+async fn publishes_the_last_version_once_with_its_files(
+    first: Upload,
+    upload: impl FnOnce(&ShareId) -> Upload,
+) {
+    let (table, dynamodb) = Table::start(&[], Write::Answer);
+    let (_, files) = stores();
+    let site = site(&dynamodb.shares, &files, AllAdmitted);
+    let id = created(&run(&site, ANA, first, &SystemClock).await);
+    let before: HashSet<_> = files.stored().await.into_iter().collect();
+    table.set_latest(99);
+    let brief = [
+        Write::LoseAnswer,
+        Write::Throttle,
+        Write::Throttle,
+        Write::Throttle,
+    ];
+    table.follow(&brief, Write::Answer);
+    let uploaded = run(&site, ANA, upload(&id), &SystemClock).await;
+    assert_eq!(code(&uploaded), None);
+    assert_eq!(uploaded.answer.unwrap().0, 201);
+    assert_eq!(table.applied(), 2);
+    let last = ShareVersion::try_from(100).unwrap();
+    let named = named_files(&dynamodb.shares, &id, last).await;
+    let stored: HashSet<_> = files.stored().await.into_iter().collect();
+    assert!(!named.is_empty());
+    let added: HashSet<_> = stored.difference(&before).cloned().collect();
+    assert_eq!(
+        added,
+        named.into_iter().map(|file| (id.clone(), file)).collect()
+    );
+}
+
+#[tokio::test]
+async fn a_document_version_whose_publishs_answer_is_lost_before_throttles_keeps_its_files() {
+    publishes_the_last_version_once_with_its_files(create(&[]), |id| publish(id, &TWO)).await;
+}
+
+#[tokio::test]
+async fn an_html_version_whose_publishs_answer_is_lost_before_throttles_keeps_its_file() {
+    publishes_the_last_version_once_with_its_files(create_html(), |id| {
+        let request = VersionRequest {
+            format: Format::Html,
+            content: String::new(),
+        };
+        let file = Bytes::from_static(b"<!doctype html><p>Hello again</p>");
+        Upload::PublishHtml(id.as_str().to_owned(), request, file)
+    })
+    .await;
 }

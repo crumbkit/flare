@@ -15,7 +15,7 @@
 use crate::dynamodb::Faults;
 use crate::dynamodb::error_code;
 use crate::dynamodb::items::ItemKind;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Final, Resend, Sent, Settled, Token, run};
 use crate::s3::Bucket;
 use crate::s3::fault;
 use crate::s3::keys::object_key;
@@ -50,8 +50,8 @@ pub(crate) fn put_failure(status: Option<u16>) -> Sent<(), FileStoreError> {
         Some(412) => Sent::Refused(FileStoreError::IdTaken),
         // Another put of the same key is in flight; its retry meets the 412.
         Some(409) => Sent::Again,
-        None => Sent::Unknown,
-        Some(status) if status >= 500 => Sent::Unknown,
+        None => Sent::Unknown(Resend::AfterGap),
+        Some(status) if status >= 500 => Sent::Unknown(Resend::AfterGap),
         Some(_) => Sent::Unavailable,
     }
 }
@@ -60,8 +60,8 @@ pub(crate) fn put_failure(status: Option<u16>) -> Sent<(), FileStoreError> {
 /// `None` when no answer came.
 pub(crate) fn delete_failure(status: Option<u16>) -> Sent<(), FileStoreError> {
     match status {
-        None => Sent::Unknown,
-        Some(status) if status >= 500 => Sent::Unknown,
+        None => Sent::Unknown(Resend::AfterGap),
+        Some(status) if status >= 500 => Sent::Unknown(Resend::AfterGap),
         Some(_) => Sent::Unavailable,
     }
 }
@@ -189,13 +189,13 @@ impl Attempt for PutOp<'_> {
     async fn send(&self, (): &(), _token: &Token) -> Sent<(), FileStoreError> {
         let faults = self.bucket.faults();
         if faults == Faults::DropRequests {
-            return Sent::Unknown;
+            return Sent::Unknown(Resend::AfterGap);
         }
         match fault::prepare(self.bucket.put_request(self.file), faults)
             .send()
             .await
         {
-            Ok(_) if faults == Faults::LoseAnswers => Sent::Unknown,
+            Ok(_) if faults == Faults::LoseAnswers => Sent::Unknown(Resend::AfterGap),
             Ok(_) => Sent::Done(()),
             Err(SdkError::ConstructionFailure(_)) => Sent::Unavailable,
             Err(error) => {
@@ -287,7 +287,7 @@ impl Attempt for DeleteOp<'_> {
 
     async fn send(&self, (): &(), _token: &Token) -> Sent<(), FileStoreError> {
         if self.bucket.faults() == Faults::DropRequests {
-            return Sent::Unknown;
+            return Sent::Unknown(Resend::AfterGap);
         }
         match self.bucket.delete_request(self.share, self.id).send().await {
             Ok(_) => Sent::Done(()),

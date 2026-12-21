@@ -4,17 +4,28 @@
 //! An attempt is built from a fresh read, then sent with a token. A send
 //! whose outcome is unknown is sent again with the same token, so a request
 //! that DynamoDB already applied is answered as a replay and not applied
-//! twice. The first resend waits [`Policy::resend_gap`], and each later one
-//! waits twice as long as the one before, up to [`MAX_RESEND_WAIT`] times
-//! the gap. A refusal of a resend is definite, because a token whose
-//! request was applied is answered as a replay of that success, so the loop
-//! returns it. A definite cancellation that a fresh read may clear rebuilds
-//! the attempt with a new token, at most [`Policy::cancellations`] times.
-//! One deadline bounds the whole call. When it ends with the outcome
-//! unknown, or a resend meets a cancellation or an unavailable store, the
-//! loop settles the outcome with a consistent read: a match is success, and
-//! anything else is unavailable, which for a write means the outcome is
-//! unknown.
+//! twice. The loop keeps one token until an answer settles it:
+//!
+//! | Answer to a send | What the loop concludes | What it does |
+//! | --- | --- | --- |
+//! | Success, also as a replay | The token's write is applied | Answers the call |
+//! | A failed condition | The token's write is not applied, because a token whose write was applied is answered as a replay | Answers the refusal, or builds again with a new token |
+//! | A 5xx status, a connection that failed, or the token is still in progress | The write may be applied | Sends the token again after a short wait |
+//! | No answer before a timeout, or a failure that the SDK does not name | The write may be applied | Sends the token again after [`Policy::resend_gap`] |
+//! | A throttle or a transaction conflict on the first send | Nothing is written | Builds again with a new token |
+//! | The same after a send whose outcome is unknown | This send wrote nothing, and the earlier one may have | Reads, and sends the same token again when the read finds no match |
+//! | Any other refusal, such as of the credentials | This send wrote nothing | Answers unavailable, after a read when an earlier outcome is unknown |
+//!
+//! A wait doubles from one resend to the next. A short wait and the wait of a
+//! conflict start at [`Policy::backoff`], the wait of a throttle starts at
+//! [`Policy::throttle`], and the wait after a timeout starts at the gap and
+//! stops growing at [`MAX_RESEND_WAIT`] times the gap. A call meets at most
+//! [`Policy::cancellations`] throttles, conflicts and cancellations, and one
+//! deadline bounds the whole call, so a token is never sent again after the
+//! 10 minutes that DynamoDB keeps it. When the tries or the deadline end
+//! with the outcome unknown, the loop settles it with a consistent read: a
+//! match is success, and anything else is unavailable, which for a write
+//! means the outcome is unknown.
 //!
 //! This module owns flare-aws's clock: it is the only place that sleeps.
 
@@ -29,20 +40,26 @@ pub(crate) struct Policy {
     pub(crate) deadline: Duration,
     /// How long the first resend of a token waits after its unknown answer.
     pub(crate) resend_gap: Duration,
-    /// How many attempts a call builds before it gives up on cancellations.
+    /// How many cancellations, conflicts and throttles a call meets before
+    /// it gives up.
     pub(crate) cancellations: u32,
-    /// The first wait between two attempts. Each later wait doubles it.
+    /// The first wait after a cancellation or a conflict, and before a resend
+    /// that comes [`Resend::Soon`]. Each later wait doubles it.
     pub(crate) backoff: Duration,
+    /// The first wait after a throttle. Each later wait doubles it.
+    pub(crate) throttle: Duration,
 }
 
 impl Policy {
     /// The policy of the stores: a deadline of 20 seconds, a first resend 6
-    /// seconds after an unknown answer, and at most 5 attempts.
+    /// seconds after a send that timed out, and at most 5 attempts. A
+    /// throttled write first waits up to 1 second, as the AWS SDK does.
     pub(crate) const STORE: Self = Self {
         deadline: Duration::from_secs(20),
         resend_gap: Duration::from_secs(6),
         cancellations: 5,
         backoff: Duration::from_millis(25),
+        throttle: Duration::from_secs(1),
     };
 }
 
@@ -67,6 +84,26 @@ impl Token {
     }
 }
 
+/// Why a send wrote nothing although its conditions did not fail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Busy {
+    /// Another transaction held one of the items.
+    Conflict,
+    /// The table or an item was throttled.
+    Throttled,
+}
+
+/// When a send whose outcome is unknown is sent again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Resend {
+    /// After a short wait, because the store answered with an error, the
+    /// connection failed, or the store is still working on the first send.
+    Soon,
+    /// After [`Policy::resend_gap`], because no answer came in time or the
+    /// failure is not one that the loop knows.
+    AfterGap,
+}
+
 /// The answer to one build or one send.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Sent<T, R> {
@@ -74,10 +111,12 @@ pub(crate) enum Sent<T, R> {
     Done(T),
     /// The store refused the call, and nothing was written.
     Refused(R),
-    /// Nothing was written and a fresh attempt may succeed.
+    /// The token's write was not applied, and a fresh attempt may succeed.
     Again,
+    /// This send wrote nothing. An earlier send of the same token may have.
+    Busy(Busy),
     /// The write may have been applied.
-    Unknown,
+    Unknown(Resend),
     /// Nothing was written and the store cannot answer.
     Unavailable,
 }
@@ -141,13 +180,10 @@ async fn pause(until: Instant) {
     tokio::time::sleep(wait).await;
 }
 
-/// The wait before attempt `number` after a cancellation: the policy's
-/// backoff doubled for each earlier cancellation, with random jitter that
-/// keeps from half to all of it.
-fn backoff(policy: &Policy, number: u32) -> Duration {
-    let full = policy
-        .backoff
-        .saturating_mul(1_u32 << number.saturating_sub(1).min(10));
+/// Wait `number` of a series that starts at `first`: `first` doubled for
+/// each earlier wait, with random jitter that keeps from half to all of it.
+fn backoff(first: Duration, number: u32) -> Duration {
+    let full = first.saturating_mul(1_u32 << number.saturating_sub(1).min(10));
     let mut byte = [0_u8; 1];
     let jitter = match aws_lc_rs::rand::fill(&mut byte) {
         Ok(()) => {
@@ -162,16 +198,78 @@ fn backoff(policy: &Policy, number: u32) -> Duration {
 /// Waits the backoff before attempt `number` of a read that asks again,
 /// such as a batch read whose keys DynamoDB left unprocessed.
 pub(crate) async fn back_off(policy: &Policy, number: u32) {
-    pause(Instant::now() + backoff(policy, number)).await;
+    pause(Instant::now() + backoff(policy.backoff, number)).await;
+}
+
+/// The waits of one call, and the cancellations, conflicts and throttles it
+/// has met.
+struct Waits<'a> {
+    policy: &'a Policy,
+    deadline: Instant,
+    /// The wait before the next resend of a send that timed out.
+    gap: Duration,
+    /// How many resends came [`Resend::Soon`].
+    soon: u32,
+    /// How many cancellations, conflicts and throttles the call has met.
+    cancellations: u32,
+}
+
+impl<'a> Waits<'a> {
+    fn new(policy: &'a Policy) -> Self {
+        Self {
+            policy,
+            deadline: Instant::now() + policy.deadline,
+            gap: policy.resend_gap,
+            soon: 0,
+            cancellations: 0,
+        }
+    }
+
+    /// Waits `wait`, or until the deadline when that comes first.
+    async fn wait(&self, wait: Duration) {
+        pause((Instant::now() + wait).min(self.deadline)).await;
+    }
+
+    /// Waits before the resend of a send whose outcome is unknown.
+    async fn resend(&mut self, resend: Resend) {
+        let wait = match resend {
+            Resend::Soon => {
+                self.soon = self.soon.saturating_add(1);
+                backoff(self.policy.backoff, self.soon)
+            }
+            Resend::AfterGap => {
+                let longest = self.policy.resend_gap.saturating_mul(MAX_RESEND_WAIT);
+                let wait = self.gap;
+                self.gap = wait.saturating_mul(2).min(longest);
+                wait
+            }
+        };
+        self.wait(wait).await;
+    }
+
+    /// Counts one cancellation and waits before the next try, or answers
+    /// `false` at once when the call has met as many as the policy allows.
+    async fn retry(&mut self, busy: Busy) -> bool {
+        self.cancellations = self.cancellations.saturating_add(1);
+        if self.cancellations >= self.policy.cancellations {
+            return false;
+        }
+        let first = match busy {
+            Busy::Conflict => self.policy.backoff,
+            Busy::Throttled => self.policy.throttle,
+        };
+        self.wait(backoff(first, self.cancellations)).await;
+        true
+    }
 }
 
 /// What a series of sends with one token ended in.
 enum Answer<T, R> {
     /// The call is answered.
     Final(Final<T, R>),
-    /// The attempt was cancelled and nothing of it was written, so the loop
-    /// builds a fresh one.
-    Again,
+    /// Nothing of the attempt was written, so the loop builds a fresh one
+    /// after the wait that the reason needs.
+    Again(Busy),
 }
 
 /// Settles an unknown outcome, and answers `otherwise` when the store holds
@@ -189,22 +287,20 @@ async fn settle_or<A: Attempt>(
     }
 }
 
-/// Sends `built` with one token until it is answered, resending after an
-/// unknown outcome, until the deadline.
+/// Sends `built` with one token until an answer settles it, the tries end
+/// or the deadline comes.
 async fn send_until_answered<A: Attempt>(
     policy: &Policy,
     attempt: &A,
     built: &A::Built,
-    deadline: Instant,
+    waits: &mut Waits<'_>,
 ) -> Answer<A::Done, A::Refused> {
     let Some(token) = Token::fresh() else {
         return Answer::Final(Final::Unavailable);
     };
-    let mut wait = policy.resend_gap;
-    let longest = policy.resend_gap.saturating_mul(MAX_RESEND_WAIT);
     let mut unknown = false;
     loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = waits.deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             break;
         }
@@ -214,16 +310,28 @@ async fn send_until_answered<A: Attempt>(
         };
         match sent {
             Sent::Done(done) => return Answer::Final(Final::Done(done)),
-            Sent::Unknown => {
+            Sent::Unknown(resend) => {
                 unknown = true;
-                pause((Instant::now() + wait).min(deadline)).await;
-                wait = wait.saturating_mul(2).min(longest);
+                waits.resend(resend).await;
             }
             Sent::Refused(refused) => return Answer::Final(Final::Refused(refused)),
             Sent::Again if unknown => {
-                return settle_or(policy, attempt, built, Answer::Again).await;
+                return settle_or(policy, attempt, built, Answer::Again(Busy::Conflict)).await;
             }
-            Sent::Again => return Answer::Again,
+            Sent::Again => return Answer::Again(Busy::Conflict),
+            Sent::Busy(busy) if unknown => {
+                // The read can only show that the earlier send was applied.
+                // When it finds no match, that send may still be applied, so
+                // only an answer to the same token settles it.
+                let settled = timeout(policy.resend_gap, attempt.settle(built)).await;
+                if let Ok(Settled::Matches(done)) = settled {
+                    return Answer::Final(Final::Done(done));
+                }
+                if !waits.retry(busy).await {
+                    return Answer::Final(Final::Unavailable);
+                }
+            }
+            Sent::Busy(busy) => return Answer::Again(busy),
             Sent::Unavailable if unknown => {
                 let unavailable = Answer::Final(Final::Unavailable);
                 return settle_or(policy, attempt, built, unavailable).await;
@@ -240,27 +348,24 @@ async fn send_until_answered<A: Attempt>(
 
 /// Runs `attempt` under `policy` and answers the call.
 pub(crate) async fn run<A: Attempt>(policy: &Policy, attempt: &A) -> Final<A::Done, A::Refused> {
-    let deadline = Instant::now() + policy.deadline;
-    let mut cancellations = 0_u32;
+    let mut waits = Waits::new(policy);
     loop {
-        let remaining = deadline.saturating_duration_since(Instant::now());
+        let remaining = waits.deadline.saturating_duration_since(Instant::now());
         let answer = match timeout(remaining, attempt.build()).await {
             Err(_) => return Final::Unavailable,
-            Ok(Ok(built)) => send_until_answered(policy, attempt, &built, deadline).await,
+            Ok(Ok(built)) => send_until_answered(policy, attempt, &built, &mut waits).await,
             Ok(Err(Sent::Done(done))) => return Final::Done(done),
             Ok(Err(Sent::Refused(refused))) => return Final::Refused(refused),
-            Ok(Err(Sent::Again)) => Answer::Again,
-            Ok(Err(Sent::Unknown | Sent::Unavailable)) => return Final::Unavailable,
+            Ok(Err(Sent::Again)) => Answer::Again(Busy::Conflict),
+            Ok(Err(Sent::Busy(busy))) => Answer::Again(busy),
+            Ok(Err(Sent::Unknown(_) | Sent::Unavailable)) => return Final::Unavailable,
         };
         match answer {
             Answer::Final(answer) => return answer,
-            Answer::Again => {
-                cancellations = cancellations.saturating_add(1);
-                if cancellations >= policy.cancellations {
+            Answer::Again(busy) => {
+                if !waits.retry(busy).await {
                     return Final::Unavailable;
                 }
-                let next = Instant::now() + backoff(policy, cancellations);
-                pause(next.min(deadline)).await;
             }
         }
     }
