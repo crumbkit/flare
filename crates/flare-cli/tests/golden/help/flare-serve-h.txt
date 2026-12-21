@@ -9,6 +9,6 @@ Options:
 Examples:
   flare serve --config /etc/flare/config.json
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare serve --help` describes them.
 Next: flare serve --help explains each column.

@@ -10,6 +10,6 @@ Options:
 Examples:
   flare files sweep --config /etc/flare/config.json --yes
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare files sweep --help` describes them.
 Next: flare files sweep --help explains each column.

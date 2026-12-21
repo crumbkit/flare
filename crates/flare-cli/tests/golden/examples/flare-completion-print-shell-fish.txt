@@ -1,0 +1,1 @@
+complete --keep-order --exclusive --command flare --arguments "(COMPLETE=fish flare -- (commandline --current-process --tokenize --cut-at-cursor) (commandline --current-token))"

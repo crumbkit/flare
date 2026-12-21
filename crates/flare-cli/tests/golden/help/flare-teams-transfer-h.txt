@@ -13,6 +13,6 @@ Options:
 Examples:
   flare teams transfer design --to jo@example.org --yes
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare teams transfer --help` describes them.
 Next: flare teams transfer --help explains each column.

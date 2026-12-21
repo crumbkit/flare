@@ -35,4 +35,4 @@ Columns:
   quote   The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
   body    This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.

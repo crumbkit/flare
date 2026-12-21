@@ -40,4 +40,4 @@ Columns that --long adds:
   created     When the grant was first written, in RFC 3339 UTC.
   audience    This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.

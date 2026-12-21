@@ -17,7 +17,7 @@ Options:
           A file that holds the text, which is how to send more than one line
 
       --key <KEY>
-          The key that makes a repeat of this call write nothing; without it, a new random key
+          The key that makes a repeat of this call write nothing: 1 to 64 letters, digits, dots, underscores and hyphens; without it, a new random key
 
       --json
           Print the result as a JSON document. The default prints text.
@@ -47,4 +47,4 @@ Columns:
   edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
   body    This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.

@@ -1,0 +1,12 @@
+Print flare's shell completion script
+
+Usage: flare completion [OPTIONS] <COMMAND>
+
+Commands:
+  print  Print the script that registers flare's completion in a shell
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare completion --help` describes them.
+Next: flare completion <COMMAND> -h

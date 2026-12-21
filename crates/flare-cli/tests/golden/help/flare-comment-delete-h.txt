@@ -12,6 +12,6 @@ Options:
 Examples:
   flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare comment-delete --help` describes them.
 Next: flare comment-delete --help explains each column.

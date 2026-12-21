@@ -37,4 +37,4 @@ Columns:
   members  How many members the team has now.
   changed  The addresses added or removed; one already present, or already absent, is left out.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.

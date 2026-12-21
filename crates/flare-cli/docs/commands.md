@@ -29,6 +29,7 @@ Share files with named people through a flare server, and run that server behind
 - [`flare search`](#flare-search): Search the shares you can open, newest first
 - [`flare files`](#flare-files): Manage a hosted site's image files
 - [`flare metrics`](#flare-metrics): Count the metric lines in a flare server's log, by day
+- [`flare completion`](#flare-completion): Print flare's shell completion script
 - [`flare commands`](#flare-commands): Explore flare's commands
 - [`flare schemas`](#flare-schemas): Explore the JSON documents that flare prints
 - [`flare skills`](#flare-skills): Manage flare's agent skill
@@ -62,7 +63,7 @@ flare serve --config /etc/flare/config.json
 
 - `stopped`: Why the server stopped: `shutdown` after SIGTERM or `interrupted` after Ctrl-C.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ### Exit codes
 
@@ -92,7 +93,7 @@ flare login https://flare.example.org
 - `label`: The token's label.
 - `expires`: When the token expires, in RFC 3339 UTC.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ## `flare logout`
 
@@ -116,7 +117,7 @@ flare logout
 - `label`: This field contains the saved login's label, or null if no login was saved.
 - `revoked`: Whether a saved token was revoked and deleted. It is false when no token was saved, as with a token command and no earlier login.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 
 ## `flare share`
 
@@ -173,7 +174,7 @@ flare share review.md --dry-run --out review.html
 - `responds_to`: The flares it responds to; none after `--update` or a dry run.
 - `images`: The images sent with the document; on a dry run, the images it would send.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 Children: A dry run lists its checks.
 
@@ -210,7 +211,7 @@ flare show 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --version 1
 - `latest`: The share's latest version.
 - `format`: The share's markup: `markdown`, or `html` for an uploaded HTML file.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 Children: The version's Markdown follows the share, one line of text for each line of the file. An HTML share prints a line that says so instead.
 
@@ -252,7 +253,7 @@ flare grant 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone
 - `granted`: The addresses, `team:<name>` and `everyone` that now hold a role on it.
 - `responds_to`: The flares it responds to.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ## `flare revoke`
 
@@ -283,7 +284,7 @@ flare revoke 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --with everyone --yes
 - `flare`: The id of the flare whose grants ended.
 - `revoked`: The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 
 ## `flare grants`
 
@@ -314,7 +315,7 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `created`: When the grant was first written, in RFC 3339 UTC.
 - `audience`: This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ## `flare requests`
 
@@ -340,7 +341,7 @@ flare requests
 
 - `flare`: The id of the flare the person asked to read.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 Children: Each request is followed by the flare grant command that answers it.
 
@@ -386,7 +387,7 @@ flare teams create design
 
 - `created`: When flare created the team, in RFC 3339 UTC; none for a directory team.
 
-Effects: additive, idempotent, closed-world.
+Effects: additive, idempotent, open-world.
 
 ## `flare teams add`
 
@@ -411,7 +412,7 @@ flare teams add design --with mei@example.org,jo@example.org
 - `members`: How many members the team has now.
 - `changed`: The addresses added or removed; one already present, or already absent, is left out.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ## `flare teams remove`
 
@@ -437,7 +438,7 @@ flare teams remove design --with jo@example.org
 - `members`: How many members the team has now.
 - `changed`: The addresses added or removed; one already present, or already absent, is left out.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 
 ## `flare teams list`
 
@@ -468,7 +469,7 @@ flare teams list
 
 - `created`: When flare created the team, in RFC 3339 UTC; none for a directory team.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ## `flare teams show`
 
@@ -490,7 +491,7 @@ flare teams show design
 
 - `team`: The team's name.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 Children: The output follows each team with its members in address order, one per line, and labels each member as owner or member.
 
@@ -524,7 +525,7 @@ flare teams transfer design --to jo@example.org --yes
 
 - `created`: When flare created the team, in RFC 3339 UTC; none for a directory team.
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 
 ## `flare teams delete`
 
@@ -549,7 +550,7 @@ flare teams delete design --yes
 - `finished`: Whether the team is gone: its grant removed from every flare, its members removed and its name free. False only when the command stopped before the server finished; running it again goes on.
 - `grants_removed`: How many flares' grants to the team this command removed.
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 
 ## `flare recipients`
 
@@ -592,7 +593,7 @@ flare recipients list --like example.org
 - `last_shared`: When you last shared a flare with them, in RFC 3339 UTC.
 - `shares`: How many times you have shared a flare with them.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ## `flare recipients forget`
 
@@ -616,7 +617,7 @@ flare recipients forget mei@example.org --yes
 - `person`: The person's identifier.
 - `forgotten`: Whether your list held them; false when it did not, so a repeat changes nothing.
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 
 ## `flare shares`
 
@@ -661,7 +662,7 @@ flare shares --with-me --cursor fs1.AQAAAABpJIEAqqqqqqqqqqqqqqqqqqqqqg
 - `version`: The latest version.
 - `created`: When it was created, in RFC 3339 UTC.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ## `flare activity`
 
@@ -709,7 +710,7 @@ flare activity 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --since-last inbox
 - `at`: When it happened, in RFC 3339 UTC.
 - `also`: The other flares a response responds to that the caller can open.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 Writes: applies all items or none.
 
@@ -739,7 +740,7 @@ flare comments 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `quote`: The page text a comment is about, in the column before its body; absent for a comment on the whole flare, a reply and a deleted comment.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ## `flare comment`
 
@@ -750,7 +751,7 @@ Comment on a flare
 - `<FLARE>`: The flare to comment on. Required.
 - `--body <TEXT>`: The text, 1 to 8,000 characters. Required, or give `--body-file` in its place.
 - `--body-file <FILE>`: A file that holds the text, which is how to send more than one line. Required, or give `--body` in its place.
-- `--key <KEY>`: The key that makes a repeat of this call write nothing; without it, a new random key
+- `--key <KEY>`: The key that makes a repeat of this call write nothing: 1 to 64 letters, digits, dots, underscores and hyphens; without it, a new random key
 
 ### Examples
 
@@ -776,7 +777,7 @@ flare comment 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --body-file note.txt --key note-1
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ## `flare reply`
 
@@ -788,7 +789,7 @@ Reply to a comment
 - `--flare <FLARE>`: The flare the comment is on. Required.
 - `--body <TEXT>`: The text, 1 to 8,000 characters. Required, or give `--body-file` in its place.
 - `--body-file <FILE>`: A file that holds the text, which is how to send more than one line. Required, or give `--body` in its place.
-- `--key <KEY>`: The key that makes a repeat of this call write nothing; without it, a new random key
+- `--key <KEY>`: The key that makes a repeat of this call write nothing: 1 to 64 letters, digits, dots, underscores and hyphens; without it, a new random key
 
 ### Examples
 
@@ -808,7 +809,7 @@ flare reply 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --flare 3f9c0a17e2b44d6f8a1c5b7e9d2
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 
 ## `flare comment-edit`
 
@@ -839,7 +840,7 @@ flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a 
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 
 ## `flare comment-delete`
 
@@ -868,7 +869,7 @@ flare comment-delete 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --yes
 - `edited`: When its text last changed, in RFC 3339 UTC; absent when it never did.
 - `body`: This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 
 ## `flare search`
 
@@ -914,7 +915,7 @@ flare search budget --everyone
 - `version`: The latest version.
 - `created`: When it was created, in RFC 3339 UTC.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 
 ### Exit codes
 
@@ -954,7 +955,7 @@ flare files sweep --config /etc/flare/config.json --yes
 - `undecided`: The files it left because the table or the bucket did not answer; the next run examines them again.
 - `stopped_early`: Whether it stopped at 10,000 files before it examined every file; the next run starts at another random share.
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 
 ## `flare metrics`
 
@@ -985,6 +986,40 @@ flare metrics flare.log.1 flare.log --json
 - `day`: The day, as `YYYY-MM-DD` in UTC.
 - `metric`: The metric's name, such as `SharesCreated`.
 - `count`: The number of events the metric counted that day.
+
+Effects: read-only, closed-world.
+
+## `flare completion`
+
+Print flare's shell completion script
+
+### Commands
+
+- [`flare completion print`](#flare-completion-print): Print the script that registers flare's completion in a shell
+
+## `flare completion print`
+
+Print the script that registers flare's completion in a shell
+
+The script asks flare for the candidates at each Tab press, so it stays correct when flare's commands change. flare writes no file: load the script from the shell's startup file, or save it where the shell loads completions.
+
+### Arguments
+
+- `--shell <SHELL>`: Print the script of this shell in place of the one that SHELL names. One of `bash`, `elvish`, `fish`, `powershell`, `zsh`.
+
+### Examples
+
+Print the zsh script, which source \<(flare completion print --shell zsh) in \~/.zshrc loads.
+
+```sh
+flare completion print --shell zsh
+```
+
+Print the fish script, to save as \~/.config/fish/completions/flare.fish.
+
+```sh
+flare completion print --shell fish
+```
 
 Effects: read-only, closed-world.
 

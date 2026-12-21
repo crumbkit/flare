@@ -43,4 +43,4 @@ Columns:
   last_shared  When you last shared a flare with them, in RFC 3339 UTC.
   shares       How many times you have shared a flare with them.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.

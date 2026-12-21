@@ -1,0 +1,34 @@
+Print the script that registers flare's completion in a shell
+
+The script asks flare for the candidates at each Tab press, so it stays correct when flare's commands change. flare writes no file: load the script from the shell's startup file, or save it where the shell loads completions.
+
+Usage: flare completion print [OPTIONS]
+
+Options:
+      --shell <SHELL>
+          Print the script of this shell in place of the one that SHELL names
+
+          Possible values:
+          - bash:       Bash, which loads a completion file from bash-completion's user directory
+          - elvish:     Elvish, which has no completion directory
+          - fish:       Fish, which loads a completion file from its completions directory
+          - powershell: PowerShell, which has no completion directory
+          - zsh:        Zsh, which loads a completion function from a directory on `fpath`
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare completion print --shell zsh
+          Print the zsh script, which source <(flare completion print --shell zsh) in ~/.zshrc loads
+
+  flare completion print --shell fish
+          Print the fish script, to save as ~/.config/fish/completions/flare.fish
+
+Effects: read-only, closed-world.

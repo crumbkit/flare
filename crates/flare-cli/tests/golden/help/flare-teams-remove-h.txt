@@ -13,6 +13,6 @@ Options:
 Examples:
   flare teams remove design --with jo@example.org
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare teams remove --help` describes them.
 Next: flare teams remove --help explains each column.

@@ -33,4 +33,4 @@ Columns:
   person     The person's identifier.
   forgotten  Whether your list held them; false when it did not, so a repeat changes nothing.
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
