@@ -14,7 +14,7 @@ use crate::dynamodb::items::{
     Item, ItemKind, Malformed, attr, keyed, number, read_number, read_text,
 };
 use crate::dynamodb::keys::{Key, SEALING_KEY_PREFIX, SEALING_PARTITION, sealing_key_of};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
 use aws_sdk_dynamodb::primitives::Blob;
@@ -170,25 +170,10 @@ impl Attempt for NewestOp<'_> {
 /// What a failed key write means. Another process wrote the key first, so
 /// the call reads again.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, SealingKeysError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::SealingKeyItem | ItemRole::OldSealingKey,
-            ..
-        } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
+    classified.sent(|role, _| match role {
+        ItemRole::SealingKeyItem | ItemRole::OldSealingKey => Sent::Again,
         _ => Sent::Unavailable,
-    }
-}
-
-pub(super) fn answer(
-    answer: Final<SealingKey, SealingKeysError>,
-) -> Result<SealingKey, SealingKeysError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(SealingKeysError::Unavailable),
-    }
+    })
 }
 
 impl SealingKeys for DynamoSealingKeys {
@@ -203,7 +188,9 @@ impl SealingKeys for DynamoSealingKeys {
             now,
             rotating: false,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(SealingKeysError::Unavailable)
     }
 
     async fn get(&self, id: KeyId, now: Timestamp) -> Result<Option<SealingKey>, SealingKeysError> {
@@ -231,6 +218,8 @@ impl SealingKeys for DynamoSealingKeys {
             now,
             rotating: true,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(SealingKeysError::Unavailable)
     }
 }

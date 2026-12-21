@@ -17,7 +17,7 @@
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, read_text, text};
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, put};
 use crate::dynamodb::{Table, error_code};
@@ -147,26 +147,19 @@ impl Attempt for MarkOp<'_> {
 /// What a failed marker write means. Another start wrote the marker
 /// first, so the call reads it.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, IdentityError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::IdentityMarker,
-            ..
-        } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
+    classified.sent(|role, _| match role {
+        ItemRole::IdentityMarker => Sent::Again,
         _ => Sent::Unavailable,
-    }
+    })
 }
 
 /// Records `kind` in the table's marker when it has none, and checks that
 /// the marker records `kind`.
 pub(crate) async fn settle(table: &Table, kind: IdentityKind) -> Result<(), IdentityError> {
     let op = MarkOp { table, kind };
-    let recorded = match run(table.policy(), &op).await {
-        Final::Done(recorded) => recorded,
-        Final::Refused(refused) => return Err(refused),
-        Final::Unavailable => return Err(IdentityError::Unavailable),
-    };
+    let recorded = run(table.policy(), &op)
+        .await
+        .result(IdentityError::Unavailable)?;
     if recorded == kind {
         Ok(())
     } else {

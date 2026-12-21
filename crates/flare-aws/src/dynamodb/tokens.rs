@@ -12,7 +12,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{
@@ -38,32 +38,9 @@ impl DynamoTokenStore {
     }
 }
 
-/// Turns the loop's answer into the store's.
-pub(super) fn answer<T>(answer: Final<T, TokenStoreError>) -> Result<T, TokenStoreError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(TokenStoreError::Unavailable),
-    }
-}
-
-/// What a failed token write means, given what the failed item's role
-/// means to this write.
-fn refusal<T>(
-    classified: Classified,
-    conflict: impl FnOnce(ItemRole) -> Sent<T, TokenStoreError>,
-) -> Sent<T, TokenStoreError> {
-    match classified {
-        Classified::Conflict { role, .. } => conflict(role),
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
-}
-
 /// What a failed issue of a code means: a taken digest.
 pub(super) fn issue_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
-    refusal(classified, |role| match role {
+    classified.sent(|role, _| match role {
         ItemRole::CodeItem => Sent::Refused(TokenStoreError::Taken),
         _ => Sent::Unavailable,
     })
@@ -72,7 +49,7 @@ pub(super) fn issue_failed<T>(classified: Classified) -> Sent<T, TokenStoreError
 /// What a failed use of a code means: a code that is spent, expired or
 /// gone.
 pub(super) fn use_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
-    refusal(classified, |role| match role {
+    classified.sent(|role, _| match role {
         ItemRole::CodeItem => Sent::Refused(TokenStoreError::CodeRefused),
         _ => Sent::Unavailable,
     })
@@ -81,7 +58,7 @@ pub(super) fn use_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> 
 /// What a failed token create means. A taken digest is refused, and a slot
 /// or an old token that changed since the read is read again.
 pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
-    refusal(classified, |role| match role {
+    classified.sent(|role, _| match role {
         ItemRole::TokenItem => Sent::Refused(TokenStoreError::Taken),
         ItemRole::LabelSlot | ItemRole::OldToken => Sent::Again,
         _ => Sent::Unavailable,
@@ -91,7 +68,7 @@ pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, TokenStoreErro
 /// What a failed revoke means. A revoke that ran since the read leaves its
 /// own time, which the next read finds.
 pub(super) fn revoke_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
-    refusal(classified, |role| match role {
+    classified.sent(|role, _| match role {
         ItemRole::TokenItem => Sent::Again,
         _ => Sent::Unavailable,
     })
@@ -332,7 +309,9 @@ impl TokenStore for DynamoTokenStore {
             table: &self.table,
             code: &code,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(TokenStoreError::Unavailable)
     }
 
     async fn use_code(&self, digest: &Digest, now: Timestamp) -> Result<UsedCode, TokenStoreError> {
@@ -341,7 +320,9 @@ impl TokenStore for DynamoTokenStore {
             digest,
             now,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(TokenStoreError::Unavailable)
     }
 
     async fn create(&self, token: NewToken) -> Result<Option<TokenId>, TokenStoreError> {
@@ -349,7 +330,9 @@ impl TokenStore for DynamoTokenStore {
             table: &self.table,
             token: &token,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(TokenStoreError::Unavailable)
     }
 
     async fn get(&self, id: &TokenId) -> Result<StoredToken, TokenStoreError> {
@@ -371,6 +354,8 @@ impl TokenStore for DynamoTokenStore {
             owner,
             at,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(TokenStoreError::Unavailable)
     }
 }

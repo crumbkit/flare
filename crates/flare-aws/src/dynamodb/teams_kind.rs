@@ -28,7 +28,7 @@
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, read_text, text};
 use crate::dynamodb::keys::{GRANT_PREFIX, Key, share_from_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction};
 use crate::dynamodb::{Table, error_code};
@@ -260,15 +260,10 @@ impl Attempt for MarkOp<'_> {
 /// What a failed marker write means. Another start changed the marker
 /// first, so the call reads it.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, TeamsKindError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::TeamsMarker,
-            ..
-        } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
+    classified.sent(|role, _| match role {
+        ItemRole::TeamsMarker => Sent::Again,
         _ => Sent::Unavailable,
-    }
+    })
 }
 
 /// Records `kind` in the table's teams marker unless a team grant made
@@ -276,11 +271,14 @@ pub(super) fn failed<T>(classified: Classified) -> Sent<T, TeamsKindError> {
 /// records `kind`.
 pub(crate) async fn settle(table: &Table, kind: TeamsKind) -> Result<(), TeamsKindError> {
     let op = MarkOp { table, kind };
-    match run(table.policy(), &op).await {
-        Final::Done(recorded) if recorded == kind => Ok(()),
-        // The marker changed to other teams between the build and the
-        // send's last read; the next start scans again.
-        Final::Done(_) | Final::Unavailable => Err(TeamsKindError::Unavailable),
-        Final::Refused(refused) => Err(refused),
+    let recorded = run(table.policy(), &op)
+        .await
+        .result(TeamsKindError::Unavailable)?;
+    // The marker changed to other teams between the build and the send's
+    // last read; the next start scans again.
+    if recorded == kind {
+        Ok(())
+    } else {
+        Err(TeamsKindError::Unavailable)
     }
 }

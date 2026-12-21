@@ -14,7 +14,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, index_entry_sort_key, index_markers_of, index_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::Transaction;
 use flare_core::{IndexEntry, NewEntry, Position, Reader, ResponseStoreError, ShareId};
@@ -43,12 +43,7 @@ async fn marked(table: &Table, entry: &NewEntry) -> Result<bool, ()> {
 /// or changed one of these markers since the read, so a fresh read skips
 /// what it wrote and takes the next positions.
 pub(in crate::dynamodb) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
-    match classified {
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|_, _| Sent::Again)
 }
 
 struct IndexOp<'a> {
@@ -139,14 +134,6 @@ impl Attempt for UnindexOp<'_> {
     }
 }
 
-fn answered(outcome: Final<(), ResponseStoreError>) -> Result<(), ResponseStoreError> {
-    match outcome {
-        Final::Done(()) => Ok(()),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(ResponseStoreError::Unavailable),
-    }
-}
-
 /// Writes `entries`, once each per reader, response and flare.
 pub(super) async fn index(table: &Table, entries: Vec<NewEntry>) -> Result<(), ResponseStoreError> {
     let mut distinct: Vec<NewEntry> = Vec::with_capacity(entries.len());
@@ -165,7 +152,9 @@ pub(super) async fn index(table: &Table, entries: Vec<NewEntry>) -> Result<(), R
             table,
             entries: chunk,
         };
-        answered(run(table.policy(), &op).await)?;
+        run(table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)?;
     }
     Ok(())
 }
@@ -196,7 +185,9 @@ pub(super) async fn unindex(
             table,
             entry: &entry,
         };
-        answered(run(table.policy(), &op).await)?;
+        run(table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)?;
     }
     Ok(())
 }

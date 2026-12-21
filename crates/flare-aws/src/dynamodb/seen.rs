@@ -11,7 +11,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, number, read_number};
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
 use aws_sdk_dynamodb::types::{AttributeValue, Put, TransactWriteItem};
@@ -149,12 +149,7 @@ impl Attempt for MarkOp<'_> {
 /// What a failed mark means. Another mark moved the marker since the
 /// read, so a fresh read merges with what it wrote.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, SeenStoreError> {
-    match classified {
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|_, _| Sent::Again)
 }
 
 impl SeenStore for DynamoSeenStore {
@@ -170,11 +165,9 @@ impl SeenStore for DynamoSeenStore {
             flare,
             mark,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(SeenStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(SeenStoreError::Unavailable)
     }
 
     async fn get_many(

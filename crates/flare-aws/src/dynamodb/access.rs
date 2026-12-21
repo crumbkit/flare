@@ -17,7 +17,7 @@ use crate::dynamodb::items::{
     Item, ItemKind, Malformed, attr, keyed, number, read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
 use aws_sdk_dynamodb::types::{Put, TransactWriteItem};
@@ -189,12 +189,7 @@ impl Attempt for AskOp<'_> {
 /// What a failed ask means. Another ask stored a live request since the
 /// read, so a fresh read answers it.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, AccessRequestsError> {
-    match classified {
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|_, _| Sent::Again)
 }
 
 impl DynamoAccessRequests {
@@ -269,11 +264,9 @@ impl AccessRequests for DynamoAccessRequests {
             table: &self.table,
             request: &request,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(AccessRequestsError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(AccessRequestsError::Unavailable)
     }
 
     async fn get(

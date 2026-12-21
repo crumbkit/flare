@@ -7,7 +7,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, flare_partition, link_sort_key, response_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::Transaction;
 use flare_core::{
@@ -121,12 +121,7 @@ impl Attempt for LinkOp<'_> {
 /// this pair, since the read, so a fresh read takes the next position or
 /// finds the pair.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
-    match classified {
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|_, _| Sent::Again)
 }
 
 /// Reads links and turns a failure into the store's.
@@ -150,11 +145,9 @@ impl ResponseStore for DynamoResponseStore {
             table: &self.table,
             link: &link,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(ResponseStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)
     }
 
     async fn head(&self) -> Result<Position, ResponseStoreError> {

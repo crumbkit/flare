@@ -157,3 +157,44 @@ fn a_cancellation_with_no_failed_reason_is_unavailable() {
         Classified::Unavailable(_)
     ));
 }
+
+#[test]
+fn a_failed_condition_is_read_by_the_store_with_its_role_and_old_item() {
+    let old: HashMap<String, AttributeValue> =
+        HashMap::from([("role".to_owned(), AttributeValue::S("admin".to_owned()))]);
+    let failed = Classified::Conflict {
+        role: ItemRole::GrantItem,
+        old: Some(old.clone()),
+    };
+    let sent: crate::dynamodb::retry::Sent<(), &str> = failed.sent(|role, held| {
+        assert_eq!(role, ItemRole::GrantItem);
+        assert_eq!(held, Some(old));
+        crate::dynamodb::retry::Sent::Refused("changed")
+    });
+    assert_eq!(sent, crate::dynamodb::retry::Sent::Refused("changed"));
+}
+
+#[test]
+fn a_busy_unknown_or_unavailable_failure_answers_the_loop_without_the_store() {
+    use crate::dynamodb::retry::Sent;
+    let cases = [
+        (
+            Classified::Busy(Busy::Throttled),
+            Sent::Busy(Busy::Throttled),
+        ),
+        (Classified::Busy(Busy::Conflict), Sent::Busy(Busy::Conflict)),
+        (
+            Classified::Unknown(Resend::Soon),
+            Sent::Unknown(Resend::Soon),
+        ),
+        (
+            Classified::Unknown(Resend::AfterGap),
+            Sent::Unknown(Resend::AfterGap),
+        ),
+        (Classified::Unavailable("x".to_owned()), Sent::Unavailable),
+    ];
+    for (failed, expected) in cases {
+        let sent: Sent<(), ()> = failed.sent(|_, _| panic!("no condition failed"));
+        assert_eq!(sent, expected);
+    }
+}

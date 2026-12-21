@@ -2,7 +2,7 @@
 //! clear it, and whether the write may have been applied.
 
 use crate::dynamodb::items::Item;
-use crate::dynamodb::retry::{Busy, Resend};
+use crate::dynamodb::retry::{Busy, Resend, Sent};
 use crate::dynamodb::transact::ItemRole;
 
 /// The reason DynamoDB gives for one item of a cancelled transaction, in
@@ -58,6 +58,24 @@ pub(crate) enum Classified {
     /// Nothing was written and a retry would fail the same way. The code
     /// names the reason for the log.
     Unavailable(String),
+}
+
+impl Classified {
+    /// The answer of a send that failed this way. `conflict` reads a failed
+    /// condition from the failed item's role and the item as it was. A busy
+    /// table, an unknown outcome and an unavailable store answer the retry
+    /// loop the same way in every store.
+    pub(crate) fn sent<T, R>(
+        self,
+        conflict: impl FnOnce(ItemRole, Option<Item>) -> Sent<T, R>,
+    ) -> Sent<T, R> {
+        match self {
+            Self::Conflict { role, old } => conflict(role, old),
+            Self::Busy(busy) => Sent::Busy(busy),
+            Self::Unknown(resend) => Sent::Unknown(resend),
+            Self::Unavailable(_) => Sent::Unavailable,
+        }
+    }
 }
 
 const CONDITION_FAILED: &str = "ConditionalCheckFailed";

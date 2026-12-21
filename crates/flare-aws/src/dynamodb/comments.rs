@@ -13,7 +13,7 @@ use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{ItemKind, Rev};
 use crate::dynamodb::keys::{COMMENT_PREFIX, Key, comment_partition, event_sort_key};
 use crate::dynamodb::responses::read_head;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{
@@ -172,32 +172,18 @@ impl Attempt for AddOp<'_> {
 /// was written, since the read, so a fresh read takes the next position or
 /// finds the slot.
 pub(super) fn add_failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::CommentCount,
-            ..
-        } => Sent::Refused(CommentStoreError::TooMany),
-        Classified::Conflict {
-            role: ItemRole::CommentPointer,
-            ..
-        } => Sent::Unavailable,
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|role, _| match role {
+        ItemRole::CommentCount => Sent::Refused(CommentStoreError::TooMany),
+        ItemRole::CommentPointer => Sent::Unavailable,
+        _ => Sent::Again,
+    })
 }
 
 /// What a failed edit or delete means. The counter moved, or another
 /// change replaced the comment, since the read, so a fresh read sees the
 /// comment as it is.
 pub(super) fn change_failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
-    match classified {
-        Classified::Conflict { .. } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+    classified.sent(|_, _| Sent::Again)
 }
 
 /// What a change does to a comment's text.
@@ -286,14 +272,6 @@ impl Attempt for ChangeOp<'_> {
     }
 }
 
-pub(super) fn answer<T>(done: Final<T, CommentStoreError>) -> Result<T, CommentStoreError> {
-    match done {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(CommentStoreError::Unavailable),
-    }
-}
-
 impl CommentStore for DynamoCommentStore {
     async fn add(&self, comment: NewComment) -> Result<Added, CommentStoreError> {
         let op = AddOp {
@@ -301,7 +279,9 @@ impl CommentStore for DynamoCommentStore {
             new: &comment,
             limit: self.limit,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn get(&self, id: &CommentId) -> Result<Comment, CommentStoreError> {
@@ -346,7 +326,9 @@ impl CommentStore for DynamoCommentStore {
             change: &change,
             at,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn delete(&self, id: &CommentId, at: Timestamp) -> Result<Comment, CommentStoreError> {
@@ -357,7 +339,9 @@ impl CommentStore for DynamoCommentStore {
             change: &change,
             at,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn events(

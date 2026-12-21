@@ -143,6 +143,18 @@ pub(crate) enum Final<T, R> {
     Unavailable,
 }
 
+impl<T, R> Final<T, R> {
+    /// The store's result: the applied write's answer, the store's refusal,
+    /// or `unavailable` when the store cannot answer.
+    pub(crate) fn result(self, unavailable: R) -> Result<T, R> {
+        match self {
+            Self::Done(done) => Ok(done),
+            Self::Refused(refused) => Err(refused),
+            Self::Unavailable => Err(unavailable),
+        }
+    }
+}
+
 /// One kind of write that the loop retries.
 pub(crate) trait Attempt: Sync {
     /// What a send needs: the request and what the settling read compares.

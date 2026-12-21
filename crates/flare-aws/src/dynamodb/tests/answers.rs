@@ -210,32 +210,49 @@ fn answers() -> String {
         t,
         "comments",
         flare_core::CommentStoreError::TooMany,
-        comments::answer,
+        |answer: Final<(), flare_core::CommentStoreError>| {
+            answer.result(flare_core::CommentStoreError::Unavailable)
+        },
     );
     finals(
         t,
         "grants",
         flare_core::GrantStoreError::TooMany,
-        grants::answer,
+        |answer: Final<(), flare_core::GrantStoreError>| {
+            answer.result(flare_core::GrantStoreError::Unavailable)
+        },
     );
     finals(
         t,
         "sessions",
         flare_core::SessionStoreError::Full,
-        sessions::answer,
+        |answer: Final<(), flare_core::SessionStoreError>| {
+            answer.result(flare_core::SessionStoreError::Unavailable)
+        },
     );
     finals(
         t,
         "shares",
         flare_core::ShareStoreError::IdTaken,
-        shares::answer,
+        |answer: Final<(), flare_core::ShareStoreError>| {
+            answer.result(flare_core::ShareStoreError::Unavailable)
+        },
     );
-    finals(t, "teams", flare_core::TeamStoreError::Taken, teams::answer);
+    finals(
+        t,
+        "teams",
+        flare_core::TeamStoreError::Taken,
+        |answer: Final<(), flare_core::TeamStoreError>| {
+            answer.result(flare_core::TeamStoreError::Unavailable)
+        },
+    );
     finals(
         t,
         "tokens",
         flare_core::TokenStoreError::Taken,
-        tokens::answer,
+        |answer: Final<(), flare_core::TokenStoreError>| {
+            answer.result(flare_core::TokenStoreError::Unavailable)
+        },
     );
     table
 }
