@@ -854,7 +854,7 @@ async fn a_creators_rule_that_cannot_answer_refuses_a_share_and_a_team_with_503_
 
 #[tokio::test]
 async fn the_api_answers_404_on_a_hosted_site_without_the_share_api() {
-    let hosted = crate::hosted::Hosted::start().await;
+    let hosted = crate::hosted::Hosted::start_without_share_api().await;
     let reply = hosted
         .get("/api/shares?scope=mine")
         .bearer("flare_x")

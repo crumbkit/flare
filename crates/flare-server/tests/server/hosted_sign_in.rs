@@ -3,7 +3,7 @@
 //! session limits, the callback budget and the refusals that set no
 //! session.
 
-use crate::fake_provider::{HOME, TokenReply, form};
+use crate::fake_provider::{TokenReply, form};
 use crate::harness::{cookie_pair, cookies_told, limits};
 use crate::hosted::{Admits, Hosted, KEPT, SESSION};
 use std::time::{Duration, Instant};
@@ -28,10 +28,7 @@ async fn a_hosted_server_signs_a_person_in_with_exactly_these_cookies() {
         .send()
         .await;
     assert_eq!(callback.status, 303, "{}", callback.body);
-    assert_eq!(
-        callback.header("location"),
-        Some(&*format!("/pages/{HOME}"))
-    );
+    assert_eq!(callback.header("location"), Some("/inbox"));
     let cookies = callback.all("set-cookie");
     assert_eq!(cookies.len(), 2, "{}", cookies_told(&cookies));
     assert!(
@@ -321,4 +318,43 @@ async fn a_start_with_a_return_path_off_this_site_is_refused_and_a_local_path_is
     }
     let (reply, _, _) = hosted.start_sign_in().await;
     assert_eq!(reply.status, 303);
+}
+
+#[tokio::test]
+async fn a_temporary_failure_at_the_providers_token_endpoint_answers_503_and_sets_no_session() {
+    let hosted = Hosted::start().await;
+    let (_, location, kept) = hosted.start_sign_in().await;
+    hosted.fake.token_reply(TokenReply::Status(500));
+    let reply = hosted
+        .callback(&hosted.fake.approve(&location))
+        .cookie(&kept)
+        .send()
+        .await;
+    assert_eq!(
+        (reply.status, reply.code().as_deref()),
+        (503, Some("oidc::unavailable"))
+    );
+    assert!(cookie_pair(&reply, SESSION).is_none());
+    // The admitted twin: once the provider answers, the same browser signs
+    // in.
+    hosted.fake.token_reply(TokenReply::Normal);
+    let session = hosted.sign_in().await;
+    assert_eq!(hosted.read_home(&session).await, 200);
+}
+
+#[tokio::test]
+async fn a_request_after_the_hosted_session_ends_gets_401() {
+    let hosted = Hosted::start().await;
+    let session = hosted.sign_in().await;
+    assert_eq!(hosted.read_home(&session).await, 200);
+    hosted
+        .clock
+        .advance(Duration::from_secs(7 * 24 * 60 * 60 + 1));
+    let after = hosted.read_home_reply(&session).await;
+    assert_eq!(
+        (after.status, after.code().as_deref()),
+        (401, Some("auth::sign_in_needed")),
+        "{}",
+        after.body
+    );
 }

@@ -785,3 +785,18 @@ async fn a_login_code_of_a_username_buys_a_token_when_the_list_names_its_email_a
     let refused = exchanged(rita).await.unwrap_err();
     assert_eq!(refused.code, ApiCode::CodeRefused);
 }
+
+#[tokio::test]
+async fn the_admit_rule_refuses_a_principal_with_no_person_and_admits_a_listed_one() {
+    let api = sharing(&[], listing(&["ana@example.org"])).await;
+    let nameless = Principal::new(PrincipalId::try_from("service-7").unwrap());
+    assert!(matches!(
+        api.admits(&nameless),
+        Err(flare_auth_oidc::AdmitRefusal::NotListed)
+    ));
+    let ana = email("ana@example.org");
+    assert!(
+        api.admits(&Principal::with_email(ana.principal_id(), ana))
+            .is_ok()
+    );
+}

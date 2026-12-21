@@ -43,7 +43,7 @@ pub mod faulty;
 )]
 pub mod proxied;
 
-use fake_proxy::{EMAIL, HOME, Sign};
+use fake_proxy::{EMAIL, Sign};
 use harness::kinds_held;
 use proxied::Proxied;
 use serde_json::json;
@@ -78,7 +78,7 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
     let site = Proxied::start().await;
     let good = site.fake.token(Sign::Rs256);
     let read = site
-        .get(&format!("/pages/{HOME}"))
+        .get("/inbox")
         .cookie(&Proxied::cookie(&good))
         .send()
         .await;
@@ -94,7 +94,7 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
         claims.insert("aud".into(), json!("another-app"));
     });
     let refused = site
-        .get(&format!("/pages/{HOME}"))
+        .get("/inbox")
         .cookie(&Proxied::cookie(&misdirected))
         .send()
         .await;

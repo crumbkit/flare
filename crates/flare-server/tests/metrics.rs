@@ -327,7 +327,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
     assert_eq!(
         counted,
         [
-            ("PagesViewed", 1),
             ("Requests", served),
             ("SharesCreated", 1),
             ("SignIns", 2),
