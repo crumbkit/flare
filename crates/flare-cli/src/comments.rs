@@ -8,9 +8,9 @@ use crate::client::Api;
 use crate::codes::{Failed, Refused};
 use crate::documents::{CommentOut, CommentRow};
 use crate::env::Snapshot;
+use crate::nonce::Nonce;
 use crate::sharing::{body, read_file, session, share_id};
 use crumbkit::{Call, Listing};
-use flare_auth_loopback::Nonce;
 use flare_contract::{
     ApiCode, Comment, CommentEdit, CommentOrReply, CommentThread, NewComment, Reply,
 };

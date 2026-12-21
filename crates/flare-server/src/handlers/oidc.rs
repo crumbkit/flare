@@ -21,11 +21,11 @@ use crate::handover::Handed;
 use crate::metrics::{Event, Reason};
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
+use crate::return_path::ReturnPath;
 use crate::schemas::Schemas;
 use crate::secret::{self, HOSTED_CLEAR_KEPT, HOSTED_KEPT_COOKIE, KEPT_COOKIE};
 use crate::sign_in::HostedSignIn;
 use crate::site::SiteKind;
-use flare_auth_loopback::ReturnPath;
 use flare_auth_oidc::{Clock as OidcClock, ReturnTo, SignInRefusal, SignedIn};
 use flare_core::{Credential, PageStore, RecordStore};
 use http::Method;
@@ -119,8 +119,8 @@ where
     H: HostedSignIn<K>,
 {
     let back = ctx.query("return_to").ok_or(Code::BadReturn)?;
-    ReturnPath::try_from(back.as_str()).map_err(|_| Code::BadReturn)?;
-    ReturnTo::try_from(back.as_str()).map_err(|_| Code::BadReturn)
+    let path = ReturnPath::try_from(back.as_str()).map_err(|_| Code::BadReturn)?;
+    ReturnTo::try_from(path.as_str()).map_err(|_| Code::BadReturn)
 }
 
 /// `GET /auth/oidc/start` on the hosted site: seals the sign-in into

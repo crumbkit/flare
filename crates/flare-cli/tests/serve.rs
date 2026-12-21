@@ -3,12 +3,12 @@
 //! bad hosted config, each before it binds.
 #![cfg(test)]
 
-#[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     clippy::new_without_default,
-    reason = "the scratch directory is flare-auth-loopback's test support, and these tests use part of it"
+    reason = "the scratch directory is shared test support, and these tests use part of it"
 )]
 pub mod loopback_scratch;
 #[path = "support/run.rs"]

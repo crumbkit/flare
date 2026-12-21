@@ -21,12 +21,12 @@ pub mod fake_provider;
 )]
 pub mod fake_proxy;
 
-#[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     clippy::new_without_default,
-    reason = "the scratch directory is flare-auth-loopback's test support, which panics on a broken fixture"
+    reason = "the scratch directory is shared test support, which panics on a broken fixture"
 )]
 pub mod scratch;
 

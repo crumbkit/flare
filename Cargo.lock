@@ -1123,7 +1123,6 @@ dependencies = [
  "crumbkit-skills",
  "crumbkit-test",
  "crumbkit-usage",
- "flare-auth-loopback",
  "flare-auth-oidc",
  "flare-aws",
  "flare-contract",

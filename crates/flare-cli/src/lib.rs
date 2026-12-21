@@ -30,6 +30,7 @@ mod keychain;
 mod log;
 mod login;
 mod metrics;
+mod nonce;
 mod opener;
 mod origin;
 mod recipients;
