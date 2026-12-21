@@ -121,7 +121,10 @@ async fn checked(
         Err(error) => return Err(unavailable(error.to_string())),
     }
     let configured = teams_kind(teams);
-    match stores.teams_kind(configured).await {
+    match stores
+        .teams_kind(configured, Limits::default().teams_scan)
+        .await
+    {
         Ok(()) => Ok(stores),
         Err(TeamsKindError::Changed {
             recorded,

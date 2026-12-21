@@ -76,6 +76,13 @@ impl Table {
         Self::new(client, name, Policy::STORE, Faults::None)
     }
 
+    /// A table at `endpoint`, such as a test's own stand-in, under
+    /// `policy`.
+    pub(crate) fn at(endpoint: &str, policy: Policy) -> Self {
+        let name = TableName::try_from("flare-unit").unwrap();
+        Self::new(client(endpoint), name, policy, Faults::None)
+    }
+
     /// A table on a port that nothing listens on, with a short deadline.
     pub(crate) fn unreachable() -> Self {
         let policy = Policy {

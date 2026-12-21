@@ -18,6 +18,9 @@ use stand_in::{dynamodb_client, endpoints, fresh_config};
 
 const SHARE: &str = "0123456789abcdef0123456789abcdef";
 
+/// How long a start may scan the table for team grants.
+const SCAN: std::time::Duration = std::time::Duration::from_secs(20);
+
 fn text(value: &str) -> AttributeValue {
     AttributeValue::S(value.to_owned())
 }
@@ -73,12 +76,12 @@ fn changed(recorded: TeamsKind) -> Result<(), TeamsKindError> {
 async fn a_new_table_records_the_teams_of_its_first_start() {
     let config = fresh_config().await;
     let stores = Stores::connect_at(&config, &endpoints());
-    assert_eq!(stores.teams_kind(TeamsKind::Directory).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Directory, SCAN).await, Ok(()));
     assert_eq!(
         marker(config.table().as_str()).await.as_deref(),
         Some("directory")
     );
-    assert_eq!(stores.teams_kind(TeamsKind::Directory).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Directory, SCAN).await, Ok(()));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -86,14 +89,14 @@ async fn a_table_whose_stored_teams_hold_a_grant_refuses_a_directory_start_and_w
     let config = fresh_config().await;
     let table = config.table().as_str();
     let stores = Stores::connect_at(&config, &endpoints());
-    assert_eq!(stores.teams_kind(TeamsKind::Stored).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Stored, SCAN).await, Ok(()));
     grant(table, "team:design").await;
     assert_eq!(
-        stores.teams_kind(TeamsKind::Directory).await,
+        stores.teams_kind(TeamsKind::Directory, SCAN).await,
         changed(TeamsKind::Stored)
     );
     assert_eq!(marker(table).await.as_deref(), Some("stored"));
-    assert_eq!(stores.teams_kind(TeamsKind::Stored).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Stored, SCAN).await, Ok(()));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -101,10 +104,10 @@ async fn a_table_whose_directory_teams_hold_a_grant_refuses_a_stored_start_and_w
     let config = fresh_config().await;
     let table = config.table().as_str();
     let stores = Stores::connect_at(&config, &endpoints());
-    assert_eq!(stores.teams_kind(TeamsKind::Directory).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Directory, SCAN).await, Ok(()));
     grant(table, "team:design").await;
     assert_eq!(
-        stores.teams_kind(TeamsKind::Stored).await,
+        stores.teams_kind(TeamsKind::Stored, SCAN).await,
         changed(TeamsKind::Directory)
     );
     assert_eq!(marker(table).await.as_deref(), Some("directory"));
@@ -115,15 +118,15 @@ async fn once_the_last_team_grant_is_revoked_a_start_under_the_other_teams_recor
     let config = fresh_config().await;
     let table = config.table().as_str();
     let stores = Stores::connect_at(&config, &endpoints());
-    assert_eq!(stores.teams_kind(TeamsKind::Stored).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Stored, SCAN).await, Ok(()));
     grant(table, "team:design").await;
     grant(table, "ana@example.com").await;
     grant(table, "everyone").await;
-    assert!(stores.teams_kind(TeamsKind::Directory).await.is_err());
+    assert!(stores.teams_kind(TeamsKind::Directory, SCAN).await.is_err());
     revoke(table, "team:design").await;
-    assert_eq!(stores.teams_kind(TeamsKind::Directory).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Directory, SCAN).await, Ok(()));
     assert_eq!(marker(table).await.as_deref(), Some("directory"));
-    assert_eq!(stores.teams_kind(TeamsKind::Stored).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Stored, SCAN).await, Ok(()));
     assert_eq!(marker(table).await.as_deref(), Some("stored"));
 }
 
@@ -134,11 +137,11 @@ async fn a_table_with_team_grants_and_no_marker_is_recorded_as_stored_teams() {
     let stores = Stores::connect_at(&config, &endpoints());
     grant(table, "team:design").await;
     assert_eq!(
-        stores.teams_kind(TeamsKind::Directory).await,
+        stores.teams_kind(TeamsKind::Directory, SCAN).await,
         changed(TeamsKind::Stored)
     );
     assert_eq!(marker(table).await, None);
-    assert_eq!(stores.teams_kind(TeamsKind::Stored).await, Ok(()));
+    assert_eq!(stores.teams_kind(TeamsKind::Stored, SCAN).await, Ok(()));
     assert_eq!(marker(table).await.as_deref(), Some("stored"));
 }
 
@@ -148,8 +151,8 @@ async fn two_first_starts_together_agree_on_one_teams_source() {
     let first = Stores::connect_at(&config, &endpoints());
     let second = Stores::connect_at(&config, &endpoints());
     let (one, two) = tokio::join!(
-        first.teams_kind(TeamsKind::Directory),
-        second.teams_kind(TeamsKind::Directory)
+        first.teams_kind(TeamsKind::Directory, SCAN),
+        second.teams_kind(TeamsKind::Directory, SCAN)
     );
     assert_eq!((one, two), (Ok(()), Ok(())));
     assert_eq!(

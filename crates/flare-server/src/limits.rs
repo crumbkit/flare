@@ -100,6 +100,12 @@ pub struct Limits {
     /// The request's store calls are dropped before the 503 is sent. The
     /// default is 30 seconds.
     pub request_time: Duration,
+    /// How long a hosted site's start may scan its table for team grants,
+    /// which it does when the table's teams marker does not yet record the
+    /// configured teams. A scan that runs past it stops the start with a
+    /// message that names this limit, and writes nothing. The default is 5
+    /// minutes.
+    pub teams_scan: Duration,
     /// How long a shutdown lets requests in work finish before it stops
     /// them. A stopped request's store calls are dropped before `serve`
     /// returns. The default is 5 seconds.
@@ -123,6 +129,7 @@ impl Default for Limits {
             token_waiters: 16,
             usage_waiters: 16,
             request_time: Duration::from_secs(30),
+            teams_scan: Duration::from_secs(5 * 60),
             drain: Duration::from_secs(5),
         }
     }

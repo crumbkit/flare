@@ -220,6 +220,10 @@ section must have `stores`.
   teams, and `flare serve` exits with `flare::config::teams_changed`,
   writing nothing, when `teams` names the other ones while a team grant
   remains, because that grant would open to another group of people.
+  When the table does not yet record the configured teams, the start scans
+  the whole table for team grants, for up to 5 minutes. A scan that takes
+  longer stops `flare serve` with a message that names the scan and its
+  limit, and writes nothing.
   [teams.md](teams.md#switching-between-stored-and-directory-teams) says
   how to switch.
   [teams.md](teams.md#teams-from-the-deployments-directory) gives the
