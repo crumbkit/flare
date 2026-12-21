@@ -394,12 +394,15 @@ async fn a_hosted_request_past_its_deadline_answers_503_and_the_next_request_is_
     assert_eq!(hosted.read_home(&cookie).await, 200);
 }
 
-/// A client that reads none of a reply loses its connection once the
-/// write time passes, and the rest of the reply is never sent. The reading
-/// page writes each quote of the share as six bytes, so its reply of more
-/// than 1 MiB is more than both sockets' buffers hold.
+/// A client that reads none of its replies loses its connection once the
+/// write time passes, and the rest of the replies is never sent. The reading
+/// page writes each quote of the share as six bytes, so each reply is more
+/// than 1 MiB. The client asks for the page ten times on one connection, so
+/// the replies together are more than both sockets' buffers hold, which on
+/// Linux can grow to 4 MiB.
 #[tokio::test]
 async fn a_hosted_client_that_reads_none_of_a_reply_loses_its_connection_after_the_write_time() {
+    const PIPELINED: usize = 10;
     let api = Api::start_with_limits(limits(|limits| {
         limits.write_time = Duration::from_millis(300);
     }))
@@ -417,7 +420,14 @@ async fn a_hosted_client_that_reads_none_of_a_reply_loses_its_connection_after_t
         .connect((std::net::Ipv4Addr::LOCALHOST, hosted.port).into())
         .await
         .unwrap();
-    stream.write_all(&call.bytes()).await.unwrap();
+    let one = call.bytes();
+    let kept = String::from_utf8(one.clone())
+        .unwrap()
+        .replace("Connection: close", "Connection: keep-alive")
+        .into_bytes();
+    let mut requests = kept.repeat(PIPELINED - 1);
+    requests.extend_from_slice(&one);
+    stream.write_all(&requests).await.unwrap();
     #[expect(
         clippy::disallowed_methods,
         reason = "the client reads nothing on purpose for longer than the write time"
@@ -430,12 +440,15 @@ async fn a_hosted_client_that_reads_none_of_a_reply_loses_its_connection_after_t
     let split = raw
         .windows(4)
         .position(|window| window == b"\r\n\r\n")
-        .expect("the reply's header block arrived");
+        .expect("the first reply's header block arrived");
     let reply = parse(&raw[..split + 4]);
     assert_eq!(reply.status, 200);
     let length: usize = reply.header("content-length").unwrap().parse().unwrap();
     assert!(length > 1024 * 1024, "the reply is {length} bytes");
-    let sent = raw.len() - split - 4;
-    assert!(sent < length, "the whole reply of {length} bytes was sent");
+    let whole = length * PIPELINED;
+    assert!(
+        raw.len() < whole,
+        "all {PIPELINED} replies of {length} bytes were sent"
+    );
     assert_next_hosted_request_served(hosted).await;
 }
