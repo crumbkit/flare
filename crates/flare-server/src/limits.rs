@@ -103,7 +103,8 @@ pub struct Limits {
     /// How long a hosted site's start may scan its table for team grants,
     /// which it does when the table's teams marker does not yet record the
     /// configured teams. A scan that runs past it stops the start with a
-    /// message that names this limit, and writes nothing. The default is 5
+    /// message that states the limit, and writes nothing. `flare serve`
+    /// uses the default and takes no setting for it. The default is 5
     /// minutes.
     pub teams_scan: Duration,
     /// How long a shutdown lets requests in work finish before it stops

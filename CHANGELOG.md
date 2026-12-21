@@ -383,12 +383,13 @@ This file records the notable changes to flare. The format follows
 ### Fixed
 
 - A hosted site whose table does not yet record its teams scans the table
-  for team grants under its own limit of 5 minutes, `Limits::teams_scan`,
-  before it writes the teams marker. Before, the scan ran inside one store
+  for team grants under its own limit of 5 minutes before it writes the
+  teams marker. Before, the scan ran inside one store
   call's 20-second deadline, so a table too large to scan in 20 seconds
   stopped every start of `flare serve` as unavailable stores. A scan that
-  passes the new limit stops the start with a message that names the scan,
-  its limit and `teams_scan`.
+  passes the new limit stops the start with "the scan of the table for
+  team grants stopped after its limit of 5 minutes, so nothing was
+  written".
 - flare-aws reads a session guard's `rev` and a login code's `used_by` as
   the 32 lower-case hexadecimal characters a sign-in and a use write. An
   item that holds another value is malformed, so the store answers

@@ -117,12 +117,25 @@ async fn a_teams_scan_past_its_deadline_names_the_scan_and_its_limit() {
     .await;
     assert_eq!(settled, Err(TeamsKindError::ScanTooSlow { limit }));
     let message = settled.unwrap_err().to_string();
-    assert!(
-        message.contains("scan of the table for team grants"),
-        "{message}"
+    assert_eq!(
+        message,
+        "the scan of the table for team grants stopped after its limit of 1 second, so nothing was written"
     );
-    assert!(message.contains("1 second"), "{message}");
-    assert!(message.contains("teams_scan"), "{message}");
+}
+
+#[test]
+fn a_teams_scan_limit_in_whole_minutes_is_stated_in_minutes() {
+    let limit = Duration::from_secs(5 * 60);
+    assert_eq!(
+        TeamsKindError::ScanTooSlow { limit }.to_string(),
+        "the scan of the table for team grants stopped after its limit of 5 minutes, so nothing was written"
+    );
+    let limit = Duration::from_millis(1_500);
+    assert!(
+        TeamsKindError::ScanTooSlow { limit }
+            .to_string()
+            .contains("its limit of 1.5 seconds,")
+    );
 }
 
 #[tokio::test]

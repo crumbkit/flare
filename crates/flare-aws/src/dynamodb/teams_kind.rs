@@ -85,11 +85,10 @@ pub enum TeamsKindError {
         /// That grant's team.
         team: TeamName,
     },
-    /// The scan for team grants ran past its limit, which the server's
-    /// `teams_scan` limit sets. Nothing was written.
+    /// The scan for team grants ran past its limit. Nothing was written.
     #[error(
-        "the scan of the table for team grants ran past its limit of {} seconds; raise the server's teams_scan limit for a table this large",
-        limit.as_secs_f64()
+        "the scan of the table for team grants stopped after its limit of {}, so nothing was written",
+        spoken(*limit)
     )]
     ScanTooSlow {
         /// How long the scan may take.
@@ -98,6 +97,22 @@ pub enum TeamsKindError {
     /// The table could not be read or written. A retry may succeed.
     #[error("the table's teams marker could not be read or written")]
     Unavailable,
+}
+
+/// `limit` as a person says it: whole minutes in minutes, and anything
+/// else in seconds.
+fn spoken(limit: Duration) -> String {
+    let seconds = limit.as_secs();
+    let unit = |count: u64, one: &str, many: &str| {
+        format!("{count} {}", if count == 1 { one } else { many })
+    };
+    if limit.subsec_nanos() == 0 && seconds >= 60 && seconds.is_multiple_of(60) {
+        unit(seconds / 60, "minute", "minutes")
+    } else if limit.subsec_nanos() == 0 {
+        unit(seconds, "second", "seconds")
+    } else {
+        format!("{} seconds", limit.as_secs_f64())
+    }
 }
 
 /// How a team grantee's id starts, as [`Group`] spells it. A grant the
