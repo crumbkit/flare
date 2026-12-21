@@ -6,6 +6,7 @@
 //! [`MAX_DOCUMENT_BYTES`], which flare-core then refuses as too large.
 
 use crate::dynamodb::error_code;
+use crate::dynamodb::retry::bounded;
 use crate::s3::Bucket;
 use aws_sdk_s3::operation::RequestId;
 use aws_sdk_s3::operation::get_object::GetObjectError;
@@ -74,14 +75,13 @@ impl S3TeamsDocument {
 impl TeamsDocument for S3TeamsDocument {
     async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
         let key = self.key.as_str();
-        let read = self
+        let get = self
             .bucket
             .client()
             .get_object()
             .bucket(self.bucket.name())
-            .key(key)
-            .send()
-            .await;
+            .key(key);
+        let read = bounded(get.send()).await;
         let output = match read {
             Ok(output) => output,
             Err(error) => {

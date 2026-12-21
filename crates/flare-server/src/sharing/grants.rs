@@ -19,6 +19,7 @@ fn nobody() -> Refusal {
         detail: Some("name a person, a team or everyone in with".to_owned()),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     }
 }
 

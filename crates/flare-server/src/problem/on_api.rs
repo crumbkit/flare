@@ -43,7 +43,8 @@ impl Code {
             | Self::CannotRender
             | Self::OidcRefused
             | Self::OidcUnavailable
-            | Self::BadReturn => None,
+            | Self::BadReturn
+            | Self::NotReady => None,
         }
     }
 }

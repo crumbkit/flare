@@ -15,7 +15,7 @@
 use crate::dynamodb::Faults;
 use crate::dynamodb::error_code;
 use crate::dynamodb::items::ItemKind;
-use crate::dynamodb::retry::{Attempt, Resend, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Resend, Sent, Settled, Token, bounded, run};
 use crate::s3::Bucket;
 use crate::s3::fault;
 use crate::s3::keys::object_key;
@@ -107,13 +107,12 @@ impl Bucket {
 
     /// Reads the file `id` of `share`.
     async fn read(&self, share: &ShareId, id: &FileId) -> Result<StoredFile, FileStoreError> {
-        let read = self
+        let get = self
             .client()
             .get_object()
             .bucket(self.name())
-            .key(object_key(share, id))
-            .send()
-            .await;
+            .key(object_key(share, id));
+        let read = bounded(get.send()).await;
         let output = match read {
             Ok(output) => output,
             Err(error) => {

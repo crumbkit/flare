@@ -110,8 +110,8 @@ impl Write for Captured {
 /// The JSON of each metric line in `text`.
 fn metric_lines(text: &str) -> Vec<String> {
     text.lines()
-        .filter(|line| line.contains("flare::metrics"))
-        .map(|line| line[line.find('{').unwrap()..].to_owned())
+        .filter_map(|line| line.split_once("flare::metrics: "))
+        .map(|(_, json)| json.to_owned())
         .collect()
 }
 

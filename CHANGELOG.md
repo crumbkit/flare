@@ -8,6 +8,25 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A share with images or an HTML file logs the people that the granter's
+  list of past recipients could not record, as a share sent as JSON does.
+  Every share and version takes one create and one publish step in the
+  server.
+- `flare teams add` and `flare teams remove` write nothing when one person
+  they name is refused, such as `not-an-address`. Before, the people named
+  before it were added. A store failure or a limit that stops a change
+  part way names the people already changed in the refusal's `changed`
+  member.
+- Every log line that a request's work writes names the request in a
+  `request{request_id=<n>}` span, a store's warning and a usage count
+  included. A comment post logs its key in `flare.idempotency.key` when it
+  starts and when it ends.
+- Each DynamoDB and S3 call takes its time from what remains of its
+  request's 30 seconds, and at most 20 seconds.
+- The hosted site serves `GET /ready`, which answers 503
+  `server::not_ready` while the table or the bucket does not answer, and
+  checks them at most once every 5 seconds on each server.
+
 - flare uses crumbkit 0.6.12. Each `flare grant` command that
   `flare requests` prints holds each value as one word in fish, as it does
   in sh, bash and zsh.

@@ -1,4 +1,4 @@
-use super::{Attempt, Busy, Final, Policy, Resend, Sent, Settled, Token, run};
+use super::{Attempt, Busy, Final, Policy, Resend, Sent, Settled, Token, bounded, run};
 use std::collections::VecDeque;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -311,4 +311,50 @@ fn a_final_answer_is_the_stores_result_with_its_own_unavailable_error() {
         Final::<u8, &str>::Unavailable.result("unavailable"),
         Err("unavailable")
     );
+}
+
+#[tokio::test]
+async fn a_call_inside_a_request_stops_at_the_requests_deadline_and_one_outside_takes_the_policys()
+{
+    let never = || {
+        let mut attempt = Scripted::new(Vec::new());
+        attempt.then = Some(Sent::Unknown(Resend::AfterGap));
+        attempt.settle = Some(Settled::Differs);
+        attempt
+    };
+    let attempt = never();
+    let started = Instant::now();
+    let deadline = started + Duration::from_millis(150);
+    let answer = flare_core::deadline::serving(deadline, run(&quick(3_000), &attempt)).await;
+    assert_eq!(answer, Final::Unavailable);
+    let took = started.elapsed();
+    assert!(took < Duration::from_millis(1_500), "{took:?}");
+    // The twin: outside any request the call runs to the policy's own
+    // deadline.
+    let attempt = never();
+    let started = Instant::now();
+    assert_eq!(run(&quick(600), &attempt).await, Final::Unavailable);
+    assert!(started.elapsed() >= Duration::from_millis(600));
+}
+
+#[tokio::test]
+async fn a_read_inside_a_request_whose_deadline_passed_answers_a_timeout_and_one_with_time_answers()
+{
+    type Answer = Result<u32, aws_sdk_dynamodb::error::SdkError<(), ()>>;
+    let slow = async {
+        tokio::time::timeout(Duration::from_secs(60), std::future::pending::<()>())
+            .await
+            .ok();
+        Ok(1)
+    };
+    let passed = Instant::now();
+    let answer: Answer = flare_core::deadline::serving(passed, bounded(slow)).await;
+    assert!(matches!(
+        answer,
+        Err(aws_sdk_dynamodb::error::SdkError::TimeoutError(_))
+    ));
+    let later = Instant::now() + Duration::from_secs(5);
+    let quick_read = async { Ok(2) };
+    let answer: Answer = flare_core::deadline::serving(later, bounded(quick_read)).await;
+    assert_eq!(answer.ok(), Some(2));
 }

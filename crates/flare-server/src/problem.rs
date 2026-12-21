@@ -50,6 +50,7 @@ pub(crate) enum Code {
     OidcUnavailable,
     BadReturn,
     ServerBusy,
+    NotReady,
     Deadline,
     Fault,
 }
@@ -100,6 +101,7 @@ impl Code {
             Self::OidcUnavailable => (S::SERVICE_UNAVAILABLE, "oidc::unavailable"),
             Self::BadReturn => (S::BAD_REQUEST, "oidc::bad_return"),
             Self::ServerBusy => (S::SERVICE_UNAVAILABLE, "server::busy"),
+            Self::NotReady => (S::SERVICE_UNAVAILABLE, "server::not_ready"),
             Self::Deadline => (S::SERVICE_UNAVAILABLE, "server::deadline"),
             Self::Fault => (S::INTERNAL_SERVER_ERROR, "server::fault"),
         }
@@ -156,6 +158,9 @@ impl Code {
             Self::OidcUnavailable => "The sign-in provider is unavailable. Try again.",
             Self::BadReturn => "The sign-in must return to a path on this server.",
             Self::ServerBusy => "The server is busy. Try again.",
+            Self::NotReady => {
+                "A store that the server needs does not answer. The operator's log names it."
+            }
             Self::Deadline => {
                 "The request took longer than 30 seconds, and the server stopped it. Reload to see whether a save landed."
             }

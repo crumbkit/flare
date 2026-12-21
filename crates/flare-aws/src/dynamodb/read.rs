@@ -7,7 +7,7 @@
 
 use crate::dynamodb::items::{Item, ItemKind, attr, text};
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Policy, back_off};
+use crate::dynamodb::retry::{Policy, back_off, bounded};
 use crate::dynamodb::transact::key_map;
 use crate::dynamodb::{Table, error_code};
 use aws_sdk_dynamodb::operation::RequestId;
@@ -140,7 +140,7 @@ impl Table {
 
     /// The item at `key`, or `None` when the table has none.
     pub(crate) async fn get(&self, key: &Key, kind: ItemKind) -> Result<Option<Item>, Unavailable> {
-        match self.get_request(key).send().await {
+        match bounded(self.get_request(key).send()).await {
             Ok(output) => Ok(output.item),
             Err(error) => {
                 log_failure("GetItem", kind, &error_code(&error), error.request_id());
@@ -157,11 +157,10 @@ impl Table {
         prefix: &str,
         kind: ItemKind,
     ) -> Result<Option<Item>, Unavailable> {
-        let sent = self
+        let query = self
             .query_request(partition, prefix, 1, None)
-            .scan_index_forward(false)
-            .send()
-            .await;
+            .scan_index_forward(false);
+        let sent = bounded(query.send()).await;
         match sent {
             Ok(page) => Ok(page.items.unwrap_or_default().into_iter().next()),
             Err(error) => {
@@ -201,7 +200,7 @@ impl Table {
         wanted: KeysAndAttributes,
         kind: ItemKind,
     ) -> Result<Batch, Unavailable> {
-        let answer = match self.batch_request(wanted).send().await {
+        let answer = match bounded(self.batch_request(wanted).send()).await {
             Ok(answer) => answer,
             Err(error) => {
                 log_failure(
@@ -262,7 +261,7 @@ impl Table {
             if let Some(next) = start.take() {
                 builder = builder.set_exclusive_start_key(Some(next));
             }
-            let page = builder.send().await;
+            let page = bounded(builder.send()).await;
             let page = match page {
                 Ok(page) => page,
                 Err(error) => {

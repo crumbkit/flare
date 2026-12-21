@@ -46,6 +46,7 @@ impl Need {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Handler {
     Up,
+    Ready,
     Style,
     Asset,
     Appearance,

@@ -4,7 +4,7 @@
 
 use super::convert::content_error;
 use flare_contract::{ApiCode, Format, ShareRequest, VersionRequest};
-use flare_core::{DocumentText, MAX_HTML, ShareTitle};
+use flare_core::{DocumentText, FileId, HtmlFile, HtmlSize, ParseError, ShareTitle};
 
 /// Why a share's body fails the checks of [`check_share`] or
 /// [`check_version`]: the code the API answers with, and its detail.
@@ -55,39 +55,59 @@ fn served(format: Format) -> Result<(), BodyRefused> {
     }
 }
 
+/// An HTML file that passed [`check_html`]: its bytes, held in `B`, and
+/// their size, which the check proved is 1 to 4 MiB.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CheckedHtml<B> {
+    bytes: B,
+    size: HtmlSize,
+}
+
+impl<B> CheckedHtml<B> {
+    /// The file's bytes.
+    pub fn bytes(&self) -> &B {
+        &self.bytes
+    }
+
+    /// The content of a version whose file is stored as `file`. The size
+    /// is the one the check proved, so nothing is checked again.
+    #[must_use]
+    pub fn stored_as(&self, file: FileId) -> HtmlFile {
+        HtmlFile::sized(file, self.size)
+    }
+}
+
 /// The checks an HTML file passes before any store call: it is not empty,
-/// at most [`MAX_HTML`] bytes and valid UTF-8, in that order. The server
-/// stores its bytes unchanged.
+/// at most [`MAX_HTML`](flare_core::MAX_HTML) bytes and valid UTF-8, in
+/// that order. The server stores its bytes unchanged.
 ///
 /// # Errors
 ///
 /// Returns `flare::shares::invalid` for an empty file,
 /// `flare::html::too_large` for a file over 4 MiB and `flare::html::not_utf8`
 /// for any other text encoding.
-pub fn check_html(bytes: &[u8]) -> Result<(), BodyRefused> {
-    let refused = |code, detail: Option<&str>| BodyRefused {
-        code,
-        detail: detail.map(str::to_owned),
-    };
-    if bytes.is_empty() {
-        return Err(refused(
-            ApiCode::ShareInvalid,
-            Some("the HTML file is empty"),
-        ));
-    }
-    if bytes.len() > MAX_HTML {
-        return Err(refused(ApiCode::HtmlTooLarge, None));
-    }
-    match std::str::from_utf8(bytes) {
-        Ok(_) => Ok(()),
-        Err(error) => Err(BodyRefused {
+pub fn check_html<B: AsRef<[u8]>>(bytes: B) -> Result<CheckedHtml<B>, BodyRefused> {
+    let text = bytes.as_ref();
+    let size = HtmlSize::new(text.len()).map_err(|error| match error {
+        ParseError::Empty { .. } => BodyRefused {
+            code: ApiCode::ShareInvalid,
+            detail: Some("the HTML file is empty".to_owned()),
+        },
+        _ => BodyRefused {
+            code: ApiCode::HtmlTooLarge,
+            detail: None,
+        },
+    })?;
+    if let Err(error) = std::str::from_utf8(text) {
+        return Err(BodyRefused {
             code: ApiCode::HtmlNotUtf8,
             detail: Some(format!(
                 "the file is not UTF-8 after byte {}",
                 error.valid_up_to()
             )),
-        }),
+        });
     }
+    Ok(CheckedHtml { bytes, size })
 }
 
 /// The checks a create of an HTML share applies before any store call: the
@@ -97,11 +117,13 @@ pub fn check_html(bytes: &[u8]) -> Result<(), BodyRefused> {
 ///
 /// Returns the refusals of [`check_html`] and the title's of
 /// [`check_share`].
-pub fn check_html_share(request: &ShareRequest, bytes: &[u8]) -> Result<ShareTitle, BodyRefused> {
+pub fn check_html_share<B: AsRef<[u8]>>(
+    request: &ShareRequest,
+    bytes: B,
+) -> Result<(ShareTitle, CheckedHtml<B>), BodyRefused> {
     check_html_part(request.format, &request.content)?;
     let title = ShareTitle::try_from(request.title.as_str()).map_err(|e| content_error(&e))?;
-    check_html(bytes)?;
-    Ok(title)
+    Ok((title, check_html(bytes)?))
 }
 
 /// The checks a new HTML version applies before any store call.
@@ -109,7 +131,10 @@ pub fn check_html_share(request: &ShareRequest, bytes: &[u8]) -> Result<ShareTit
 /// # Errors
 ///
 /// Returns the refusals of [`check_html`].
-pub fn check_html_version(request: &VersionRequest, bytes: &[u8]) -> Result<(), BodyRefused> {
+pub fn check_html_version<B: AsRef<[u8]>>(
+    request: &VersionRequest,
+    bytes: B,
+) -> Result<CheckedHtml<B>, BodyRefused> {
     check_html_part(request.format, &request.content)?;
     check_html(bytes)
 }

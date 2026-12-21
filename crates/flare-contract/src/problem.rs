@@ -335,6 +335,11 @@ pub struct ProblemDocument {
     /// Each error of a search that did not run, in the order of its text.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub errors: Vec<SearchError>,
+    /// The members that a team change added or removed before a store
+    /// refusal stopped it, as the success answer's `changed` names them.
+    /// A repeat of the same change is safe: it changes only the others.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changed: Vec<String>,
 }
 
 impl ProblemDocument {
@@ -350,6 +355,7 @@ impl ProblemDocument {
             detail: None,
             flare: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         }
     }
 
@@ -364,6 +370,14 @@ impl ProblemDocument {
     #[must_use]
     pub fn with_errors(mut self, errors: Vec<SearchError>) -> Self {
         self.errors = errors;
+        self
+    }
+
+    /// The same document naming the members a team change wrote before it
+    /// stopped.
+    #[must_use]
+    pub fn with_changed(mut self, changed: Vec<String>) -> Self {
+        self.changed = changed;
         self
     }
 

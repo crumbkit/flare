@@ -115,6 +115,8 @@ mod process;
 mod proxied_site;
 #[path = "server/reading.rs"]
 mod reading;
+#[path = "server/ready.rs"]
+mod ready;
 #[path = "server/responses.rs"]
 mod responses;
 #[path = "server/search.rs"]

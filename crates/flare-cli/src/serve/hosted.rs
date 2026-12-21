@@ -79,6 +79,7 @@ pub(super) async fn hosted(hosted: Hosted, metrics: Metrics) -> Result<(Served, 
     // The `/cli/login` confirmation page seals its token under the same
     // keys, so any instance of the site can answer its post.
     let sealing = stores.keys.clone();
+    let ready = stores.clone();
     let sharing = share_api(*sharing, stores, teams, admit, kind);
     let start = Start {
         origin,
@@ -87,6 +88,7 @@ pub(super) async fn hosted(hosted: Hosted, metrics: Metrics) -> Result<(Served, 
         sharing,
         content,
         sealing,
+        ready,
         usage,
         brand,
     };
@@ -169,6 +171,8 @@ struct Start {
     sharing: HostedApi,
     content: Option<ContentHost>,
     sealing: DynamoSealingKeys,
+    /// The stores that `GET /ready` checks.
+    ready: Stores,
     usage: Option<UsagePage>,
     brand: Box<Brand>,
 }
@@ -199,7 +203,9 @@ impl Start {
             Some(content) => app.with_content_host(content),
             None => app,
         };
-        let app = app.with_sealing_keys(self.sealing);
+        let app = app
+            .with_sealing_keys(self.sealing)
+            .with_readiness(self.ready);
         let app = match self.usage {
             Some(usage) => app.with_usage(usage),
             None => app,

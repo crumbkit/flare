@@ -169,6 +169,13 @@ says.
   through their active teams. It adds the shares granted to everyone only
   with `--everyone`.
 - A revoke of a grantee that holds no grant changes nothing and succeeds.
+- `flare teams add` and `flare teams remove` resolve every person they
+  name before the first write, so a change that names one address or
+  username the deployment refuses answers that refusal and writes nothing.
+- A store failure or a limit that stops an add or a remove after some
+  people were written answers its refusal with a `changed` member that
+  names those people, as the success answer's `changed` does. Running the
+  same command again changes only the people still missing.
 - `flare grants`, `GET /api/grants/<id>` and the "with" line of the
   reading page at `/s/<id>` show a share's Admin the grant to a team the
   Admin does not belong to as `team:*`, so no one outside a team learns
@@ -186,9 +193,9 @@ says.
 
 | Limit | Counts | When it is hit |
 | --- | --- | --- |
-| 256 members | The people in one team, the owner included | `flare::teams::too_many_members` (409); the add writes nothing |
+| 256 members | The people in one team, the owner included | `flare::teams::too_many_members` (409); the add stops at the person who passes the limit, and the refusal's `changed` names the people added before |
 | 20 teams owned | The active teams one person owns | `flare::teams::too_many_owned` (409); the create or the transfer writes nothing |
-| 32 teams joined | The active teams one person belongs to | `flare::teams::too_many_joined` (409); the add writes nothing |
+| 32 teams joined | The active teams one person belongs to | `flare::teams::too_many_joined` (409); the add stops at that person, and the refusal's `changed` names the people added before |
 | 200 grants a call | The grants one `DELETE /api/teams/<name>` removes | The answer says `finished: false`; the next call goes on |
 | 1,000 calls | The delete calls one `flare teams delete` makes | The command prints `finished: false` and names itself as the next step |
 

@@ -149,6 +149,7 @@ pub(super) fn flare_error(error: FlareError) -> Refusal {
             )),
             share: Some(share.as_str().to_owned()),
             errors: Vec::new(),
+            changed: Vec::new(),
         },
         FlareError::Share(error) => share_error(error).into(),
         FlareError::CommentNotFound => ApiCode::CommentNotFound.into(),
@@ -174,12 +175,14 @@ pub(super) fn recipient_error(error: RecipientError, identifier: &str) -> Refusa
             detail: Some(format!("{identifier} is not an email address")),
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         },
         RecipientError::NotAUsername => Refusal {
             code: ApiCode::NotAUsername,
             detail: Some(format!("{identifier} is not a username")),
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         },
         _ => ApiCode::RecipientsUnavailable.into(),
     }

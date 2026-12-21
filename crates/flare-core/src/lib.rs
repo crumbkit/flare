@@ -23,6 +23,7 @@ mod access;
 mod auth;
 mod comment;
 pub mod contract;
+pub mod deadline;
 mod email;
 mod error;
 mod file;
@@ -32,6 +33,7 @@ pub mod memory;
 mod name;
 mod page;
 mod person;
+mod ready;
 mod recipients;
 mod record;
 mod response;
@@ -72,6 +74,7 @@ pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Ro
 pub use name::{FieldName, PageName, PrincipalId, SlotName};
 pub use page::{ContentFormat, Fills, Misfit, Page, PageContent, Sample, Slot, Slots};
 pub use person::{IdentityKind, Person, Username};
+pub use ready::Readiness;
 pub use recipients::{
     DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_RECIPIENTS, MAX_SUGGESTED, PastRecipient,
     most_recent_first,
@@ -87,9 +90,9 @@ pub use session::{
     SessionStore, SessionStoreError,
 };
 pub use share::{
-    DocumentText, HtmlFile, Listing, MAX_DOCUMENT, MAX_HTML, MAX_LISTED, MAX_SHARES_PER_OWNER,
-    MAX_TITLE, MAX_VERSIONS, NewShare, NewVersion, Share, ShareContent, ShareId, ShareKind,
-    ShareTitle, ShareVersion, SharedVersion,
+    DocumentText, HtmlFile, HtmlSize, Listing, MAX_DOCUMENT, MAX_HTML, MAX_LISTED,
+    MAX_SHARES_PER_OWNER, MAX_TITLE, MAX_VERSIONS, NewShare, NewVersion, Share, ShareContent,
+    ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion,
 };
 pub use sharing::{
     ListedGrant, Opened, OwnedPage, Reach, ShareError, SharedWithMe, Shares, Standing,

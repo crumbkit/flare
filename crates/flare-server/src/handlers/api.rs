@@ -130,7 +130,10 @@ fn refused(refusal: Refusal, origin: &str) -> Reply {
     if let Some(share) = refusal.share {
         document = document.with_flare(share);
     }
-    document_reply(&document.with_errors(refusal.errors))
+    let document = document
+        .with_errors(refusal.errors)
+        .with_changed(refusal.changed);
+    document_reply(&document)
 }
 
 /// The server's wall-clock time as a [`Timestamp`].
@@ -161,6 +164,7 @@ where
         detail: Some(format!("line {}, column {}", error.line(), error.column())),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     }))
 }
 

@@ -49,7 +49,8 @@ pub use access::NoAccessRequests;
 pub(crate) use access::{AskRefusal, Asking};
 pub(crate) use call::Call;
 pub use checks::{
-    BodyRefused, check_html, check_html_share, check_html_version, check_share, check_version,
+    BodyRefused, CheckedHtml, check_html, check_html_share, check_html_version, check_share,
+    check_version,
 };
 pub(crate) use compare::Versions;
 pub use files::NoFiles;
@@ -175,6 +176,8 @@ pub(crate) struct Refusal {
     pub(crate) share: Option<String>,
     /// Each error of a search that did not run.
     pub(crate) errors: Vec<flare_contract::SearchError>,
+    /// The members a team change wrote before a store refusal stopped it.
+    pub(crate) changed: Vec<String>,
 }
 
 impl From<BodyRefused> for Refusal {
@@ -184,6 +187,7 @@ impl From<BodyRefused> for Refusal {
             detail: refused.detail,
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         }
     }
 }
@@ -195,6 +199,7 @@ impl From<ApiCode> for Refusal {
             detail: None,
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         }
     }
 }

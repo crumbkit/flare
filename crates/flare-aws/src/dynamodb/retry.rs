@@ -27,11 +27,32 @@
 //! match is success, and anything else is unavailable, which for a write
 //! means the outcome is unknown.
 //!
+//! One deadline bounds the whole call: the policy's own, or what remains
+//! of the deadline of the request that the call serves when that comes
+//! first (SVC-7). [`bounded`] gives a single read the same bound.
+//!
 //! This module owns flare-aws's clock: it is the only place that sleeps.
 
+use aws_sdk_dynamodb::error::SdkError;
 use std::future::Future;
 use std::time::Duration;
 use tokio::time::{Instant, timeout};
+
+/// Sends `call` for at most what remains of the request's deadline, and
+/// at most [`Policy::STORE`]'s deadline. A call that runs out of time
+/// answers the SDK's timeout error, which its caller logs and answers as
+/// any other timeout.
+pub(crate) async fn bounded<T, E, R>(
+    call: impl Future<Output = Result<T, SdkError<E, R>>>,
+) -> Result<T, SdkError<E, R>> {
+    let limit = flare_core::deadline::remaining(Policy::STORE.deadline);
+    match timeout(limit, call).await {
+        Ok(answer) => answer,
+        Err(_) => Err(SdkError::timeout_error(
+            "the request that the call serves ran out of time",
+        )),
+    }
+}
 
 /// The durations and counts of the loop.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -230,7 +251,7 @@ impl<'a> Waits<'a> {
     fn new(policy: &'a Policy) -> Self {
         Self {
             policy,
-            deadline: Instant::now() + policy.deadline,
+            deadline: Instant::now() + flare_core::deadline::remaining(policy.deadline),
             gap: policy.resend_gap,
             soon: 0,
             cancellations: 0,

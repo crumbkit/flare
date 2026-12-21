@@ -77,6 +77,20 @@ where
     (reply, pattern)
 }
 
+/// `GET /ready`: 200 while the site's stores answer, and 503
+/// `server::not_ready` while one does not.
+async fn ready<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Reply, Problem>
+where
+    K: OidcClock,
+    H: HostedSignIn<K>,
+{
+    let shared = ctx.shared;
+    match &shared.ready {
+        Some(ready) if !ready.answer(shared.clock.as_ref()).await => Err(Code::NotReady.into()),
+        _ => Ok(Reply::empty(StatusCode::OK)),
+    }
+}
+
 /// Whether the request's one Host header names `origin`.
 fn is_host(headers: &HeaderMap, origin: &PublicOrigin) -> bool {
     let mut hosts = headers.get_all(http::header::HOST).iter();
@@ -174,6 +188,7 @@ where
             return api::handle(ctx, api_route, name, credential, body).await;
         }
         Handler::Usage => return usage::page(ctx, admitted, credential.as_ref()).await,
+        Handler::Ready => return ready(ctx).await,
         _ => {}
     }
     let signed_in = admitted.map(|admitted| (admitted, credential));

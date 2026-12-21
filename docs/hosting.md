@@ -10,6 +10,13 @@ to them. This page says what the operator sets up around it, and
 ## What the hosted site serves
 
 - `/up`, for health checks. It answers 200 with no sign-in.
+- `/ready`, which answers 200 when the table and the bucket answer, and
+  503 `server::not_ready` when one does not, with no sign-in. Each server
+  keeps the outcome of its last check for 5 seconds, so requests to it
+  cause at most one check of the stores every 5 seconds. A deploy step or
+  an operator calls it; the proxy's health check calls `/up`, because a
+  check that failed on every server at once during a store outage would
+  take every server out of service.
 - The site serves its stylesheet and `/`, which leads to the Inbox.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
@@ -81,6 +88,14 @@ to them. This page says what the operator sets up around it, and
   `emails` rule that leaves the person off and restart the server.
 - Register `<origin>/auth/oidc/callback` as the redirect URI of the Google
   client, such as `https://flare.example.com/auth/oidc/callback`.
+- `flare serve` logs to standard error. Each line that a request's work
+  writes, such as a store's warning, starts with
+  `request{request_id=<n>}:`, and the request's `served` line names the
+  same number as `request=<n>`, so an operator can find every line of one
+  request. A usage count names the request that started it.
+- Each store call takes its time from what remains of its request's 30
+  seconds, and at most 20 seconds, so no store call runs past the request
+  that made it.
 - `log.metrics` set to `true` writes a CloudWatch metric line on standard
   error for each request, share, sign-in and refusal. A hosted
   site sets it, so its operator can count use in CloudWatch; it is off
@@ -605,7 +620,7 @@ forwards plain HTTP to `hosted.listen`.
 - A callback can take up to 40 seconds: 10 waiting for a slot and 30 in
   work. Keep the proxy's upstream read timeout above that. nginx's
   default is 60 seconds.
-- Point the proxy's health check at `/up`.
+- Point the proxy's health check at `/up`, never at `/ready`.
 
 nginx sends its own upstream name as Host unless told otherwise. This
 example also limits each client address to 10 requests a minute, counted

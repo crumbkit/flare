@@ -173,6 +173,7 @@ async fn asked(
             (
                 _,
                 "/up"
+                | "/ready"
                 | "/flare/style.css"
                 | "/flare/assets/<name>"
                 | "/flare/appearance"

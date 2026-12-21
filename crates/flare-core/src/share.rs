@@ -8,7 +8,7 @@ mod html;
 mod listing;
 mod records;
 
-pub use html::{HtmlFile, MAX_HTML};
+pub use html::{HtmlFile, HtmlSize, MAX_HTML};
 
 pub use listing::Listing;
 pub use records::{NewShare, NewVersion, Share, SharedVersion};

@@ -23,6 +23,7 @@ use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::task::JoinSet;
 use tokio::time::Instant as TokioInstant;
+use tracing::Instrument as _;
 
 /// The server's tasks.
 #[derive(Debug, Default)]
@@ -78,13 +79,14 @@ pub(crate) struct Background {
 }
 
 impl Background {
-    /// Starts `work` and keeps it until it ends or is aborted. The tasks
-    /// that have ended are dropped first, so the set holds only those that
-    /// still run.
+    /// Starts `work` and keeps it until it ends or is aborted. The work
+    /// runs in the span of the code that starts it, so what it logs names
+    /// the request that started it. The tasks that have ended are dropped
+    /// first, so the set holds only those that still run.
     pub(crate) fn spawn(&self, work: impl Future<Output = ()> + Send + 'static) {
         let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
         while set.try_join_next().is_some() {}
-        set.spawn(work);
+        set.spawn(work.in_current_span());
     }
 
     /// Aborts every task and waits for each to end. A task started later

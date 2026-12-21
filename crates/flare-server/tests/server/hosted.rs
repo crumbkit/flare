@@ -308,7 +308,6 @@ async fn a_hosted_server_answers_404_to_the_removed_local_routes_and_serves_its_
             .same_origin(),
     ];
     for path in [
-        "/ready",
         "/launch?code=x",
         "/launch/probe?nonce=x",
         "/auth/oidc/finish?code=x",
@@ -328,7 +327,7 @@ async fn a_hosted_server_answers_404_to_the_removed_local_routes_and_serves_its_
     let mut parallel = tokio::task::JoinSet::new();
     for at in 0..32 {
         let call = if at % 2 == 0 {
-            hosted.get("/ready")
+            hosted.get("/launch/probe?nonce=x")
         } else {
             hosted.get(binding).cookie(&cookie)
         };

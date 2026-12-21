@@ -3,7 +3,7 @@
 //! makes before it listens.
 
 use crate::config::HostedConfig;
-use crate::dynamodb::retry::Policy;
+use crate::dynamodb::retry::{Policy, bounded};
 use crate::dynamodb::{
     DynamoAccessRequests, DynamoClient, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
     DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
@@ -16,6 +16,7 @@ use aws_config::timeout::TimeoutConfig;
 use aws_sdk_dynamodb::config::http::HttpResponse;
 use aws_sdk_dynamodb::error::{ProvideErrorMetadata, SdkError};
 use aws_sdk_dynamodb::types::{KeyType, ScalarAttributeType};
+use flare_core::Readiness;
 use std::time::Duration;
 
 /// How long one attempt of one call may take before the SDK gives up on it.
@@ -285,13 +286,12 @@ impl Stores {
     ///
     /// Returns the [`CheckError`] that names the missing or mismatched part.
     pub async fn check(&self) -> Result<(), CheckError> {
-        let described = self
+        let describe = self
             .table
             .client()
             .describe_table()
-            .table_name(self.table.name())
-            .send()
-            .await;
+            .table_name(self.table.name());
+        let described = bounded(describe.send()).await;
         let table = match described {
             Ok(output) => output.table.ok_or(CheckError::TableMissing)?,
             Err(error)
@@ -317,13 +317,12 @@ impl Stores {
         if keys != [("pk", &KeyType::Hash), ("sk", &KeyType::Range)] || !strings {
             return Err(CheckError::TableKeySchema);
         }
-        let headed = self
+        let head = self
             .bucket
             .client()
             .head_bucket()
-            .bucket(self.bucket.name())
-            .send()
-            .await;
+            .bucket(self.bucket.name());
+        let headed = bounded(head.send()).await;
         match headed {
             Ok(_) => Ok(()),
             Err(error)
@@ -334,6 +333,21 @@ impl Stores {
                 Err(CheckError::BucketMissing)
             }
             Err(error) => Err(CheckError::BucketUnavailable(CallFailure::of(&error))),
+        }
+    }
+}
+
+/// The readiness of a running server: the table and the bucket answer the
+/// calls of [`Stores::check`], each bounded by what remains of the
+/// request's deadline. A failure logs one warning that names the part.
+impl Readiness for Stores {
+    async fn ready(&self) -> bool {
+        match self.check().await {
+            Ok(()) => true,
+            Err(error) => {
+                tracing::warn!(%error, "a readiness check found a store that does not answer");
+                false
+            }
         }
     }
 }

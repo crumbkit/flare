@@ -42,6 +42,7 @@ fn bad_form(detail: &str) -> Refusal {
         detail: Some(detail.to_owned()),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     }
 }
 
@@ -56,6 +57,7 @@ fn json_of<T: DeserializeOwned>(bytes: &Bytes) -> Result<T, Refusal> {
         )),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     })
 }
 

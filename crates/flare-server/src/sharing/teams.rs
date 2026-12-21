@@ -43,6 +43,7 @@ where
             detail: Some(error.to_string()),
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         })?;
         let team = self
             .flares
@@ -136,6 +137,9 @@ where
     }
 
     /// Adds the people the request names, when `add`, or removes them.
+    /// Every identifier is resolved before the first write. A store
+    /// refusal part way answers the members already changed in the
+    /// problem's `changed` member.
     pub(super) async fn change_members(
         &self,
         who: &Principal,
@@ -153,20 +157,34 @@ where
         // nothing about the people named, and a member who leaves still
         // gets the team's summary.
         let (before, _) = teams.show(person, &name).await.map_err(teams_error)?;
-        let mut changed = Vec::new();
+        // Every identifier resolves before the first write, so a change
+        // that names one unknown person writes nothing.
+        let mut members = Vec::with_capacity(request.with.len());
         for identifier in &request.with {
             let member = self
                 .recipients
                 .resolve(identifier)
                 .await
                 .map_err(|error| recipient_error(error, identifier))?;
+            members.push(member);
+        }
+        let mut changed = Vec::new();
+        for member in &members {
             let done = if add {
-                teams.add(person, &name, &member).await
+                teams.add(person, &name, member).await
             } else {
-                teams.remove(person, &name, &member).await
+                teams.remove(person, &name, member).await
             };
-            if done.map_err(teams_error)? {
-                changed.push(member.as_str().to_owned());
+            match done {
+                Ok(true) => changed.push(member.as_str().to_owned()),
+                Ok(false) => {}
+                Err(error) => {
+                    // A refusal part way names what was written, as the
+                    // answer would, so the caller knows what a repeat does.
+                    let mut refusal = Refusal::from(teams_error(error));
+                    refusal.changed = changed;
+                    return Err(refusal);
+                }
             }
         }
         let count = teams.members(&name).await.map_err(teams_error)?.len();
