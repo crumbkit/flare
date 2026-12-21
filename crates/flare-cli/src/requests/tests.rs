@@ -155,20 +155,24 @@ fn run_in_shell(line: &str, name: &str) -> (Vec<String>, Vec<String>) {
     (arguments, files)
 }
 
+/// Requesters whose grant lines the shell tests read back, each with a name
+/// for a failure message. Addresses are stored in lower case.
+const REQUESTERS: [(&str, &str); 6] = [
+    ("plain", "sam@example.org"),
+    ("username", "sam.lee"),
+    ("backtick", "a`>pwned`|x@x.example"),
+    ("quote", "o'brien$(>pwned)@x.example"),
+    ("backslash", "a\\';echo>pwned;#@x.example"),
+    ("hyphens", "--everyone@x.example"),
+];
+
 #[cfg(unix)]
 #[test]
 fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flares_own_parser() {
     use crate::cli::{Cli, Verb};
     use clap::{CommandFactory as _, Parser as _};
     use crumbkit::Row as _;
-    // Addresses are stored in lower case.
-    for (name, requester) in [
-        ("plain", "sam@example.org"),
-        ("username", "sam.lee"),
-        ("backtick", "a`>pwned`|x@x.example"),
-        ("quote", "o'brien$(>pwned)@x.example"),
-        ("hyphens", "--everyone@x.example"),
-    ] {
+    for (name, requester) in REQUESTERS {
         let row = super::row(
             sent(SHARE, requester),
             "https://flare.example",
@@ -195,6 +199,51 @@ fn each_printed_grant_line_grants_exactly_its_requester_through_a_shell_and_flar
         );
         assert!(grant.re.is_empty(), "{name}: {}", lines[0]);
     }
+}
+
+#[cfg(unix)]
+#[test]
+fn each_printed_grant_line_is_one_word_for_each_value_in_sh_bash_zsh_and_fish() {
+    use clap::CommandFactory as _;
+    use crumbkit::Row as _;
+    let mut lines = Vec::new();
+    for (_, requester) in REQUESTERS {
+        let row = super::row(
+            sent(SHARE, requester),
+            "https://flare.example",
+            asked(),
+            &mut crate::cli::Cli::command(),
+        )
+        .unwrap();
+        let children = super::RequestRow::CHILDREN.expect("child lines");
+        let mut printed = children.lines_for(&row);
+        assert_eq!(printed.len(), 1, "{requester}: {printed:?}");
+        // A value that starts with a hyphen is joined to its option, so
+        // that flare's parser cannot read it as an option of its own.
+        let words = if requester.starts_with('-') {
+            vec![
+                "flare".to_owned(),
+                "grant".to_owned(),
+                SHARE.to_owned(),
+                format!("--with={requester}"),
+            ]
+        } else {
+            ["flare", "grant", SHARE, "--with", requester]
+                .map(str::to_owned)
+                .to_vec()
+        };
+        lines.push((printed.remove(0), words));
+    }
+    let words: Vec<Vec<&str>> = lines
+        .iter()
+        .map(|(_, words)| words.iter().map(String::as_str).collect())
+        .collect();
+    let cases: Vec<(&str, &[&str])> = lines
+        .iter()
+        .zip(&words)
+        .map(|((line, _), words)| (line.as_str(), words.as_slice()))
+        .collect();
+    crumbkit_test::check_shell_words(&cases);
 }
 
 #[test]
