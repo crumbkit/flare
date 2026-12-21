@@ -52,6 +52,7 @@ fn invalid(errors: &[QueryError]) -> Refusal {
         detail: None,
         share: None,
         errors: errors.iter().map(WireError::from).collect(),
+        changed: Vec::new(),
     }
 }
 

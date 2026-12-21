@@ -3,6 +3,7 @@
 
 mod dynamodb;
 mod stores;
+mod unrecorded;
 
 use super::super::Api;
 use super::super::files::NoFiles;
@@ -385,7 +386,7 @@ async fn an_upload_that_reaches_its_commit_at_5_minutes_is_refused_and_its_files
 
 /// A log writer that keeps every byte for the test to read.
 #[derive(Clone, Default)]
-struct Captured(Arc<Mutex<Vec<u8>>>);
+pub(super) struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -399,7 +400,7 @@ impl std::io::Write for Captured {
 }
 
 impl Captured {
-    fn text(&self) -> String {
+    pub(super) fn text(&self) -> String {
         String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
     }
 }

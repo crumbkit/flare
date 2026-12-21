@@ -1,4 +1,6 @@
-//! A share or a new version sent with its images.
+//! A share or a new version sent with its images or as an HTML file, and
+//! the one create and the one publish that every share and version takes,
+//! in `commit.rs`.
 //!
 //! The upload first checks the caller's right to create or publish and
 //! the recipients, which write nothing, so a caller without the right
@@ -20,25 +22,25 @@
 //! and the upload still answers its first refusal; the sweep deletes what
 //! is left.
 
+mod commit;
 mod html;
 mod prepare;
 #[cfg(test)]
 mod tests;
 
-use prepare::Prepared;
+pub(super) use commit::Payload;
 pub(crate) use prepare::prepare;
 
-use super::convert::{flare_error, share_error};
-use super::run::{json, share_id, shared};
+use super::convert::share_error;
+use super::run::share_id;
 use super::tokens::random_id;
 use super::{Answer, Refusal, Sharing, check_share, check_version};
 use crate::clock::Clock;
-use flare_contract::{ApiCode, Role as WireRole, ShareRequest, VersionRequest};
+use flare_contract::{ApiCode, ShareRequest, VersionRequest};
 use flare_core::{
-    CommentStore, Creators, CursorStore, FileBytes, FileId, FileStore, FileStoreError, FlareError,
-    GrantStore, MediaType, NewFile, NewFlare, Principal, RecipientStore, Recipients, ResponseStore,
-    ShareContent, ShareError, ShareId, ShareStore, Teams, Timestamp, TokenStore, VersionImage,
-    VersionImages,
+    CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore, Group, NewFlare,
+    Person, Principal, RecipientStore, Recipients, ResponseStore, ShareContent, ShareError,
+    ShareId, ShareStore, ShareTitle, Teams, Timestamp, TokenStore,
 };
 use hyper::body::Bytes;
 use std::fmt;
@@ -115,9 +117,52 @@ pub(super) fn unavailable() -> Refusal {
     ApiCode::SharesUnavailable.into()
 }
 
-/// Whether the upload that started at `started` may no longer commit.
-pub(super) fn late(clock: &dyn Clock, started: Instant) -> bool {
-    clock.now().saturating_duration_since(started) >= COMMIT_WINDOW
+/// When a create or a publish started, and the clocks it is judged by.
+pub(super) struct Timing<'a> {
+    /// The wall-clock time that the share or the version records.
+    pub(super) now: Timestamp,
+    clock: &'a dyn Clock,
+    started: Instant,
+}
+
+impl<'a> Timing<'a> {
+    /// A create or a publish that starts now, as `clock` reads it.
+    pub(super) fn starting(now: Timestamp, clock: &'a dyn Clock) -> Self {
+        Self {
+            now,
+            clock,
+            started: clock.now(),
+        }
+    }
+
+    /// Whether it may no longer commit: [`COMMIT_WINDOW`] has passed.
+    pub(super) fn late(&self) -> bool {
+        self.clock.now().saturating_duration_since(self.started) >= COMMIT_WINDOW
+    }
+}
+
+/// What a create builds for each share id it draws: the title, the
+/// content, and the people, groups and flares the request names.
+pub(super) struct Draft {
+    title: ShareTitle,
+    content: ShareContent,
+    with: Vec<Person>,
+    groups: Vec<Group>,
+    re: Vec<ShareId>,
+}
+
+impl Draft {
+    /// The flare with share id `id`.
+    pub(super) fn flare(&self, id: ShareId) -> NewFlare {
+        NewFlare::new(
+            id,
+            self.title.clone(),
+            self.content.clone(),
+            self.with.clone(),
+            self.re.clone(),
+        )
+        .with_groups(self.groups.clone())
+    }
 }
 
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
@@ -142,39 +187,24 @@ where
         now: Timestamp,
         clock: &dyn Clock,
     ) -> Uploaded {
-        let started = clock.now();
+        let timing = Timing::starting(now, clock);
         let mut cleanup_failed = false;
+        let failed = &mut cleanup_failed;
         let answer = match upload {
             Upload::Create(request, parts) => {
-                self.create_upload(
-                    who,
-                    request,
-                    parts,
-                    (now, clock, started),
-                    &mut cleanup_failed,
-                )
-                .await
-            }
-            Upload::CreateHtml(request, file) => {
-                let timing = (now, clock, started);
-                self.create_html(who, request, file, timing, &mut cleanup_failed)
+                self.create_upload(who, request, parts, &timing, failed)
                     .await
             }
+            Upload::CreateHtml(request, file) => {
+                self.create_html(who, request, file, &timing, failed).await
+            }
             Upload::PublishHtml(id, request, file) => {
-                let timing = (now, clock, started);
-                self.publish_html(who, &id, request, file, timing, &mut cleanup_failed)
+                self.publish_html(who, &id, request, file, &timing, failed)
                     .await
             }
             Upload::Publish(id, request, parts) => {
-                self.publish_upload(
-                    who,
-                    &id,
-                    request,
-                    parts,
-                    (now, clock, started),
-                    &mut cleanup_failed,
-                )
-                .await
+                self.publish_upload(who, &id, request, parts, &timing, failed)
+                    .await
             }
         };
         Uploaded {
@@ -183,65 +213,92 @@ where
         }
     }
 
-    async fn create_upload(
+    /// What a create of `request` builds, with `title` and `content`: the
+    /// people and groups it names, resolved, and the flares it responds
+    /// to.
+    pub(super) async fn draft(
         &self,
-        who: &Principal,
-        request: ShareRequest,
-        parts: Vec<ImagePart>,
-        (now, clock, started): (Timestamp, &dyn Clock, Instant),
-        cleanup_failed: &mut bool,
-    ) -> Answer {
-        let (title, text) = check_share(&request)?;
+        request: &ShareRequest,
+        title: ShareTitle,
+        content: ShareContent,
+    ) -> Result<Draft, Refusal> {
         let (with, groups) = self.named(&request.with).await?;
         let re = request
             .re
             .iter()
             .map(|text| share_id(text))
             .collect::<Result<Vec<_>, _>>()?;
-        let flare = |id: ShareId| {
-            NewFlare::new(
-                id,
-                title.clone(),
-                ShareContent::Document(text.clone()),
-                with.clone(),
-                re.clone(),
-            )
-            .with_groups(groups.clone())
-        };
-        let mut id = new_share_id()?;
-        self.flares
-            .may_share(who, &flare(id.clone()))
+        Ok(Draft {
+            title,
+            content,
+            with,
+            groups,
+            re,
+        })
+    }
+
+    /// A share sent as JSON, with no images.
+    pub(super) async fn create(
+        &self,
+        who: &Principal,
+        request: ShareRequest,
+        timing: &Timing<'_>,
+    ) -> Answer {
+        let (title, text) = check_share(&request)?;
+        let draft = self
+            .draft(&request, title, ShareContent::Document(text))
+            .await?;
+        let payload = Payload::none();
+        let mut cleanup_failed = false;
+        let first = new_share_id()?;
+        let flare = |id| draft.flare(id);
+        self.create_share(who, flare, &payload, first, timing, &mut cleanup_failed)
             .await
-            .map_err(flare_error)?;
-        let images = prepare(text.as_str(), parts).await?;
-        for _ in 0..DRAWS {
-            let mut sent = Vec::new();
-            let table = match self.send(&id, &images, &mut sent).await {
-                Ok(table) if !late(clock, started) => table,
-                Ok(_) => return self.refuse(&id, &sent, unavailable(), cleanup_failed).await,
-                Err(refusal) => return self.refuse(&id, &sent, refusal, cleanup_failed).await,
-            };
-            match self
-                .flares
-                .share(who, flare(id.clone()).with_images(table), now)
-                .await
-            {
-                Ok(flared) => return json(201, &shared(&flared, WireRole::Owner)),
-                Err(FlareError::Share(ShareError::IdTaken)) => {
-                    *cleanup_failed |= !self.clean_up(&id, &sent).await;
-                }
-                Err(error) => {
-                    let keep = matches!(settle_create(&error), Settle::Keep);
-                    let refusal = flare_error(error);
-                    if keep {
-                        return Err(refusal);
-                    }
-                    return self.refuse(&id, &sent, refusal, cleanup_failed).await;
-                }
-            }
-            id = new_share_id()?;
-        }
-        Err(unavailable())
+    }
+
+    /// A version sent as JSON, with no images.
+    pub(super) async fn publish(
+        &self,
+        who: &Principal,
+        id: &str,
+        request: VersionRequest,
+        timing: &Timing<'_>,
+    ) -> Answer {
+        let id = share_id(id)?;
+        let text = check_version(&request)?;
+        // This does less than an idempotent publish would: it takes no key,
+        // so a client that repeats a post whose answer was lost writes a
+        // second version with the same content. The owner finds the number
+        // with `flare shares`. A key would need a column in every store.
+        let content = ShareContent::Document(text);
+        let mut cleanup_failed = false;
+        let payload = Payload::none();
+        self.publish_share(who, &id, content, &payload, timing, &mut cleanup_failed)
+            .await
+    }
+
+    async fn create_upload(
+        &self,
+        who: &Principal,
+        request: ShareRequest,
+        parts: Vec<ImagePart>,
+        timing: &Timing<'_>,
+        cleanup_failed: &mut bool,
+    ) -> Answer {
+        let (title, text) = check_share(&request)?;
+        let markdown = text.as_str().to_owned();
+        let draft = self
+            .draft(&request, title, ShareContent::Document(text))
+            .await?;
+        let first = new_share_id()?;
+        self.flares
+            .may_share(who, &draft.flare(first.clone()))
+            .await
+            .map_err(super::convert::flare_error)?;
+        let payload = Payload::Images(prepare(&markdown, parts).await?);
+        let flare = |id| draft.flare(id);
+        self.create_share(who, flare, &payload, first, timing, cleanup_failed)
+            .await
     }
 
     async fn publish_upload(
@@ -250,95 +307,17 @@ where
         id: &str,
         request: VersionRequest,
         parts: Vec<ImagePart>,
-        (now, clock, started): (Timestamp, &dyn Clock, Instant),
+        timing: &Timing<'_>,
         cleanup_failed: &mut bool,
     ) -> Answer {
         let id = share_id(id)?;
         let text = check_version(&request)?;
         let shares = self.flares.shares();
         shares.may_publish(who, &id).await.map_err(share_error)?;
-        let images = prepare(text.as_str(), parts).await?;
-        let mut sent = Vec::new();
-        let table = match self.send(&id, &images, &mut sent).await {
-            Ok(table) if !late(clock, started) => table,
-            Ok(_) => return self.refuse(&id, &sent, unavailable(), cleanup_failed).await,
-            Err(refusal) => return self.refuse(&id, &sent, refusal, cleanup_failed).await,
-        };
+        let payload = Payload::Images(prepare(text.as_str(), parts).await?);
         let content = ShareContent::Document(text);
-        match shares
-            .publish_with_images(who, &id, content, table, now)
+        self.publish_share(who, &id, content, &payload, timing, cleanup_failed)
             .await
-        {
-            Ok(number) => self.published(who, &id, number).await,
-            Err(ShareError::Unavailable) => Err(share_error(ShareError::Unavailable).into()),
-            Err(error) => {
-                let refusal = share_error(error).into();
-                self.refuse(&id, &sent, refusal, cleanup_failed).await
-            }
-        }
-    }
-
-    /// Puts each image under share `id`, recording each file id in `sent`
-    /// before its put, and returns the image table that lists them.
-    async fn send(
-        &self,
-        id: &ShareId,
-        images: &[Prepared],
-        sent: &mut Vec<FileId>,
-    ) -> Result<VersionImages, Refusal> {
-        let mut rows = Vec::with_capacity(images.len());
-        for image in images {
-            let file = FileId::from_random(random_id().ok_or_else(unavailable)?);
-            let media =
-                MediaType::try_from(image.format.media_type()).map_err(|_| unavailable())?;
-            let bytes = FileBytes::try_from(image.bytes.clone()).map_err(|_| unavailable())?;
-            let size = u32::try_from(image.bytes.len()).map_err(|_| unavailable())?;
-            sent.push(file.clone());
-            let new = NewFile::new(id.clone(), file.clone(), media.clone(), bytes);
-            match self.files.put(new).await {
-                Ok(()) => rows.push(VersionImage::new(image.path.clone(), file, media, size)),
-                Err(FileStoreError::IdTaken) => {
-                    // The id names another upload's file, which this one
-                    // must never delete.
-                    sent.pop();
-                    return Err(unavailable());
-                }
-                Err(_) => return Err(unavailable()),
-            }
-        }
-        VersionImages::try_from(rows).map_err(|_| unavailable())
-    }
-
-    /// Deletes the files in `sent` and answers `refusal`.
-    async fn refuse(
-        &self,
-        id: &ShareId,
-        sent: &[FileId],
-        refusal: Refusal,
-        cleanup_failed: &mut bool,
-    ) -> Answer {
-        *cleanup_failed |= !self.clean_up(id, sent).await;
-        Err(refusal)
-    }
-
-    /// Deletes each file in `sent` under share `id`, and whether every
-    /// delete succeeded. A failure logs one warning that names the ids.
-    async fn clean_up(&self, id: &ShareId, sent: &[FileId]) -> bool {
-        let mut failed = Vec::new();
-        for file in sent {
-            if self.files.delete(id, file).await.is_err() {
-                failed.push(file.as_str().to_owned());
-            }
-        }
-        if failed.is_empty() {
-            return true;
-        }
-        tracing::warn!(
-            share = id.as_str(),
-            files = ?failed,
-            "files that no version lists could not be deleted; the sweep deletes them after 30 minutes"
-        );
-        false
     }
 }
 

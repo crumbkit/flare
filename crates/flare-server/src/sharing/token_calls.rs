@@ -67,6 +67,7 @@ where
             detail: Some(error.to_string()),
             share: None,
             errors: Vec::new(),
+            changed: Vec::new(),
         })?;
         let code = code_digest(&request.code).ok_or(ApiCode::CodeRefused)?;
         let used = self

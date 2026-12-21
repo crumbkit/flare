@@ -441,3 +441,175 @@ async fn revoke_removes_a_persons_grant_and_an_empty_body_is_refused() {
         .await;
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn a_team_add_with_one_bad_identifier_writes_no_member() {
+    let (api, alice, _bob, _carol) = with_design().await;
+    let (status, refused) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&alice),
+            json!({"with": ["carol@example.com", "not-an-address"]}),
+        )
+        .await;
+    assert_eq!(status, 400, "{refused}");
+    assert_eq!(code(&refused), "flare::recipients::not_an_address");
+    let (status, shown) = api.read("GET", "/api/teams/design", Some(&alice)).await;
+    assert_eq!(status, 200);
+    assert_eq!(
+        shown["members"],
+        json!(["alice@example.com", "bob@example.com"])
+    );
+}
+
+#[tokio::test]
+async fn a_team_add_whose_identifiers_all_resolve_adds_every_member() {
+    let (api, alice, _bob, _carol) = with_design().await;
+    let (status, added) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&alice),
+            json!({"with": ["carol@example.com", "dave@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 200, "{added}");
+    assert_eq!(
+        added["changed"],
+        json!(["carol@example.com", "dave@example.com"])
+    );
+    assert_eq!(added["team"]["members"], 4);
+}
+
+/// A team store over memory whose adds fail once `adds` of them have
+/// passed.
+#[derive(Debug)]
+struct FailingAdds {
+    inner: flare_core::memory::MemoryTeamStore,
+    adds: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl flare_core::TeamStore for FailingAdds {
+    async fn create(&self, team: &flare_core::Team) -> Result<(), flare_core::TeamStoreError> {
+        self.inner.create(team).await
+    }
+    async fn get(
+        &self,
+        name: &flare_core::TeamName,
+    ) -> Result<Option<flare_core::Team>, flare_core::TeamStoreError> {
+        self.inner.get(name).await
+    }
+    async fn add(
+        &self,
+        name: &flare_core::TeamName,
+        member: &flare_core::Person,
+    ) -> Result<bool, flare_core::TeamStoreError> {
+        let passing = self
+            .adds
+            .try_update(
+                std::sync::atomic::Ordering::SeqCst,
+                std::sync::atomic::Ordering::SeqCst,
+                |left| left.checked_sub(1),
+            )
+            .is_ok();
+        if !passing {
+            return Err(flare_core::TeamStoreError::Unavailable);
+        }
+        self.inner.add(name, member).await
+    }
+    async fn remove(
+        &self,
+        name: &flare_core::TeamName,
+        member: &flare_core::Person,
+    ) -> Result<bool, flare_core::TeamStoreError> {
+        self.inner.remove(name, member).await
+    }
+    async fn mark_deleting(
+        &self,
+        name: &flare_core::TeamName,
+    ) -> Result<(), flare_core::TeamStoreError> {
+        self.inner.mark_deleting(name).await
+    }
+    async fn forget(
+        &self,
+        name: &flare_core::TeamName,
+    ) -> Result<bool, flare_core::TeamStoreError> {
+        self.inner.forget(name).await
+    }
+    async fn transfer(
+        &self,
+        name: &flare_core::TeamName,
+        from: &flare_core::Person,
+        to: &flare_core::Person,
+    ) -> Result<(), flare_core::TeamStoreError> {
+        self.inner.transfer(name, from, to).await
+    }
+    async fn members(
+        &self,
+        name: &flare_core::TeamName,
+    ) -> Result<Vec<flare_core::Person>, flare_core::TeamStoreError> {
+        self.inner.members(name).await
+    }
+    async fn teams_of(
+        &self,
+        member: &flare_core::Person,
+    ) -> Result<Vec<flare_core::TeamName>, flare_core::TeamStoreError> {
+        self.inner.teams_of(member).await
+    }
+}
+
+#[tokio::test]
+async fn a_store_refusal_mid_change_names_the_members_already_changed() {
+    let adds = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(1));
+    let store = FailingAdds {
+        inner: flare_core::memory::MemoryTeamStore::new(),
+        adds: adds.clone(),
+    };
+    let api = Api::start_with_teams(flare_core::FlareTeams::new(store)).await;
+    let alice = api.token_for("alice").await;
+    let (status, created) = api
+        .json(
+            "POST",
+            "/api/teams",
+            Some(&alice),
+            json!({"name": "design"}),
+        )
+        .await;
+    assert_eq!(status, 201, "{created}");
+    let (status, refused) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&alice),
+            json!({"with": ["bob@example.com", "carol@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 503, "{refused}");
+    assert_eq!(code(&refused), "flare::teams::unavailable");
+    assert_eq!(refused["changed"], json!(["bob@example.com"]));
+    // The twin: a corrected repeat adds only the member still missing, and
+    // a refusal before any write names none.
+    adds.store(2, std::sync::atomic::Ordering::SeqCst);
+    let (status, repeated) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&alice),
+            json!({"with": ["bob@example.com", "carol@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 200, "{repeated}");
+    assert_eq!(repeated["changed"], json!(["carol@example.com"]));
+    adds.store(0, std::sync::atomic::Ordering::SeqCst);
+    let (status, refused) = api
+        .json(
+            "POST",
+            "/api/teams/design/members",
+            Some(&alice),
+            json!({"with": ["dave@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 503, "{refused}");
+    assert!(refused.get("changed").is_none(), "{refused}");
+}

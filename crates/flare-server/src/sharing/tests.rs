@@ -575,7 +575,7 @@ fn a_get_flare_address_must_be_an_https_url_with_a_host() {
 
 #[test]
 fn an_html_file_must_be_non_empty_at_most_4_mib_and_utf8_and_the_check_names_the_first_fault() {
-    let code = |bytes: &[u8]| super::check_html(bytes).map_err(|e| e.code);
+    let code = |bytes: &[u8]| super::check_html(bytes).map(|_| ()).map_err(|e| e.code);
     assert_eq!(code(b"<p>x</p>"), Ok(()));
     assert_eq!(code("<p>caf\u{e9}</p>".as_bytes()), Ok(()));
     assert_eq!(code(b""), Err(ApiCode::ShareInvalid));
@@ -588,6 +588,23 @@ fn an_html_file_must_be_non_empty_at_most_4_mib_and_utf8_and_the_check_names_the
     let mut wide = vec![0xff; 4 * 1024 * 1024 + 1];
     wide[0] = b'<';
     assert_eq!(code(&wide), Err(ApiCode::HtmlTooLarge));
+}
+
+#[test]
+fn check_html_returns_the_file_the_upload_takes() {
+    let page: &[u8] = b"<p>caf\xc3\xa9</p>";
+    let checked = super::check_html(page).unwrap();
+    assert_eq!(*checked.bytes(), page);
+    let file = flare_core::FileId::from_random([3; 16]);
+    let stored = checked.stored_as(file.clone());
+    assert_eq!(stored.file(), &file);
+    assert_eq!(stored.size(), page.len());
+    let request = share_request("Page", Format::Html, "");
+    let (title, from_share) = super::check_html_share(&request, page).unwrap();
+    assert_eq!(title.as_str(), "Page");
+    assert_eq!(from_share, checked);
+    // The twin: a file the check refuses gives no checked file.
+    assert!(super::check_html(&b""[..]).is_err());
 }
 
 #[test]
@@ -623,6 +640,7 @@ fn an_html_form_names_the_format_html_with_no_content_then_the_title_then_the_fi
             },
             bytes,
         )
+        .map(|_| ())
         .map_err(|e| e.code)
     };
     assert_eq!(version(Format::Html, page), Ok(()));

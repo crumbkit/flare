@@ -1,4 +1,5 @@
 GET /up open
+GET /ready open
 GET /auth/oidc/start open
 GET /auth/oidc/callback open
 GET /flare/style.css open

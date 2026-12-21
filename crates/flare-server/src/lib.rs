@@ -16,7 +16,9 @@
 //! `hosted.rs`'s checks (the Host, the Origin of a non-GET request, the
 //! exact cookie that the sign-in names, `__Host-flare_session` for OpenID
 //! Connect, and no Authorization header), then the cross-site rule, and
-//! serves the routes of the table in `routes.rs`: `/up`, the stylesheet,
+//! serves the routes of the table in `routes.rs`: `/up`, `/ready`, which
+//! answers 503 while a store that [`App::with_readiness`] checks does not
+//! answer, the stylesheet,
 //! `/`, which leads to the Inbox, the pages of the share API, and
 //! `/auth/oidc/start` and `/auth/oidc/callback` when the sign-in is OpenID
 //! Connect. It reads no unsigned identity header. It sets only `__Host-`
@@ -146,6 +148,10 @@
 //! 12. The server never stores a raw token or login code, and never logs
 //!     one: the token store keeps SHA-256 digests, and a token's text
 //!     leaves the process only in the exchange's answer.
+//! 13. Every event that a request's work logs is inside the request's
+//!     span, which holds its id, and each store call ends by the
+//!     request's deadline. `/ready` and `/up` need no sign-in; `/ready`
+//!     checks the stores at most once every 5 seconds on each server.
 
 mod app;
 mod appearance;
@@ -168,6 +174,7 @@ mod login_page;
 mod metrics;
 mod problem;
 mod reading;
+mod ready;
 mod reply;
 mod return_path;
 mod routes;
@@ -190,8 +197,8 @@ pub use limits::Limits;
 pub use listen::{BindError, Listeners, ServeError, Stopped};
 pub use metrics::{METRICS_TARGET, Metrics, Totals};
 pub use sharing::{
-    BodyRefused, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing, check_html,
-    check_html_share, check_html_version, check_share, check_version,
+    BodyRefused, CheckedHtml, GetFlare, NoAccessRequests, NoFiles, NoSeen, NotGetFlare, Sharing,
+    check_html, check_html_share, check_html_version, check_share, check_version,
 };
 pub use sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 pub use site::{OriginError, PublicOrigin, Site};

@@ -108,7 +108,7 @@ const QUICK: Duration = Duration::from_secs(1);
 
 /// Waits until the running count, if any, has recorded its outcome.
 async fn finish(usage: &UsagePage) {
-    while super::lock(&usage.state).running.is_some() {
+    while super::lock(&usage.state).running().is_some() {
         tokio::task::yield_now().await;
     }
 }

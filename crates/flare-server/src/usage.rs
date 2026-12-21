@@ -33,6 +33,7 @@ use flare_core::{
     Budget, MAX_USAGE_ITEMS, Person, Principal, Timestamp, USAGE_WEEKS, Usage, UsageCounts,
     UsageError, Weeks,
 };
+use state::State;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -41,6 +42,7 @@ use tokio::sync::watch;
 
 mod chart;
 pub(crate) mod page;
+mod state;
 
 /// How long the outcome of a count, its result or its failure, stands
 /// before a request starts a new count.
@@ -83,45 +85,6 @@ pub(crate) struct Counted {
     pub(crate) usage: Usage,
     /// When the count started, in seconds since 1970.
     pub(crate) at: Timestamp,
-}
-
-/// The last count that finished: when it started, and its error when it
-/// failed.
-#[derive(Debug, Clone, Copy)]
-struct Attempt {
-    started: Instant,
-    failed: Option<UsageError>,
-}
-
-/// The last result, the last count that finished, and the count that is
-/// running, whose channel turns `true` once its outcome is recorded.
-#[derive(Debug, Default)]
-struct State {
-    last: Option<Counted>,
-    attempt: Option<Attempt>,
-    running: Option<watch::Receiver<bool>>,
-}
-
-impl State {
-    /// The outcome of the last count while it is younger than [`RECOUNT`]
-    /// at `now`.
-    fn standing(&self, now: Instant) -> Option<Result<Counted, UsageError>> {
-        let attempt = self.attempt?;
-        if now.saturating_duration_since(attempt.started) >= RECOUNT {
-            return None;
-        }
-        Some(self.outcome())
-    }
-
-    /// The last result, or after a failure with no earlier result the
-    /// failure's error.
-    fn outcome(&self) -> Result<Counted, UsageError> {
-        self.last.clone().ok_or_else(|| {
-            self.attempt
-                .and_then(|attempt| attempt.failed)
-                .unwrap_or(UsageError::Unavailable)
-        })
-    }
 }
 
 /// The usage page's settings, its last result and its last count.
@@ -202,13 +165,13 @@ impl UsagePage {
             if let Some(standing) = state.standing(clock.now()) {
                 return Some(standing);
             }
-            let running = match &state.running {
+            let running = match state.running() {
                 Some(running) => running.clone(),
                 None => self.start(&mut state, clock),
             };
             // With an earlier result, no request waits for the count: the
             // next request after it finishes gets the new result.
-            if let Some(last) = &state.last {
+            if let Some(last) = state.last() {
                 return Some(Ok(last.clone()));
             }
             running
@@ -225,7 +188,7 @@ impl UsagePage {
     /// channel that says when it has.
     fn start(&self, state: &mut State, clock: &dyn Clock) -> watch::Receiver<bool> {
         let (done, finished) = watch::channel(false);
-        state.running = Some(finished.clone());
+        state.start(finished.clone());
         let started = clock.now();
         let seconds = clock
             .wall()
@@ -248,11 +211,7 @@ impl UsagePage {
                 );
             }
             let mut state = lock(&shared);
-            if let Ok(counted) = counted {
-                state.last = Some(counted);
-            }
-            state.attempt = Some(Attempt { started, failed });
-            state.running = None;
+            state.finish(started, counted);
             drop(state);
             done.send_replace(true);
         });
@@ -264,7 +223,7 @@ impl UsagePage {
     /// last outcome, and the next request starts a new count.
     pub(crate) async fn stop(&self) {
         self.counting.abort().await;
-        lock(&self.state).running = None;
+        lock(&self.state).stop();
     }
 }
 

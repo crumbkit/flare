@@ -29,6 +29,7 @@ fn invalid(detail: impl ToString) -> Refusal {
         detail: Some(detail.to_string()),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     }
 }
 
@@ -38,6 +39,7 @@ fn anchor_invalid(detail: impl ToString) -> Refusal {
         detail: Some(detail.to_string()),
         share: None,
         errors: Vec::new(),
+        changed: Vec::new(),
     }
 }
 
@@ -221,12 +223,19 @@ where
         }
         let anchor = request.anchor.as_ref().map(anchor).transpose()?;
         let id = CommentId::from_random(random_id().ok_or(ApiCode::CommentsUnavailable)?);
+        // The key passed its check above, so its text is the client's
+        // opaque id of this post, which every retry repeats (SVC-10).
+        let logged = key.as_str().to_owned();
+        tracing::info!(flare.idempotency.key = %logged, "a comment post started");
         let draft = CommentDraft::new(id, flare, parent, body, key).with_anchor(anchor);
-        let posted = self
-            .flares
-            .post_comment(who, draft, now)
-            .await
-            .map_err(flare_error)?;
+        let posted = self.flares.post_comment(who, draft, now).await;
+        let outcome = match &posted {
+            Ok(posted) if posted.created => "created",
+            Ok(_) => "replayed",
+            Err(_) => "refused",
+        };
+        tracing::info!(flare.idempotency.key = %logged, outcome, "a comment post ended");
+        let posted = posted.map_err(flare_error)?;
         json(
             if posted.created { 201 } else { 200 },
             &one(&posted.comment),

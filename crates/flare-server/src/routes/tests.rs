@@ -52,6 +52,7 @@ fn every_route_with_another_method_than_get_is_an_api_route_that_reads_no_cookie
 fn the_site_serves_its_open_routes_its_pages_and_the_share_api_and_no_page_route() {
     for (method, path) in [
         (Method::GET, "/up"),
+        (Method::GET, "/ready"),
         (Method::GET, "/flare/style.css"),
         (Method::GET, "/"),
         (Method::GET, "/inbox"),
@@ -75,7 +76,6 @@ fn the_site_serves_its_open_routes_its_pages_and_the_share_api_and_no_page_route
         (Method::GET, "/pages/home"),
         (Method::GET, "/b/kitchen"),
         (Method::POST, "/b/kitchen"),
-        (Method::GET, "/ready"),
         (Method::GET, "/launch"),
         (Method::GET, "/launch/probe"),
         (Method::POST, "/launch/codes"),

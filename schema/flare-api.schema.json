@@ -1463,6 +1463,13 @@
     "ProblemDocument": {
       "description": "An RFC 9457 problem document with flare's code and recovery.",
       "properties": {
+        "changed": {
+          "description": "The members that a team change added or removed before a store\nrefusal stopped it, as the success answer's `changed` names them.\nA repeat of the same change is safe: it changes only the others.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
         "code": {
           "anyOf": [
             {

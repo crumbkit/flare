@@ -16,6 +16,10 @@ secrecy.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+# deadline.rs keeps the request's deadline in a Tokio task-local value, so
+# a store adapter bounds each call by it (SVC-7). Tokio is already in the
+# graph through every crate that runs a store.
+tokio = { workspace = true, features = ["rt"] }
 
 [features]
 # Exposes what only tests need: every in-memory store other than the session

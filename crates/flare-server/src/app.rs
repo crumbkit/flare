@@ -32,6 +32,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
+use tracing::Instrument as _;
 
 pub(crate) mod slot;
 mod usage;
@@ -71,6 +72,8 @@ pub(crate) struct Shared<K: OidcClock, H: HostedSignIn<K>> {
     pub(crate) clock: Arc<dyn Clock>,
     pub(crate) sharing: Option<Arc<dyn Api>>,
     pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
+    /// The check that `GET /ready` runs, when the site has one.
+    pub(crate) ready: Option<crate::ready::Ready>,
     pub(crate) content: Option<ContentHost>,
     /// The keys that seal `/cli/login` confirmation pages, and the pages
     /// this instance took.
@@ -117,6 +120,7 @@ where
             open_body_reads: Semaphore::new(limits.open_body_reads.min(Semaphore::MAX_PERMITS)),
             sharing: None,
             usage: None,
+            ready: None,
             content: None,
             login_pages: None,
             metrics: Metrics::default(),
@@ -129,6 +133,18 @@ where
         Self {
             shared: Arc::new(shared),
         }
+    }
+
+    /// The same app answering `GET /ready` from `readiness`: 200 while the
+    /// stores it checks answer, and 503 `server::not_ready` while one does
+    /// not. Without it `/ready` always answers 200. Call it before cloning
+    /// the app; on a cloned app it changes nothing.
+    #[must_use]
+    pub fn with_readiness(mut self, readiness: impl flare_core::Readiness + 'static) -> Self {
+        if let Some(shared) = Arc::get_mut(&mut self.shared) {
+            shared.ready = Some(crate::ready::Ready::new(readiness));
+        }
+        self
     }
 
     /// The same app reading time from `clock`. Call it before cloning the
@@ -250,7 +266,15 @@ where
         let (reply, route) = match held {
             None => (refuse(Code::ServerBusy), "-"),
             Some((_budget, slot)) => {
-                let work = tasks::caught(handlers::handle(shared, &slot, request));
+                // Every event the handler logs, a store's warning included,
+                // carries the request's id in this span; work it starts on
+                // another task enters the span there (SVC-9).
+                let span = tracing::info_span!("request", request_id = id);
+                let handled = handlers::handle(shared, &slot, request).instrument(span);
+                // Each store call takes its time from what remains of the
+                // request's own limit (SVC-7).
+                let deadline = Instant::now() + shared.limits.request_time;
+                let work = tasks::caught(flare_core::deadline::serving(deadline, handled));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {

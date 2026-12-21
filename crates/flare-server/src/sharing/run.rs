@@ -1,27 +1,22 @@
 //! The generic implementation of [`Api`] over flare-core's stores.
 
 pub(super) use super::convert::shared;
-use super::convert::{flare_error, share_error, standing, summary};
-use super::tokens::random_id;
-use super::upload::{Upload, Uploaded};
+use super::convert::{share_error, standing, summary};
+use super::upload::{Timing, Upload, Uploaded};
 use super::{
     Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Refusal, Sharing, TokenCheck, Versions, check_share, check_version,
+    Refusal, Sharing, TokenCheck, Versions,
 };
-use crate::clock::Clock;
+use crate::clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
-use flare_contract::{ApiCode, ExchangeRequest, ShareRequest, VersionRequest};
+use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore,
-    NewFlare, Principal, RecipientStore, Recipients, ResponseStore, SeenStore, ShareContent,
-    ShareError, ShareId, ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId,
-    TokenStore, TokenStoreError,
+    AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, Principal,
+    RecipientStore, Recipients, ResponseStore, SeenStore, ShareId, ShareStore, ShareVersion,
+    StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
-
-/// How many times a create draws a new id after `IdTaken`.
-const DRAWS: usize = 3;
 
 /// A JSON answer with `status`.
 pub(super) fn json(status: u16, body: &impl Serialize) -> Answer {
@@ -57,57 +52,6 @@ where
     K: Creators,
     P: RecipientStore,
 {
-    async fn create(&self, who: &Principal, request: ShareRequest, now: Timestamp) -> Answer {
-        let (title, text) = check_share(&request)?;
-        let (with, groups) = self.named(&request.with).await?;
-        let re = request
-            .re
-            .iter()
-            .map(|text| share_id(text))
-            .collect::<Result<Vec<_>, _>>()?;
-        for _ in 0..DRAWS {
-            let id = ShareId::from_random(random_id().ok_or(ApiCode::SharesUnavailable)?);
-            let flare = NewFlare::new(
-                id,
-                title.clone(),
-                ShareContent::Document(text.clone()),
-                with.clone(),
-                re.clone(),
-            )
-            .with_groups(groups.clone());
-            match self.flares.share(who, flare, now).await {
-                Ok(flared) => return super::recipients::created(&flared),
-                Err(FlareError::Share(ShareError::IdTaken)) => {}
-                Err(error) => return Err(flare_error(error)),
-            }
-        }
-        Err(ApiCode::SharesUnavailable.into())
-    }
-
-    /// Publishes the next version of a share for its owner. The answer is
-    /// the share as the owner sees it, with the number that was written.
-    async fn publish(
-        &self,
-        who: &Principal,
-        id: &str,
-        request: VersionRequest,
-        now: Timestamp,
-    ) -> Answer {
-        let id = share_id(id)?;
-        let text = check_version(&request)?;
-        // This does less than an idempotent publish would: it takes no key,
-        // so a client that repeats a post whose answer was lost writes a
-        // second version with the same content. The owner finds the number
-        // with `flare shares`. A key would need a column in every store.
-        let number = self
-            .flares
-            .shares()
-            .publish(who, &id, ShareContent::Document(text), now)
-            .await
-            .map_err(share_error)?;
-        self.published(who, &id, number).await
-    }
-
     /// The answer to a publish that wrote version `number`: the share as
     /// the owner sees it, with that number.
     pub(super) async fn published(
@@ -183,7 +127,10 @@ where
     fn run<'a>(&'a self, who: &'a Principal, call: Call, now: Timestamp) -> Boxed<'a, Answer> {
         Box::pin(async move {
             match call {
-                Call::Create(request) => self.create(who, request, now).await,
+                Call::Create(request) => {
+                    let timing = Timing::starting(now, &SystemClock);
+                    self.create(who, request, &timing).await
+                }
                 Call::List {
                     scope,
                     after,
@@ -191,7 +138,10 @@ where
                     everyone,
                 } => self.list(who, scope, after.as_ref(), limit, everyone).await,
                 Call::Open(id, number) => self.open(who, &id, number).await,
-                Call::Publish(id, request) => self.publish(who, &id, request, now).await,
+                Call::Publish(id, request) => {
+                    let timing = Timing::starting(now, &SystemClock);
+                    self.publish(who, &id, request, &timing).await
+                }
                 Call::Grant(id, request) => self.grant(who, &id, request, now).await,
                 Call::ListGrants(id) => self.list_grants(who, &id).await,
                 Call::RevokeGrants(id, request) => self.revoke_grants(who, &id, request).await,

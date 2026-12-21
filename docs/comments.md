@@ -21,7 +21,12 @@ comment, of its key slot and of a named cursor, and what each crash leaves.
   other with `flare::comments::invalid`.
 - `flare comment` and `flare reply` send a key. Without `--key` the CLI
   draws 32 random hex digits for each run. A key is 1 to 64 letters,
-  digits, `.`, `_` or `-`.
+  digits, `.`, `_` or `-`. The server logs a key that passes this check
+  in the field `flare.idempotency.key` of two lines for each post, when
+  the post starts and when it ends with `outcome` `created`, `replayed` or
+  `refused`, so an operator can follow one comment across its retries. A
+  key therefore names no person and holds no secret. A key that fails the
+  check is refused with `flare::comments::invalid` and is never logged.
 - When a comment or a reply with a drawn key fails in a way that may have
   saved it (a server fault, a passed deadline, a connection dropped after
   the request was sent, an unreadable success answer, or
