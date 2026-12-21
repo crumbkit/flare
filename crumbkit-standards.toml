@@ -6,7 +6,7 @@
 # the index together, as crates/flare-cli/tests/standards.rs checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.10", commit = "8b4a1cf08305bd0d831356bd6d32a12a1e601ab1" }
+standards = { version = "0.6.12", commit = "44b25ab9a47f0693d457d7d1dab6cd379a291eac" }
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
 # crumbkit-process and crumbkit-skills, crates/flare-auth-loopback names

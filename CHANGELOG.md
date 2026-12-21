@@ -8,6 +8,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare uses crumbkit 0.6.12. Each `flare grant` command that
+  `flare requests` prints holds each value as one word in fish, as it does
+  in sh, bash and zsh.
 - A session or token is refused when the site's domain rule changes. A
   session, login code or token made under a `domain` rule keeps that
   rule's domain, and a `domain` rule refuses one made under another rule.

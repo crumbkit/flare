@@ -50,7 +50,7 @@ const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 /// the cases of the suite `gates` and the `skill` job, which is not required.
 const JOBS: [&str; 6] = ["lane", "flare", "reading", "ui", "hosted", "skill"];
 
-/// Each profile of crumbkit 0.6.10 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.6.12 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 4] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -124,7 +124,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.10"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.12"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -183,7 +183,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.10");
+    assert_eq!(string(version, "version"), "0.6.12");
     assert_eq!(
         string(version, "commit"),
         string(&table("standards/crumbkit.toml"), "commit"),

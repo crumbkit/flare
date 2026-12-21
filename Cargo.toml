@@ -31,8 +31,8 @@ aws-lc-rs = "1.19.0"
 # limits (PROC-2). Evaluated in /evals/flare-board-dependencies.
 # Replaces flare-auth-loopback's server file atomically: a new file beside
 # it, synced, renamed, with the directory synced (DUR-1).
-crumbkit-durable = "=0.6.10"
-crumbkit-process = { version = "=0.6.10", default-features = false }
+crumbkit-durable = "=0.6.12"
+crumbkit-process = { version = "=0.6.12", default-features = false }
 # base64url for the state, nonce, PKCE verifier and session secrets.
 base64 = "0.23.1"
 # flare-aws keeps shares and grants in DynamoDB and files in S3 through the
@@ -100,13 +100,13 @@ flare-server = { path = "crates/flare-server", version = "0.1.0" }
 # The flare binary's command line, failures, documents and usage log
 # (the cli profile). Evaluated in /evals/flare-server-dependencies.
 clap = { version = "=4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
-crumbkit = { version = "=0.6.10", features = ["derive"] }
-crumbkit-usage = "=0.6.10"
+crumbkit = { version = "=0.6.12", features = ["derive"] }
+crumbkit-usage = "=0.6.12"
 # Installs, checks and prints flare's agent skill (`flare skills`).
 # Evaluated in /evals/hangar-skills-dependencies.
-crumbkit-skills = "=0.6.10"
+crumbkit-skills = "=0.6.12"
 # Test-only: the cli profile's convention checks.
-crumbkit-test = "=0.6.10"
+crumbkit-test = "=0.6.12"
 # The JSON Schemas of the binary's documents, which crumbkit's Row and
 # Document need; crumbkit already brings it in.
 schemars = "1.2.3"

@@ -40,9 +40,10 @@ The request carries no message. Flare sends no email or chat notice.
   `GET /api/access-requests` answers the same requests without the
   command.
 - Each grant command quotes the flare's id and the requester's address so
-  that a POSIX shell reads each as one word, because an address may hold
-  characters such as `$`, `|` or a backtick. `flare requests` builds the
-  command from the id and the address that the server sent.
+  that sh, bash, zsh and fish each read each value as one word, because an
+  address may hold characters such as `$`, `|` or a backtick.
+  `flare requests` builds the command from the id and the address that the
+  server sent.
 - Sign-in refuses an address that holds a comma, because
   `flare grant --with` splits its value on commas, so a line naming
   `everyone,a@corp.example` would grant `everyone`. `flare requests`

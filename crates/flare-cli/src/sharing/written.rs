@@ -1,7 +1,7 @@
 //! How `flare share --dry-run --out` ends once it wrote its file.
 //!
 //! crumbkit ends every dry run that prints text with the line
-//! [`NOTHING_CHANGED`], which is false for this one, and crumbkit 0.6.10 has
+//! [`NOTHING_CHANGED`], which is false for this one, and crumbkit 0.6.12 has
 //! no setting for the line. [`finish_written`] therefore prints through a
 //! writer that puts [`WROTE`] in its place.
 //!

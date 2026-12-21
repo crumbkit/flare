@@ -91,7 +91,8 @@ jobs:
 
   # The steps of flare's lane that the shared lane does not run: the check
   # that the flare command turns on no `testing` feature, the tests of
-  # flare-cli's serve binary, and each feature of the libraries built alone.
+  # flare-cli's serve binary, the grant-line test with every shell
+  # installed, and each feature of the libraries built alone.
   flare:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -140,6 +141,19 @@ jobs:
         run: >-
           cargo nextest run --locked --workspace --all-features --ignore-default-filter
           -E 'binary_id(flare-cli::serve)'
+      # The grant-line test reads each `flare grant` command that
+      # `flare requests` prints through sh, bash, zsh and fish. The runner
+      # has no zsh or fish, so this step installs them, and
+      # CRUMBKIT_EVERY_SHELL makes a missing shell fail the test in place of
+      # leaving it out.
+      - name: grant lines in every shell
+        env:
+          CRUMBKIT_EVERY_SHELL: "1"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends zsh fish
+          cargo nextest run --locked --workspace --all-features \
+            -E 'package(flare-cli) & test(/^requests::tests::each_printed_grant_line_is_one_word/)'
       # cargo-hack is in the install-action tool list above.
       # The shared lane's features step builds with --all-targets, where a
       # crate's dev-dependency on itself can turn a feature on for the
