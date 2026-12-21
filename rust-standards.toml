@@ -31,11 +31,17 @@ checks = [
 ]
 note = "rust-toolchain.toml's `channel` names an exact Rust release. Every job that builds or runs cargo runs `rustup toolchain install`, which installs the release it names, or calls the shared lane, which does the same. Two jobs differ: release.yml's build job runs `rustup target add`, which installs the pinned release as it adds the target; and release.yml's `version` job runs only `cargo pkgid` to read the version, builds nothing, and has no `rustup toolchain install` step."
 
+# BASE-24. Each owner reads a secret's value for the reason that the note
+# gives. crates/flare-auth-oidc/src/proxy.rs is an owner because it must hand
+# the proxy's token, as text, to the JWT library that checks its signature;
+# no other owner checks a token with the proxy's algorithms. The sealer in
+# seal.rs reads no value itself: it asks the pending sign-in in flow.rs to
+# append its secrets to the plain text that it encrypts.
 [[binding]]
 rule = "BASE-24"
 owners = [
-  "crates/flare-core/tests/support/fixed_authenticator.rs",
   "crates/flare-auth-oidc/src/flow.rs",
+  "crates/flare-auth-oidc/src/proxy.rs",
   "crates/flare-auth-oidc/src/session.rs",
   "crates/flare-auth-oidc/src/token.rs",
   "crates/flare-render/src/token.rs",
@@ -45,8 +51,12 @@ owners = [
   "crates/flare-cli/src/keychain.rs",
   "crates/flare-cli/src/login.rs",
 ]
-checks = ["review: expose_secret appears only in the files listed in owners"]
-note = "flare-core holds a credential's secret in a secrecy::SecretString inside Credential, and its source code never calls expose_secret. The test double FixedAuthenticator calls it once, to compare a presented bearer secret with the secret that the test gave it. flare-auth-oidc calls it in flow.rs to put the state, nonce and PKCE challenge in the authorisation URL, to seal a pending sign-in into the kept state and to read the sealed kept state, in session.rs to hash a session secret, and in token.rs to put the code, the PKCE verifier and the client secret in the token request body and to read the ID token. Its tests also call it, to read back what the code under test returned. flare-render holds the form token in FormToken, a SecretString, and calls it only in token.rs, in FormToken's ExposeSecret implementation, which the server uses to write the token into a form and to read it back. Its tests call it to read back the token. flare-server calls it only in secret.rs, which digests session secrets, compares digests in constant time, writes a sealed form token into a form's hidden input and writes the hosted site's `__Host-` session and kept-state cookies. Its share API calls it only in sharing/tokens.rs, to digest a new token's secret or a login code, to split a presented token into its id and secret, to write a new token into the exchange's answer and to write a login code into the redirect to the CLI's loopback listener. flare-cli calls it in client.rs, to put the CLI token in the bearer header of a share API request; in keychain.rs, to write the CLI token to the standard input of /usr/bin/security; and in login.rs, to put the login code in the exchange's body."
+checks = [
+  "every_expose_secret_call_outside_tests_is_in_a_listed_owner in crates/flare-cli/tests/standards.rs, which fails naming each .rs file under crates/ that calls expose_secret, that the rule for tests in the note does not cover, and that owners does not list. The `lane` job runs it. Like the two tests below, it reads text and resolves no names or types. It searches only .rs files under crates/. It skips a line whose first characters other than spaces are //, so it misses a call written after a // comment on the same line, and it counts a mention in a string or a /* */ comment as a call. It sees no read of a secret's value that does not spell expose_secret in the file that makes it: a macro that another file defines, an import of the method under another name, a function of an owner that returns the value to its caller, such as KeptState::expose in flow.rs, and a #[path] attribute that brings a file under tests/ into code that is not a test",
+  "every_listed_owner_still_calls_expose_secret in the same file, which fails naming each owner that no longer calls expose_secret or that the rule for tests covers",
+  "every_test_file_under_src_that_calls_expose_secret_is_compiled_only_for_tests in the same file, which fails naming each file under a crate's src/ that the rule for tests covers and calls expose_secret when the module `tests` that holds it is not declared with #[cfg(test)] on the line before",
+]
+note = "A credential's secret is held in a secrecy::SecretString or a type that wraps one, whose Debug prints a placeholder. The rule for tests: a file under a `tests/` folder or named `tests.rs` may call expose_secret, because a test's secrets are stand-ins that the test makes for its own run, and the test reads them back to check what the code under test did with them. flare-core's source never calls expose_secret. flare-auth-oidc calls it in flow.rs to put the state, nonce and PKCE challenge in the authorisation URL, to compare a returned state in constant time, to append a pending sign-in's state, nonce and verifier to the plain text that seal.rs encrypts, and to give the sealed kept state to the server for its cookie; in proxy.rs to hand the proxy's token to the JWT library that checks it; in session.rs to hash a session secret; and in token.rs to put the code, the PKCE verifier and the client secret in the token request body, to read the ID token and to compare its nonce. flare-render holds the form token in FormToken, a SecretString, and calls it only in token.rs, in FormToken's ExposeSecret implementation, which the server uses to write the token into a form and to read it back. flare-server calls it only in secret.rs, which digests session secrets, compares digests in constant time, writes a sealed form token into a form's hidden input and writes the hosted site's `__Host-` session and kept-state cookies. Its share API calls it only in sharing/tokens.rs, to digest a new token's secret or a login code, to split a presented token into its id and secret, to write a new token into the exchange's answer and to write a login code into the redirect to the CLI's loopback listener. flare-cli calls it in client.rs, to put the CLI token in the bearer header of a share API request; in keychain.rs, to write the CLI token to the standard input of /usr/bin/security; and in login.rs, to put the login code in the exchange's body."
 
 [[binding]]
 rule = "SVC-1"

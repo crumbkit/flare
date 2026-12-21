@@ -154,6 +154,17 @@ impl Pending {
         self.issued
     }
 
+    /// Appends the state, the nonce and the PKCE verifier, in that order,
+    /// to `sealed`, the plain text that the sealer encrypts in place and
+    /// zeroes when sealing fails. The sealer reads them back with
+    /// [`Pending::from_parts`]. This keeps the read of their values in this
+    /// file (BASE-24).
+    pub(crate) fn append_secrets(&self, sealed: &mut Vec<u8>) {
+        for value in [&self.state, &self.nonce, &self.verifier] {
+            sealed.extend_from_slice(value.expose_secret().as_bytes());
+        }
+    }
+
     /// A pending sign-in read back from a kept value.
     pub(crate) fn from_parts(
         issued: u64,

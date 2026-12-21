@@ -4,6 +4,7 @@ use super::*;
 use crate::config::ClientId;
 use flare_core::memory::MemorySealingKeys;
 use flare_core::{SealingKeys, SealingKeysError};
+use secrecy::ExposeSecret as _;
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::UNIX_EPOCH;

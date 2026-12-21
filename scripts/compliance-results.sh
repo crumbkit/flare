@@ -28,11 +28,12 @@ gates="lane flare reading ui hosted"
 jobs="$gates skill"
 
 # The rules that each job checks, in the order printed. `lane` runs clippy,
-# deny and the tests of the default filter.
+# deny and the tests of the default filter, which include the BASE-24 owners
+# tests in crates/flare-cli/tests/standards.rs.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   crumbkit/KIT-7 crumbkit/KIT-DUR-1 crumbkit/KIT-DUR-2 crumbkit/KIT-PROC-1
   rust-standards/DUR-1 rust-standards/DUR-4 rust-standards/SVC-1
-  rust-standards/SVC-12 rust-standards/PROC-1"
+  rust-standards/SVC-12 rust-standards/PROC-1 rust-standards/BASE-24"
 skill_rules="crumbkit/KIT-SKILL-1"
 
 refuse() {
