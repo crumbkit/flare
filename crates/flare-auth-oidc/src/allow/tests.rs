@@ -2,14 +2,13 @@
 //! build.
 
 use super::*;
-use flare_core::{Email, PageName, Person};
+use flare_core::{Email, Person};
 use serde_json::json;
 
 fn entry(email: &str, principal: &str) -> AllowEntry {
     AllowEntry::new(
         Email::try_from(email).unwrap().into(),
         PrincipalId::try_from(principal).unwrap(),
-        Reach::Everything,
     )
 }
 
@@ -32,16 +31,6 @@ fn an_allow_list_that_names_no_one_is_refused_because_no_one_could_sign_in() {
         AllowList::new(Vec::new()).map(|_| ()),
         Err(ConfigError::EmptyAllowList)
     );
-}
-
-#[test]
-fn a_reach_of_only_some_resources_reaches_those_and_no_other() {
-    let home = Resource::Page(PageName::try_from("home").unwrap());
-    let other = Resource::Page(PageName::try_from("other").unwrap());
-    let only = Reach::Only(vec![home.clone()]);
-    assert!(only.reaches(&home));
-    assert!(!only.reaches(&other));
-    assert!(Reach::Everything.reaches(&other));
 }
 
 #[test]
@@ -129,10 +118,7 @@ fn an_entry_that_maps_one_address_to_another_address_shaped_principal_keeps_the_
 
 #[test]
 fn a_domain_sign_in_builds_its_principal_with_the_verified_email_in_lower_case() {
-    let rule = DomainRule::new(
-        WorkspaceDomain::try_from("example.com").unwrap(),
-        Reach::Everything,
-    );
+    let rule = DomainRule::new(WorkspaceDomain::try_from("example.com").unwrap());
     let hd = json!("example.com");
     let principal = Admit::Domain(rule)
         .principal("Ada@Example.com", Some(&hd))
@@ -146,7 +132,7 @@ fn a_domain_sign_in_builds_its_principal_with_the_verified_email_in_lower_case()
 
 #[test]
 fn the_anyone_rule_admits_any_verified_address_as_its_own_principal_and_refuses_a_malformed_one() {
-    let admit = Admit::Anyone(Reach::Only(Vec::new()));
+    let admit = Admit::Anyone;
     let principal = admit.principal("Ola@Outside.Example", None).unwrap();
     assert_eq!(principal.id().as_str(), "ola@outside.example");
     assert_eq!(principal.email().unwrap().as_str(), "ola@outside.example");
@@ -189,7 +175,6 @@ fn an_allow_list_still_admits_a_listed_address_and_no_longer_admits_one_taken_of
 fn a_domain_rule_admits_a_credential_made_under_its_own_domain_and_refuses_any_other() {
     let rule = Admit::Domain(DomainRule::new(
         WorkspaceDomain::try_from("Example.com").unwrap(),
-        Reach::Everything,
     ));
     // The address is in a secondary domain, which a domain rule allows.
     let elsewhere = Email::try_from("ana@secondary.example").unwrap();
@@ -215,7 +200,7 @@ fn a_domain_rule_admits_a_credential_made_under_its_own_domain_and_refuses_any_o
 
 #[test]
 fn the_anyone_rule_admits_every_credential_whatever_domain_admitted_it() {
-    let rule = Admit::Anyone(Reach::Everything);
+    let rule = Admit::Anyone;
     let elsewhere = Email::try_from("ana@secondary.example").unwrap();
     let ana = Person::from(elsewhere.clone());
     let own = MailDomain::try_from("example.com").unwrap();
@@ -240,7 +225,6 @@ fn a_username_owner_is_admitted_by_a_list_entry_naming_it_or_its_verified_email(
     let by_name = AllowList::new(vec![AllowEntry::new(
         ada.clone(),
         PrincipalId::try_from("ada").unwrap(),
-        Reach::Everything,
     )])
     .unwrap();
     assert!(
@@ -266,12 +250,10 @@ fn an_allow_list_refuses_one_person_named_twice() {
         AllowEntry::new(
             Person::try_from("ada").unwrap(),
             PrincipalId::try_from("one").unwrap(),
-            Reach::Everything,
         ),
         AllowEntry::new(
             Person::try_from("Ada").unwrap(),
             PrincipalId::try_from("two").unwrap(),
-            Reach::Everything,
         ),
     ]);
     assert!(matches!(twice, Err(ConfigError::DuplicateEmail)));
@@ -279,7 +261,6 @@ fn an_allow_list_refuses_one_person_named_twice() {
         AllowEntry::new(
             Person::try_from("ada").unwrap(),
             PrincipalId::try_from("one").unwrap(),
-            Reach::Everything,
         ),
         entry("ada@example.org", "two"),
     ]);

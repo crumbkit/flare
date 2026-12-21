@@ -5,7 +5,7 @@
 //! page's frame are drawn in.
 
 use crate::api::Api;
-use crate::harness::{PAGE, Reply, Server, unescape};
+use crate::harness::Reply;
 use flare_server::{Accent, Brand, BrandLink, BrandName, Logo};
 
 const SVG: &[u8] = br##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#2b7a63"/></svg>"##;
@@ -217,22 +217,13 @@ async fn an_off_site_return_path_returns_to_the_root() {
 }
 
 #[tokio::test]
-async fn the_brand_mark_leads_to_the_root_on_the_hosted_site_and_to_the_index_on_the_local_site() {
+async fn the_brand_mark_leads_to_the_root() {
     let api = Api::start().await;
     let hosted = api.hosted.get("/no-such-place").send().await;
     assert!(hosted.status >= 400, "{}", hosted.status);
     assert!(
         hosted.body.contains("<a class=\"mark-link\" href=\"/\">"),
         "the hosted refusal page's mark does not lead to /"
-    );
-    let local = Server::start().await;
-    let cookie = local.sign_in().await;
-    let page = local.get("/no-such-place").cookie(&cookie).send().await;
-    assert!(page.status >= 400, "{}", page.status);
-    assert!(
-        page.body
-            .contains("<a class=\"mark-link\" href=\"/flare/\">"),
-        "the local refusal page's mark does not lead to /flare/"
     );
 }
 
@@ -313,38 +304,6 @@ async fn the_cookie_marks_every_page_with_the_chosen_theme_and_another_value_lea
         }
         let problem = api.hosted.get("/s/0000").cookie(&both).send().await;
         assert!(problem.body.contains(root), "{cookie}: {}", problem.body);
-    }
-}
-
-#[tokio::test]
-async fn a_board_pages_frame_takes_the_readers_theme_on_the_local_site() {
-    let server = Server::start().await;
-    server.seed_page().await;
-    let cookie = server.sign_in().await;
-    for (theme, root) in [
-        (
-            "__Host-flare_appearance=dark",
-            "<html lang=\"en\" data-theme=\"dark\">",
-        ),
-        (
-            "__Host-flare_appearance=light",
-            "<html lang=\"en\" data-theme=\"light\">",
-        ),
-        ("other=1", "<html lang=\"en\">"),
-    ] {
-        let reply = server
-            .get(&format!("/pages/{PAGE}"))
-            .cookie(&format!("{cookie}; {theme}"))
-            .send()
-            .await;
-        assert_eq!(reply.status, 200, "{}", reply.body);
-        assert!(
-            reply.body.starts_with(&format!("<!DOCTYPE html>\n{root}")),
-            "{theme}"
-        );
-        let (_, rest) = reply.body.split_once("srcdoc=\"").unwrap();
-        let srcdoc = unescape(rest.split_once('"').unwrap().0);
-        assert!(srcdoc.contains(root), "{theme}: {srcdoc}");
     }
 }
 

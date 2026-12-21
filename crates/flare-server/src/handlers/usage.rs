@@ -29,25 +29,21 @@ use crate::assets;
 use crate::auth::Admitted;
 use crate::problem::{Code, Help, Problem, wants_json};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
 use crate::usage::page::{self, PATH};
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{Credential, PageStore, RecordStore, UsageError};
+use flare_core::{Credential, UsageError};
 use http::StatusCode;
 
 /// The usage page for the signed-in `admitted`, or, when the site's
 /// sign-in left the request to this handler, for the holder of the bearer
 /// token `credential`.
-pub(super) async fn page<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn page<K, H>(
+    ctx: &Ctx<'_, K, H>,
     admitted: Option<Admitted>,
     credential: Option<&Credential>,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

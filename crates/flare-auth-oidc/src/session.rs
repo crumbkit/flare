@@ -6,8 +6,7 @@ use crate::flow::{ReturnTo, hash, random_secret};
 use crate::refusal::SignInRefusal;
 use crate::stores::DynSessions;
 use flare_core::{
-    AuthError, Credential, Digest, NewSession, Principal, PrincipalId, SessionRule,
-    SessionStoreError, Timestamp,
+    AuthError, Credential, Digest, NewSession, Principal, SessionRule, SessionStoreError, Timestamp,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 use std::fmt;
@@ -154,18 +153,6 @@ impl Sessions {
     ) -> Result<Option<Principal>, AuthError> {
         self.store
             .principal(&digest(secret), &self.rule, stamp(now))
-            .await
-            .map_err(|_| AuthError::Unavailable)
-    }
-
-    /// Whether `person` holds a live session.
-    pub(crate) async fn holds(
-        &self,
-        person: &PrincipalId,
-        now: SystemTime,
-    ) -> Result<bool, AuthError> {
-        self.store
-            .holds(person, stamp(now))
             .await
             .map_err(|_| AuthError::Unavailable)
     }

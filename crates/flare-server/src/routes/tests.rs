@@ -1,49 +1,16 @@
-use super::{Found, Handler, Need, ROUTES, Sites, find};
+use super::{Found, Handler, Need, ROUTES, find};
 use crate::handlers::ApiRoute;
-use crate::site::SiteKind;
-use flare_core::Access;
 use http::Method;
 
 #[test]
-fn every_route_names_the_sites_that_serve_it() {
+fn every_route_with_another_method_than_get_is_an_api_route_that_reads_no_cookie_or_a_named_form() {
     for route in &ROUTES {
-        assert!(
-            route.sites.serves(SiteKind::Local) || route.sites.serves(SiteKind::Hosted),
-            "{} {}",
-            route.method,
-            route.pattern
-        );
-    }
-}
-
-#[test]
-fn no_get_route_writes_on_either_site() {
-    for route in ROUTES.iter().filter(|route| route.method == Method::GET) {
-        assert_ne!(route.access, Some(Access::Write), "{}", route.pattern);
-        assert!(!route.handler.writes(), "{}", route.pattern);
-    }
-}
-
-#[test]
-fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_that_read_no_cookie()
-{
-    for route in &ROUTES {
-        let writes = route.handler.writes() || route.access == Some(Access::Write);
-        if writes {
-            assert_eq!(
-                route.sites,
-                Sites::Local,
-                "{} {}",
-                route.method,
-                route.pattern
-            );
-        }
         // The appearance form writes only a cookie in the reader's browser.
         let appearance = route.pattern == "/flare/appearance" && route.credential == Need::Nothing;
         // The no-access page's button posts a plain form to
-        // `/s/<name>/access` with the session cookie. It is the one
-        // hosted board write outside `/api/`, and `hosted::check` admits it
-        // only from the site's own origin.
+        // `/s/<name>/access` with the session cookie. It writes an access
+        // request, and `hosted::check` admits it only from the site's own
+        // origin.
         let ask = route.method == Method::POST
             && route.pattern == "/s/<name>/access"
             && route.handler == Handler::Ask
@@ -55,12 +22,7 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
             && route.pattern == "/cli/login"
             && route.handler == Handler::Api(ApiRoute::CliAnswer)
             && route.credential == Need::Nothing;
-        if route.method != Method::GET
-            && route.sites.serves(SiteKind::Hosted)
-            && !appearance
-            && !ask
-            && !cli
-        {
+        if route.method != Method::GET && !appearance && !ask && !cli {
             assert!(
                 route.pattern.starts_with("/api/"),
                 "{} {}",
@@ -84,12 +46,17 @@ fn no_board_write_serves_the_hosted_site_and_its_other_methods_are_api_routes_th
             );
         }
     }
-    assert!(ROUTES.iter().any(|route| route.handler.writes()));
 }
 
 #[test]
-fn the_share_api_is_served_only_on_the_hosted_site() {
+fn the_site_serves_its_open_routes_its_pages_and_the_share_api_and_no_page_route() {
     for (method, path) in [
+        (Method::GET, "/up"),
+        (Method::GET, "/flare/style.css"),
+        (Method::GET, "/"),
+        (Method::GET, "/inbox"),
+        (Method::GET, "/auth/oidc/start"),
+        (Method::GET, "/auth/oidc/callback"),
         (Method::POST, "/api/shares"),
         (Method::GET, "/api/shares"),
         (Method::GET, "/api/activity"),
@@ -99,74 +66,31 @@ fn the_share_api_is_served_only_on_the_hosted_site() {
         (Method::GET, "/cli/login"),
     ] {
         assert!(
-            matches!(find(&method, path, SiteKind::Hosted), Found::Route(..)),
-            "{path}"
-        );
-        assert!(
-            matches!(find(&method, path, SiteKind::Local), Found::Nothing),
-            "{path}"
+            matches!(find(&method, path), Found::Route(..)),
+            "{method} {path}"
         );
     }
-}
-
-#[test]
-fn the_hosted_site_serves_its_seven_routes_and_none_of_the_local_ones() {
-    let hosted = [
-        "/up",
-        "/flare/style.css",
-        "/",
-        "/flare/",
-        "/pages/home",
-        "/auth/oidc/start",
-        "/auth/oidc/callback",
-    ];
-    for path in hosted {
-        assert!(
-            matches!(find(&Method::GET, path, SiteKind::Hosted), Found::Route(..)),
-            "{path}"
-        );
-    }
-    for path in [
-        "/b/kitchen",
-        "/ready",
-        "/launch",
-        "/launch/probe",
-        "/auth/oidc/finish",
+    for (method, path) in [
+        (Method::GET, "/flare/"),
+        (Method::GET, "/pages/home"),
+        (Method::GET, "/b/kitchen"),
+        (Method::POST, "/b/kitchen"),
+        (Method::GET, "/ready"),
+        (Method::GET, "/launch"),
+        (Method::GET, "/launch/probe"),
+        (Method::POST, "/launch/codes"),
+        (Method::GET, "/auth/oidc/finish"),
     ] {
         assert!(
-            matches!(find(&Method::GET, path, SiteKind::Hosted), Found::Nothing),
-            "{path}"
-        );
-        assert!(
-            matches!(find(&Method::GET, path, SiteKind::Local), Found::Route(..)),
-            "{path}"
-        );
-    }
-    for path in ["/b/kitchen", "/launch/codes"] {
-        assert!(matches!(
-            find(&Method::POST, path, SiteKind::Hosted),
-            Found::Nothing
-        ));
-    }
-    assert!(matches!(
-        find(&Method::POST, "/pages/home", SiteKind::Hosted),
-        Found::MethodNotAllowed
-    ));
-    for path in ["/auth/oidc/start", "/auth/oidc/callback"] {
-        assert!(
-            matches!(find(&Method::GET, path, SiteKind::Local), Found::Nothing),
-            "{path}"
+            matches!(find(&method, path), Found::Nothing),
+            "{method} {path}"
         );
     }
 }
 
 #[test]
 fn a_share_id_followed_by_versions_finds_the_publish_route_and_names_the_id() {
-    let found = find(
-        &Method::POST,
-        "/api/shares/abc123/versions",
-        SiteKind::Hosted,
-    );
+    let found = find(&Method::POST, "/api/shares/abc123/versions");
     let Found::Route(route, name) = found else {
         panic!("no route: {found:?}");
     };
@@ -179,27 +103,15 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
     for path in ["/api/shares//versions", "/api/shares/a/b/versions"] {
         assert!(
             !matches!(
-                find(&Method::POST, path, SiteKind::Hosted),
+                find(&Method::POST, path),
                 Found::Route(route, _) if route.pattern.ends_with("/versions")
             ),
             "{path}"
         );
     }
     assert!(matches!(
-        find(
-            &Method::PUT,
-            "/api/shares/abc123/versions",
-            SiteKind::Hosted
-        ),
+        find(&Method::PUT, "/api/shares/abc123/versions"),
         Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(
-            &Method::POST,
-            "/api/shares/abc123/versions",
-            SiteKind::Local
-        ),
-        Found::Nothing
     ));
 }
 
@@ -241,13 +153,13 @@ fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_
 fn a_file_path_finds_the_file_route_and_names_the_rest_of_the_path_and_a_share_path_still_finds_the_share()
  {
     let file = "/api/shares/abc/versions/2/files/def";
-    let found = find(&Method::GET, file, SiteKind::Hosted);
+    let found = find(&Method::GET, file);
     assert!(
         matches!(found, Found::Route(route, "abc/versions/2/files/def") if route.handler == Handler::Api(ApiRoute::ShareFile) && route.credential == Need::TokenOrCookie),
         "{found:?}"
     );
     assert!(matches!(
-        find(&Method::GET, "/api/shares/abc", SiteKind::Hosted),
+        find(&Method::GET, "/api/shares/abc"),
         Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::OpenShare)
     ));
     for other in [
@@ -257,121 +169,88 @@ fn a_file_path_finds_the_file_route_and_names_the_rest_of_the_path_and_a_share_p
         "/api/shares/abc/version/2/files/def",
     ] {
         assert!(
-            !matches!(find(&Method::GET, other, SiteKind::Hosted), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::ShareFile)),
+            !matches!(find(&Method::GET, other), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::ShareFile)),
             "{other}"
         );
     }
-    assert!(matches!(
-        find(&Method::POST, file, SiteKind::Hosted),
-        Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(&Method::GET, file, SiteKind::Local),
-        Found::Nothing
-    ));
+    assert!(matches!(find(&Method::POST, file), Found::MethodNotAllowed));
 }
 
 #[test]
 fn a_share_id_followed_by_responses_finds_the_responses_route_and_a_share_id_alone_finds_the_share()
 {
-    let found = find(&Method::GET, "/api/shares/abc/responses", SiteKind::Hosted);
+    let found = find(&Method::GET, "/api/shares/abc/responses");
     assert!(
         matches!(found, Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::Responses)),
         "{found:?}"
     );
     for other in ["/api/shares//responses", "/api/shares/a/b/responses"] {
         assert!(
-            !matches!(find(&Method::GET, other, SiteKind::Hosted), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::Responses)),
+            !matches!(find(&Method::GET, other), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::Responses)),
             "{other}"
         );
     }
     assert!(matches!(
-        find(&Method::GET, "/api/shares/abc", SiteKind::Hosted),
+        find(&Method::GET, "/api/shares/abc"),
         Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::OpenShare)
-    ));
-    assert!(matches!(
-        find(&Method::GET, "/api/shares/abc/responses", SiteKind::Local),
-        Found::Nothing
     ));
 }
 
 #[test]
-fn the_shared_by_me_page_is_a_hosted_get_that_needs_a_credential_and_the_local_site_has_none() {
-    let Found::Route(route, _) = find(&Method::GET, "/mine", SiteKind::Hosted) else {
+fn the_shared_by_me_page_is_a_get_that_needs_a_credential() {
+    let Found::Route(route, _) = find(&Method::GET, "/mine") else {
         panic!("the hosted site has no /mine route");
     };
     assert_eq!(route.handler, Handler::Mine);
     assert_eq!(route.credential, Need::Credential);
-    assert!(!route.handler.writes());
     assert!(matches!(
-        find(&Method::POST, "/mine", SiteKind::Hosted),
+        find(&Method::POST, "/mine"),
         Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(&Method::GET, "/mine", SiteKind::Local),
-        Found::Nothing
     ));
 }
 
 #[test]
-fn the_usage_page_is_a_hosted_get_that_takes_a_session_or_a_json_token_and_the_local_site_has_none()
-{
-    let Found::Route(route, _) = find(&Method::GET, "/flare/usage", SiteKind::Hosted) else {
+fn the_usage_page_is_a_get_that_takes_a_session_or_a_json_token() {
+    let Found::Route(route, _) = find(&Method::GET, "/flare/usage") else {
         panic!("the hosted site has no /flare/usage route");
     };
     assert_eq!(route.handler, Handler::Usage);
     assert_eq!(route.credential, Need::CookieOrJsonToken);
-    assert!(!route.handler.writes());
     assert!(matches!(
-        find(&Method::POST, "/flare/usage", SiteKind::Hosted),
+        find(&Method::POST, "/flare/usage"),
         Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(&Method::GET, "/flare/usage", SiteKind::Local),
-        Found::Nothing
     ));
 }
 
 #[test]
-fn the_appearance_form_posts_to_an_open_hosted_route_that_writes_nothing_on_the_board() {
-    let Found::Route(route, _) = find(&Method::POST, "/flare/appearance", SiteKind::Hosted) else {
+fn the_appearance_form_posts_to_an_open_route() {
+    let Found::Route(route, _) = find(&Method::POST, "/flare/appearance") else {
         panic!("the hosted site has no appearance route");
     };
     assert_eq!(route.handler, Handler::Appearance);
     assert_eq!(route.credential, Need::Nothing);
-    assert_eq!(route.access, None);
-    assert!(!route.handler.writes());
     assert!(matches!(
-        find(&Method::GET, "/flare/appearance", SiteKind::Hosted),
+        find(&Method::GET, "/flare/appearance"),
         Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(&Method::POST, "/flare/appearance", SiteKind::Local),
-        Found::Nothing
     ));
 }
 
 #[test]
-fn the_compare_page_is_a_hosted_get_below_a_share_and_the_reading_page_keeps_its_own_path() {
+fn the_compare_page_is_a_get_below_a_share_and_the_reading_page_keeps_its_own_path() {
     let id = "0123456789abcdef0123456789abcdef";
     let (compare, read) = (format!("/s/{id}/compare"), format!("/s/{id}"));
-    let Found::Route(route, name) = find(&Method::GET, &compare, SiteKind::Hosted) else {
+    let Found::Route(route, name) = find(&Method::GET, &compare) else {
         panic!("the hosted site has no compare route");
     };
     assert_eq!((route.handler, name), (Handler::Compare, id));
     assert_eq!(route.credential, Need::Credential);
-    assert!(!route.handler.writes());
-    let Found::Route(read, name) = find(&Method::GET, &read, SiteKind::Hosted) else {
+    let Found::Route(read, name) = find(&Method::GET, &read) else {
         panic!("the hosted site has no reading route");
     };
     assert_eq!((read.handler, name), (Handler::Read, id));
     assert!(matches!(
-        find(&Method::POST, &format!("/s/{id}/compare"), SiteKind::Hosted),
+        find(&Method::POST, &format!("/s/{id}/compare")),
         Found::MethodNotAllowed
-    ));
-    assert!(matches!(
-        find(&Method::GET, &format!("/s/{id}/compare"), SiteKind::Local),
-        Found::Nothing
     ));
 }
 
@@ -379,16 +258,15 @@ fn the_compare_page_is_a_hosted_get_below_a_share_and_the_reading_page_keeps_its
 /// `hosted_routes.txt` lists, as a person the admit rule does not name. A
 /// new route fails this test until the file lists it.
 #[test]
-fn the_routes_that_the_admit_rule_is_tested_on_are_every_route_of_the_hosted_site() {
+fn the_routes_that_the_admit_rule_is_tested_on_are_every_route_of_the_site() {
     let listed = include_str!("../../tests/support/hosted_routes.txt");
     let served: Vec<String> = ROUTES
         .iter()
-        .filter(|route| route.sites.serves(SiteKind::Hosted))
         .map(|route| {
             let need = match route.credential {
                 Need::Nothing => "open",
-                Need::Credential | Need::Session => "session",
-                Need::Bearer | Need::Token => "token",
+                Need::Credential => "session",
+                Need::Token => "token",
                 Need::TokenOrCookie => "token-or-cookie",
                 Need::CookieOrJsonToken => "session-or-json-token",
             };

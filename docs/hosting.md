@@ -11,7 +11,6 @@ to them. This page says what the operator sets up around it, and
 
 - `/up`, for health checks. It answers 200 with no sign-in.
 - The site serves its stylesheet and `/`, which leads to the Inbox.
-- `/flare/` and `/pages/<name>` answer 404.
 - `/s/<id>`, the reading page of a Markdown share, for a signed-in reader
   the share is granted to. `?version=<n>` shows an older version.
   [reading.md](reading.md) describes the page.
@@ -42,7 +41,7 @@ to them. This page says what the operator sets up around it, and
     "issuer": "https://accounts.google.com",
     "client_id": "<from the Google console>",
     "client_secret_file": "/run/secrets/flare-client-secret",
-    "admit": { "domain": "example.com", "reach": "everything" }
+    "admit": { "domain": "example.com" }
   }
 }
 ```
@@ -56,11 +55,11 @@ to them. This page says what the operator sets up around it, and
   the two keys.
 - `oidc.client_secret_file` is required with a `hosted` section. It is an
   absolute path.
-- `admit` is `{ "emails": [...] }`, `{ "domain": "example.com", "reach": ... }`
-  or `{ "anyone": true, "reach": ... }`. `reach` is `"everything"` or a list
-  of `{ "page": "<name>" }`, `{ "binding": "<name>" }` and
-  `{ "record": "<path>" }` entries. The `anyone` rule admits every Google
-  account with a verified address and needs `hosted.creators`.
+- `admit` is `{ "emails": [...] }`, `{ "domain": "example.com" }` or
+  `{ "anyone": true }`. The `anyone` rule admits every Google account with
+  a verified address and needs `hosted.creators`. A rule that holds any
+  other key, such as the `reach` key of older configs, is refused with
+  `flare::config::invalid`, which names the key. Delete the key.
 - An `emails` admit rule with an empty list is refused, because no one
   could sign in. List at least one address, or use a `domain` rule.
 - An `emails` admit rule admits any Google account that says a listed
@@ -83,7 +82,7 @@ to them. This page says what the operator sets up around it, and
 - Register `<origin>/auth/oidc/callback` as the redirect URI of the Google
   client, such as `https://flare.example.com/auth/oidc/callback`.
 - `log.metrics` set to `true` writes a CloudWatch metric line on standard
-  error for each request, share, page view, sign-in and refusal. A hosted
+  error for each request, share, sign-in and refusal. A hosted
   site sets it, so its operator can count use in CloudWatch; it is off
   when the config leaves it out. The counts hold no person, token or
   share, and no route of the site serves them.

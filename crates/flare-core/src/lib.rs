@@ -2,8 +2,8 @@
 //!
 //! Every type with a rule is built only by a parsing constructor that
 //! returns a typed error, so the rest of a program never holds an unchecked
-//! value. The traits are [`Authenticator`], [`PageStore`], [`RecordStore`],
-//! [`ShareStore`], [`GrantStore`] and [`FileStore`]. [`memory`] holds
+//! value. The traits are [`Authenticator`], [`ShareStore`], [`GrantStore`]
+//! and [`FileStore`], among others. [`memory`] holds
 //! in-memory stores for tests, and [`contract`] holds one suite per trait
 //! that each implementation runs from its own tests.
 //!
@@ -21,7 +21,6 @@
 
 mod access;
 mod auth;
-mod binding;
 mod comment;
 pub mod contract;
 mod email;
@@ -33,7 +32,6 @@ pub mod memory;
 mod name;
 mod page;
 mod person;
-mod provenance;
 mod recipients;
 mod record;
 mod response;
@@ -49,8 +47,7 @@ mod token;
 mod usage;
 
 pub use access::{ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, RequestList};
-pub use auth::{Access, AuthError, Authenticator, Credential, Decision, Principal, Resource};
-pub use binding::Binding;
+pub use auth::{AuthError, Authenticator, Credential, Principal};
 pub use comment::{
     Anchor, Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentKey, CursorName,
     MAX_COMMENT_CHARS, MAX_COMMENTS_PER_FLARE, MAX_CONTEXT_CHARS, MAX_CURSORS_PER_PERSON,
@@ -72,12 +69,9 @@ pub use flares::{
 };
 pub use flares::{Found, MAX_HITS, SearchError, SearchHit};
 pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Role};
-pub use name::{BindingName, FieldName, PageName, PageVersion, PrincipalId, SlotName};
-pub use page::{
-    ContentFormat, Fills, Misfit, Page, PageContent, PagePin, PublishedPage, Sample, Slot, Slots,
-};
+pub use name::{FieldName, PageName, PrincipalId, SlotName};
+pub use page::{ContentFormat, Fills, Misfit, Page, PageContent, Sample, Slot, Slots};
 pub use person::{IdentityKind, Person, Username};
-pub use provenance::{MadeFrom, Provenance, RecordRef, WriteProvenance};
 pub use recipients::{
     DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_RECIPIENTS, MAX_SUGGESTED, PastRecipient,
     most_recent_first,
@@ -102,11 +96,10 @@ pub use sharing::{
 };
 pub use store::{
     AccessRequests, AccessRequestsError, Added, CommentStore, CommentStoreError, CursorStore,
-    FileCursor, FilePage, FileStore, FileStoreError, FillTypes, GrantStore, GrantStoreError,
-    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MoveError, NoRecipients, PageStore,
-    PageStoreError, ReadError, RecipientStore, RecipientStoreError, RecordStore, Rejection,
+    FileCursor, FilePage, FileStore, FileStoreError, GrantStore, GrantStoreError, ListKey,
+    ListPage, ListedFile, MAX_FILE_PAGE, NoRecipients, RecipientStore, RecipientStoreError,
     ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
-    TokenStore, TokenStoreError, WriteError,
+    TokenStore, TokenStoreError,
 };
 pub use teams::{
     Admission, Audience, DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable,

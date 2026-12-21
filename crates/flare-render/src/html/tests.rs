@@ -1,4 +1,4 @@
-//! Unit tests of escaping, the markup builder and the stylesheet.
+//! Unit tests of escaping and the stylesheet.
 
 use super::*;
 
@@ -19,27 +19,6 @@ fn text_leaves_every_other_character_as_it_is() {
 #[test]
 fn text_turns_nul_into_the_replacement_character() {
     assert_eq!(Html::text("a\0b").as_str(), "a\u{FFFD}b");
-}
-
-#[test]
-fn the_builder_escapes_attribute_values_and_text() {
-    let mut builder = Builder::default();
-    builder.element("p", &[("title", "\" onclick=\"x")], "<b>");
-    assert_eq!(
-        builder.finish().as_str(),
-        "<p title=\"&quot; onclick=&quot;x\">&lt;b&gt;</p>"
-    );
-}
-
-#[test]
-fn the_builder_adds_a_flag_to_the_element_it_opened_last() {
-    let mut builder = Builder::default();
-    builder.open("input", &[("type", "checkbox")]);
-    builder.flag("checked");
-    assert_eq!(
-        builder.finish().as_str(),
-        "<input type=\"checkbox\" checked>"
-    );
 }
 
 #[test]
@@ -68,22 +47,9 @@ fn each_token_that_a_rule_uses_is_set_in_the_stylesheet() {
 }
 
 #[test]
-fn the_stylesheet_styles_each_class_the_crate_writes() {
+fn the_stylesheet_styles_each_class_that_flares_own_pages_write() {
     let css = stylesheet();
-    for class in [
-        ".flare-form",
-        ".fields",
-        ".field",
-        ".hint",
-        ".btn",
-        ".go",
-        ".msg",
-        ".readonly",
-        ".conflict",
-        ".cf",
-        ".result",
-        ".prose-board",
-    ] {
+    for class in [".field", ".hint", ".btn", ".msg", ".prose-board"] {
         assert!(css.contains(class), "{class}");
     }
 }

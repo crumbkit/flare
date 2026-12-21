@@ -10,7 +10,7 @@ pub(crate) struct MetricRow {
     /// The day, as `YYYY-MM-DD` in UTC.
     #[row(column)]
     pub(crate) day: String,
-    /// The metric's name, such as `PagesViewed`.
+    /// The metric's name, such as `SharesCreated`.
     #[row(column)]
     pub(crate) metric: String,
     /// The number of events the metric counted that day.

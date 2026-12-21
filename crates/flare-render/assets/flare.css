@@ -179,28 +179,7 @@ figcaption { font-size: 13px; color: var(--muted); }
 :root[data-theme="dark"] .code .shiki, :root[data-theme="dark"] .code .shiki span { color: var(--shiki-dark) !important; }
 .text-btn { background: none; border: 0; padding: 0; font: 13px var(--font-body); color: var(--accent); cursor: pointer; }
 
-/* flare's chrome: the edit form and the conflict view. */
-.flare-form,
-.conflict {
-  box-sizing: border-box;
-  color: var(--fg);
-  font-family: var(--font-body);
-  font-size: 15px;
-  line-height: 1.5;
-}
-.flare-form *, .conflict * { box-sizing: border-box; }
-.flare-form h3, .conflict h3, .flare-form p, .conflict p, .result dl, .result dd { margin: 0; }
-
-.flare-form {
-  background: var(--surface-2);
-  border-top: 1px solid var(--line);
-  padding: 16px;
-  display: grid;
-  gap: 14px;
-}
-.flare-form h3 { font-size: 1rem; }
-
-.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+/* Form fields, buttons and messages of flare's own pages. */
 .field { display: grid; gap: 4px; font-size: 0.82rem; font-weight: 600; min-width: 0; }
 .field input, .field select, .field textarea {
   font: inherit;
@@ -216,11 +195,8 @@ figcaption { font-size: 13px; color: var(--muted); }
 }
 .field textarea { min-height: 6em; resize: vertical; }
 .field input[type="checkbox"] { width: auto; justify-self: start; }
-.field.readonly .value { font-weight: 400; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .hint { font-size: 0.84rem; color: var(--muted); font-weight: 400; }
-.go { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
-.go .hint { flex: 1 1 260px; min-width: 0; }
 
 .btn {
   font: inherit;
@@ -240,29 +216,3 @@ figcaption { font-size: 13px; color: var(--muted); }
 .msg { border-radius: var(--radius); padding: 8px 12px; font-size: 0.88rem; display: grid; gap: 2px; }
 .msg.bad { background: var(--red-tint); color: var(--red-ink); }
 .msg.good { background: var(--green-tint); color: var(--green-ink); }
-
-/* The conflict view: flare's own document, with no page content. */
-.conflict { background: var(--card); padding: 20px 16px; display: grid; gap: 16px; }
-.cf { display: grid; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
-.cf .r { display: grid; grid-template-columns: 84px minmax(0, 1fr) minmax(0, 1fr); border-top: 1px solid var(--line); }
-.cf .r:first-child { border-top: 0; }
-.cf .r > * { padding: 10px 12px; min-width: 0; font-size: 0.9rem; overflow-wrap: anywhere; white-space: pre-wrap; }
-.cf .r > * + * { border-left: 1px solid var(--line); }
-.cf .hd > * { font-size: 0.78rem; color: var(--muted); background: var(--canvas); }
-.cf .hd b { display: block; color: var(--fg); font-size: 0.86rem; }
-.cf .f { font-weight: 600; font-size: 0.84rem; }
-.cf .same { color: var(--muted); }
-.cf mark { background: var(--amber-tint); color: var(--amber-ink); border-radius: 4px; padding: 0 4px; }
-.cf .keep { background: var(--green-tint); }
-.cf .sub { display: block; font-size: 0.78rem; color: var(--muted); }
-.cf .rest { padding: 10px 12px; border-top: 1px solid var(--line); font-size: 0.9rem; color: var(--muted); }
-@media (max-width: 560px) {
-  .cf .r { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .cf .r > :first-child { grid-column: 1 / -1; border-bottom: 1px solid var(--line); padding-block: 6px; background: var(--canvas); }
-  .cf .r > :nth-child(2) { border-left: 0; }
-  .cf .hd > :first-child { display: none; }
-}
-.result { background: var(--surface-2); border-radius: var(--radius); padding: 16px; display: grid; gap: 12px; }
-.result dl { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 4px 12px; font-size: 0.92rem; }
-.result dt { font-weight: 600; font-size: 0.84rem; }
-.result dd { overflow-wrap: anywhere; white-space: pre-wrap; }

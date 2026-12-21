@@ -25,8 +25,7 @@ use flare_auth_oidc::{
     ClientSecretSource, ConnectError, FileSecret, OidcAuthenticator, OidcConfig,
 };
 use flare_aws::{DynamoSealingKeys, DynamoSessionStore};
-use flare_core::{PageStore, RecordStore};
-use flare_server::{App, BindError, HostedSignIn, Listeners, Metrics, Schemas};
+use flare_server::{App, BindError, HostedSignIn, Listeners, Metrics};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 use tokio::signal::unix::{SignalKind, signal};
@@ -179,23 +178,16 @@ fn bind_failed(error: BindError, held: impl Fn(u16) -> HeldPort) -> Failed {
 }
 
 /// Serves `app` until a signal.
-async fn serve<P, R, S, H>(
+async fn serve<H: HostedSignIn>(
     listeners: Listeners,
-    app: App<P, R, S, flare_auth_oidc::SystemClock, H>,
+    app: App<flare_auth_oidc::SystemClock, H>,
     signals: &mut Signals,
-) -> Result<(Served, Stop), Failed>
-where
-    P: PageStore + 'static,
-    R: RecordStore + 'static,
-    S: Schemas + 'static,
-    H: HostedSignIn,
-{
+) -> Result<(Served, Stop), Failed> {
     let caught = OnceLock::new();
     let shutdown = async {
         let _ = caught.set(signals.wait().await);
     };
-    // A hosted site writes no server file and has no idle exit, so it
-    // stops only after a signal.
+    // The site stops only after a signal.
     listeners.serve(app, shutdown).await.map_err(system)?;
     let stop = caught.get().copied().unwrap_or(Stop::Shutdown);
     let served = Served {

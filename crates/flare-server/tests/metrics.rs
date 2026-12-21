@@ -354,7 +354,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
                     "Reason",
                     "Requests",
                     "SharesCreated",
-                    "PagesViewed",
                     "SignIns",
                     "SignInsRefused",
                     "TokensExchanged",
@@ -380,7 +379,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
             "flare_not-a-token",
             id.as_str(),
             title,
-            "/pages/home",
             "127.0.0.1",
             api.hosted.authority.as_str(),
         ] {

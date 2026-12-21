@@ -2,17 +2,17 @@ use super::{HostedCreators, NoAccess, Problem, SignIn, TeamsSource, parse};
 use flare_server::PublicOrigin;
 
 /// An `oidc` section with a domain rule and no `hosted` section.
-const OIDC_DOMAIN: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","admit":{"domain":"example.com","reach":"everything"}}}"#;
+const OIDC_DOMAIN: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","admit":{"domain":"example.com"}}}"#;
 
 /// An `oidc` section with an email list and no `hosted` section.
-const OIDC_EMAILS: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"},{"email":"b@example.com","principal":"google:b","reach":[{"page":"task-card"},{"binding":"kitchen"},{"record":"/tasks/tap"}]}]}}}"#;
+const OIDC_EMAILS: &str = r#"{"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","admit":{"emails":[{"email":"a@example.com","principal":"google:a"},{"email":"b@example.com","principal":"google:b"}]}}}"#;
 
 /// The hosted section that [`DOMAIN`] and [`EMAILS`] start with.
 const SITE: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"#;
 
-const DOMAIN: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+const DOMAIN: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc.apps.googleusercontent.com","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com"}}}"#;
 
-const EMAILS: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"},{"email":"b@example.com","principal":"google:b","reach":[{"page":"task-card"},{"binding":"kitchen"},{"record":"/tasks/tap"}]}]}}}"#;
+const EMAILS: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"emails":[{"email":"a@example.com","principal":"google:a"},{"email":"b@example.com","principal":"google:b"}]}}}"#;
 
 #[test]
 fn an_empty_object_or_a_client_section_alone_has_no_site() {
@@ -41,7 +41,7 @@ fn an_unknown_key_is_refused_at_every_level() {
     for text in [
         r#"{"colour":"blue"}"#,
         &DOMAIN.replacen("\"issuer\"", "\"extra\":1,\"issuer\"", 1),
-        &DOMAIN.replacen("\"reach\"", "\"extra\":1,\"reach\"", 1),
+        &DOMAIN.replacen("\"domain\"", "\"extra\":1,\"domain\"", 1),
         &EMAILS.replacen("\"principal\"", "\"extra\":1,\"principal\"", 1),
     ] {
         assert!(matches!(parse(text), Err(Problem::Invalid(_))), "{text}");
@@ -114,13 +114,7 @@ fn values_that_the_oidc_types_refuse_are_refused() {
         DOMAIN.replace("https://accounts.google.com", "http://accounts.google.com"),
         DOMAIN.replace("\"example.com\"", "\"\""),
         EMAILS.replace("a@example.com", "not-an-email"),
-        EMAILS.replace("{\"page\":\"task-card\"}", "{\"page\":\"../x\"}"),
-        EMAILS.replace(
-            "{\"page\":\"task-card\"}",
-            "{\"page\":\"a\",\"binding\":\"b\"}",
-        ),
-        EMAILS.replace("{\"page\":\"task-card\"}", "{}"),
-        DOMAIN.replace("\"everything\"", "\"nothing\""),
+        EMAILS.replace("google:a", "bad principal"),
     ] {
         assert!(matches!(parse(&text), Err(Problem::Invalid(_))), "{text}");
     }
@@ -135,7 +129,7 @@ fn text_that_is_not_json_is_invalid() {
     assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
 }
 
-pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com"}}}"#;
 
 fn invalid(text: &str) -> String {
     match parse(text) {
@@ -225,10 +219,7 @@ pub(super) fn hosted_with(extra: &str) -> String {
 
 /// The hosted config with `extra` in its hosted section, admitting anyone.
 fn anyone_with(extra: &str) -> String {
-    hosted_with(extra).replace(
-        r#"{"domain":"example.com","reach":"everything"}"#,
-        r#"{"anyone":true,"reach":"everything"}"#,
-    )
+    hosted_with(extra).replace(r#"{"domain":"example.com"}"#, r#"{"anyone":true}"#)
 }
 
 #[test]
@@ -446,7 +437,7 @@ fn log_metrics_is_off_when_the_config_does_not_set_it() {
 fn log_metrics_true_turns_the_metric_lines_on() {
     assert!(parse(r#"{"log":{"metrics":true}}"#).unwrap().metrics);
     assert!(!parse(r#"{"log":{"metrics":false}}"#).unwrap().metrics);
-    let hosted = r#"{"log":{"metrics":true},"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"x","client_secret_file":"/run/secret","admit":{"domain":"example.com","reach":"everything"}}}"#;
+    let hosted = r#"{"log":{"metrics":true},"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"x","client_secret_file":"/run/secret","admit":{"domain":"example.com"}}}"#;
     let config = parse(hosted).unwrap();
     assert!(config.metrics);
     assert!(config.site.is_some());
@@ -667,12 +658,8 @@ fn repeated(text: &str) -> (String, usize) {
 
 #[test]
 fn a_second_admit_rule_is_refused_and_does_not_replace_the_first() {
-    let rule = r#""admit":{"domain":"example.com","reach":"everything"}"#;
-    let wider = HOSTED.replacen(
-        rule,
-        &format!(r#"{rule},"admit":{{"anyone":true,"reach":"everything"}}"#),
-        1,
-    );
+    let rule = r#""admit":{"domain":"example.com"}"#;
+    let wider = HOSTED.replacen(rule, &format!(r#"{rule},"admit":{{"anyone":true}}"#), 1);
     assert_eq!(repeated(&wider), ("oidc.admit".to_owned(), 1));
 }
 
@@ -714,7 +701,7 @@ fn a_key_given_twice_is_refused_at_every_level_naming_its_place() {
 
 #[test]
 fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
-    let text = "{\n\"oidc\": {\n\"issuer\": \"https://accounts.google.com\",\n\"client_id\": \"first-client-value\",\n\"client_id\": \"second-client-value\",\n\"admit\": {\"domain\": \"example.com\", \"reach\": \"everything\"}\n}\n}";
+    let text = "{\n\"oidc\": {\n\"issuer\": \"https://accounts.google.com\",\n\"client_id\": \"first-client-value\",\n\"client_id\": \"second-client-value\",\n\"admit\": {\"domain\": \"example.com\"}\n}\n}";
     let problem = parse(text).expect_err("a repeated key was accepted");
     let message = problem.to_string();
     assert!(
@@ -730,7 +717,7 @@ fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
 #[test]
 fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_in() {
     let hosted = HOSTED.replacen(
-        r#""admit":{"domain":"example.com","reach":"everything"}"#,
+        r#""admit":{"domain":"example.com"}"#,
         r#""admit":{"emails":[]}"#,
         1,
     );
@@ -739,11 +726,54 @@ fn an_emails_admit_rule_with_an_empty_list_is_refused_because_no_one_could_sign_
 
 #[test]
 fn a_key_repeated_in_an_escaped_spelling_is_refused_as_the_same_key() {
-    let rule = r#""admit":{"domain":"example.com","reach":"everything"}"#;
+    let rule = r#""admit":{"domain":"example.com"}"#;
     let escaped = HOSTED.replacen(
         rule,
-        &format!(r#"{rule},"\u0061dmit":{{"anyone":true,"reach":"everything"}}"#),
+        &format!(r#"{rule},"\u0061dmit":{{"anyone":true}}"#),
         1,
     );
     assert_eq!(repeated(&escaped).0, "oidc.admit");
+}
+
+#[test]
+fn an_admit_rule_that_holds_a_reach_key_is_refused_naming_reach_and_one_without_it_loads() {
+    let site = r#"{"hosted":{"origin":"https://flare.example.com","listen":"127.0.0.1:8080","creators":"anyone admitted","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":RULE}}"#;
+    for (without, with) in [
+        (
+            r#"{"domain":"example.com"}"#,
+            r#"{"domain":"example.com","reach":"everything"}"#,
+        ),
+        (
+            r#"{"anyone":true}"#,
+            r#"{"anyone":true,"reach":"everything"}"#,
+        ),
+        (
+            r#"{"emails":[{"email":"a@example.com","principal":"google:a"}]}"#,
+            r#"{"emails":[{"email":"a@example.com","principal":"google:a","reach":"everything"}]}"#,
+        ),
+    ] {
+        let loaded = parse(&site.replace("RULE", without));
+        assert!(loaded.is_ok(), "{without}: {:?}", loaded.err());
+        let refused = parse(&site.replace("RULE", with)).expect_err(with);
+        assert!(matches!(refused, Problem::Invalid(_)), "{with}: {refused}");
+        assert!(refused.to_string().contains("reach"), "{with}: {refused}");
+    }
+}
+
+#[test]
+fn an_admit_rule_with_two_rules_or_none_is_refused_naming_oidc_admit_and_one_rule_loads() {
+    let site = hosted_with(r#""creators":"anyone admitted""#).replacen(
+        r#"{"domain":"example.com"}"#,
+        "RULE",
+        1,
+    );
+    assert!(site.contains("RULE"));
+    for rule in [r#"{"domain":"example.com","anyone":true}"#, "{}"] {
+        let message = invalid(&site.replace("RULE", rule));
+        assert!(
+            message.contains("oidc.admit must hold exactly one"),
+            "{rule}: {message}"
+        );
+    }
+    assert!(parse(&site.replace("RULE", r#"{"anyone":true}"#)).is_ok());
 }

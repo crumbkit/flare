@@ -64,16 +64,14 @@ impl Metrics {
 /// One counted event.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Event {
-    /// The server answered a request. `route` is the route pattern, `oidc`
-    /// for the local sign-in host, or `-` when no route answered.
+    /// The server answered a request. `route` is the route pattern,
+    /// or `-` when no route answered.
     Request {
         route: &'static str,
         status: StatusClass,
     },
     /// `POST /api/shares` created a share.
     ShareCreated,
-    /// `GET /pages/<name>` answered 200.
-    PageViewed,
     /// An OpenID Connect callback signed a browser in.
     SignedIn,
     /// An OpenID Connect callback refused a sign-in.
@@ -95,7 +93,6 @@ impl Event {
         match self {
             Self::Request { .. } => Metric::Requests,
             Self::ShareCreated => Metric::SharesCreated,
-            Self::PageViewed => Metric::PagesViewed,
             Self::SignedIn => Metric::SignIns,
             Self::SignInRefused { .. } => Metric::SignInsRefused,
             Self::TokenExchanged => Metric::TokensExchanged,
@@ -121,7 +118,6 @@ impl Event {
 pub(crate) enum Metric {
     Requests,
     SharesCreated,
-    PagesViewed,
     SignIns,
     SignInsRefused,
     TokensExchanged,
@@ -133,10 +129,9 @@ pub(crate) enum Metric {
 impl Metric {
     /// Every metric, in the order docs/metrics.md lists them.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 8] = [
         Self::Requests,
         Self::SharesCreated,
-        Self::PagesViewed,
         Self::SignIns,
         Self::SignInsRefused,
         Self::TokensExchanged,
@@ -150,7 +145,6 @@ impl Metric {
         match self {
             Self::Requests => "Requests",
             Self::SharesCreated => "SharesCreated",
-            Self::PagesViewed => "PagesViewed",
             Self::SignIns => "SignIns",
             Self::SignInsRefused => "SignInsRefused",
             Self::TokensExchanged => "TokensExchanged",
@@ -222,8 +216,6 @@ pub(crate) enum Reason {
     CannotSeal,
     NoHostedDomain,
     OtherHostedDomain,
-    /// The local server's table of hand-over codes was full.
-    NoHandoverSlot,
     /// A refusal that a newer flare-auth-oidc added.
     Other,
 }
@@ -231,7 +223,7 @@ pub(crate) enum Reason {
 impl Reason {
     /// Every reason, in the order docs/metrics.md lists them.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 19] = [
+    pub(crate) const ALL: [Self; 18] = [
         Self::Malformed,
         Self::NoKeptState,
         Self::WrongState,
@@ -249,7 +241,6 @@ impl Reason {
         Self::CannotSeal,
         Self::NoHostedDomain,
         Self::OtherHostedDomain,
-        Self::NoHandoverSlot,
         Self::Other,
     ];
 
@@ -302,7 +293,6 @@ impl Reason {
             Self::CannotSeal => "cannot_seal",
             Self::NoHostedDomain => "no_hosted_domain",
             Self::OtherHostedDomain => "other_hosted_domain",
-            Self::NoHandoverSlot => "no_handover_slot",
             Self::Other => "other",
         }
     }

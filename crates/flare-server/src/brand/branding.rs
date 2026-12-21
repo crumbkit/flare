@@ -5,7 +5,7 @@
 use super::colour::{self, Oklch};
 use super::{Brand, BrandLink, BrandName, Logo};
 use crate::docs;
-use crate::site::SiteKind;
+use crate::site::HOME;
 use aws_lc_rs::digest::{SHA256, digest};
 
 /// A logo as the server serves it: its file name and the file.
@@ -19,7 +19,6 @@ pub(crate) struct Branding {
     href: String,
     logo: Option<Served>,
     logo_dark: Option<Served>,
-    home: &'static str,
 }
 
 impl Default for Branding {
@@ -65,20 +64,12 @@ impl Branding {
             href,
             logo,
             logo_dark,
-            home: SiteKind::Local.home(),
         }
-    }
-
-    /// The same branding with the brand mark linking to the home of `site`.
-    #[must_use]
-    pub(crate) const fn for_site(mut self, site: SiteKind) -> Self {
-        self.home = site.home();
-        self
     }
 
     /// The path the brand mark links to: the site's home.
     pub(crate) const fn home(&self) -> &'static str {
-        self.home
+        HOME
     }
 
     /// The name each page gives the site: the brand's, or "flare".

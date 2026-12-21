@@ -40,7 +40,7 @@ pub const ASKER: &str = "bea@example.com";
 
 /// The `oidc.admit` of every rig but [`Rig::admitting_anyone`]: ada as
 /// `ada` and [`ASKER`] as `bea`.
-const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada","reach":"everything"},{"email":"bea@example.com","principal":"bea","reach":"everything"}]}"#;
+const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada"},{"email":"bea@example.com","principal":"bea"}]}"#;
 
 /// How long a step waits for the server or for the CLI.
 const WAIT: Duration = Duration::from_secs(60);
@@ -221,7 +221,7 @@ impl Rig {
         Self::configured(
             Made::Both,
             r#","creators":"anyone admitted""#,
-            r#"{"anyone":true,"reach":"everything"}"#,
+            r#"{"anyone":true}"#,
             None,
         )
     }

@@ -176,7 +176,7 @@ fn serve_hosted(home: &Home) -> Ran {
 /// issuer is `issuer`.
 fn hosted_config(secret: &str, issuer: &str) -> String {
     format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"oidc":{{"issuer":"{issuer}","client_id":"x","client_secret_file":"{secret}","admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
+        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"oidc":{{"issuer":"{issuer}","client_id":"x","client_secret_file":"{secret}","admit":{{"domain":"example.com"}}}}}}"#
     )
 }
 
@@ -273,7 +273,7 @@ fn a_hosted_site_reads_its_client_secret_before_it_reaches_its_stores() {
 /// at `jwks_url`.
 fn proxy_config(jwks_url: &str) -> String {
     format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"{jwks_url}","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com","reach":"everything"}}}}}}"#
+        r#"{{"hosted":{{"origin":"https://flare.example.com","listen":"127.0.0.1:0",{STORES}}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"{jwks_url}","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com"}}}}}}"#
     )
 }
 

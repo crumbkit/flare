@@ -13,16 +13,13 @@
 pub mod fake_proxy;
 
 use fake_proxy::{
-    AUDIENCE, DOMAIN, EMAIL, FakeProxy, KeysReply, PRINCIPAL, Sign, allow_list, domain_rule, home,
+    AUDIENCE, DOMAIN, EMAIL, FakeProxy, KeysReply, PRINCIPAL, Sign, allow_list, domain_rule,
 };
 use flare_auth_oidc::{
     Admit, Identity, IdentityClaim, ProxyAlgorithm, ProxyAlgorithms, ProxyAuthenticator,
-    ProxyConnectError, ProxyRefusal, Reach,
+    ProxyConnectError, ProxyRefusal,
 };
-use flare_core::{
-    Access, AuthError, Authenticator as _, Credential, Decision, PageName, Person, Principal,
-    Resource,
-};
+use flare_core::{AuthError, Authenticator as _, Credential, Person, Principal};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -398,25 +395,6 @@ async fn a_token_over_8_kib_is_refused_before_it_is_decoded() {
 }
 
 #[tokio::test]
-async fn authorize_follows_the_admit_rule_reach() {
-    let fake = FakeProxy::start().await;
-    let (proxy, _clock) = fake.connect_config(fake.config(domain_rule())).await;
-    let principal = check(&proxy, &fake.token(Sign::Rs256)).await.unwrap();
-    let elsewhere = Resource::Page(PageName::try_from("elsewhere").unwrap());
-    let home_answer = proxy.authorize(&principal, Access::Read, &home()).await;
-    let elsewhere_answer = proxy.authorize(&principal, Access::Read, &elsewhere).await;
-    assert_eq!(home_answer, Ok(Decision::Allowed));
-    assert_eq!(elsewhere_answer, Ok(Decision::Denied));
-    let (anyone, _clock) = fake
-        .connect_config(fake.config(Admit::Anyone(Reach::Everything)))
-        .await;
-    let answer = anyone
-        .authorize(&principal, Access::Write, &elsewhere)
-        .await;
-    assert_eq!(answer, Ok(Decision::Allowed));
-}
-
-#[tokio::test]
 async fn connect_fails_when_the_key_set_cannot_be_fetched_and_succeeds_when_it_can() {
     let fake = FakeProxy::start().await;
     fake.keys_reply(KeysReply::Down);
@@ -465,7 +443,6 @@ fn username_list() -> flare_auth_oidc::AllowList {
     flare_auth_oidc::AllowList::new(vec![flare_auth_oidc::AllowEntry::new(
         Person::try_from("ada").unwrap(),
         flare_core::PrincipalId::try_from(PRINCIPAL).unwrap(),
-        Reach::Only(vec![home()]),
     )])
     .unwrap()
 }
@@ -499,9 +476,7 @@ async fn a_username_token_with_email_verified_false_or_absent_signs_in_by_userna
 #[tokio::test]
 async fn a_username_token_whose_claim_is_missing_or_an_address_is_refused_with_no_identity() {
     let fake = FakeProxy::start().await;
-    let (proxy, _clock) = fake
-        .connect_config(usernames(&fake, Admit::Anyone(Reach::Everything)))
-        .await;
+    let (proxy, _clock) = fake.connect_config(usernames(&fake, Admit::Anyone)).await;
     let missing = fake.token(Sign::Rs256);
     assert_eq!(check(&proxy, &missing).await, Err(ProxyRefusal::NoIdentity));
     let address = fake.token_with(Sign::Rs256, |claims| {

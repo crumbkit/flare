@@ -4,9 +4,9 @@
 
 use super::super::{Problem, SignIn, parse};
 
-const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256","ES256"],"admit":{"domain":"example.com","reach":"everything"},"sign_in_url":"https://sso.example.com/sign-in"}}"#;
+const PROXY: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256","ES256"],"admit":{"domain":"example.com"},"sign_in_url":"https://sso.example.com/sign-in"}}"#;
 
-const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}"#;
+const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com"}}"#;
 
 fn refusal(text: &str) -> String {
     match parse(text) {
@@ -115,7 +115,7 @@ fn an_identity_claim_and_a_sign_out_address_are_read_and_an_unknown_key_refused(
 #[test]
 fn a_proxy_emails_admit_rule_with_an_empty_list_is_refused_naming_proxy_admit() {
     let empty = PROXY.replacen(
-        r#""admit":{"domain":"example.com","reach":"everything"}"#,
+        r#""admit":{"domain":"example.com"}"#,
         r#""admit":{"emails":[]}"#,
         1,
     );

@@ -1,6 +1,6 @@
 [package]
 name = "flare-render"
-description = "Renders flare's Markdown and Mustache pages, draws edit forms and turns form posts into record writes"
+description = "Renders flare's Markdown shares, the comparison of two versions and the Mustache pages of a share's dry run"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

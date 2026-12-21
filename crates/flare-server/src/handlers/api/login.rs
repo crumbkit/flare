@@ -31,17 +31,16 @@ use super::super::ctx::Admission;
 use crate::assets;
 use crate::auth::Admitted;
 use crate::handlers::access::reader;
-use crate::handlers::edit::{Senders, read_body};
+use crate::handlers::body::{Senders, read_body};
 use crate::login_page::{LoginPage, PageFailure};
 use crate::problem::{Code, Help, Problem};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::secret::{self, Digest};
 use crate::sharing::{Api, LoginRedirect, Refusal};
 use crate::sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
-use flare_core::{Credential, PageStore, RecordStore, TOKEN_LIFE, Timestamp};
+use flare_core::{Credential, TOKEN_LIFE, Timestamp};
 use flare_render::FormToken;
 use http::StatusCode;
 use hyper::body::Incoming;
@@ -66,11 +65,8 @@ struct Link {
 impl Link {
     /// The link in the request's query, or `None` when a part is missing
     /// or malformed.
-    fn of<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>) -> Option<Self>
+    fn of<K, H>(ctx: &Ctx<'_, K, H>) -> Option<Self>
     where
-        P: PageStore,
-        R: RecordStore,
-        S: Schemas,
         K: OidcClock,
         H: HostedSignIn<K>,
     {
@@ -122,14 +118,8 @@ enum Browser {
 }
 
 /// Who the browser that carries `credential` is.
-async fn browser<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-    credential: Option<&Credential>,
-) -> Browser
+async fn browser<K, H>(ctx: &Ctx<'_, K, H>, credential: Option<&Credential>) -> Browser
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -139,11 +129,7 @@ where
     let admitted = match ctx.admission(credential).await {
         Ok(Admission::Admitted(admitted)) => admitted,
         Ok(Admission::NotAdmitted(refused)) => {
-            let sign_out = ctx
-                .shared
-                .site
-                .hosted_sign_in()
-                .and_then(HostedSignIn::sign_out);
+            let sign_out = ctx.shared.site.hosted_sign_in().sign_out();
             let help = Help::CliNotAdmitted {
                 account: reader(&refused),
                 sign_out: sign_out.map(str::to_owned),
@@ -175,15 +161,12 @@ fn scripted(reply: Reply, menus: Option<&str>) -> Reply {
 }
 
 /// `GET /cli/login`: the confirmation page, which issues no login code.
-pub(super) async fn cli_login<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn cli_login<K, H>(
+    ctx: &Ctx<'_, K, H>,
     credential: Option<&Credential>,
     now: Timestamp,
 ) -> Result<Reply, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -207,11 +190,7 @@ where
         return Ok(Problem::from(Code::FormsUnavailable).reply(ctx.headers, &ctx.shared.brand));
     };
     let token = FormToken::new(sealed);
-    let sign_out = ctx
-        .shared
-        .site
-        .hosted_sign_in()
-        .and_then(HostedSignIn::sign_out);
+    let sign_out = ctx.shared.site.hosted_sign_in().sign_out();
     let account = reader(&admitted);
     let back = ctx.back();
     let token_input = secret::hidden_token(&token);
@@ -231,19 +210,14 @@ where
 
 /// The answer to a browser with no session: the sign-in, which returns to
 /// the same link.
-fn sign_in_first<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>, link: &Link) -> Result<Reply, Refusal>
+fn sign_in_first<K, H>(ctx: &Ctx<'_, K, H>, link: &Link) -> Result<Reply, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
     // A sign-in that is not flare's own sends the browser to its own
     // address, which the proxy in front of the site serves.
-    if let Some(Unsigned::SignInAt(at)) =
-        ctx.shared.site.hosted_sign_in().map(HostedSignIn::unsigned)
-    {
+    if let Unsigned::SignInAt(at) = ctx.shared.site.hosted_sign_in().unsigned() {
         let at = at.ok_or(ApiCode::SignInNeeded)?;
         return Ok(Reply::see_other(at.to_owned()));
     }
@@ -285,17 +259,14 @@ fn posted(bytes: &[u8]) -> Result<(Option<FormToken>, Answer), Problem> {
 }
 
 /// `POST /cli/login`: the confirmation page's Allow or Cancel.
-pub(super) async fn cli_answer<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn cli_answer<K, H>(
+    ctx: &Ctx<'_, K, H>,
     api: &dyn Api,
     credential: Option<&Credential>,
     body: Incoming,
     now: Timestamp,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -334,11 +305,7 @@ where
             let code = match api.issue_code(&admitted.principal, page.port, now).await {
                 Ok(code) => code,
                 Err(code) => {
-                    let origin = ctx
-                        .shared
-                        .site
-                        .origin()
-                        .map_or("", |origin| origin.as_str());
+                    let origin = ctx.shared.site.origin().as_str();
                     return Ok(super::refused(code.into(), origin));
                 }
             };

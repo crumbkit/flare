@@ -1,5 +1,5 @@
 use super::{Cookie, cookie, kept_state};
-use crate::secret::{HOSTED_KEPT_COOKIE, KEPT_COOKIE};
+use crate::secret::HOSTED_KEPT_COOKIE;
 use http::header::COOKIE;
 use http::{HeaderMap, HeaderValue};
 
@@ -16,14 +16,19 @@ fn kept(map: &HeaderMap, name: &str) -> Option<String> {
 }
 
 #[test]
-fn the_kept_state_is_read_byte_by_byte_on_both_sites_and_two_are_none() {
-    let one = cookies(&[b"a=\xff; __Host-flare_oidc_state=sealed; flare_oidc_state=local"]);
+fn the_kept_state_is_read_byte_by_byte_and_two_are_none() {
+    let one = cookies(&[b"a=\xff; __Host-flare_oidc_state=sealed; flare_oidc_state=other"]);
     assert_eq!(kept(&one, HOSTED_KEPT_COOKIE).as_deref(), Some("sealed"));
-    assert_eq!(kept(&one, KEPT_COOKIE).as_deref(), Some("local"));
-    let foreign = cookies(&[b"theme=caf\xc3\xa9", b"flare_oidc_state=local; z=\xff"]);
-    assert_eq!(kept(&foreign, KEPT_COOKIE).as_deref(), Some("local"));
-    let two = cookies(&[b"flare_oidc_state=a; flare_oidc_state=b"]);
-    assert!(kept(&two, KEPT_COOKIE).is_none());
+    let foreign = cookies(&[
+        b"theme=caf\xc3\xa9",
+        b"__Host-flare_oidc_state=sealed; z=\xff",
+    ]);
+    assert_eq!(
+        kept(&foreign, HOSTED_KEPT_COOKIE).as_deref(),
+        Some("sealed")
+    );
+    let two = cookies(&[b"__Host-flare_oidc_state=a; __Host-flare_oidc_state=b"]);
+    assert!(kept(&two, HOSTED_KEPT_COOKIE).is_none());
     let plain = cookies(&[b"flare_oidc_state=sealed"]);
     assert!(kept(&plain, HOSTED_KEPT_COOKIE).is_none());
 }

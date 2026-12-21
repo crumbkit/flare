@@ -1,11 +1,11 @@
 //! The one module that spawns tasks and waits on timers (SVC-1, BASE-11).
 //!
-//! [`Tasks`] owns the task of each connection and the sweeper's task.
+//! [`Tasks`] owns the task of each connection.
 //! [`Background`] owns each task that must finish even when the request
 //! that started it is dropped: the usage page's count, whose [`Background`]
 //! the usage page holds. [`Listeners::serve`](crate::Listeners::serve)
-//! drains the connections, then aborts what remains of them, the sweeper
-//! and every background task, and waits for each to end before it returns,
+//! drains the connections, then aborts what remains of them and every
+//! background task, and waits for each to end before it returns,
 //! so no task outlives `serve`. A request runs inside its connection's
 //! task; [`caught`] turns a panic in it into an error that the caller
 //! answers with 500, so the connection and the server keep serving.
@@ -52,25 +52,6 @@ impl Tasks {
             self.set.abort_all();
             while self.set.join_next().await.is_some() {}
         }
-    }
-
-    /// Aborts every task and waits for each to end.
-    pub(crate) async fn abort(mut self) {
-        self.set.abort_all();
-        while self.set.join_next().await.is_some() {}
-    }
-}
-
-/// Resolves once `every` has passed, again and again: the sweeper's beat.
-pub(crate) async fn tick(every: Duration) {
-    tokio::time::sleep_until(TokioInstant::now() + every).await;
-}
-
-/// Resolves when `deadline` passes, and never without one.
-pub(crate) async fn until(deadline: Option<std::time::Instant>) {
-    match deadline {
-        Some(deadline) => tokio::time::sleep_until(TokioInstant::from_std(deadline)).await,
-        None => std::future::pending().await,
     }
 }
 

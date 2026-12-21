@@ -5,32 +5,21 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum SecretError {
-    /// The program that reads the secret is missing or cannot start, as on
-    /// a system without `/usr/bin/security`.
-    #[error("the program that reads the client secret is unavailable")]
+    /// The source that holds the secret cannot be reached.
+    #[error("the source of the client secret is unavailable")]
     Unavailable,
-    /// The Keychain service name is empty, longer than 255 bytes, starts
-    /// with `-` or holds a control character.
-    #[error(
-        "the Keychain service name must be 1 to 255 bytes, must not start with '-' and must hold no control character"
-    )]
-    Service,
-    /// The program exited with a status other than zero, as it does when
-    /// the Keychain holds no such item.
-    #[error("the program that reads the client secret failed")]
+    /// The source that holds the secret refused to give it.
+    #[error("the source of the client secret failed")]
     Failed,
-    /// The program or the file gave nothing but a newline.
+    /// The source gave nothing but a newline.
     #[error("the client secret is empty")]
     Empty,
-    /// The program or the file gave more than 4 KiB.
+    /// The source gave more than 4 KiB.
     #[error("the client secret is longer than 4 KiB")]
     TooLong,
-    /// The program or the file gave bytes that are not UTF-8.
+    /// The source gave bytes that are not UTF-8.
     #[error("the client secret is not UTF-8 text")]
     NotText,
-    /// The program ran past its deadline and was stopped.
-    #[error("the program that reads the client secret ran past its deadline")]
-    TimedOut,
     /// The secret file is missing or could not be opened or read.
     #[error("the client secret file could not be opened or read")]
     FileUnreadable,

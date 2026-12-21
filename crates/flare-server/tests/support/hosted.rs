@@ -5,14 +5,10 @@
 //! `https://localhost:<front port>`, a browser reaches the server through
 //! the front, and the tests' own requests still go to the listener.
 
-use crate::fake_provider::{DOMAIN, Fake, HOME, connect, connect_domain, connect_with_deadline};
-use crate::harness::{
-    BINDING, Call, FixedSchemas, Pages, RECORD, Records, Reply, Switches, TestTime, cookie_pair,
-    schemas, seed_page_in, stores,
-};
+use crate::fake_provider::{DOMAIN, Fake, connect, connect_domain, connect_with_deadline};
+use crate::harness::{Call, Reply, TestTime, cookie_pair};
 use crate::tls_front::TlsFront;
-use flare_auth_oidc::{Admit, OidcAuthenticator, Reach, TestClock};
-use flare_core::PageStore as _;
+use flare_auth_oidc::{Admit, OidcAuthenticator, TestClock};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
     MemoryShareStore, MemoryTokenStore,
@@ -35,14 +31,14 @@ pub const KEPT: &str = "__Host-flare_oidc_state";
 pub const HOME_PATH: &str = "/inbox";
 
 /// The app a hosted test server runs.
-pub type HostedApp = App<Pages, Records, FixedSchemas, TestClock>;
+pub type HostedApp = App<TestClock>;
 
 /// Who the fake admits.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Admits {
-    /// The allow-list: `ada@example.com` as `ada`, reaching the page `home`.
+    /// The allow-list: `ada@example.com` as `ada`.
     AllowList,
-    /// Every verified account of `example.com`, reaching the page `home`.
+    /// Every verified account of `example.com`.
     Domain,
 }
 
@@ -66,12 +62,6 @@ pub struct Hosted {
     /// The public origin: `http://localhost:<port>`, or
     /// `https://localhost:<front port>` behind a TLS front.
     pub origin: String,
-    /// The switches of the stores.
-    pub switches: Switches,
-    /// The page store.
-    pub pages: Pages,
-    /// The record store.
-    pub records: Records,
     /// The fake provider.
     pub fake: Fake,
     /// The authenticator's clock.
@@ -206,11 +196,7 @@ impl Hosted {
         if let Some(tls) = tls {
             tls.forward_to(port);
         }
-        let (pages, records, switches) = stores();
         let app = App::new(
-            pages.clone(),
-            records.clone(),
-            schemas(),
             Site::Hosted {
                 origin: public,
                 sign_in: oidc,
@@ -233,13 +219,10 @@ impl Hosted {
         let task = tokio::spawn(listeners.serve(app, async {
             let _ = receiver.await;
         }));
-        let hosted = Self {
+        Self {
             port,
             authority,
             origin,
-            switches,
-            pages,
-            records,
             fake,
             clock,
             time,
@@ -247,33 +230,7 @@ impl Hosted {
             app: kept,
             shutdown: Some(sender),
             task: Some(task),
-        };
-        seed_page_in(&hosted.pages, HOME, "<p>{{task.title}}</p>", &[]).await;
-        hosted
-    }
-
-    /// Publishes the page `name`.
-    pub async fn seed_page(&self, name: &str) {
-        seed_page_in(&self.pages, name, "<p>{{task.title}}</p>", &[]).await;
-    }
-
-    /// Publishes `PAGE`, seeds `RECORD` and saves `BINDING`.
-    pub async fn seed_binding(&self) {
-        let version = seed_page_in(&self.pages, crate::harness::PAGE, "<p>x</p>", &["title"]).await;
-        self.records
-            .store
-            .seed(
-                flare_core::RecordPath::try_from(RECORD).unwrap(),
-                flare_core::RecordType::try_from(crate::harness::TASK).unwrap(),
-                flare_core::RecordBody::try_from(crate::harness::BODY).unwrap(),
-            )
-            .unwrap();
-        let binding = crate::harness::binding(BINDING, crate::harness::PAGE, &version, RECORD);
-        self.pages
-            .store
-            .save_binding(binding, &*self.records.store)
-            .await
-            .unwrap();
+        }
     }
 
     /// The `Debug` output of the app now, with every session, token and
@@ -388,6 +345,6 @@ fn with_memory_sharing(app: HostedApp) -> HostedApp {
         flares,
         MemoryTokenStore::new(),
         ByIdentity(IdentityKind::Email),
-        Admit::Anyone(Reach::Everything),
+        Admit::Anyone,
     ))
 }

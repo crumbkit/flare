@@ -37,7 +37,7 @@
 use crate::cookies::{Cookie, cookie};
 use crate::problem::{Code, wants_json};
 use crate::routes::{self, Found, Need};
-use crate::site::{PublicOrigin, SiteKind};
+use crate::site::PublicOrigin;
 use flare_core::Credential;
 use http::header::{AUTHORIZATION, CONTENT_TYPE, HOST, HeaderName, ORIGIN};
 use http::{HeaderMap, Method};
@@ -101,7 +101,7 @@ fn takes_cookie(method: &Method, path: &str, usage: bool) -> bool {
 /// The credential the route table's hosted route for this request needs,
 /// among the routes the site serves with the usage page on or off.
 fn needs(method: &Method, path: &str, usage: bool) -> Option<Need> {
-    match routes::find_served(method, path, SiteKind::Hosted, usage) {
+    match routes::find_served(method, path, usage) {
         Found::Route(route, _) => Some(route.credential),
         Found::MethodNotAllowed | Found::Nothing => None,
     }

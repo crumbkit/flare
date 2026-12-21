@@ -1,13 +1,14 @@
 # flare reads no environment variable and sleeps nowhere, so no module owns
 # those calls and each reason says what to do instead. Starting a process is
-# owned by crates/flare-auth-oidc/src/keychain.rs (PROC-1). When a later
-# crate needs one of these calls, that crate names its owning module in the
+# owned by the flare command's process modules, keychain.rs, opener.rs and
+# token_command.rs in crates/flare-cli/src (PROC-1). When a later crate
+# needs one of these calls, that crate names its owning module in the
 # reason of the entry (BASE-5). The durable-state entries (DUR-1, DUR-2)
-# come from the durable-state profile. flare-auth-loopback's
-# state/files.rs writes its new private files, and it is the only library module that
-# suppresses them to write. flare-auth-oidc's file_secret.rs suppresses
-# OpenOptions::new to open the client secret file read-only. Tests that
-# write fixture files suppress them too, each with its reason.
+# come from the durable-state profile. The flare command replaces its saved
+# login in crates/flare-cli/src/login/saved.rs through crumbkit-durable.
+# flare-auth-oidc's file_secret.rs suppresses OpenOptions::new to open the
+# client secret file read-only. Tests that write fixture files suppress
+# them too, each with its reason.
 #
 # crumbkit-standards.toml adopts the crumbkit-durable and crumbkit-process
 # profiles of crumbkit's standard. The DUR-1 and DUR-2 entries hold every
@@ -27,17 +28,17 @@ too-many-lines-threshold = 150 # BASE-10
 max-fn-params-bools = 3 # BASE-16
 
 disallowed-methods = [
-    # DUR-1: the atomic writer is crumbkit-durable; the new private files that
-    # are never replaced are written by crates/flare-auth-loopback/src/state/files.rs.
-    { path = "std::fs::write", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
-    { path = "std::fs::copy", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
-    { path = "std::fs::rename", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
-    { path = "std::fs::File::create", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
-    { path = "std::fs::OpenOptions::new", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
+    # DUR-1: the atomic writer is crumbkit-durable, which
+    # crates/flare-cli/src/login/saved.rs uses to replace the saved login.
+    { path = "std::fs::write", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
+    { path = "std::fs::copy", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
+    { path = "std::fs::rename", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
+    { path = "std::fs::File::create", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
+    { path = "std::fs::OpenOptions::new", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
     # KIT-DUR-1: the one entry of crumbkit-durable's fragment that DUR-1
-    # lacks. Only a test of flare-auth-loopback makes a hard link, under
-    # #[expect] with a reason.
-    { path = "std::fs::hard_link", reason = "replace durable files with crumbkit-durable, and write new private files in flare-auth-loopback's state/files.rs" },
+    # lacks. Only a test of flare-cli makes a hard link, under #[expect]
+    # with a reason.
+    { path = "std::fs::hard_link", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
     # DUR-2: flare takes no file lock. A crate that needs one names its lock
     # module, which owns the deadline, in these reasons.
     { path = "std::fs::File::lock", reason = "flare takes no file lock; add a lock module that owns the deadline" },
@@ -58,16 +59,17 @@ disallowed-methods = [
     # BASE-11
     { path = "std::thread::sleep", reason = "wait for an observable signal, or sleep in the clock owner" },
     { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the clock owner, such as flare-aws's dynamodb/retry.rs", allow-invalid = true },
-    # PROC-1: the process module is crates/flare-auth-oidc/src/keychain.rs.
-    { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
-    { path = "std::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
-    { path = "std::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
-    { path = "std::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc" },
-    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses the crate's process module: keychain.rs" },
-    { path = "tokio::process::Command::new", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
-    { path = "tokio::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
-    { path = "tokio::process::Command::status", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
-    { path = "tokio::process::Command::output", reason = "start processes through the crate's process module: keychain.rs in flare-auth-oidc", allow-invalid = true },
+    # PROC-1: the process modules are keychain.rs, opener.rs and
+    # token_command.rs in crates/flare-cli/src.
+    { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },
+    { path = "std::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },
+    { path = "std::process::Command::status", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },
+    { path = "std::process::Command::output", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },
+    { path = "std::os::unix::process::CommandExt::exec", reason = "replacing this process bypasses the crate's process modules" },
+    { path = "tokio::process::Command::new", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli", allow-invalid = true },
+    { path = "tokio::process::Command::spawn", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli", allow-invalid = true },
+    { path = "tokio::process::Command::status", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli", allow-invalid = true },
+    { path = "tokio::process::Command::output", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli", allow-invalid = true },
     # SVC-1 (the service profile): flare-server's tasks.rs spawns every
     # task, and a JoinSet there owns each one. Other crates spawn a thread
     # only with an owner that joins it, and say so in an #[expect].
@@ -100,7 +102,7 @@ disallowed-types = [
     { path = "aws_sdk_dynamodb::Client", reason = "use flare-aws's DynamoShareStore and DynamoGrantStore; dynamodb.rs owns the client (SVC-12)", allow-invalid = true },
     { path = "aws_sdk_s3::Client", reason = "use flare-aws's S3FileStore; s3.rs owns the client (SVC-12)", allow-invalid = true },
     # PROC-1
-    { path = "std::process::Child", reason = "let the crate's process module, keychain.rs, hold the child, which owns its deadline and cleanup" },
+    { path = "std::process::Child", reason = "let the crate's process module hold the child, which owns its deadline and cleanup" },
 ]
 
 # BASE-7: flare's only error crate is thiserror, which has no untyped-error

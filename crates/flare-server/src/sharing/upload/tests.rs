@@ -11,7 +11,7 @@ use super::prepare::tests::png;
 use super::{COMMIT_WINDOW, ImagePart, Upload, Uploaded};
 use crate::clock::{Clock, SystemClock};
 use dynamodb::{Table, Write};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
+use flare_auth_oidc::{Admit, AllowEntry, AllowList};
 use flare_contract::{ApiCode, Format, ShareRequest, Shared, VersionRequest};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryTokenStore,
@@ -47,7 +47,6 @@ fn admit() -> Admit {
             AllowEntry::new(
                 Email::try_from(*address).unwrap().into(),
                 PrincipalId::try_from(*address).unwrap(),
-                Reach::Everything,
             )
         })
         .collect();

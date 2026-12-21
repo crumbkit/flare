@@ -18,9 +18,10 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [features]
-# Exposes helpers that only tests need, such as MemoryRecordStore::seed, which
-# replaces a record without checking its blob. The crate's own tests turn it
-# on through the dev-dependency below.
+# Exposes what only tests need: every in-memory store other than the session
+# and sealing-key stores, and Flares::responses, which reads the response
+# index directly. The crate's own tests turn it on through the
+# dev-dependency below.
 testing = []
 
 [dev-dependencies]

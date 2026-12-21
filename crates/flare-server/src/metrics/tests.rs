@@ -12,11 +12,10 @@ const NEXT_MORNING: u64 = MORNING + 86_400_000;
 fn every_event() -> Vec<Event> {
     vec![
         Event::Request {
-            route: "/pages/<name>",
+            route: "/s/<name>",
             status: StatusClass::of(200),
         },
         Event::ShareCreated,
-        Event::PageViewed,
         Event::SignedIn,
         Event::SignInRefused {
             reason: Reason::of(SignInRefusal::NotAllowed),
@@ -216,10 +215,10 @@ fn the_metrics_target_is_flare_metrics() {
 fn totals_count_each_metric_on_each_day_in_utc() {
     let mut totals = Totals::default();
     for (event, at) in [
-        (Event::PageViewed, MORNING),
-        (Event::PageViewed, MORNING),
+        (Event::ShareCreated, MORNING),
+        (Event::ShareCreated, MORNING),
         (Event::SignedIn, MORNING),
-        (Event::PageViewed, NEXT_MORNING),
+        (Event::ShareCreated, NEXT_MORNING),
     ] {
         totals.add(&line(event, at));
     }
@@ -227,13 +226,13 @@ fn totals_count_each_metric_on_each_day_in_utc() {
     assert_eq!(
         days,
         [
-            ("2026-11-23", "PagesViewed", 2),
+            ("2026-11-23", "SharesCreated", 2),
             ("2026-11-23", "SignIns", 1),
-            ("2026-11-24", "PagesViewed", 1),
+            ("2026-11-24", "SharesCreated", 1),
         ]
     );
     let all: Vec<(&str, u64)> = totals.by_metric().collect();
-    assert_eq!(all, [("PagesViewed", 3), ("SignIns", 1)]);
+    assert_eq!(all, [("SharesCreated", 3), ("SignIns", 1)]);
     assert_eq!(totals.lines(), 4);
     assert_eq!(totals.skipped(), 0);
 }
@@ -264,9 +263,9 @@ fn totals_skip_and_count_every_line_that_is_not_a_flare_emf_line() {
 fn the_example_lines_in_docs_metrics_md_are_the_lines_the_server_writes() {
     let docs = docs();
     for event in [
-        Event::PageViewed,
+        Event::ShareCreated,
         Event::Request {
-            route: "/pages/<name>",
+            route: "/s/<name>",
             status: StatusClass::of(200),
         },
     ] {

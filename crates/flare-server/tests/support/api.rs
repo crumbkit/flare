@@ -10,7 +10,7 @@ use crate::faulty::{
 pub use crate::harness::{CLI_CODE, cli_query_for, code_at, confirm_at, page_form};
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
-use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
+use flare_auth_oidc::{Admit, DomainRule, WorkspaceDomain};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
     MemorySealingKeys, MemorySequence, MemoryTeamStore, MemoryTokenStore, MemoryUsage,
@@ -72,7 +72,7 @@ impl Api {
     /// A server whose creators are alice, bob and carol at example.com,
     /// under an admit rule that admits anyone.
     pub async fn start() -> Self {
-        Self::start_full(Admit::Anyone(Reach::Everything), |app| app).await
+        Self::start_full(Admit::Anyone, |app| app).await
     }
 
     /// As [`Api::start`], with the share API's admit rule `admit`.
@@ -83,19 +83,13 @@ impl Api {
     /// The server of [`Api::start`], whose app `extra` finishes after the
     /// share API is added, such as by turning metrics on.
     pub async fn start_with(extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {
-        Self::launch(
-            Admit::Anyone(Reach::Everything),
-            None,
-            (false, false),
-            |app, _| extra(app),
-        )
-        .await
+        Self::launch(Admit::Anyone, None, (false, false), |app, _| extra(app)).await
     }
 
     /// The server of [`Api::start`] keeping to `limits`.
     pub async fn start_with_limits(limits: Limits) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
-        let admit = Admit::Anyone(Reach::Everything);
+        let admit = Admit::Anyone;
         let (front, switches) = (Front::Plain, (false, false));
         Self::launch_behind(
             front,
@@ -124,7 +118,7 @@ impl Api {
         Self::launch_behind(
             Front::Tls,
             None,
-            Admit::Anyone(Reach::Everything),
+            Admit::Anyone,
             None,
             (false, false),
             teams,
@@ -145,17 +139,11 @@ impl Api {
     /// The server of [`Api::start`] with a content host named
     /// `content.localhost` on its port, and an HTML-capable share API.
     pub async fn start_with_content_host() -> Self {
-        Self::launch(
-            Admit::Anyone(Reach::Everything),
-            None,
-            (false, false),
-            |app, port| {
-                let origin =
-                    PublicOrigin::loopback_http(&format!("http://content.localhost:{port}"))
-                        .unwrap();
-                app.with_content_host(ContentHost::new(origin, MemorySealingKeys::new()))
-            },
-        )
+        Self::launch(Admit::Anyone, None, (false, false), |app, port| {
+            let origin =
+                PublicOrigin::loopback_http(&format!("http://content.localhost:{port}")).unwrap();
+            app.with_content_host(ContentHost::new(origin, MemorySealingKeys::new()))
+        })
         .await
     }
 
@@ -163,7 +151,7 @@ impl Api {
     /// `teams` in place of flare's own store.
     pub async fn start_with_teams(teams: impl Teams + 'static) -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
-        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let admit = Admit::Domain(DomainRule::new(domain));
         Self::launch_with(admit, None, (false, false), teams, None, |app, _| app).await
     }
 
@@ -196,7 +184,7 @@ impl Api {
     ) -> Self {
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
-        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let admit = Admit::Domain(DomainRule::new(domain));
         let switches = (false, false);
         Self::launch_behind(
             front,
@@ -214,19 +202,13 @@ impl Api {
     /// The server of [`Api::start`] with `hosted.everyone_signed_in` on, so
     /// an everyone grant opens to every signed-in person.
     pub async fn start_everyone_signed_in() -> Self {
-        Self::launch(
-            Admit::Anyone(Reach::Everything),
-            None,
-            (true, false),
-            |app, _| app,
-        )
-        .await
+        Self::launch(Admit::Anyone, None, (true, false), |app, _| app).await
     }
 
     /// The same server under an admit rule of the domain example.com.
     pub async fn start_with_domain() -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
-        Self::start_admitting(Admit::Domain(DomainRule::new(domain, Reach::Everything))).await
+        Self::start_admitting(Admit::Domain(DomainRule::new(domain))).await
     }
 
     /// The server of [`Api::start_with_domain`], which a browser reaches
@@ -234,7 +216,7 @@ impl Api {
     /// the `Secure` cookies the server sets.
     pub async fn start_with_domain_behind_tls() -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
-        let admit = Admit::Domain(DomainRule::new(domain, Reach::Everything));
+        let admit = Admit::Domain(DomainRule::new(domain));
         let teams = FlareTeams::new(MemoryTeamStore::new());
         let switches = (false, false);
         Self::launch_behind(
@@ -260,25 +242,13 @@ impl Api {
     /// have never shared to `get_flare`.
     pub async fn with_get_flare(get_flare: &str) -> Self {
         let address = GetFlare::try_from(get_flare).unwrap();
-        Self::launch(
-            Admit::Anyone(Reach::Everything),
-            Some(address),
-            (false, false),
-            |app, _| app,
-        )
-        .await
+        Self::launch(Admit::Anyone, Some(address), (false, false), |app, _| app).await
     }
 
     /// A server on a deployment that turns access requests on, keeping
     /// them in a memory store that fails while `faults.access` is on.
     pub async fn start_asking_owner() -> Self {
-        Self::launch(
-            Admit::Anyone(Reach::Everything),
-            None,
-            (false, true),
-            |app, _| app,
-        )
-        .await
+        Self::launch(Admit::Anyone, None, (false, true), |app, _| app).await
     }
 
     /// The server of [`Api::start_asking_owner`], which a browser reaches
@@ -298,7 +268,7 @@ impl Api {
         Self::launch_behind(
             Front::Tls,
             None,
-            Admit::Anyone(Reach::Everything),
+            Admit::Anyone,
             None,
             (false, true),
             teams,

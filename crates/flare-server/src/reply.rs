@@ -9,7 +9,6 @@
 //! opened as a page, is shown inline, and is kept by no shared cache.
 
 use crate::app::bytes_alias::Body;
-use crate::site::SiteKind;
 use http::header::{
     CACHE_CONTROL, CONTENT_DISPOSITION, CONTENT_SECURITY_POLICY, CONTENT_TYPE, HeaderName,
     HeaderValue, LOCATION, REFERRER_POLICY, SET_COOKIE, STRICT_TRANSPORT_SECURITY,
@@ -18,12 +17,9 @@ use http::header::{
 use http::{Response, StatusCode};
 use hyper::body::Bytes;
 
-/// The policy of flare's own documents (threat model, threat 12).
-pub(crate) const POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
-
-/// The policy of hosted replies: flare's own pages may also open
-/// connections to their own origin, which the comment routes need.
-pub(crate) const HOSTED_POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
+/// The policy of flare's own documents (threat model, threat 12). A page
+/// may open connections to its own origin, which the comment routes need.
+pub(crate) const POLICY: &str = "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'";
 
 /// The policy of a page that loads flare's own scripts: the hosted policy
 /// with the page's own scripts allowed. /evals/flare-reading-scripts-under-csp
@@ -209,11 +205,11 @@ impl Reply {
         self.status
     }
 
-    /// The response, with the policy and the seven other headers, and on the
-    /// hosted site `Strict-Transport-Security`. A location or cookie that
+    /// The response, with the policy, `Strict-Transport-Security` and the
+    /// seven other headers. A location or cookie that
     /// is not a valid header value, which the server never composes, turns
     /// the reply into an empty 500.
-    pub(crate) fn into_response(self, site: SiteKind) -> Response<Body> {
+    pub(crate) fn into_response(self) -> Response<Body> {
         if self.view.is_some() {
             return self.into_view_response();
         }
@@ -230,7 +226,7 @@ impl Reply {
             match HeaderValue::try_from(value) {
                 Ok(value) => extra.push((name, value)),
                 Err(_) => {
-                    return Self::empty(StatusCode::INTERNAL_SERVER_ERROR).into_response(site);
+                    return Self::empty(StatusCode::INTERNAL_SERVER_ERROR).into_response();
                 }
             }
         }
@@ -243,8 +239,6 @@ impl Reply {
             LOGO_POLICY
         } else if self.scripts {
             SCRIPT_POLICY
-        } else if site == SiteKind::Hosted {
-            HOSTED_POLICY
         } else {
             POLICY
         };
@@ -276,9 +270,7 @@ impl Reply {
         if self.file {
             headers.insert(CONTENT_DISPOSITION, HeaderValue::from_static("inline"));
         }
-        if site == SiteKind::Hosted {
-            headers.insert(STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
-        }
+        headers.insert(STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
         for (name, value) in extra {
             headers.append(name, value);
         }
@@ -306,7 +298,7 @@ impl Reply {
             .as_deref()
             .and_then(|policy| HeaderValue::try_from(policy).ok());
         let Some(policy) = policy else {
-            return Self::empty(StatusCode::INTERNAL_SERVER_ERROR).into_response(SiteKind::Hosted);
+            return Self::empty(StatusCode::INTERNAL_SERVER_ERROR).into_response();
         };
         let mut response = Response::new(Body::new(self.body));
         *response.status_mut() = self.status;

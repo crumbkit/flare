@@ -12,9 +12,8 @@ The config's `log.metrics` setting turns the lines on:
 { "log": { "metrics": true } }
 ```
 
-`log.metrics` is off when the config does not set it, so a local
-`flare serve` writes no metric line unless its config asks for them. The
-hosted config in [hosting.md](hosting.md) sets it to `true`. When it is
+`log.metrics` is off when the config does not set it, so `flare serve`
+writes no metric line unless its config asks for them. The hosted config in [hosting.md](hosting.md) sets it to `true`. When it is
 off, the log holds only the lines it held before metrics existed, and the
 `served` line of each request is unchanged when it is on. A misspelt key
 in the `log` section stops `flare serve` with `flare::config::invalid`
@@ -22,14 +21,10 @@ before it binds.
 
 ## What a count means
 
-- A page view is one page response: a `GET /pages/<name>` that answered
-  200. One person who reloads a page counts twice. flare has no count of
-  unique viewers, and no metric says who viewed a page or which page it
-  was.
 - A sign-in is one OpenID Connect callback that signed a browser in. One
   person who signs in on two browsers counts twice.
-- Opening a share on the hosted site is not a page view. `flare show` and
-  other readers open a share with `GET /api/shares/<name>`, which shows as
+- flare has no count of page views. `flare show` and other readers open a
+  share with `GET /api/shares/<name>`, which shows as
   `Requests` with the `Route` `/api/shares/<name>` and the `StatusClass`
   `2xx`. That count includes the owner's own reads of their shares and
   every reread, so it is the number of share reads and says nothing about
@@ -40,7 +35,7 @@ before it binds.
 - Every metric is a count of events. No metric holds a person, an email
   address, a token, a session, an IP address, a share id, a share title or
   a page name, in a value or in a dimension. The `Route` dimension holds
-  the route's pattern from the route table, such as `/pages/<name>`, and
+  the route's pattern from the route table, such as `/s/<name>`, and
   never the path a browser asked for.
 
 ## No route serves the counts
@@ -48,12 +43,12 @@ before it binds.
 No route of a flare site serves the counts, and there is no `/metrics`
 URL. A person who signs in to the site cannot read them. On a hosted site
 on AWS, the operator reads them in CloudWatch, and anyone the operator
-gives CloudWatch read access in the account can read them too. On a local
-`flare serve`, the person who runs it reads them with `flare metrics`.
+gives CloudWatch read access in the account can read them too. On another
+host, the operator reads them from the log with `flare metrics`.
 
 The usage page at `/flare/usage`, which a deployment can turn on, does not
 serve these counts either. It counts what the table holds, such as
-documents and comments, and leaves page views, sign-ins and refusals to
+documents and comments, and leaves requests, sign-ins and refusals to
 these metric lines. [usage.md](usage.md) describes it.
 
 A `/metrics` route was left out for three reasons. On Lambda, a request
@@ -72,7 +67,6 @@ and has the value 1 on each line.
 | --- | --- | --- |
 | `Requests` | `Route`, `StatusClass` | Every request the server answered, refusals included. |
 | `SharesCreated` | none | Each `POST /api/shares` that created a share. |
-| `PagesViewed` | none | Each `GET /pages/<name>` that answered 200. |
 | `SignIns` | none | Each OpenID Connect callback that signed a browser in. |
 | `SignInsRefused` | `Reason` | Each OpenID Connect callback that refused a sign-in. |
 | `TokensExchanged` | none | Each login code that `POST /api/tokens/exchange` traded for a token. |
@@ -82,9 +76,8 @@ and has the value 1 on each line.
 
 ### Dimensions
 
-- `Route` is the pattern of the route that answered, such as `/flare/`,
-  `/pages/<name>` or `/api/shares/<name>`. It is `oidc` for the local
-  sign-in host, and `-` when no route answered, such as a 404 for an
+- `Route` is the pattern of the route that answered, such as `/inbox`,
+  `/s/<name>` or `/api/shares/<name>`. It is `-` when no route answered, such as a 404 for an
   unknown path, a refused Host header or a busy server. These are the
   values of `route` in the `served` log line.
 - `StatusClass` is the class of the answer's status: `2xx`, `3xx`, `4xx`
@@ -110,7 +103,6 @@ and has the value 1 on each line.
 | `cannot_seal` | The sign-in state could not be sealed. |
 | `no_hosted_domain` | The account belongs to no Google Workspace organisation. |
 | `other_hosted_domain` | The account belongs to another Google Workspace organisation. |
-| `no_handover_slot` | The local server's table of hand-over codes was full. |
 | `other` | A refusal that a newer flare-auth-oidc added and this list does not name. |
 
 A renamed metric or dimension breaks the dashboards and alarms that name
@@ -118,16 +110,16 @@ it, so a rename is a breaking change and gets a changelog entry.
 
 ## One line
 
-A page view writes this line, on one line:
+A created share writes this line, on one line:
 
 ```json
-{"PagesViewed":1,"_aws":{"CloudWatchMetrics":[{"Dimensions":[[]],"Metrics":[{"Name":"PagesViewed","Unit":"Count"}],"Namespace":"Flare"}],"Timestamp":1795424400000}}
+{"SharesCreated":1,"_aws":{"CloudWatchMetrics":[{"Dimensions":[[]],"Metrics":[{"Name":"SharesCreated","Unit":"Count"}],"Namespace":"Flare"}],"Timestamp":1795424400000}}
 ```
 
 A request writes its dimensions beside the count:
 
 ```json
-{"Requests":1,"Route":"/pages/<name>","StatusClass":"2xx","_aws":{"CloudWatchMetrics":[{"Dimensions":[["Route","StatusClass"]],"Metrics":[{"Name":"Requests","Unit":"Count"}],"Namespace":"Flare"}],"Timestamp":1795424400000}}
+{"Requests":1,"Route":"/s/<name>","StatusClass":"2xx","_aws":{"CloudWatchMetrics":[{"Dimensions":[["Route","StatusClass"]],"Metrics":[{"Name":"Requests","Unit":"Count"}],"Namespace":"Flare"}],"Timestamp":1795424400000}}
 ```
 
 `Timestamp` is the server's wall-clock time in milliseconds since the Unix

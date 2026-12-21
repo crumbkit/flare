@@ -39,7 +39,7 @@ or neither.
     "jwks_url": "https://sso.example.com/.well-known/jwks.json",
     "cookie": "sso_token",
     "algorithms": ["RS256"],
-    "admit": { "domain": "example.com", "reach": "everything" },
+    "admit": { "domain": "example.com" },
     "sign_in_url": "https://sso.example.com/sign-in",
     "sign_out_url": "https://sso.example.com/sign-out"
   }

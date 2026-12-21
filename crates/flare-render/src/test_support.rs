@@ -1,9 +1,8 @@
 //! Fixtures and an HTML reader that the unit tests share.
 
-use crate::{FormTarget, FormToken, LocalPath, Schema};
 use flare_core::{
-    BindingName, Blob, ContentFormat, FieldName, Page, PageContent, PageName, Record, RecordBody,
-    RecordPath, RecordType, Sample, Slot, SlotName, Slots,
+    Blob, ContentFormat, FieldName, Page, PageContent, PageName, Record, RecordBody, RecordPath,
+    RecordType, Sample, Slot, SlotName, Slots,
 };
 use html5ever::tokenizer::states::RawKind;
 use html5ever::tokenizer::{
@@ -69,45 +68,6 @@ pub(crate) fn markdown_page(text: &str) -> Page {
 /// The slot name `name`.
 pub(crate) fn slot_name(name: &str) -> SlotName {
     SlotName::try_from(name).unwrap()
-}
-
-/// The field name `name`.
-pub(crate) fn field(name: &str) -> FieldName {
-    FieldName::try_from(name).unwrap()
-}
-
-/// A form target that posts to `/b/flare-plan/edit` with `token`.
-pub(crate) fn target(token: &str) -> FormTarget {
-    FormTarget::new(
-        LocalPath::try_from("/b/flare-plan/edit").unwrap(),
-        FormToken::new(token),
-        BindingName::try_from("flare-plan").unwrap(),
-    )
-}
-
-/// The schema of a task with a title, a status, a body, a done flag, an
-/// estimate and a due date, and some shapes no form edits.
-pub(crate) fn task_schema() -> Schema {
-    Schema::parse(
-        r##"{
-          "type": "object",
-          "required": ["title", "status"],
-          "properties": {
-            "$type": {"const": "tasks/task/v2", "type": "string"},
-            "title": {"type": "string", "title": "Title", "description": "What the task is"},
-            "status": {"type": "string", "title": "Status", "enum": ["open", "done", "deferred", "dropped"]},
-            "body": {"type": "string", "x-board-prose": true},
-            "notes": {"type": "string"},
-            "flagged": {"type": "boolean", "title": "Flagged"},
-            "estimate": {"type": "integer", "minimum": 0, "maximum": 100, "title": "Estimate"},
-            "weight": {"type": "number", "multipleOf": 0.5},
-            "due": {"type": "string", "format": "date", "title": "Due"},
-            "tags": {"type": "array", "items": {"type": "string"}},
-            "owner": {"$ref": "#/$defs/Actor"}
-          }
-        }"##,
-    )
-    .unwrap()
 }
 
 /// One token of HTML as a browser's tokenizer reads it.
@@ -208,117 +168,4 @@ pub(crate) fn text_of(html: &str) -> String {
             _ => None,
         })
         .collect()
-}
-
-/// The pairs a browser would post from the first form in `html`, with no
-/// field changed: each named input's value (a checkbox only when checked),
-/// each textarea's text and each select's selected option. As a browser
-/// does, it turns every LF and lone CR in a value into CRLF.
-pub(crate) fn submit(html: &str) -> Vec<(String, String)> {
-    drawn_pairs(html)
-        .into_iter()
-        .map(|(name, value)| (name, crlf(&value)))
-        .collect()
-}
-
-/// `text` with each LF, CR and CRLF line break made CRLF.
-pub(crate) fn crlf(text: &str) -> String {
-    text.replace("\r\n", "\n")
-        .replace('\r', "\n")
-        .replace('\n', "\r\n")
-}
-
-/// The bytes of `pairs` as an `application/x-www-form-urlencoded` body:
-/// `*`, `-`, `.`, `_`, ASCII letters and digits stay one byte, a space
-/// becomes `+`, and every other byte becomes `%XX`.
-pub(crate) fn urlencoded_len(pairs: &[(String, String)]) -> usize {
-    let encoded = |text: &str| -> usize {
-        text.bytes()
-            .map(|byte| {
-                if byte.is_ascii_alphanumeric() || b"*-._ ".contains(&byte) {
-                    1
-                } else {
-                    3
-                }
-            })
-            .sum()
-    };
-    let joins = pairs.len().saturating_sub(1);
-    pairs
-        .iter()
-        .map(|(name, value)| encoded(name) + 1 + encoded(value))
-        .sum::<usize>()
-        + joins
-}
-
-fn drawn_pairs(html: &str) -> Vec<(String, String)> {
-    let mut pairs = Vec::new();
-    let mut open: Option<(String, String)> = None;
-    let mut select: Option<String> = None;
-    for token in tokens(html) {
-        match token {
-            Tok::Start { name, attributes } => {
-                let get = |key: &str| {
-                    attributes
-                        .iter()
-                        .find(|(name, _)| name == key)
-                        .map(|(_, value)| value.clone())
-                };
-                match name.as_str() {
-                    "input" => {
-                        let checkbox = get("type").as_deref() == Some("checkbox");
-                        if let Some(input) = get("name")
-                            && (!checkbox || get("checked").is_some())
-                        {
-                            pairs.push((input, get("value").unwrap_or_default()));
-                        }
-                    }
-                    "textarea" => open = get("name").map(|name| (name, String::new())),
-                    "select" => select = get("name"),
-                    "option" if get("selected").is_some() => {
-                        if let Some(name) = &select {
-                            pairs.push((name.clone(), get("value").unwrap_or_default()));
-                        }
-                    }
-                    _ => {}
-                }
-            }
-            Tok::Text(text) => {
-                if let Some((_, value)) = &mut open {
-                    value.push_str(&text);
-                }
-            }
-            Tok::End { name } if name == "textarea" => {
-                // A browser's tree builder drops one newline that directly
-                // follows <textarea>.
-                if let Some((name, value)) = open.take() {
-                    let value = value
-                        .strip_prefix('\n')
-                        .map_or(value.clone(), str::to_owned);
-                    pairs.push((name, value));
-                }
-            }
-            Tok::End { name } if name == "select" => select = None,
-            _ => {}
-        }
-    }
-    pairs
-}
-
-/// `pairs` with the value of `key` replaced by `value`, or added when absent.
-pub(crate) fn with(
-    mut pairs: Vec<(String, String)>,
-    key: &str,
-    value: &str,
-) -> Vec<(String, String)> {
-    match pairs.iter_mut().find(|(name, _)| name == key) {
-        Some(pair) => pair.1 = value.to_owned(),
-        None => pairs.push((key.to_owned(), value.to_owned())),
-    }
-    pairs
-}
-
-/// `pairs` without `key`.
-pub(crate) fn without(pairs: Vec<(String, String)>, key: &str) -> Vec<(String, String)> {
-    pairs.into_iter().filter(|(name, _)| name != key).collect()
 }

@@ -12,23 +12,15 @@
 pub mod fake_provider;
 
 use fake_provider::{
-    DOMAIN, EMAIL, Fake, HOME, TokenReply, assert_refused, config_with, connect, connect_domain,
-    secret, sign_in, sign_in_replacing,
+    DOMAIN, EMAIL, Fake, TokenReply, assert_refused, config_with, connect, connect_domain, secret,
+    sign_in, sign_in_replacing,
 };
 use flare_auth_oidc::{
-    Admit, AllowEntry, AllowList, Email, OidcAuthenticator, Reach, SignInRefusal, SignedIn,
-    TestClock,
+    Admit, AllowEntry, AllowList, Email, OidcAuthenticator, SignInRefusal, SignedIn, TestClock,
 };
-use flare_core::{
-    Access, AuthError, Authenticator, Credential, Decision, PageName, Principal, PrincipalId,
-    Resource,
-};
+use flare_core::{AuthError, Authenticator, Credential, PrincipalId};
 use serde_json::json;
 use std::time::Duration;
-
-fn page(name: &str) -> Resource {
-    Resource::Page(PageName::try_from(name).unwrap())
-}
 
 #[tokio::test]
 async fn a_bearer_credential_is_rejected_and_the_same_secret_as_a_session_is_accepted() {
@@ -273,12 +265,10 @@ async fn two_entry_authenticator(fake: &Fake) -> OidcAuthenticator<TestClock> {
         AllowEntry::new(
             Email::try_from(EMAIL).unwrap().into(),
             PrincipalId::try_from("ada").unwrap(),
-            Reach::Only(vec![page(HOME)]),
         ),
         AllowEntry::new(
             Email::try_from("grace@example.com").unwrap().into(),
             PrincipalId::try_from("grace").unwrap(),
-            Reach::Everything,
         ),
     ])
     .unwrap();
@@ -289,26 +279,6 @@ async fn two_entry_authenticator(fake: &Fake) -> OidcAuthenticator<TestClock> {
     )
     .await
     .unwrap()
-}
-
-#[tokio::test]
-async fn authorize_denies_a_principal_off_the_allow_list_and_allows_everything_its_reach_names() {
-    let fake = Fake::start().await;
-    let authenticator = two_entry_authenticator(&fake).await;
-    let stranger = Principal::new(PrincipalId::try_from("mallory").unwrap());
-    let ada = Principal::new(PrincipalId::try_from("ada").unwrap());
-    let grace = Principal::new(PrincipalId::try_from("grace").unwrap());
-    for access in [Access::Read, Access::Write] {
-        let ask = |principal: &Principal, resource: Resource| {
-            let authenticator = &authenticator;
-            let principal = principal.clone();
-            async move { authenticator.authorize(&principal, access, &resource).await }
-        };
-        assert_eq!(ask(&stranger, page(HOME)).await, Ok(Decision::Denied));
-        assert_eq!(ask(&ada, page(HOME)).await, Ok(Decision::Allowed));
-        assert_eq!(ask(&ada, page("elsewhere")).await, Ok(Decision::Denied));
-        assert_eq!(ask(&grace, page("elsewhere")).await, Ok(Decision::Allowed));
-    }
 }
 
 #[tokio::test]
@@ -328,101 +298,5 @@ async fn a_second_allow_listed_person_signs_in_as_their_own_principal() {
     assert_eq!(
         signed_in.principal().id(),
         &PrincipalId::try_from("grace").unwrap()
-    );
-}
-
-fn principal(id: &str) -> Principal {
-    Principal::new(PrincipalId::try_from(id).unwrap())
-}
-
-async fn ask<C: flare_auth_oidc::Clock>(
-    authenticator: &OidcAuthenticator<C>,
-    principal: &Principal,
-    resource: &Resource,
-) -> Decision {
-    authenticator
-        .authorize(principal, Access::Read, resource)
-        .await
-        .unwrap()
-}
-
-#[tokio::test]
-async fn authorize_allows_a_domain_principal_only_while_a_session_of_it_is_live() {
-    let fake = Fake::start().await;
-    fake.set_hd(Some(json!(DOMAIN)));
-    let (authenticator, clock) = connect_domain(&fake).await;
-    let ada = principal(EMAIL);
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Denied
-    );
-    let signed_in = sign_in(&authenticator, &fake).await.unwrap();
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Allowed
-    );
-    for access in [Access::Read, Access::Write] {
-        assert_eq!(
-            authenticator.authorize(&ada, access, &page(HOME)).await,
-            Ok(Decision::Allowed)
-        );
-    }
-    // The rule's reach still bounds a principal with a live session.
-    assert_eq!(
-        ask(&authenticator, &ada, &page("elsewhere")).await,
-        Decision::Denied
-    );
-    authenticator.sign_out(signed_in.session()).await.unwrap();
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Denied
-    );
-
-    assert!(sign_in(&authenticator, &fake).await.is_ok());
-    clock.advance(Duration::from_secs(12 * 60 * 60 - 1));
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Allowed
-    );
-    clock.advance(Duration::from_secs(1));
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Denied
-    );
-}
-
-#[tokio::test]
-async fn a_domain_principal_with_two_sessions_stays_allowed_after_one_signs_out() {
-    let fake = Fake::start().await;
-    fake.set_hd(Some(json!(DOMAIN)));
-    let (authenticator, _clock) = connect_domain(&fake).await;
-    let ada = principal(EMAIL);
-    let first = sign_in(&authenticator, &fake).await.unwrap();
-    let second = sign_in(&authenticator, &fake).await.unwrap();
-    authenticator.sign_out(first.session()).await.unwrap();
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Allowed
-    );
-    authenticator.sign_out(second.session()).await.unwrap();
-    assert_eq!(
-        ask(&authenticator, &ada, &page(HOME)).await,
-        Decision::Denied
-    );
-}
-
-#[tokio::test]
-async fn authorize_denies_a_principal_of_the_domain_that_never_signed_in() {
-    let fake = Fake::start().await;
-    fake.set_hd(Some(json!(DOMAIN)));
-    let (authenticator, _clock) = connect_domain(&fake).await;
-    assert!(sign_in(&authenticator, &fake).await.is_ok());
-    assert_eq!(
-        ask(&authenticator, &principal("grace@example.com"), &page(HOME)).await,
-        Decision::Denied
-    );
-    assert_eq!(
-        ask(&authenticator, &principal(EMAIL), &page(HOME)).await,
-        Decision::Allowed
     );
 }

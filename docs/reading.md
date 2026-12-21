@@ -143,10 +143,10 @@ Each choice is a submit button of one form that posts `appearance` and
 Every flare page, refusal pages included, marks its root
 `<html data-theme="light">` or `"dark"` from the cookie, and leaves it
 unmarked for System, when the page follows `prefers-color-scheme` as
-before. A cookie holding any other value is ignored. A board page's frame
-gets the same mark in its `srcdoc`. The stylesheet applies the dark tokens
-on a dark system unless the page is marked light, and whenever it is
-marked dark; Shiki's dark colours and the diagrams follow the same rule.
+before. A cookie holding any other value is ignored. The stylesheet
+applies the dark tokens on a dark system unless the page is marked light,
+and whenever it is marked dark; Shiki's dark colours and the diagrams
+follow the same rule.
 
 The cookie holds only a display choice, so it is not signed: the server
 accepts only `light` and `dark`, and keeps nothing per reader. It expires

@@ -1,5 +1,5 @@
 use super::super::{Api, Call, Sharing};
-use flare_auth_oidc::{Admit, Reach};
+use flare_auth_oidc::Admit;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryShareStore,
     MemoryTokenStore,
@@ -55,7 +55,7 @@ async fn granted_to_mei(count: usize) -> Memory {
         let at = Timestamp::from_secs(1_000 + u64::try_from(number).unwrap());
         flares.share(&person(owner), flare, at).await.unwrap();
     }
-    let admit = Admit::Anyone(Reach::Everything);
+    let admit = Admit::Anyone;
     Sharing::new(
         flares,
         MemoryTokenStore::default(),

@@ -1,18 +1,13 @@
 //! [`App::with_usage`], which turns the usage page on.
 
 use super::App;
-use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
 use crate::usage::UsagePage;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use std::sync::Arc;
 
-impl<P, R, S, K, H> App<P, R, S, K, H>
+impl<K, H> App<K, H>
 where
-    P: PageStore + 'static,
-    R: RecordStore + 'static,
-    S: Schemas + 'static,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

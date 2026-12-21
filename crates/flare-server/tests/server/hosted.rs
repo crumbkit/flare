@@ -3,13 +3,8 @@
 //! cross-site rule, the 404 routes and HSTS. The sign-in itself is in
 //! hosted_sign_in.rs.
 
-use crate::api::Api;
-use crate::fake_provider::HOME;
-use crate::harness::{BINDING, Reply};
-use crate::hosted::{Admits, HOME_PATH, Hosted, SESSION};
-use crate::{harness, oidc};
-use std::sync::atomic::Ordering;
-use std::time::Duration;
+use crate::harness::Reply;
+use crate::hosted::{HOME_PATH, Hosted, SESSION};
 
 /// The eight headers every reply carries, and their values.
 const FIXED: [(&str, &str); 8] = [
@@ -296,17 +291,14 @@ async fn a_cross_site_top_level_navigation_with_the_session_reads_the_page() {
 }
 
 #[tokio::test]
-async fn a_hosted_server_answers_404_to_the_local_only_routes_and_reads_nothing_for_them() {
+async fn a_hosted_server_answers_404_to_the_removed_local_routes_and_serves_its_own() {
     let hosted = Hosted::start().await;
-    hosted.seed_binding().await;
     let cookie = hosted.sign_in().await;
-    let pages_before = hosted.switches.page_reads.load(Ordering::SeqCst);
-    let records_before = hosted.switches.record_reads.load(Ordering::SeqCst);
-    let binding = format!("/b/{BINDING}");
+    let binding = "/b/kitchen";
     let mut calls = vec![
-        hosted.get(&binding).cookie(&cookie),
+        hosted.get(binding).cookie(&cookie),
         hosted
-            .request("POST", &binding)
+            .request("POST", binding)
             .cookie(&cookie)
             .same_origin()
             .form(&[]),
@@ -338,51 +330,14 @@ async fn a_hosted_server_answers_404_to_the_local_only_routes_and_reads_nothing_
         let call = if at % 2 == 0 {
             hosted.get("/ready")
         } else {
-            hosted.get(&binding).cookie(&cookie)
+            hosted.get(binding).cookie(&cookie)
         };
         parallel.spawn(call.send());
     }
     while let Some(reply) = parallel.join_next().await {
         assert_eq!(reply.unwrap().status, 404);
     }
-    assert_eq!(
-        hosted.switches.page_reads.load(Ordering::SeqCst),
-        pages_before
-    );
-    assert_eq!(
-        hosted.switches.record_reads.load(Ordering::SeqCst),
-        records_before
-    );
     assert_eq!(hosted.read_home(&cookie).await, 200);
-}
-
-#[tokio::test]
-async fn the_hosted_index_lists_pages_and_links_no_binding() {
-    let hosted = Hosted::start_with(Admits::Domain, None).await;
-    hosted.seed_binding().await;
-    let cookie = hosted.sign_in_as("ada").await;
-    let index = hosted.get("/flare/").cookie(&cookie).send().await;
-    assert_eq!(index.status, 200, "{}", index.body);
-    assert!(index.body.contains(&format!("href=\"/pages/{HOME}\"")));
-    assert!(!index.body.contains("href=\"/b/"), "{}", index.body);
-}
-
-#[tokio::test]
-async fn the_hosted_index_with_no_page_answers_404_and_the_root_still_leads_to_the_inbox() {
-    let api = Api::start().await;
-    api.hosted.switches.no_pages.store(true, Ordering::SeqCst);
-    let alice = api.session("alice").await;
-    let index = api.hosted.get("/flare/").cookie(&alice).send().await;
-    assert_eq!(
-        refused(&index),
-        (404, Some("request::not_found".to_owned()))
-    );
-    assert!(!index.body.contains("flare publish"), "{}", index.body);
-    let root = api.hosted.get("/").cookie(&alice).send().await;
-    assert_eq!(
-        (root.status, root.header("location")),
-        (303, Some("/inbox"))
-    );
 }
 
 /// The appearance form, choosing dark and naming no return path.
@@ -457,27 +412,43 @@ async fn every_hosted_reply_refusals_included_carries_hsts_and_the_eight_headers
 }
 
 #[tokio::test]
-async fn a_local_server_sends_no_hsts() {
-    let (server, _fake, _clock) = oidc::oidc_server().await;
-    let reply = server.get("/up").send().await;
-    assert_eq!(reply.status, 200);
-    assert_eq!(reply.header("strict-transport-security"), None);
+async fn the_page_routes_answer_404_on_the_hosted_site_as_an_unknown_path_does() {
+    let hosted = Hosted::start().await;
+    let cookie = hosted.sign_in().await;
+    let unknown = hosted.get("/nowhere").cookie(&cookie).send().await;
+    assert_eq!(
+        refused(&unknown),
+        (404, Some("request::not_found".to_owned()))
+    );
+    for path in ["/flare/", "/pages/x", "/b/x"] {
+        for call in [hosted.get(path), hosted.get(path).cookie(&cookie)] {
+            let reply = call.send().await;
+            assert_eq!(
+                (reply.status, reply.code(), reply.body.as_str()),
+                (unknown.status, unknown.code(), unknown.body.as_str()),
+                "{path}"
+            );
+        }
+    }
+    assert_eq!(hosted.read_home(&cookie).await, 200);
 }
 
 #[tokio::test]
-async fn a_hosted_server_keeps_serving_past_the_idle_period_and_stops_on_shutdown() {
-    let mut hosted = Hosted::start_with(
-        Admits::AllowList,
-        Some(harness::limits(|limits| {
-            limits.idle_exit = Duration::from_millis(200);
-        })),
-    )
-    .await;
-    assert_eq!(hosted.get("/up").send().await.status, 200);
-    assert!(
-        !hosted.returns_within(Duration::from_millis(800)).await,
-        "the hosted server exited by itself"
-    );
-    assert_eq!(hosted.get("/up").send().await.status, 200);
-    assert_eq!(hosted.stop().await, flare_server::Stopped::Shutdown);
+async fn the_root_leads_to_the_inbox_with_or_without_the_share_api() {
+    for hosted in [
+        Hosted::start().await,
+        Hosted::start_without_share_api().await,
+    ] {
+        let cookie = hosted.sign_in().await;
+        let root = hosted.get("/").cookie(&cookie).send().await;
+        assert_eq!(
+            (root.status, root.header("location")),
+            (303, Some("/inbox"))
+        );
+        let unsigned = hosted.get("/").send().await;
+        assert_eq!(
+            refused(&unsigned),
+            (401, Some("auth::sign_in_needed".to_owned()))
+        );
+    }
 }

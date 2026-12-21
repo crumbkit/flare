@@ -52,8 +52,7 @@
 //!    ([`SignInRefusal::NotAllowed`] otherwise).
 //! 9. Under [`Admit::Anyone`], in place of step 7: the email is ASCII, and
 //!    lower-cased it is the principal id ([`SignInRefusal::NotAllowed`]
-//!    otherwise). Any account with a verified email signs in, and reaches
-//!    the pages the rule's reach names.
+//!    otherwise). Any account with a verified email signs in.
 //!
 //! Under every rule the session's [`flare_core::Principal`] carries the
 //! verified email in lower case, which shares are decided by. Under
@@ -108,11 +107,8 @@
 //! Use it with the Google issuer. A session of an account that leaves the
 //! organisation lasts until it expires.
 //!
-//! A domain principal is on no list, so [`flare_core::Authenticator::authorize`]
-//! allows it exactly while at least one of its sessions is live, and the
-//! rule's [`Reach`] covers the resource. The store compares each session's
-//! expiry with the time of the request, so a session that has expired but
-//! is not yet removed authorises nobody.
+//! The store compares each session's expiry with the time of the request,
+//! so a session that has expired but is not yet removed signs nobody in.
 //!
 //! # Limits
 //!
@@ -227,9 +223,9 @@
 //!
 //! `connect` reads the secret once through a [`ClientSecretSource`] and
 //! holds it as a [`secrecy::SecretString`]. It leaves the process only in
-//! the body of the POST to the token endpoint. [`KeychainSecret`] reads it
-//! from the macOS Keychain, [`FileSecret`] reads it from a file such as a
-//! container's secret mount, and [`FixedSecret`] holds one the caller has.
+//! the body of the POST to the token endpoint. [`FileSecret`] reads it
+//! from a file such as a container's secret mount, and [`FixedSecret`]
+//! holds one the caller has.
 //! No `Debug` or `Display` output of the crate carries a secret, code,
 //! token, email or `hd` value. [`SignedIn`]'s `Debug` output hides the
 //! principal, which under [`Admit::Domain`] is the person's email.
@@ -241,7 +237,6 @@ mod config;
 mod file_secret;
 mod flow;
 mod identity;
-mod keychain;
 mod keys;
 mod provider;
 mod proxy;
@@ -252,7 +247,7 @@ mod session;
 mod stores;
 mod token;
 
-pub use allow::{Admit, AdmitRefusal, AllowEntry, AllowList, DomainRule, Reach, WorkspaceDomain};
+pub use allow::{Admit, AdmitRefusal, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
 pub use authenticator::OidcAuthenticator;
 #[cfg(feature = "testing")]
 pub use clock::TestClock;
@@ -263,7 +258,6 @@ pub use file_secret::FileSecret;
 pub use flare_core::Email;
 pub use flow::{KeptState, ReturnTo, SignInStart};
 pub use identity::Identity;
-pub use keychain::KeychainSecret;
 pub use proxy::{
     Audience, CookieName, IdentityClaim, KeySetUrl, ProxyAlgorithm, ProxyAlgorithms,
     ProxyAuthenticator, ProxyConfig, ProxyConfigError, ProxyIssuer, ProxyLink,

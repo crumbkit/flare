@@ -4,7 +4,7 @@
 
 use super::tokens::{digest, new_secret, token_text};
 use super::{Api, Call, GetFlare, OwnedRefusal, ReadRefusal, Sharing, TokenCheck};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
+use flare_auth_oidc::{Admit, AllowEntry, AllowList};
 use flare_contract::{ApiCode, ExchangeRequest, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
 use flare_core::memory::{
@@ -33,7 +33,6 @@ fn listing(addresses: &[&str]) -> Admit {
             AllowEntry::new(
                 email(address).into(),
                 PrincipalId::try_from(*address).unwrap(),
-                Reach::Everything,
             )
         })
         .collect();
@@ -143,7 +142,7 @@ async fn a_tokens_principal_carries_the_domain_whose_rule_admitted_its_owner() {
         ..mint("0123456789abcdef0123456789abcdef", "ana@example.org")
     };
     let bob = mint("fedcba9876543210fedcba9876543210", "bob@example.org");
-    let api = sharing(&[&ana, &bob], Admit::Anyone(Reach::Everything)).await;
+    let api = sharing(&[&ana, &bob], Admit::Anyone).await;
     let carried = |check: TokenCheck| match check {
         TokenCheck::Principal(principal) => Some(principal.admit_domain().cloned()),
         _ => None,

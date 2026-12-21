@@ -4,7 +4,6 @@
 
 use crate::api::Api;
 use crate::harness::Reply;
-use crate::headers::POLICY;
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
@@ -12,9 +11,10 @@ use std::time::{Duration, Instant};
 const SAMPLE: &str = include_str!("../support/sample.md");
 const TITLE: &str = "Weather holds for the island ferry";
 
-/// flare's policy on the hosted site, which adds `connect-src 'self'`.
+/// flare's policy on the hosted site, which lets a page connect to its own
+/// origin.
 fn hosted_policy() -> String {
-    POLICY.replace("font-src 'self';", "font-src 'self'; connect-src 'self';")
+    "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'".to_owned()
 }
 
 /// The policy of a page that loads a script: the hosted policy with the

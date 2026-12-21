@@ -9,8 +9,7 @@ schema = "crumbkit/adoption/v1"
 standards = { version = "0.6.12", commit = "44b25ab9a47f0693d457d7d1dab6cd379a291eac" }
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
-# crumbkit-process and crumbkit-skills, crates/flare-auth-loopback names
-# crumbkit-durable, and crates/flare-auth-oidc names crumbkit-process.
+# crumbkit-process and crumbkit-skills.
 # crates/flare-cli/Cargo.toml names crumbkit-test as a dev-dependency,
 # which the crumbkit profile covers. crumbkit-usage has no profile (KIT-7).
 profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills"]
@@ -72,8 +71,6 @@ note = "One Suite holds every check's inputs, and each opt-out is an Allow with 
 rule = "KIT-7"
 owners = [
   "crumbkit-standards.toml",
-  "crates/flare-auth-loopback/Cargo.toml",
-  "crates/flare-auth-oidc/Cargo.toml",
   "crates/flare-cli/Cargo.toml",
 ]
 checks = ["crates/flare-cli/tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
@@ -82,12 +79,11 @@ note = "profiles names crumbkit, crumbkit-durable, crumbkit-process and crumbkit
 [[binding]]
 rule = "KIT-DUR-1"
 owners = [
-  "crates/flare-auth-loopback/src/state/files.rs",
   "crates/flare-cli/src/login/saved.rs",
   "crates/flare-cli/src/sharing/dry_run.rs",
 ]
 checks = ["the KIT-DUR-1 entries of clippy.toml, which DUR-1's entries and the std::fs::hard_link entry make up"]
-note = "flare replaces a file only through crumbkit_durable::write_atomically: the server file in state/files.rs, the saved login in login/saved.rs, and the preview that `flare share --dry-run --out` writes in sharing/dry_run.rs. state/files.rs also writes new opener files with create_new, which never replace a file. No other flare code renames, copies or hard-links a file outside tests. Two tests in crates/flare-auth-loopback/tests/state.rs do so under #[expect] with a reason: one hard-links the server file to check that a second link is refused, and one renames the server file aside and back to put a symlink in its place."
+note = "flare replaces a file only through crumbkit_durable::write_atomically: the saved login in login/saved.rs, and the preview that `flare share --dry-run --out` writes in sharing/dry_run.rs. No other flare code renames, copies or hard-links a file outside tests. A test in crates/flare-cli/tests/dry_run_out.rs hard-links a file under #[expect] with a reason, to check that `--out` refuses a hard link to the shared file."
 
 [[binding]]
 rule = "KIT-DUR-2"
@@ -98,7 +94,6 @@ note = "flare takes no file lock, so it does not use crumbkit_durable::PathLock,
 [[binding]]
 rule = "KIT-PROC-1"
 owners = [
-  "crates/flare-auth-oidc/src/keychain.rs",
   "crates/flare-cli/src/keychain.rs",
   "crates/flare-cli/src/opener.rs",
   "crates/flare-cli/src/token_command.rs",

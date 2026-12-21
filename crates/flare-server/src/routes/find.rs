@@ -1,7 +1,6 @@
-//! Finding the route of a request in the table, and listing the table.
+//! Finding the route of a request in the table.
 
 use super::{Handler, ROUTES, Route};
-use crate::site::SiteKind;
 use http::Method;
 
 /// What the table has for a request.
@@ -55,26 +54,20 @@ fn segments<'p>(pattern: &str, path: &'p str) -> Option<&'p str> {
     given.next().is_none().then_some(rest)
 }
 
-/// The route for `method` and `path` among the routes `site` serves, with
-/// the usage page among them.
+/// The route for `method` and `path`, with the usage page among the
+/// routes.
 #[cfg(test)]
-pub(crate) fn find<'p>(method: &Method, path: &'p str, site: SiteKind) -> Found<'p> {
-    find_served(method, path, site, true)
+pub(crate) fn find<'p>(method: &Method, path: &'p str) -> Found<'p> {
+    find_served(method, path, true)
 }
 
-/// The route for `method` and `path` among the routes `site` serves. With
-/// `usage` false the usage page is not among them, so its path is an
+/// The route for `method` and `path`. With `usage` false the usage page is not among them, so its path is an
 /// unknown path for every method.
-pub(crate) fn find_served<'p>(
-    method: &Method,
-    path: &'p str,
-    site: SiteKind,
-    usage: bool,
-) -> Found<'p> {
+pub(crate) fn find_served<'p>(method: &Method, path: &'p str, usage: bool) -> Found<'p> {
     let mut path_known = false;
     let served = ROUTES
         .iter()
-        .filter(|route| route.sites.serves(site) && (usage || route.handler != Handler::Usage));
+        .filter(|route| usage || route.handler != Handler::Usage);
     for route in served {
         if let Some(name) = matches(route.pattern, path) {
             if route.method == method {
@@ -88,13 +81,4 @@ pub(crate) fn find_served<'p>(
     } else {
         Found::Nothing
     }
-}
-
-/// The method and pattern of every route the local site's launch host
-/// serves.
-pub(crate) fn listed() -> impl Iterator<Item = (Method, &'static str)> {
-    ROUTES
-        .iter()
-        .filter(|route| route.sites.serves(SiteKind::Local))
-        .map(|route| (route.method.clone(), route.pattern))
 }

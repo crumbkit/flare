@@ -27,8 +27,7 @@ pub mod scratch;
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
-    dead_code,
-    reason = "the harness is test support: it panics on a broken fixture, and this test uses part of it"
+    reason = "the harness is test support: it panics on a broken fixture, and each test reads what it returns"
 )]
 pub mod harness;
 

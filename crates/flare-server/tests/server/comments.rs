@@ -474,14 +474,13 @@ async fn hosted_replies_carry_a_policy_that_limits_connections_to_their_own_orig
 
 #[tokio::test]
 async fn a_cookie_of_a_person_the_admit_rule_no_longer_names_is_refused_on_comments_and_activity() {
-    use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
+    use flare_auth_oidc::{Admit, AllowEntry, AllowList};
     use flare_core::Email;
     let alice_email = Email::try_from("alice@example.com").unwrap();
     let rule = Admit::Emails(
         AllowList::new(vec![AllowEntry::new(
             alice_email.clone().into(),
             alice_email.principal_id(),
-            Reach::Everything,
         )])
         .unwrap(),
     );

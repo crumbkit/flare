@@ -4,39 +4,35 @@
 use crate::brand::{Brand, Branding};
 use crate::clock::{Clock, SystemClock};
 use crate::content::ContentHost;
-use crate::forms::Forms;
 use crate::handlers;
-use crate::handover::Handover;
 use crate::limits::Limits;
 use crate::login_page::LoginPages;
 use crate::metrics::{Event, Metrics, StatusClass};
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::routes;
-use crate::schemas::Schemas;
 use crate::sharing::{Api, Sharing};
 use crate::sign_in::HostedSignIn;
-use crate::site::{Site, SiteKind};
+use crate::site::Site;
 use crate::tasks;
 use bytes_alias::Body;
 use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator, SystemClock as OidcSystemClock};
+use flare_core::SealingKeys;
 use flare_core::{
     AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, RecipientStore,
     Recipients, ResponseStore, SeenStore, ShareStore, Teams, TokenStore,
 };
-use flare_core::{PageStore, RecordStore, SealingKeys};
 use http::HeaderMap;
 use hyper::body::Incoming;
 use hyper::{Request, Response};
 use slot::Slot;
 use std::fmt;
-use std::net::IpAddr;
+use std::marker::PhantomData;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
 
-mod housekeeping;
 pub(crate) mod slot;
 mod usage;
 
@@ -46,20 +42,6 @@ pub(crate) mod bytes_alias {
     pub(crate) type Body = http_body_util::Full<hyper::body::Bytes>;
 }
 
-/// Which listener a request arrived on.
-#[derive(Debug, Clone)]
-pub(crate) enum Kind {
-    /// The launch host.
-    Launch,
-    /// The sign-in host, `localhost:<port>`.
-    Oidc {
-        /// The port its Host header must name.
-        port: u16,
-    },
-    /// The hosted site's one listener.
-    Hosted,
-}
-
 /// The path of the OpenID Connect callback, which waits for a slot of
 /// [`Limits::token_calls`] before it takes its in-work slot.
 const CALLBACK: &str = "/auth/oidc/callback";
@@ -67,11 +49,11 @@ const CALLBACK: &str = "/auth/oidc/callback";
 /// Everything a request needs. Clones share it. `H` is the hosted site's
 /// sign-in, flare's own OpenID Connect sign-in unless the site holds
 /// another.
-pub struct App<P, R, S, K: OidcClock = OidcSystemClock, H: HostedSignIn<K> = OidcAuthenticator<K>> {
-    shared: Arc<Shared<P, R, S, K, H>>,
+pub struct App<K: OidcClock = OidcSystemClock, H: HostedSignIn<K> = OidcAuthenticator<K>> {
+    shared: Arc<Shared<K, H>>,
 }
 
-impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Clone for App<P, R, S, K, H> {
+impl<K: OidcClock, H: HostedSignIn<K>> Clone for App<K, H> {
     fn clone(&self) -> Self {
         Self {
             shared: Arc::clone(&self.shared),
@@ -80,15 +62,13 @@ impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Clone for App<P, R, S, K, H> {
 }
 
 /// The state behind an [`App`].
-pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
-    pub(crate) pages: P,
-    pub(crate) records: R,
-    pub(crate) schemas: S,
-    pub(crate) site: Site<K, H>,
+pub(crate) struct Shared<K: OidcClock, H: HostedSignIn<K>> {
+    pub(crate) site: Site<H>,
+    /// The clock of the site's sign-in, which names the type of
+    /// [`OidcAuthenticator`] that `H` defaults to.
+    sign_in_clock: PhantomData<fn() -> K>,
     pub(crate) limits: Limits,
     pub(crate) clock: Arc<dyn Clock>,
-    pub(crate) forms: Forms,
-    pub(crate) handover: Handover,
     pub(crate) sharing: Option<Arc<dyn Api>>,
     pub(crate) usage: Option<Arc<crate::usage::UsagePage>>,
     pub(crate) content: Option<ContentHost>,
@@ -111,30 +91,19 @@ pub(crate) struct Shared<P, R, S, K: OidcClock, H: HostedSignIn<K>> {
     /// Usage page requests that wait for a first count: at most
     /// [`Limits::usage_waiters`].
     pub(crate) usage_waiters: Semaphore,
-    oidc_origin: OnceLock<String>,
-    last_request: Mutex<Instant>,
     next_request: AtomicU64,
 }
 
-impl<P, R, S, K, H> App<P, R, S, K, H>
+impl<K, H> App<K, H>
 where
-    P: PageStore + 'static,
-    R: RecordStore + 'static,
-    S: Schemas + 'static,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    /// An app over the page store `pages`, the record store `records` and
-    /// the schemas `schemas`, serving `site` and keeping to `limits`.
+    /// An app serving `site` and keeping to `limits`.
     #[must_use]
-    pub fn new(pages: P, records: R, schemas: S, site: Site<K, H>, limits: Limits) -> Self {
-        let oidc_origin = OnceLock::new();
-        if let Some(origin) = site.origin() {
-            let _ = oidc_origin.set(origin.as_str().to_owned());
-        }
+    pub fn new(site: Site<H>, limits: Limits) -> Self {
         let shared = Shared {
-            forms: Forms::new(limits.form_tokens, limits.form_token_life),
-            handover: Handover::new(limits.handover_codes, limits.handover_life),
+            sign_in_clock: PhantomData,
             in_work: Semaphore::new(limits.in_work),
             token_calls: Semaphore::new(limits.token_calls),
             token_queue: Semaphore::new(
@@ -151,15 +120,10 @@ where
             content: None,
             login_pages: None,
             metrics: Metrics::default(),
-            brand: Branding::default().for_site(site.kind()),
-            pages,
-            records,
-            schemas,
+            brand: Branding::default(),
             site,
             limits,
             clock: Arc::new(SystemClock),
-            oidc_origin,
-            last_request: Mutex::new(Instant::now()),
             next_request: AtomicU64::new(1),
         };
         Self {
@@ -252,7 +216,7 @@ where
     #[must_use]
     pub fn with_brand(mut self, brand: Brand) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
-            shared.brand = Branding::new(brand).for_site(shared.site.kind());
+            shared.brand = Branding::new(brand);
         }
         self
     }
@@ -261,46 +225,12 @@ where
         &self.shared.limits
     }
 
-    /// Which site the app serves.
-    pub(crate) fn site(&self) -> SiteKind {
-        self.shared.site.kind()
-    }
-
-    /// When the idle period ends unless a request arrives, on the local
-    /// site; `None` on the hosted site, which never exits by itself.
-    pub(crate) fn idle_deadline(&self) -> Option<Instant> {
-        if self.site() == SiteKind::Hosted {
-            return None;
-        }
-        let last = *self
-            .shared
-            .last_request
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner);
-        Some(last + self.shared.limits.idle_exit)
-    }
-
-    pub(crate) fn idle_passed(&self) -> bool {
-        self.idle_deadline()
-            .is_some_and(|deadline| Instant::now() >= deadline)
-    }
-
     pub(crate) fn touch(&self) -> u64 {
-        *self
-            .shared
-            .last_request
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner) = Instant::now();
         self.shared.next_request.fetch_add(1, Ordering::Relaxed)
     }
 
     /// Answers one request.
-    pub(crate) async fn respond(
-        &self,
-        kind: Kind,
-        peer: IpAddr,
-        request: Request<Incoming>,
-    ) -> Response<Body> {
+    pub(crate) async fn respond(&self, request: Request<Incoming>) -> Response<Body> {
         let id = self.touch();
         let started = Instant::now();
         let method = request.method().clone();
@@ -320,7 +250,7 @@ where
         let (reply, route) = match held {
             None => (refuse(Code::ServerBusy), "-"),
             Some((_budget, slot)) => {
-                let work = tasks::caught(handlers::handle(shared, &slot, kind, peer, request));
+                let work = tasks::caught(handlers::handle(shared, &slot, request));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
                     Some(Err(tasks::Panicked)) => {
@@ -344,20 +274,11 @@ where
             route,
             status: StatusClass::of(reply.status().as_u16()),
         });
-        reply.into_response(self.site())
-    }
-
-    /// Records that the sign-in host listens on `port`, so the 401 document
-    /// links to its start route.
-    pub(crate) fn serve_sign_in_on(&self, port: u16) {
-        let _ = self
-            .shared
-            .oidc_origin
-            .set(format!("http://localhost:{port}"));
+        reply.into_response()
     }
 }
 
-impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Shared<P, R, S, K, H> {
+impl<K: OidcClock, H: HostedSignIn<K>> Shared<K, H> {
     /// Writes the metric line of `event`, when metrics are on.
     pub(crate) fn count(&self, event: Event) {
         self.metrics.record(event, self.clock.wall());
@@ -370,15 +291,9 @@ impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Shared<P, R, S, K, H> {
     /// list of codes the path answers from.
     pub(crate) fn refuse(&self, path: &str, headers: &HeaderMap, problem: &Problem) -> Reply {
         if routes::is_api(path) {
-            let origin = self.site.origin().map_or("", |origin| origin.as_str());
-            return problem.api_reply(origin);
+            return problem.api_reply(self.site.origin().as_str());
         }
         problem.reply(headers, &self.brand)
-    }
-
-    /// The sign-in host's origin, when it listens.
-    pub(crate) fn oidc_origin(&self) -> Option<&str> {
-        self.oidc_origin.get().map(String::as_str)
     }
 
     /// A slot of the callback budget, with the callback's place in the
@@ -400,7 +315,7 @@ impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> Shared<P, R, S, K, H> {
 /// when the callback answers.
 type CallbackSlot<'a> = (SemaphorePermit<'a>, SemaphorePermit<'a>);
 
-impl<P, R, S, K: OidcClock, H: HostedSignIn<K>> fmt::Debug for App<P, R, S, K, H> {
+impl<K: OidcClock, H: HostedSignIn<K>> fmt::Debug for App<K, H> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("App")

@@ -29,11 +29,10 @@ use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reading::script_tags;
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::{AskRefusal, Asking};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore, Timestamp};
+use flare_core::Timestamp;
 use http::StatusCode;
 use std::time::UNIX_EPOCH;
 
@@ -161,9 +160,7 @@ pub(crate) fn reply(look: &Look<'_>, reader: &str, id: &str, gate: Gate) -> Repl
 }
 
 /// The server's wall-clock time as a [`Timestamp`].
-pub(crate) fn now<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-) -> Timestamp {
+pub(crate) fn now<K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, K, H>) -> Timestamp {
     let seconds = ctx
         .shared
         .clock
@@ -182,15 +179,12 @@ pub(crate) fn reader(admitted: &Admitted) -> String {
 }
 
 /// `POST /s/<id>/access`: asks the owner of share `id` for access.
-pub(super) async fn post<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn post<K, H>(
+    ctx: &Ctx<'_, K, H>,
     admitted: &Admitted,
     id: &str,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

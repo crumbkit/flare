@@ -11,7 +11,7 @@ use crate::admit::{Held, Kept, code_for, misjudged};
 use crate::fake_proxy::{DOMAIN as PROXY_DOMAIN, Sign};
 use crate::hosted::Hosted;
 use crate::proxied::Proxied;
-use flare_auth_oidc::{Admit, DomainRule, Reach, WorkspaceDomain};
+use flare_auth_oidc::{Admit, DomainRule, WorkspaceDomain};
 use flare_core::memory::MemoryTokenStore;
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -25,15 +25,12 @@ const CODE_REFUSED: (u16, Option<&str>) = (403, Some("flare::tokens::code_refuse
 
 /// The rule that admits every account of `domain`.
 fn domain(domain: &str) -> Admit {
-    Admit::Domain(DomainRule::new(
-        WorkspaceDomain::try_from(domain).unwrap(),
-        Reach::Everything,
-    ))
+    Admit::Domain(DomainRule::new(WorkspaceDomain::try_from(domain).unwrap()))
 }
 
 /// The rule that admits every verified account.
 fn anyone() -> Admit {
-    Admit::Anyone(Reach::Everything)
+    Admit::Anyone
 }
 
 /// The status and the problem code of `reply`.

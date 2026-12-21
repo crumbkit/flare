@@ -313,7 +313,7 @@ fn a_provider_address_with_a_comma_is_refused_at_sign_in_and_nothing_is_stored_f
     rig.runtime.block_on(async {
         // The address names `everyone` once `flare grant --with` splits it,
         // so sign-in refuses it with the refusal page and sets no session.
-        let refused = rig.sign_in_reply(COMMA, "/flare/").await;
+        let refused = rig.sign_in_reply(COMMA, "/inbox").await;
         let said = told(&refused);
         assert_eq!(refused.status(), 403, "{said}");
         let set: Vec<String> = refused
@@ -340,7 +340,7 @@ fn a_provider_address_with_a_comma_is_refused_at_sign_in_and_nothing_is_stored_f
         );
 
         // A plain address signs in, and its session names it in the table.
-        let session = rig.sign_in(PLAIN, "/flare/").await;
+        let session = rig.sign_in(PLAIN, "/inbox").await;
         assert!(
             session.starts_with("__Host-flare_session="),
             "the sign-in set another cookie than the session"

@@ -13,10 +13,9 @@ through it with named people.
 | `flare-core` | The validated types, the traits, the services, in-memory stores, and the contract suites that every implementation of a trait runs. |
 | `flare-contract` | The share API's request, response and problem types, and their JSON Schema in `schema/`. |
 | `flare-auth-oidc` | An `Authenticator` that signs people in with an OpenID Connect provider such as Google. |
-| `flare-auth-loopback` | An `Authenticator` for the person who runs a local server, with launch codes and per-launch host names. |
 | `flare-aws` | The share, grant, file, token and response stores in DynamoDB and S3. |
-| `flare-render` | Pure functions that check and render pages and their edit forms. |
-| `flare-server` | The HTTP server: the routes, the sign-in hand-over and the share API. |
+| `flare-render` | Pure functions that render shares, the comparison of two versions and the pages of a share's dry run. |
+| `flare-server` | The HTTP server: the routes, the hosted sign-in and the share API. |
 | `flare-cli` | The `flare` command. |
 
 ## The flare command

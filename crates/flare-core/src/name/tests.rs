@@ -45,14 +45,6 @@ fn an_empty_page_name_reports_that_it_is_empty() {
 }
 
 #[test]
-fn a_binding_name_follows_the_page_name_rule() {
-    assert!(BindingName::try_from("my-view-2").is_ok());
-    assert!(BindingName::try_from("My-View").is_err());
-    assert!(BindingName::try_from(long('b', 64).as_str()).is_ok());
-    assert!(BindingName::try_from(long('b', 65).as_str()).is_err());
-}
-
-#[test]
 fn a_name_displays_as_its_text() {
     let name = PageName::try_from("board-home").unwrap();
     assert_eq!(name.to_string(), "board-home");
@@ -99,18 +91,6 @@ fn a_field_name_with_printable_characters_is_accepted() {
     for text in ["title", "with space", "é", "a-b.c"] {
         assert!(FieldName::try_from(text).is_ok(), "{text:?}");
     }
-}
-
-#[test]
-fn a_page_version_is_1_to_128_ascii_letters_and_digits() {
-    for text in ["v1", "0f3a9c", "ABCdef012"] {
-        assert!(PageVersion::try_from(text).is_ok(), "{text}");
-    }
-    for text in ["", "v-1", "v 1", "v.1", "é", "v\n"] {
-        assert!(PageVersion::try_from(text).is_err(), "{text:?}");
-    }
-    assert!(PageVersion::try_from(long('a', 128).as_str()).is_ok());
-    assert!(PageVersion::try_from(long('a', 129).as_str()).is_err());
 }
 
 #[test]

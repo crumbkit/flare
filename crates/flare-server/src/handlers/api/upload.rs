@@ -4,7 +4,7 @@
 //! Markdown wrote it.
 
 use super::super::Ctx;
-use super::super::edit::{Senders, read_limited};
+use super::super::body::{Senders, read_limited};
 use super::ApiRoute;
 use super::multipart::{self, Part};
 use crate::metrics::Event;
@@ -20,8 +20,8 @@ use serde::de::DeserializeOwned;
 
 /// The boundary of a create or a publish sent as a multipart form, or
 /// `None` for any other request.
-pub(super) fn boundary_of<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) fn boundary_of<K: OidcClock, H: HostedSignIn<K>>(
+    ctx: &Ctx<'_, K, H>,
     route: ApiRoute,
 ) -> Option<String> {
     if !matches!(route, ApiRoute::CreateShare | ApiRoute::PublishVersion) {
@@ -110,8 +110,8 @@ pub(super) fn upload_of(route: ApiRoute, name: &str, parts: Vec<Part>) -> Result
 
 /// Reads the form of `route` on share `name`, runs its upload, and counts
 /// a delete that failed.
-pub(super) async fn run<P, R, S, K: OidcClock, H: HostedSignIn<K>>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn run<K: OidcClock, H: HostedSignIn<K>>(
+    ctx: &Ctx<'_, K, H>,
     api: &dyn Api,
     who: &Principal,
     (route, name): (ApiRoute, &str),

@@ -6,11 +6,8 @@
 schema = "rust-standards/adoption/v1"
 standards = { version = "draft", commit = "117f4a8ad1a66ff7bceb15f9b3ebcb405507588b" }
 
-# flare-core, flare-auth-oidc, flare-auth-loopback and flare-render are
-# libraries that other flare crates depend on. flare-auth-oidc starts
-# /usr/bin/security to read its client secret, so it brings in child-process.
-# flare-auth-loopback writes the server file that holds a running server's
-# token, so it brings in durable-state. flare-server is an HTTP service, so
+# flare-core, flare-auth-oidc and flare-render are libraries that other
+# flare crates depend on. flare-server is an HTTP service, so
 # it brings in service, and flare-cli builds the `flare` command, so it
 # brings in cli. flare-server also serves a hosted site on a host behind a
 # TLS proxy; the standards at this commit have no profile for a server that
@@ -41,7 +38,6 @@ owners = [
   "crates/flare-auth-oidc/src/flow.rs",
   "crates/flare-auth-oidc/src/session.rs",
   "crates/flare-auth-oidc/src/token.rs",
-  "crates/flare-auth-loopback/src/secret.rs",
   "crates/flare-render/src/token.rs",
   "crates/flare-server/src/secret.rs",
   "crates/flare-server/src/sharing/tokens.rs",
@@ -50,7 +46,7 @@ owners = [
   "crates/flare-cli/src/login.rs",
 ]
 checks = ["review: expose_secret appears only in the files listed in owners"]
-note = "flare-core holds a credential's secret in a secrecy::SecretString inside Credential, and its source code never calls expose_secret. The test double FixedAuthenticator calls it once, to compare a presented bearer secret with the secret that the test gave it. flare-auth-oidc calls it in flow.rs to put the state, nonce and PKCE challenge in the authorisation URL, to seal a pending sign-in into the kept state and to read the sealed kept state, in session.rs to hash a session secret, and in token.rs to put the code, the PKCE verifier and the client secret in the token request body and to read the ID token. Its tests also call it, to read back what the code under test returned. flare-auth-loopback calls it only in secret.rs, which digests and compares the token, launch codes and session secrets, computes the probe's proof, composes the launch URL, opener page, cookie and server file from a secret, and hands the server file's bytes to the atomic writer. Its tests also call it, to read back what the code under test returned. flare-render holds the form token in FormToken, a SecretString, and calls it only in token.rs: to write the token into a form's hidden input and in FormToken's ExposeSecret implementation, which the server uses to look the token up. Its tests call it to read back the token a post carried. flare-server calls it only in secret.rs, which digests the hand-over codes and form tokens, compares digests in constant time, writes the session and kept-state cookies of both sites, including the hosted site's `__Host-` cookies, and composes the finish URL. Its share API calls it only in sharing/tokens.rs, to digest a new token's secret or a login code, to split a presented token into its id and secret, to write a new token into the exchange's answer and to write a login code into the redirect to the CLI's loopback listener. flare-cli calls it in client.rs, to put the CLI token in the bearer header of a share API request; in keychain.rs, to write the CLI token to the standard input of /usr/bin/security; and in login.rs, to put the login code in the exchange's body."
+note = "flare-core holds a credential's secret in a secrecy::SecretString inside Credential, and its source code never calls expose_secret. The test double FixedAuthenticator calls it once, to compare a presented bearer secret with the secret that the test gave it. flare-auth-oidc calls it in flow.rs to put the state, nonce and PKCE challenge in the authorisation URL, to seal a pending sign-in into the kept state and to read the sealed kept state, in session.rs to hash a session secret, and in token.rs to put the code, the PKCE verifier and the client secret in the token request body and to read the ID token. Its tests also call it, to read back what the code under test returned. flare-render holds the form token in FormToken, a SecretString, and calls it only in token.rs, in FormToken's ExposeSecret implementation, which the server uses to write the token into a form and to read it back. Its tests call it to read back the token. flare-server calls it only in secret.rs, which digests session secrets, compares digests in constant time, writes a sealed form token into a form's hidden input and writes the hosted site's `__Host-` session and kept-state cookies. Its share API calls it only in sharing/tokens.rs, to digest a new token's secret or a login code, to split a presented token into its id and secret, to write a new token into the exchange's answer and to write a login code into the redirect to the CLI's loopback listener. flare-cli calls it in client.rs, to put the CLI token in the bearer header of a share API request; in keychain.rs, to write the CLI token to the standard input of /usr/bin/security; and in login.rs, to put the login code in the exchange's body."
 
 [[binding]]
 rule = "SVC-1"
@@ -59,7 +55,7 @@ checks = [
   "clippy disallowed_methods (clippy.toml)",
   "the shutdown test in crates/flare-server/tests/server/process.rs (SVC-2)",
 ]
-note = "tasks.rs holds the JoinSets that own each task: Tasks owns each connection task and the sweep task, and Background owns each usage count, which the usage page holds. serve drains the connections within Limits::drain, aborts what remains, then aborts the sweep task and any running usage count, and waits for each to end. flare-auth-oidc's keychain.rs starts one reader thread per secret read, which ends when the child's output closes, and says so in its #[expect]. flare-cli's login.rs runs the browser opener on one blocking thread while it waits for the callback, joins it on every path before it returns, and says so in its #[expect]. Tests that start a task or a thread say in their #[expect] who joins it."
+note = "tasks.rs holds the JoinSets that own each task: Tasks owns each connection task, and Background owns each usage count, which the usage page holds. serve drains the connections within Limits::drain, aborts what remains, then aborts any running usage count, and waits for each to end. flare-cli's login.rs runs the browser opener on one blocking thread while it waits for the callback, joins it on every path before it returns, and says so in its #[expect]. Tests that start a task or a thread say in their #[expect] who joins it."
 
 [[binding]]
 rule = "PROC-1"
@@ -67,36 +63,32 @@ owners = [
   "crates/flare-cli/src/opener.rs",
   "crates/flare-cli/src/keychain.rs",
   "crates/flare-cli/src/token_command.rs",
-  "crates/flare-auth-oidc/src/keychain.rs",
 ]
 checks = [
   "clippy disallowed_methods and disallowed_types (clippy.toml)",
   "the login tests in crates/flare-cli/tests/sharing.rs, which run a recording script in place of the opener (PROC-2)",
   "the login and logout tests in crates/flare-cli/tests/sharing.rs, which run a recording script in place of /usr/bin/security (PROC-2)",
   "the token command tests in crates/flare-cli/tests/token_command.rs, which run small scripts in place of a sign-in helper (PROC-2)",
-  "the KeychainSecret tests in crates/flare-auth-oidc/tests/keychain.rs (PROC-2)",
 ]
-note = "flare has four process operations, each in one module whose documentation states PROC-2's five items, and crumbkit-process starts each child in a process group of its own and stops the whole group at the deadline or the output limit (PROC-3). The flare command has three. opener.rs opens the server's /cli/login URL in the browser with /usr/bin/open on macOS, xdg-open elsewhere, or FLARE_OPENER. keychain.rs saves, reads and deletes the CLI token through /usr/bin/security, or FLARE_KEYCHAIN; a save writes the token to the program's standard input, never to its command line. token_command.rs runs the token command that the config's client section names; the share commands run it once before their first request and send the first line of its standard output, within a 16 KiB output limit, as the bearer. flare-auth-oidc's keychain.rs reads the client secret through /usr/bin/security."
+note = "flare has three process operations, each in one module whose documentation states PROC-2's five items, and crumbkit-process starts each child in a process group of its own and stops the whole group at the deadline or the output limit (PROC-3). All three are in the flare command. opener.rs opens the server's /cli/login URL in the browser with /usr/bin/open on macOS, xdg-open elsewhere, or FLARE_OPENER. keychain.rs saves, reads and deletes the CLI token through /usr/bin/security, or FLARE_KEYCHAIN; a save writes the token to the program's standard input, never to its command line. token_command.rs runs the token command that the config's client section names; the share commands run it once before their first request and send the first line of its standard output, within a 16 KiB output limit, as the bearer."
 
 [[binding]]
 rule = "DUR-1"
 owners = [
-  "crates/flare-auth-loopback/src/state/files.rs",
   "crates/flare-cli/src/login/saved.rs",
   "crates/flare-cli/src/sharing/dry_run.rs",
 ]
 checks = [
   "clippy disallowed_methods (clippy.toml)",
-  "the reader-during-writes test in crates/flare-auth-loopback/tests/state.rs",
   "the login tests in crates/flare-cli/tests/sharing.rs",
 ]
-note = "In flare-auth-loopback, crumbkit-durable writes the server file to .server.json.<pid>.<n>.tmp with mode 0600, syncs it, renames it over server.json and syncs the directory. The openers are new files of mode 0600 written with create_new in state/files.rs, without a rename. flare takes no file lock, so the DUR-2 entries of clippy.toml name no lock module. crumbkit-durable replaces the saved login, login.json in flare's state directory, whole with mode 0600, so a reader sees the old login or the new one. The file names the server, the token's id and label, and the owner; the token is only in the Keychain. `flare share --dry-run --out` writes its preview through crumbkit-durable in crates/flare-cli/src/sharing/dry_run.rs."
+note = "flare takes no file lock, so the DUR-2 entries of clippy.toml name no lock module. crumbkit-durable replaces the saved login, login.json in flare's state directory, whole with mode 0600, so a reader sees the old login or the new one. The file names the server, the token's id and label, and the owner; the token is only in the Keychain. `flare share --dry-run --out` writes its preview through crumbkit-durable in crates/flare-cli/src/sharing/dry_run.rs."
 
 [[binding]]
 rule = "DUR-4"
-owners = ["crates/flare-auth-loopback/src/state.rs"]
-checks = ["the remove_server tests in crates/flare-auth-loopback/tests/state.rs, one with a server that replaced the file"]
-note = "remove_server removes server.json only while it holds the caller's token, compared in constant time. The sweep removes only temporary files and openers that the crate named, once they are more than 60 seconds old."
+owners = ["crates/flare-cli/src/login/saved.rs"]
+checks = ["the logout tests in crates/flare-cli/tests/sharing.rs, such as logout_revokes_the_token_and_forgets_it"]
+note = "`flare logout` removes login.json, flare's saved login, and removes nothing else. It does not yet check that the file it removes is the one it read: forget in login/saved.rs removes login.json by path after it has read it, so a login that another flare process saved in between is removed too. A follow-up task, \"flare logout removes login.json only when it is the file it read\", records the repair."
 
 [[binding]]
 rule = "SVC-12"
@@ -115,7 +107,7 @@ note = "flare-aws is the only crate that depends on the AWS SDK. connect.rs load
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `lane` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, so a scheduled run judges the rules that scripts/compliance-results.sh maps onto its result. It calls the shared lane, .github/workflows/rust-lane.yml of crumbkit/rust-standards at the commit that the `lane-commit` decision names, with `library: true`, so it runs every step of the pull-request lane in the standards' order (secrets, format, workflows, deny, shear, clippy, tests, doctests, rustdoc, features). Its check is `lane / lane`. Its tests step runs the default filter of .config/nextest.toml, which leaves out flare-aws and flare-cli's serve and hosted_stores tests, because they start `flare serve` or need the stand-ins. It has no macOS job: the one macOS-only path, KeychainSecret, runs /usr/bin/security, and its tests run a fake program on Linux. flare-auth-loopback's platform code is POSIX file modes, ownership and links through std::os::unix, and it does not behave alike on Linux and macOS: on macOS a server file being renamed over can report 0 links, a rename can land between the lstat and the open, and the user id comes from the owner of a new pipe. The crate handles both and tests them on every platform through a testing hook, and the Linux job runs those tests. The macOS check is the flare-gates suite, which runs the workspace tests on the Mac that flare serves from; the lane has no macOS job. Its budget is ten minutes, the job's timeout.
+- Lane: `lane` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, so a scheduled run judges the rules that scripts/compliance-results.sh maps onto its result. It calls the shared lane, .github/workflows/rust-lane.yml of crumbkit/rust-standards at the commit that the `lane-commit` decision names, with `library: true`, so it runs every step of the pull-request lane in the standards' order (secrets, format, workflows, deny, shear, clippy, tests, doctests, rustdoc, features). Its check is `lane / lane`. Its tests step runs the default filter of .config/nextest.toml, which leaves out flare-aws and flare-cli's serve and hosted_stores tests, because they start `flare serve` or need the stand-ins. It has no macOS job: the one macOS-only path, the flare command's keychain.rs, runs /usr/bin/security, and its tests run a recording script in its place on Linux. The macOS check is the flare-gates suite, which runs the workspace tests on the Mac that flare serves from; the lane has no macOS job. Its budget is ten minutes, the job's timeout.
 - Lane: `flare` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in standards.toml. It runs the steps of flare's lane that the shared lane lacks: the check that the flare command's dependency tree turns on no `testing` feature, the tests of flare-cli's serve binary with `--ignore-default-filter`, and `cargo hack clippy --each-feature --lib`. Its budget is ten minutes, the job's timeout.
 - Lane: `hosted` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in standards.toml. It runs flare-aws's tests and flare-cli's hosted_stores test with `--ignore-default-filter` against DynamoDB Local and SeaweedFS's S3 server, which it starts with `docker run` by digest, and checks the CloudFormation template with cfn-lint pinned by hash. The `lane` job's tests step leaves out what the default filter in .config/nextest.toml names, flare-aws among them; its clippy, cargo hack, doctests and rustdoc steps build flare-aws. No stand-in enforces IAM, a bucket policy or a transaction conflict; the template's test pins the policies.
 - Required checks: the ruleset of `main` requires `lane / lane`, `flare`, `reading`, `ui`, `hosted` and `standards / compliance`, so a merge waits for them. The suite `gates` in standards.toml has the first five jobs as its cases, and each of them runs on the daily schedule too. `standards / compliance` judges a pull request and runs on no other event.

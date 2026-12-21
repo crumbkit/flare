@@ -16,8 +16,8 @@ use fake_provider::{
     config_with, connect, now_seconds, return_to, secret, sign_in,
 };
 use flare_auth_oidc::{
-    Admit, AllowEntry, AllowList, Email, KeptState, OidcAuthenticator, Reach, SignInRefusal,
-    TestClock, TokenFault,
+    Admit, AllowEntry, AllowList, Email, KeptState, OidcAuthenticator, SignInRefusal, TestClock,
+    TokenFault,
 };
 use flare_core::{Authenticator, Credential, PrincipalId};
 use secrecy::ExposeSecret as _;
@@ -531,7 +531,6 @@ async fn an_email_with_a_non_ascii_letter_that_lower_cases_to_an_allowed_one_is_
     let allow = AllowList::new(vec![AllowEntry::new(
         Email::try_from("kate@example.com").unwrap().into(),
         PrincipalId::try_from("kate").unwrap(),
-        Reach::Everything,
     )])
     .unwrap();
     let authenticator = OidcAuthenticator::connect_with_clock(

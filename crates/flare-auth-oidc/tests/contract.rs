@@ -13,11 +13,11 @@
 )]
 pub mod fake_provider;
 
-use fake_provider::{DOMAIN, Fake, HOME, connect, connect_domain, sign_in};
+use fake_provider::{DOMAIN, Fake, connect, connect_domain, sign_in};
 use flare_auth_oidc::{OidcAuthenticator, SignedIn, TestClock};
+use flare_core::Credential;
 use flare_core::contract::authenticator::{self, AuthFixture};
 use flare_core::contract::block_on;
-use flare_core::{Credential, PageName, Resource};
 use serde_json::json;
 
 /// Signs the allow-listed person in.
@@ -28,7 +28,7 @@ async fn emails() -> (OidcAuthenticator<TestClock>, SignedIn) {
     (authenticator, signed_in)
 }
 
-/// Signs an account of the domain in, under a rule that reaches one page.
+/// Signs an account of the domain in.
 async fn domain() -> (OidcAuthenticator<TestClock>, SignedIn) {
     let fake = Fake::start().await;
     fake.set_hd(Some(json!(DOMAIN)));
@@ -52,8 +52,6 @@ macro_rules! authenticator_suite {
                     let fixture = AuthFixture::new(
                         signed_in.session().clone(),
                         Credential::session("an-unknown-session-secret"),
-                        Resource::Page(PageName::try_from(HOME).unwrap()),
-                        Resource::Page(PageName::try_from("elsewhere").unwrap()),
                     );
                     block_on(authenticator::$name(&authenticator, &fixture)).unwrap();
                 }
@@ -66,14 +64,12 @@ authenticator_suite!(
     emails:
     accepted_credential_gives_the_same_principal,
     rejected_credential_is_rejected,
-    access_follows_the_resource,
 );
 
 authenticator_suite!(
     domain:
     accepted_credential_gives_the_same_principal,
     rejected_credential_is_rejected,
-    access_follows_the_resource,
 );
 
 #[path = "support/fake_proxy.rs"]
@@ -107,8 +103,6 @@ macro_rules! proxy_suite {
                     let fixture = AuthFixture::new(
                         Credential::session(token),
                         Credential::session("not.a-token.at-all"),
-                        Resource::Page(PageName::try_from(fake_proxy::HOME).unwrap()),
-                        Resource::Page(PageName::try_from("elsewhere").unwrap()),
                     );
                     runtime.block_on(authenticator::$name(&authenticator, &fixture)).unwrap();
                 }
@@ -120,5 +114,4 @@ macro_rules! proxy_suite {
 proxy_suite!(
     accepted_credential_gives_the_same_principal,
     rejected_credential_is_rejected,
-    access_follows_the_resource,
 );

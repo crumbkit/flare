@@ -15,16 +15,15 @@
 //! answer before or around a route included.
 
 use super::Ctx;
-use super::edit::{Senders, read_body};
+use super::body::{Senders, read_body};
 use crate::metrics::Event;
 use crate::problem::{Code, Problem, document_reply};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::{Api, Call, Refusal, search_call};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
-use flare_core::{Credential, PageStore, RecordStore, Timestamp};
+use flare_core::{Credential, Timestamp};
 use http::StatusCode;
 use hyper::body::Incoming;
 use serde::de::DeserializeOwned;
@@ -135,7 +134,7 @@ fn refused(refusal: Refusal, origin: &str) -> Reply {
 }
 
 /// The server's wall-clock time as a [`Timestamp`].
-fn timestamp<P, R, S, K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, P, R, S, K, H>) -> Timestamp {
+fn timestamp<K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, K, H>) -> Timestamp {
     let seconds = ctx
         .shared
         .clock
@@ -146,8 +145,8 @@ fn timestamp<P, R, S, K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, P, R, S, K
 }
 
 /// Reads and parses a JSON body.
-pub(super) async fn body_of<T, P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn body_of<T, K, H>(
+    ctx: &Ctx<'_, K, H>,
     body: Incoming,
     senders: Senders,
 ) -> Result<Result<T, Refusal>, Problem>
@@ -167,17 +166,14 @@ where
 
 /// Answers one route of the share API, and counts its token event from
 /// the final answer's status.
-pub(crate) async fn handle<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(crate) async fn handle<K, H>(
+    ctx: &Ctx<'_, K, H>,
     route: ApiRoute,
     name: &str,
     credential: Option<Credential>,
     body: Incoming,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -207,8 +203,8 @@ fn token_event(route: ApiRoute, status: StatusCode) -> Option<Event> {
 }
 
 /// The answer of one route of the share API from `api`.
-async fn answer<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+async fn answer<K, H>(
+    ctx: &Ctx<'_, K, H>,
     api: &dyn Api,
     route: ApiRoute,
     name: &str,
@@ -216,17 +212,10 @@ async fn answer<P, R, S, K, H>(
     body: Incoming,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    let origin = ctx
-        .shared
-        .site
-        .origin()
-        .map_or("", |origin| origin.as_str());
+    let origin = ctx.shared.site.origin().as_str();
     let now = timestamp(ctx);
     let answer = match route {
         ApiRoute::CliLogin => {
@@ -238,7 +227,7 @@ where
             return cli_answer(ctx, api, credential.as_ref(), body, now).await;
         }
         ApiRoute::Exchange => {
-            match body_of::<ExchangeRequest, _, _, _, _, _>(ctx, body, Senders::Anyone).await? {
+            match body_of::<ExchangeRequest, _, _>(ctx, body, Senders::Anyone).await? {
                 Ok(request) => api.exchange(request, now).await,
                 Err(refusal) => Err(refusal),
             }
@@ -282,16 +271,13 @@ where
 }
 
 /// Parses an authenticated route's request.
-async fn call<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+async fn call<K, H>(
+    ctx: &Ctx<'_, K, H>,
     route: ApiRoute,
     name: &str,
     body: Incoming,
 ) -> Result<Result<Call, Refusal>, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
