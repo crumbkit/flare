@@ -5,20 +5,16 @@
 use super::super::Ctx;
 use super::query::{every, flag, number};
 use super::{DEFAULT_LIST, MAX_LIST};
-use crate::schemas::Schemas;
 use crate::sharing::{Call, FIRST_PAGE, Refusal, Scope, list_after};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
-use flare_core::{DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_SUGGESTED, PageStore, RecordStore};
+use flare_core::{DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_SUGGESTED};
 
 /// The call of `GET /api/shares`: a `scope` of `mine` or `with-me`, the
 /// `everyone` flag, a `cursor` and a `limit`.
-pub(super) fn list<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>) -> Result<Call, Refusal>
+pub(super) fn list<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Call, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -42,11 +38,8 @@ where
 
 /// The call of `GET /api/activity`: one or more `flare` values, at most
 /// one `since` and one `since_last`, and a `limit`.
-pub(super) fn activity<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>) -> Result<Call, Refusal>
+pub(super) fn activity<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Call, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -67,14 +60,8 @@ where
 
 /// The call of `GET /api/shares/{id}/responses` for the flare `name`: at
 /// most one `before` and a `limit`.
-pub(super) fn responses<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-    name: &str,
-) -> Result<Call, Refusal>
+pub(super) fn responses<K, H>(ctx: &Ctx<'_, K, H>, name: &str) -> Result<Call, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -92,11 +79,8 @@ where
 
 /// The call of `GET /api/recipients`: at most one `q` of at most
 /// [`MAX_RECIPIENT_QUERY`] bytes, empty when absent, and a `limit`.
-pub(super) fn recipients<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>) -> Result<Call, Refusal>
+pub(super) fn recipients<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Call, Refusal>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

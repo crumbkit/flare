@@ -55,7 +55,7 @@ fn an_embedded_file_is_served_with_an_immutable_cache_and_an_unknown_name_is_not
     if let Some((name, bytes)) = files().first() {
         let reply = serve(name, &crate::brand::Branding::default()).unwrap();
         assert_eq!(reply.status(), StatusCode::OK);
-        let response = reply.into_response(crate::site::SiteKind::Hosted);
+        let response = reply.into_response();
         assert_eq!(
             response.headers()["cache-control"],
             "public, max-age=31536000, immutable"
@@ -95,7 +95,7 @@ fn a_font_is_served_as_woff2_with_an_immutable_cache() {
     for (name, bytes) in FONTS {
         let reply = serve(name, &crate::brand::Branding::default()).unwrap();
         assert_eq!(reply.status(), StatusCode::OK);
-        let response = reply.into_response(crate::site::SiteKind::Hosted);
+        let response = reply.into_response();
         assert_eq!(response.headers()["content-type"], "font/woff2");
         assert_eq!(
             response.headers()["cache-control"],

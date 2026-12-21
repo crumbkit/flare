@@ -9,11 +9,11 @@ use flare_core::{TokenId, TokenLabel};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-#[path = "../../../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "../../../tests/support/scratch.rs"]
 #[expect(
     dead_code,
     unreachable_pub,
-    reason = "the scratch directory is flare-auth-loopback's test support, and these tests use part of it"
+    reason = "the scratch directory is shared test support, and these tests use part of it"
 )]
 mod scratch;
 

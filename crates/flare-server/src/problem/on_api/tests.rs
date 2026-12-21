@@ -9,7 +9,6 @@ fn each_refusal_before_or_around_an_api_route_has_one_api_code_with_the_same_sta
         (Code::NotFound, ApiCode::NotFound),
         (Code::MethodNotAllowed, ApiCode::MethodNotAllowed),
         (Code::Host, ApiCode::WrongHost),
-        (Code::Peer, ApiCode::NotThisMachine),
         (Code::Origin, ApiCode::WrongOrigin),
         (Code::CrossSite, ApiCode::WrongOrigin),
         (Code::Framed, ApiCode::WrongOrigin),
@@ -24,7 +23,7 @@ fn each_refusal_before_or_around_an_api_route_has_one_api_code_with_the_same_sta
         (Code::Fault, ApiCode::ServerFault),
     ] {
         assert_eq!(code.on_api(), Some(on_api), "{}", code.text());
-        assert_eq!(code.status().as_u16(), on_api.status(), "{}", code.text());
+        assert_eq!(code.facts().0.as_u16(), on_api.status(), "{}", code.text());
     }
 }
 

@@ -2,7 +2,7 @@
 //! rule makes of the viewer it opens to.
 
 use super::{LABEL, Refused, open, seal_with};
-use flare_auth_oidc::{Admit, AdmitRefusal, DomainRule, Reach, WorkspaceDomain};
+use flare_auth_oidc::{Admit, AdmitRefusal, DomainRule, WorkspaceDomain};
 use flare_core::{KeyBytes, KeyId, MailDomain, SealingKey, Timestamp};
 use serde_json::{Value, json};
 
@@ -20,7 +20,6 @@ fn key() -> SealingKey {
 fn rule() -> Admit {
     Admit::Domain(DomainRule::new(
         WorkspaceDomain::try_from("example.com").unwrap(),
-        Reach::Everything,
     ))
 }
 

@@ -137,9 +137,8 @@ pub(crate) enum Verb {
     /// Count the metric lines in a flare server's log, by day
     ///
     /// The counts come from the metric lines that flare serve writes on
-    /// standard error when its config sets log.metrics to true. A page
-    /// view is one page response, so one person who reloads a page counts
-    /// twice. Lines that are not metric lines are skipped and counted.
+    /// standard error when its config sets log.metrics to true. Lines that
+    /// are not metric lines are skipped and counted.
     Metrics(MetricsArgs),
     /// Explore flare's commands
     Commands {

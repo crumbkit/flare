@@ -233,50 +233,17 @@ pub(crate) fn escape(text: &str) -> String {
 
 /// What the band names.
 #[derive(Debug, Clone, Copy)]
-pub(crate) enum Band<'a> {
-    /// flare itself: the index and the server's messages.
+pub(crate) enum Band {
+    /// flare itself: the server's messages.
     Flare,
-    /// A page and the version shown.
-    Page {
-        /// The page's name.
-        name: &'a str,
-        /// The version shown.
-        version: &'a str,
-    },
-    /// A binding, its page and the version it pins.
-    Binding {
-        /// The binding's name.
-        name: &'a str,
-        /// The page it pins.
-        page: &'a str,
-        /// The pinned version.
-        version: &'a str,
-    },
 }
 
-impl Band<'_> {
+impl Band {
     /// The band, whose mark names the site `name` and links to `home`.
     fn markup(self, name: &str, home: &str) -> String {
-        let place = match self {
-            Self::Flare => String::new(),
-            Self::Page { name, version } => format!(
-                "<span class=\"where\"><span class=\"kind\">Page</span><span class=\"mono\">{}</span><span class=\"ver\">version {}</span></span>",
-                escape(name),
-                escape(version)
-            ),
-            Self::Binding {
-                name,
-                page,
-                version,
-            } => format!(
-                "<span class=\"where\"><span class=\"kind\">Binding</span><span class=\"mono\">{}</span><span class=\"ver\">of <a href=\"/pages/{page}\">{page}</a>, pinned to version {}</span></span>",
-                escape(name),
-                escape(version),
-                page = escape(page),
-            ),
-        };
+        let Self::Flare = self;
         format!(
-            "<div class=\"band\"><a class=\"mark-link\" href=\"{}\">{MARK}{}</span></a>{place}</div>\n",
+            "<div class=\"band\"><a class=\"mark-link\" href=\"{}\">{MARK}{}</span></a></div>\n",
             escape(home),
             escape(name)
         )
@@ -287,28 +254,20 @@ impl Band<'_> {
 #[derive(Debug)]
 pub(crate) struct Doc<'a> {
     title: &'a str,
-    band: Band<'a>,
-    refresh: Option<&'a str>,
+    band: Band,
     code: Option<&'a str>,
     main: String,
 }
 
 impl<'a> Doc<'a> {
     /// A document titled `title` under `band`.
-    pub(crate) fn new(title: &'a str, band: Band<'a>) -> Self {
+    pub(crate) fn new(title: &'a str, band: Band) -> Self {
         Self {
             title,
             band,
-            refresh: None,
             code: None,
             main: String::new(),
         }
-    }
-
-    /// Sends the browser on to the local path `target` at once.
-    pub(crate) fn refresh(mut self, target: &'a str) -> Self {
-        self.refresh = Some(target);
-        self
     }
 
     /// Names the refusal's code on the main element.
@@ -325,69 +284,15 @@ impl<'a> Doc<'a> {
 
     /// The whole document, drawn with `look`.
     pub(crate) fn finish(self, look: &Look<'_>) -> String {
-        let refresh = self.refresh.map_or_else(String::new, |target| {
-            format!(
-                "<meta http-equiv=\"refresh\" content=\"0;url={}\">\n",
-                escape(target)
-            )
-        });
         let code = self.code.map_or_else(String::new, |code| {
             format!(" data-code=\"{}\"", escape(code))
         });
         format!(
-            "<!DOCTYPE html>\n{}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{refresh}{}</head>\n<body class=\"flare\">\n{}<main{code}>\n{}\n</main>\n</body>\n</html>\n",
+            "<!DOCTYPE html>\n{}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{}</head>\n<body class=\"flare\">\n{}<main{code}>\n{}\n</main>\n</body>\n</html>\n",
             look.theme.html(),
             look.head(self.title),
             self.band.markup(look.brand.name(), look.brand.home()),
             self.main
         )
     }
-}
-
-/// The document that `/launch` and `/auth/oidc/finish` answer with: it
-/// sends the browser on to `target`, a local path, and links to it.
-pub(crate) fn launch(target: &str, look: &Look<'_>) -> String {
-    let main = format!(
-        "<div class=\"own\"><p>You are signed in. <a href=\"{}\">Continue</a></p></div>",
-        escape(target)
-    );
-    Doc::new("Signed in", Band::Flare)
-        .refresh(target)
-        .main(main)
-        .finish(look)
-}
-
-/// One line of the index.
-#[derive(Debug)]
-pub(crate) struct Entry {
-    /// The page's name.
-    pub(crate) page: String,
-    /// The names of the page's bindings that the person may read.
-    pub(crate) bindings: Vec<String>,
-}
-
-/// The index at `/flare/`: each page and its bindings as links. Only the
-/// local site shows it empty.
-pub(crate) fn index(entries: &[Entry], look: &Look<'_>) -> String {
-    let mut main = String::from("<div class=\"own\"><h1>Pages</h1>");
-    if entries.is_empty() {
-        main.push_str("<p>No page is published yet. Run <code>flare publish</code>.</p>");
-    } else {
-        main.push_str("<ul class=\"tree\">");
-        for entry in entries {
-            let page = escape(&entry.page);
-            main.push_str(&format!(
-                "<li><span class=\"k\">Page</span><a class=\"mono\" href=\"/pages/{page}\">{page}</a></li>"
-            ));
-            for binding in &entry.bindings {
-                let binding = escape(binding);
-                main.push_str(&format!(
-                    "<li class=\"d1\"><span class=\"k\">Binding</span><a class=\"mono\" href=\"/b/{binding}\">{binding}</a></li>"
-                ));
-            }
-        }
-        main.push_str("</ul>");
-    }
-    main.push_str("</div>");
-    Doc::new("Pages", Band::Flare).main(main).finish(look)
 }

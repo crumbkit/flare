@@ -23,11 +23,9 @@ use crate::header::header;
 use crate::problem::{Code, Help, Problem};
 use crate::reading::{date, script_tags};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::{Owned, OwnedRefusal, OwnedRow};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
 
 /// The rules for Shared by me, which docs.rs appends to the stylesheet.
@@ -129,11 +127,8 @@ fn document(
 
 /// The cursor the request's query names: `None` with no query, the one
 /// `after` value, or the out-of-date page for any other query.
-fn after<P, R, S, K, H>(ctx: &Ctx<'_, P, R, S, K, H>) -> Result<Option<String>, Problem>
+fn after<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Option<String>, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -153,14 +148,8 @@ fn stale() -> Problem {
 }
 
 /// The Shared by me page of the signed-in owner.
-pub(super) async fn page<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-    admitted: &Admitted,
-) -> Result<Reply, Problem>
+pub(super) async fn page<K, H>(ctx: &Ctx<'_, K, H>, admitted: &Admitted) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

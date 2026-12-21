@@ -4,7 +4,7 @@
 //! reader and the requester and these cover the admin.
 
 use super::super::{Api, Call, Sharing};
-use flare_auth_oidc::{Admit, Reach};
+use flare_auth_oidc::Admit;
 use flare_core::memory::{
     MemoryAccessRequests, MemoryCommentStore, MemoryCursorStore, MemoryGrantStore,
     MemoryResponseStore, MemoryShareStore, MemoryTokenStore,
@@ -68,7 +68,7 @@ async fn an_admin_sees_no_request_that_the_owner_sees() {
         flares,
         MemoryTokenStore::default(),
         ByIdentity(IdentityKind::Email),
-        Admit::Anyone(Reach::Everything),
+        Admit::Anyone,
     )
     .with_access_requests(MemoryAccessRequests::new());
     api.ask(&carol, ID, NOW).await.unwrap();

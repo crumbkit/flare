@@ -1,37 +1,23 @@
 //! The [`Authenticator`] contract suite.
 
 use super::{Clause, Violation, ensure, unexpected};
-use crate::{Access, AuthError, Authenticator, Credential, Decision, Resource};
+use crate::{AuthError, Authenticator, Credential};
 
-/// The credentials and resources that the suite uses. The implementation
-/// under test supplies them, because only it knows what it accepts.
+/// The credentials that the suite uses. The implementation under test
+/// supplies them, because only it knows what it accepts.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct AuthFixture {
     accepted: Credential,
     rejected: Credential,
-    reachable: Resource,
-    unreachable: Resource,
 }
 
 impl AuthFixture {
     /// Builds a fixture. `accepted` is a credential the implementation
-    /// accepts, `rejected` one it rejects, `reachable` a resource that the
-    /// accepted credential's principal may read and write, and
-    /// `unreachable` one it may neither read nor write.
+    /// accepts and `rejected` one it rejects.
     #[must_use]
-    pub fn new(
-        accepted: Credential,
-        rejected: Credential,
-        reachable: Resource,
-        unreachable: Resource,
-    ) -> Self {
-        Self {
-            accepted,
-            rejected,
-            reachable,
-            unreachable,
-        }
+    pub fn new(accepted: Credential, rejected: Credential) -> Self {
+        Self { accepted, rejected }
     }
 }
 
@@ -68,35 +54,4 @@ pub async fn rejected_credential_is_rejected<A: Authenticator>(
         Clause::RejectedCredentialIsRejected,
         || format!("{answer:?}"),
     )
-}
-
-/// The reachable resource is `Allowed` and the unreachable one `Denied`,
-/// for read and for write.
-///
-/// # Errors
-///
-/// Returns [`Clause::AccessFollowsTheResource`] otherwise.
-pub async fn access_follows_the_resource<A: Authenticator>(
-    authenticator: &A,
-    contract_fixture: &AuthFixture,
-) -> Result<(), Violation> {
-    let principal = unexpected(authenticator.authenticate(&contract_fixture.accepted).await)?;
-    for access in [Access::Read, Access::Write] {
-        let reachable = unexpected(
-            authenticator
-                .authorize(&principal, access, &contract_fixture.reachable)
-                .await,
-        )?;
-        let unreachable = unexpected(
-            authenticator
-                .authorize(&principal, access, &contract_fixture.unreachable)
-                .await,
-        )?;
-        ensure(
-            reachable == Decision::Allowed && unreachable == Decision::Denied,
-            Clause::AccessFollowsTheResource,
-            || format!("{access:?}: reachable {reachable:?}, unreachable {unreachable:?}"),
-        )?;
-    }
-    Ok(())
 }

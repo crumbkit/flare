@@ -302,10 +302,8 @@ pub enum Misfit {
 }
 
 mod fills;
-mod published;
 
 pub use fills::Fills;
-pub use published::{PagePin, PublishedPage};
 
 #[cfg(test)]
 mod tests;

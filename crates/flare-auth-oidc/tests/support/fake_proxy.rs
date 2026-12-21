@@ -13,10 +13,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use flare_auth_oidc::{
     Admit, AllowEntry, AllowList, Audience, CookieName, DomainRule, Email, KeySetUrl,
-    ProxyAlgorithm, ProxyAlgorithms, ProxyAuthenticator, ProxyConfig, ProxyIssuer, Reach,
-    TestClock, WorkspaceDomain,
+    ProxyAlgorithm, ProxyAlgorithms, ProxyAuthenticator, ProxyConfig, ProxyIssuer, TestClock,
+    WorkspaceDomain,
 };
-use flare_core::{PageName, PrincipalId, Resource};
+use flare_core::PrincipalId;
 use http_body_util::Full;
 use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
@@ -38,8 +38,6 @@ pub const COOKIE: &str = "proxy_token";
 pub const EMAIL: &str = "ada@example.com";
 /// The principal that the allow-list gives that person.
 pub const PRINCIPAL: &str = "ada";
-/// The page that the admitted person may reach.
-pub const HOME: &str = "home";
 /// The domain of the tests' domain rule.
 pub const DOMAIN: &str = "example.com";
 /// The RSA key's id.
@@ -350,26 +348,18 @@ async fn handle(
     })
 }
 
-/// The page that the admitted person may reach, as a resource.
-pub fn home() -> Resource {
-    Resource::Page(PageName::try_from(HOME).expect("a page name"))
-}
-
-/// The allow-list of the tests: [`EMAIL`] as [`PRINCIPAL`], reaching the
-/// page [`HOME`] only.
+/// The allow-list of the tests: [`EMAIL`] as [`PRINCIPAL`].
 pub fn allow_list() -> AllowList {
     AllowList::new(vec![AllowEntry::new(
         Email::try_from(EMAIL).expect("an email").into(),
         PrincipalId::try_from(PRINCIPAL).expect("a principal id"),
-        Reach::Only(vec![home()]),
     )])
     .expect("an allow-list")
 }
 
-/// Every address of [`DOMAIN`], reaching the page [`HOME`] only.
+/// Every address of [`DOMAIN`].
 pub fn domain_rule() -> Admit {
     Admit::Domain(DomainRule::new(
         WorkspaceDomain::try_from(DOMAIN).expect("a domain"),
-        Reach::Only(vec![home()]),
     ))
 }

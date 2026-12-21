@@ -7,11 +7,11 @@ use crate::api::{Api, CLI_PORT, STATE, cli_query, code_at, code_in, confirm, pag
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
-use crate::harness::{Call, Options, PAGE as SEEDED, Reply, Server};
+use crate::harness::{Call, Reply};
 use crate::hosted::Hosted;
 use crate::proxied::Proxied;
 use aws_lc_rs::digest::{SHA256, digest};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList, OidcAuthenticator, Reach, TestClock};
+use flare_auth_oidc::{Admit, AllowEntry, AllowList, OidcAuthenticator, TestClock};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
     MemorySealingKeys, MemorySessionStore, MemoryTokenStore,
@@ -38,9 +38,7 @@ const API: (u16, Option<&str>) = (401, Some("flare::tokens::sign_in_needed"));
 
 /// Each route that rightly answers 403 to a person whom the rule names, and
 /// the code.
-const ADMITTED_AND_FORBIDDEN: [(&str, &str, &str); 3] = [
-    // Their reach does not include the page.
-    ("GET", "/pages/<name>", "auth::denied"),
+const ADMITTED_AND_FORBIDDEN: [(&str, &str, &str); 2] = [
     // A reader of a share does not see its grants.
     ("GET", "/api/grants/<name>", "flare::shares::forbidden"),
     // The site keeps no teams of its own.
@@ -66,7 +64,7 @@ fn listing(names: &[&str]) -> Admit {
         .map(|name| {
             let email = email(name);
             let id = email.principal_id();
-            AllowEntry::new(email.into(), id, Reach::Everything)
+            AllowEntry::new(email.into(), id)
         })
         .collect();
     Admit::Emails(AllowList::new(entries).unwrap())
@@ -554,35 +552,6 @@ async fn a_restart_with_a_list_that_leaves_a_person_out_refuses_their_session_co
         wrong.extend(misjudged(&request, served, id, (held, *named)).await);
     }
     assert!(wrong.is_empty(), "{wrong:#?}");
-}
-
-#[tokio::test]
-async fn a_site_with_a_share_api_refuses_a_signed_in_principal_with_no_person_and_one_without_admits_it()
- {
-    // The local sign-in names its one user by id alone, with no person.
-    // The admit rule names people, so a site with a share API refuses it.
-    let with_api = Server::start_with(Options {
-        admit: Some(listing(&["alice"])),
-        ..Options::default()
-    })
-    .await;
-    let without_api = Server::start().await;
-    for server in [&with_api, &without_api] {
-        server.seed_page().await;
-    }
-    let refused = with_api.sign_in().await;
-    let admitted = without_api.sign_in().await;
-    for path in ["/flare/".to_owned(), format!("/pages/{SEEDED}")] {
-        let reply = with_api.get(&path).cookie(&refused).send().await;
-        assert_eq!(
-            (reply.status, reply.code().as_deref()),
-            (403, Some("auth::not_admitted")),
-            "{path}: {}",
-            reply.body
-        );
-        let reply = without_api.get(&path).cookie(&admitted).send().await;
-        assert_eq!(reply.status, 200, "{path}: {}", reply.body);
-    }
 }
 
 #[tokio::test]

@@ -1,18 +1,15 @@
 //! The reader's appearance: System, Light or Dark, kept in the cookie
 //! `__Host-flare_appearance`, and [`Look`], which every flare page is drawn with.
 //!
-//! `POST /flare/appearance`, on the hosted site, takes a form with
-//! `appearance`, one of `system`, `light` and `dark`, and `back`, the page
-//! to return to. It sets the cookie to `light` or `dark` for a year, or
-//! clears it for System, and answers 303 to `back`, or to the site's home
-//! when `back` is not a local path of at most 2,048 bytes: `/` on the hosted
-//! site and `/flare/` on the local site. The cookie is not
-//! signed: it holds only a display choice, and any value but `light` or
-//! `dark` is ignored, so the page follows the system. Like every cookie the
-//! hosted site sets, it is a `__Host-` cookie, bound to the site's exact
-//! host, `Secure` and `Path=/`; it is also `HttpOnly` and `SameSite=Lax`.
-//! The server keeps nothing per reader. The local site has no header with
-//! the reader's initials, so it offers no menu and serves no route.
+//! `POST /flare/appearance` takes a form with `appearance`, one of
+//! `system`, `light` and `dark`, and `back`, the page to return to. It sets
+//! the cookie to `light` or `dark` for a year, or clears it for System, and
+//! answers 303 to `back`, or to `/` when `back` is not a local path of at
+//! most 2,048 bytes. The cookie is not signed: it holds only a display
+//! choice, and any value but `light` or `dark` is ignored, so the page
+//! follows the system. Like every cookie the site sets, it is a `__Host-`
+//! cookie, bound to the site's exact host, `Secure` and `Path=/`; it is also
+//! `HttpOnly` and `SameSite=Lax`. The server keeps nothing per reader.
 //!
 //! Every page marks its root `data-theme="light"` or `"dark"` from the
 //! cookie, and leaves it unmarked for System; flare-render's stylesheet
@@ -25,11 +22,9 @@ use crate::handlers::Ctx;
 use crate::handlers::Senders;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sign_in::HostedSignIn;
-use crate::site::SiteKind;
+use crate::site::HOME;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use http::HeaderMap;
 use hyper::body::Incoming;
 
@@ -144,22 +139,22 @@ pub(crate) fn set_cookie(choice: Choice) -> String {
     format!("{COOKIE}={value}; Path=/; Max-Age={age}; SameSite=Lax; HttpOnly; Secure")
 }
 
-/// `path` when it is a local path of at most 2,048 bytes, and the home of
-/// `site` otherwise. A local path starts with one `/`, is not `//` or `/\`,
+/// `path` when it is a local path of at most 2,048 bytes, and the site's
+/// home otherwise. A local path starts with one `/`, is not `//` or `/\`,
 /// which browsers read as another host, and holds no control character.
-pub(crate) fn back(path: &str, site: SiteKind) -> &str {
+pub(crate) fn back(path: &str) -> &str {
     let local = path.len() <= MAX_BACK
         && path.starts_with('/')
         && !path.starts_with("//")
         && !path.starts_with("/\\")
         && !path.chars().any(char::is_control);
-    if local { path } else { site.home() }
+    if local { path } else { HOME }
 }
 
 /// The choice and the return path in a form body: exactly one
 /// `appearance` of the three values, and at most one `back`. Without a
-/// `back`, the return path is the home of `site`.
-pub(crate) fn choice(body: &[u8], site: SiteKind) -> Result<(Choice, String), Code> {
+/// `back`, the return path is the site's home.
+pub(crate) fn choice(body: &[u8]) -> Result<(Choice, String), Code> {
     let mut appearance = None;
     let mut path = None;
     for (key, value) in form_urlencoded::parse(body) {
@@ -178,29 +173,20 @@ pub(crate) fn choice(body: &[u8], site: SiteKind) -> Result<(Choice, String), Co
         Some("dark") => Choice::Dark,
         _ => return Err(Code::BadQuery),
     };
-    let path = path
-        .as_deref()
-        .map_or(site.home(), |path| back(path, site))
-        .to_owned();
+    let path = path.as_deref().map_or(HOME, back).to_owned();
     Ok((choice, path))
 }
 
 /// `POST /flare/appearance`: sets or clears the cookie and returns to the
 /// page the form names.
-pub(crate) async fn post<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
-    body: Incoming,
-) -> Result<Reply, Problem>
+pub(crate) async fn post<K, H>(ctx: &Ctx<'_, K, H>, body: Incoming) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
     let limit = (MAX_BODY, Code::BodyTooLarge);
     let bytes = crate::handlers::read_limited(ctx, body, limit, Senders::Anyone).await?;
-    let (choice, path) = choice(&bytes, ctx.shared.site.kind())?;
+    let (choice, path) = choice(&bytes)?;
     Ok(Reply::see_other(path).cookie(set_cookie(choice)))
 }
 

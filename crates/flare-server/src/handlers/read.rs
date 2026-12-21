@@ -22,25 +22,20 @@ use crate::frame;
 use crate::problem::{Code, Help, Problem};
 use crate::reading;
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::{ReadRefusal, Reading};
 use crate::sign_in::HostedSignIn;
 use crate::tasks;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use http::StatusCode;
 use std::time::UNIX_EPOCH;
 
 /// The reading page of share `id`.
-pub(crate) async fn page<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(crate) async fn page<K, H>(
+    ctx: &Ctx<'_, K, H>,
     admitted: &Admitted,
     id: &str,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -110,15 +105,12 @@ where
 /// minted for ten minutes, in a frame from the content host. Only this page
 /// may frame the content host's origin. A site with no content host answers
 /// a share that it should not hold with the not-found page.
-async fn framed<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+async fn framed<K, H>(
+    ctx: &Ctx<'_, K, H>,
     admitted: &Admitted,
     reading: &Reading,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

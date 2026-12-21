@@ -3,11 +3,9 @@
 //! flare-auth-oidc's tests, and serves the share API on memory stores. The
 //! admit rule is the fake's allow-list, which admits `ada@example.com`.
 
-use crate::fake_proxy::{COOKIE, FakeProxy, HOME, allow_list};
+use crate::fake_proxy::{COOKIE, FakeProxy, allow_list};
 use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
-use crate::harness::{
-    Call, FixedSchemas, Pages, Records, cookie_pair, schemas, seed_page_in, stores,
-};
+use crate::harness::{Call, cookie_pair};
 use flare_auth_oidc::{Admit, ProxyAuthenticator, ProxyConfig, ProxyLink, TestClock};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
@@ -31,7 +29,7 @@ pub const CLI_PORT: u16 = 47_124;
 pub const STATE: &str = "proxystate0123456789abcdef";
 
 /// The app a proxied test server runs.
-pub type ProxiedApp = App<Pages, Records, FixedSchemas, TestClock, ProxyAuthenticator<TestClock>>;
+pub type ProxiedApp = App<TestClock, ProxyAuthenticator<TestClock>>;
 
 /// A running hosted server behind the fake proxy.
 #[derive(Debug)]
@@ -88,13 +86,11 @@ impl Proxied {
         let authority = format!("localhost:{port}");
         let origin = format!("http://{authority}");
         let public = PublicOrigin::loopback_http(&origin).unwrap();
-        let (pages, records, _switches) = stores();
-        seed_page_in(&pages, HOME, "<p>{{task.title}}</p>", &[]).await;
         let site = Site::Hosted {
             origin: public,
             sign_in: proxy,
         };
-        let app: ProxiedApp = App::new(pages, records, schemas(), site, Limits::default());
+        let app: ProxiedApp = App::new(site, Limits::default());
         let app = app
             .with_sharing(share_api(admit, Arc::clone(&tokens)))
             .with_sealing_keys(MemorySealingKeys::new());

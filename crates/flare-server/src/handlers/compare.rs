@@ -27,11 +27,9 @@ use crate::header::header;
 use crate::problem::{Code, Help, Problem};
 use crate::reading::script_tags;
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::{ReadRefusal, Versions};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use flare_render::Comparison;
 use http::StatusCode;
 use std::time::Duration;
@@ -172,15 +170,12 @@ fn document(
 }
 
 /// The compare page of share `id`.
-pub(super) async fn page<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(super) async fn page<K, H>(
+    ctx: &Ctx<'_, K, H>,
     admitted: &Admitted,
     id: &str,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

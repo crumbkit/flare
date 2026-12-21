@@ -20,12 +20,12 @@
 )]
 pub mod fake_provider;
 
-#[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     clippy::new_without_default,
-    reason = "the scratch directory is flare-auth-loopback's test support, which panics on a broken fixture"
+    reason = "the scratch directory is shared test support, which panics on a broken fixture"
 )]
 pub mod scratch;
 
@@ -327,7 +327,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
     assert_eq!(
         counted,
         [
-            ("PagesViewed", 1),
             ("Requests", served),
             ("SharesCreated", 1),
             ("SignIns", 2),
@@ -355,7 +354,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
                     "Reason",
                     "Requests",
                     "SharesCreated",
-                    "PagesViewed",
                     "SignIns",
                     "SignInsRefused",
                     "TokensExchanged",
@@ -381,7 +379,6 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
             "flare_not-a-token",
             id.as_str(),
             title,
-            "/pages/home",
             "127.0.0.1",
             api.hosted.authority.as_str(),
         ] {

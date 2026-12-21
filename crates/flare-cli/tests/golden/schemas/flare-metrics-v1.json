@@ -126,7 +126,7 @@
           "type": "string"
         },
         "metric": {
-          "description": "The metric's name, such as `PagesViewed`.",
+          "description": "The metric's name, such as `SharesCreated`.",
           "type": "string"
         }
       },

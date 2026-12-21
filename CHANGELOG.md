@@ -329,6 +329,10 @@ This file records the notable changes to flare. The format follows
 
 ### Removed
 
+- The crate flare-auth-loopback and the `PagesViewed` metric are gone.
+  An admit rule no longer accepts a `reach` key; delete it from every
+  config. A config whose admit rule holds it is refused with
+  `flare::config::invalid`, which names `reach`.
 - flare no longer reads or writes a board. The crate flare-board, `flare
   publish`, `flare bind` and `flare open` are gone, and so are the local
   site, its launch host and its Google sign-in: `flare serve` serves only a

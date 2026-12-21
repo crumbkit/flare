@@ -3,9 +3,7 @@
 //! client secret and reaches the provider or the proxy's key set, then
 //! checks the stores, the identifier kind and the teams their table
 //! records, reads the teams document that `hosted.teams` names, and only
-//! then binds the listen address. It runs no child process; its page and
-//! record stores are empty and in memory, so `/flare/` and `/pages/<name>`
-//! answer 404.
+//! then binds the listen address. It runs no child process.
 
 use super::teams::{HostedTeams, hosted_teams, teams_kind};
 use super::{Persisted, Signals, Stop, bind_failed, connect, serve};
@@ -21,10 +19,9 @@ use flare_aws::{
     DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
     DynamoShareStore, DynamoTokenStore, IdentityError, S3FileStore, Stores, TeamsKindError,
 };
-use flare_core::memory::{MemoryPageStore, MemoryRecordStore};
 use flare_core::{Flares, IdentityKind, NamedRecipients};
 use flare_server::{
-    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests, NoSchemas,
+    App, Brand, ContentHost, HostedSignIn, Limits, Listeners, Metrics, NoAccessRequests,
     PublicOrigin, Sharing, Site, UsagePage,
 };
 use std::net::SocketAddr;
@@ -188,15 +185,9 @@ impl Start {
             origin: self.origin,
             sign_in,
         };
-        let app: App<_, _, _, _, H> = App::new(
-            MemoryPageStore::new(),
-            MemoryRecordStore::new(),
-            NoSchemas,
-            site,
-            Limits::default(),
-        )
-        .with_metrics(self.metrics)
-        .with_brand(*self.brand);
+        let app: App<_, H> = App::new(site, Limits::default())
+            .with_metrics(self.metrics)
+            .with_brand(*self.brand);
         let app = match self.sharing {
             HostedApi::NotFound(sharing) => app.with_sharing(sharing),
             HostedApi::AskOwner(sharing) => app.with_sharing(sharing),

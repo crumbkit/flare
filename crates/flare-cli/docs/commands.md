@@ -960,7 +960,7 @@ Effects: destructive, idempotent, closed-world.
 
 Count the metric lines in a flare server's log, by day
 
-The counts come from the metric lines that flare serve writes on standard error when its config sets log.metrics to true. A page view is one page response, so one person who reloads a page counts twice. Lines that are not metric lines are skipped and counted.
+The counts come from the metric lines that flare serve writes on standard error when its config sets log.metrics to true. Lines that are not metric lines are skipped and counted.
 
 ### Arguments
 
@@ -983,7 +983,7 @@ flare metrics flare.log.1 flare.log --json
 ### Columns
 
 - `day`: The day, as `YYYY-MM-DD` in UTC.
-- `metric`: The metric's name, such as `PagesViewed`.
+- `metric`: The metric's name, such as `SharesCreated`.
 - `count`: The number of events the metric counted that day.
 
 Effects: read-only, closed-world.

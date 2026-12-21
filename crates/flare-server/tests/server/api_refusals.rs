@@ -3,10 +3,10 @@
 //! Each test sends one refusal to each kind of route that can meet it.
 
 use crate::faulty::{FaultyRecipients, FaultyShares, FaultyTokens, Stuck};
-use crate::harness::{Call, Options, Reply, Server, exchange, first_reply, limits, parse};
+use crate::harness::{Call, Reply, exchange, first_reply, limits, parse};
 use crate::hosted::{Admits, Hosted, SESSION};
 use aws_lc_rs::digest::{SHA256, digest};
-use flare_auth_oidc::{Admit, Reach};
+use flare_auth_oidc::Admit;
 use flare_contract::{ApiCode, ProblemDocument};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySealingKeys,
@@ -159,12 +159,7 @@ async fn start(limits: Limits, stuck: Stuck) -> Hosted {
         MemoryCursorStore::new(),
         CreatorList::only(vec![alice.into()]),
     );
-    let sharing = Sharing::new(
-        flares,
-        tokens,
-        FaultyRecipients::default(),
-        Admit::Anyone(Reach::Everything),
-    );
+    let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), Admit::Anyone);
     Hosted::start_attached(Admits::AllowList, Some(limits), |app| {
         app.with_sharing(sharing)
             .with_sealing_keys(MemorySealingKeys::new())
@@ -214,15 +209,10 @@ async fn an_unknown_api_path_and_a_method_that_no_route_takes_have_codes_of_the_
 
 #[tokio::test]
 async fn each_api_route_of_a_site_without_the_share_api_answers_the_schemas_not_found() {
-    let hosted = Hosted::start().await;
+    let hosted = Hosted::start_without_share_api().await;
     for route in ROUTES {
         let reply = route.call(&hosted).send().await;
         assert_refused(&reply, ApiCode::NotFound, &format!("{route:?}"));
-    }
-    let local = Server::start().await;
-    for route in ROUTES {
-        let reply = local.get(route.path).send().await;
-        assert_refused(&reply, ApiCode::NotFound, &format!("local {route:?}"));
     }
 }
 
@@ -237,9 +227,6 @@ async fn each_api_route_refuses_another_host_with_a_code_of_the_schema() {
             .await;
         assert_refused(&reply, ApiCode::WrongHost, &format!("{route:?}"));
     }
-    let local = Server::start().await;
-    let reply = local.get("/api/shares").host("localhost").send().await;
-    assert_refused(&reply, ApiCode::WrongHost, "the local site");
 }
 
 #[tokio::test]
@@ -398,13 +385,21 @@ async fn a_page_outside_the_api_keeps_its_own_codes() {
     let reply = hosted.get("/inbox").bearer("one").send().await;
     assert_eq!(reply.status, 401);
     assert_eq!(reply.code().as_deref(), Some("auth::bad_credential"));
-    let server = Server::start_with(Options {
-        limits: Some(limits(|limits| limits.in_work = 0)),
-        ..Options::default()
-    })
-    .await;
-    let reply = server.get("/up").send().await;
+    let busy =
+        Hosted::start_with(Admits::AllowList, Some(limits(|limits| limits.in_work = 0))).await;
+    let reply = busy.get("/up").send().await;
     assert_eq!(reply.code().as_deref(), Some("server::busy"));
+}
+
+#[tokio::test]
+async fn a_panicking_handler_answers_500_and_the_server_keeps_serving() {
+    let hosted = start(Limits::default(), Stuck::Panics).await;
+    let route = ROUTES[0];
+    let reply = route.call(&hosted).send().await;
+    assert_refused(&reply, ApiCode::ServerFault, &format!("{route:?}"));
+    assert_eq!(hosted.get("/up").send().await.status, 200);
+    let cookie = hosted.sign_in().await;
+    assert_eq!(hosted.read_home(&cookie).await, 200);
 }
 
 /// How long a test asks again for an answer to change.

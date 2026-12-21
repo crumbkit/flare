@@ -2,7 +2,7 @@ use crate::config::parse;
 use flare_core::Person;
 use flare_server::UsageReaders;
 
-const HOSTED: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com","reach":"everything"}}}"#;
+const HOSTED: &str = r#"{"hosted":{"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com"}}}"#;
 
 fn hosted_with(extra: &str) -> String {
     if extra.is_empty() {
@@ -82,10 +82,10 @@ fn a_bad_admin_an_empty_list_or_more_than_100_admins_is_refused_without_the_valu
 /// The hosted config with `extra` in its hosted section, whose sign-in
 /// admits `admit` in place of the example.com domain.
 fn admitting(admit: &str, extra: &str) -> String {
-    hosted_with(extra).replace(r#"{"domain":"example.com","reach":"everything"}"#, admit)
+    hosted_with(extra).replace(r#"{"domain":"example.com"}"#, admit)
 }
 
-const ANYONE: &str = r#"{"anyone":true,"reach":"everything"}"#;
+const ANYONE: &str = r#"{"anyone":true}"#;
 
 const CREATORS: &str = r#""creators":["ana@example.com"]"#;
 
@@ -106,15 +106,15 @@ fn readers_signed_in_on_a_site_that_admits_anyone_is_refused_naming_hosted_usage
 /// `extra` in its hosted section.
 fn proxy_with(extra: &str) -> String {
     format!(
-        r#"{{"hosted":{{{extra},"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}}}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com","reach":"everything"}},"sign_in_url":"https://sso.example.com/sign-in"}}}}"#
+        r#"{{"hosted":{{{extra},"origin":"https://flare.example.com","listen":"0.0.0.0:8080","stores":{{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}}}},"proxy":{{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{{"domain":"example.com"}},"sign_in_url":"https://sso.example.com/sign-in"}}}}"#
     )
 }
 
 #[test]
 fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_admit_rule() {
-    let not_anyone = r#"{"anyone":false,"reach":"everything"}"#;
+    let not_anyone = r#"{"anyone":false}"#;
     let extra = format!(r#"{CREATORS},"usage":{{"readers":"signed in"}}"#);
-    let domain = r#"{"domain":"example.com","reach":"everything"}"#;
+    let domain = r#"{"domain":"example.com"}"#;
     let rule = "admit.anyone must be true; to admit fewer people, list emails or a domain";
     for (config, expected) in [
         (admitting(not_anyone, &extra), format!("oidc.{rule}")),
@@ -155,8 +155,7 @@ fn readers_admins_on_a_site_that_admits_anyone_is_admitted() {
 
 #[test]
 fn readers_signed_in_on_a_site_that_admits_a_list_of_addresses_is_admitted() {
-    let list =
-        r#"{"emails":[{"email":"ana@example.com","principal":"google:ana","reach":"everything"}]}"#;
+    let list = r#"{"emails":[{"email":"ana@example.com","principal":"google:ana"}]}"#;
     let extra = r#""usage":{"readers":"signed in"}"#;
     let Some(hosted) = parse(&admitting(list, extra)).unwrap().site else {
         panic!("a hosted config");

@@ -1,5 +1,6 @@
-//! A hosted server's log: a refused callback logs its refusal, and no state,
-//! kept value, session, code or client secret reaches the log.
+//! A hosted server's log and `Debug` output: a refused callback logs its
+//! refusal, and no state, kept value, session, code, token, form token or
+//! client secret reaches the log or a `Debug` output.
 //!
 //! This test is the only one in its binary, for the reason tests/log.rs
 //! gives: a callsite's interest is worked out from the thread that reaches
@@ -15,12 +16,12 @@
 )]
 pub mod fake_provider;
 
-#[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     clippy::new_without_default,
-    reason = "the scratch directory is flare-auth-loopback's test support, which panics on a broken fixture"
+    reason = "the scratch directory is shared test support, which panics on a broken fixture"
 )]
 pub mod scratch;
 
@@ -48,8 +49,20 @@ pub mod tls_front;
 )]
 pub mod hosted;
 
+#[path = "support/faulty.rs"]
+pub mod faulty;
+
+#[path = "support/api.rs"]
+#[expect(
+    clippy::missing_panics_doc,
+    clippy::must_use_candidate,
+    reason = "the API harness is test support: it panics on a broken fixture, and each test reads what it returns"
+)]
+pub mod api;
+
+use api::{Api, page_form};
 use fake_provider::CLIENT_SECRET;
-use harness::{cookie_pair, kinds_held};
+use harness::{cookie_pair, kinds_held, value};
 use hosted::{Hosted, KEPT, SESSION};
 use std::io::Write;
 use std::sync::{Arc, Mutex};
@@ -139,4 +152,43 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
     );
     assert!(held.is_empty(), "the log holds {held}");
     assert!(!text.contains(KEPT), "the log names the kept-state cookie");
+
+    // The share API's secrets: a CLI token, the confirmation page's form
+    // token and a login code that is refused. Neither the log nor the
+    // app's Debug output holds one, nor the sign-in's secrets above.
+    let api = Api::start().await;
+    let alice = api.session("alice").await;
+    let page = api.cli_login(Some(&alice)).await;
+    assert_eq!(page.status, 200, "{}", page.body);
+    let form_token = value(&page_form(&page), "token").to_owned();
+    let token = api.token_for("alice").await;
+    let (status, _) = api
+        .exchange("a-wrong-code-that-is-not-logged", "test")
+        .await;
+    assert!((400..500).contains(&status), "{status}");
+    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let alice = value_of(&alice);
+    let secrets = [
+        ("the sign-in state", state.as_str()),
+        ("the provider's code", code.as_str()),
+        ("the kept state", kept.as_str()),
+        ("the session", session.as_str()),
+        ("alice's session", alice.as_str()),
+        ("the CLI token", token.as_str()),
+        ("the form token", form_token.as_str()),
+        ("the wrong login code", "a-wrong-code-that-is-not-logged"),
+        ("the client secret", CLIENT_SECRET),
+    ];
+    for (place, shown) in [
+        ("the log", text),
+        ("the app's Debug output at start", hosted.debug.clone()),
+        (
+            "the app's Debug output after the sign-ins",
+            hosted.debug_now(),
+        ),
+        ("the share API app's Debug output", api.hosted.debug_now()),
+    ] {
+        let held = kinds_held(&shown, &secrets);
+        assert!(held.is_empty(), "{place} holds {held}");
+    }
 }

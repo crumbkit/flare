@@ -1,32 +1,12 @@
-//! Who may sign in, as which principal, and what each one may reach: the
-//! allow-list of emails, or every account of one Google Workspace domain.
+//! Who may sign in, and as which principal: the allow-list of emails, every
+//! account of one Google Workspace domain, or every verified account.
 
 use crate::config::ConfigError;
 use crate::refusal::SignInRefusal;
-use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, Resource, Username};
+use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, Username};
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fmt;
-
-/// What a principal on the allow-list may reach, for read and for write.
-#[derive(Debug, Clone, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Reach {
-    /// Every resource.
-    Everything,
-    /// Only the resources listed.
-    Only(Vec<Resource>),
-}
-
-impl Reach {
-    /// Whether this reach includes `resource`.
-    pub(crate) fn reaches(&self, resource: &Resource) -> bool {
-        match self {
-            Self::Everything => true,
-            Self::Only(resources) => resources.contains(resource),
-        }
-    }
-}
 
 /// One person on the allow-list, named by email or by username.
 #[derive(Debug, Clone)]
@@ -34,29 +14,19 @@ impl Reach {
 pub struct AllowEntry {
     person: Person,
     principal: PrincipalId,
-    reach: Reach,
 }
 
 impl AllowEntry {
     /// The person `person`, a verified email or a username, signs in as
-    /// `principal` and may reach `reach`.
+    /// `principal`.
     #[must_use]
-    pub fn new(person: Person, principal: PrincipalId, reach: Reach) -> Self {
-        Self {
-            person,
-            principal,
-            reach,
-        }
+    pub fn new(person: Person, principal: PrincipalId) -> Self {
+        Self { person, principal }
     }
 
     /// The principal that this person signs in as.
     pub(crate) fn principal(&self) -> &PrincipalId {
         &self.principal
-    }
-
-    /// What this person may reach.
-    pub(crate) fn reach(&self) -> &Reach {
-        &self.reach
     }
 }
 
@@ -105,13 +75,6 @@ impl AllowList {
         self.entries
             .iter()
             .find(|entry| entry.person.as_email() == Some(email))
-    }
-
-    /// The entry for `principal`.
-    pub(crate) fn by_principal(&self, principal: &PrincipalId) -> Option<&AllowEntry> {
-        self.entries
-            .iter()
-            .find(|entry| entry.principal == *principal)
     }
 }
 
@@ -200,26 +163,19 @@ impl fmt::Debug for WorkspaceDomain {
     }
 }
 
-/// Every verified account of one Google Workspace domain may sign in, and
-/// each one may reach the same resources.
+/// Every verified account of one Google Workspace domain may sign in.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct DomainRule {
     domain: WorkspaceDomain,
-    reach: Reach,
 }
 
 impl DomainRule {
     /// The accounts whose signed `hd` claim names `domain` sign in as their
-    /// email in lower case, and each may reach `reach`.
+    /// email in lower case.
     #[must_use]
-    pub fn new(domain: WorkspaceDomain, reach: Reach) -> Self {
-        Self { domain, reach }
-    }
-
-    /// What every admitted principal may reach.
-    pub(crate) fn reach(&self) -> &Reach {
-        &self.reach
+    pub fn new(domain: WorkspaceDomain) -> Self {
+        Self { domain }
     }
 
     /// The principal of a verified `email` whose ID token carries the `hd`
@@ -275,20 +231,20 @@ impl AdmitRefusal {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum Admit {
-    /// The emails on the list. Each entry gives its principal and reach,
-    /// and the `hd` claim is ignored.
+    /// The emails on the list. Each entry gives its principal, and the
+    /// `hd` claim is ignored.
     Emails(AllowList),
     /// Every verified account of one Google Workspace domain, as the signed
     /// `hd` claim of its ID token says. It is meant for the Google issuer.
     Domain(DomainRule),
     /// Every account whose email the provider verified, each signing in
-    /// as its own address and reaching the resources given. It lets people
+    /// as its own address. It lets people
     /// outside the operator's organisation sign in and read the shares
     /// granted to them. This rule does not widen who may create a share,
     /// which is the server's creators setting, except that a creators
     /// setting of `"anyone admitted"` under this rule lets every such
     /// account create shares: with the Google issuer, any Google account.
-    Anyone(Reach),
+    Anyone,
 }
 
 impl Admit {
@@ -310,7 +266,7 @@ impl Admit {
                 Ok(Principal::with_email(id, email))
             }
             Self::Domain(rule) => rule.principal(email, hd),
-            Self::Anyone(_) => {
+            Self::Anyone => {
                 let email = Email::try_from(email).map_err(|_| SignInRefusal::NotAllowed)?;
                 Ok(Principal::with_email(email.principal_id(), email))
             }
@@ -353,7 +309,7 @@ impl Admit {
                 Some(_) => Err(AdmitRefusal::OtherDomain),
                 None => Err(AdmitRefusal::NoDomain),
             },
-            Self::Anyone(_) => Ok(()),
+            Self::Anyone => Ok(()),
         }
     }
 
@@ -374,7 +330,7 @@ impl Admit {
             Self::Emails(allow) => allow.by_email(&email)?.principal().clone(),
             Self::Domain(rule) if rule.domain.owns(&email) => email.principal_id(),
             Self::Domain(_) => return None,
-            Self::Anyone(_) => email.principal_id(),
+            Self::Anyone => email.principal_id(),
         };
         Some(Principal::with_email(id, email).with_admit_domain(self.admitted_domain()))
     }
@@ -397,28 +353,10 @@ impl Admit {
                 person.principal_id()
             }
             Self::Domain(_) => return None,
-            Self::Anyone(_) => person.principal_id(),
+            Self::Anyone => person.principal_id(),
         };
         let principal = Principal::with_person(id, person, email);
         Some(principal.with_admit_domain(self.admitted_domain()))
-    }
-
-    /// Whether a principal that [`Admit::principal_of_address`] gave
-    /// reaches `resource`: the list entry's reach, or the rule's reach for
-    /// an address the rule still admits.
-    pub(crate) fn address_reaches(&self, principal: &Principal, resource: &Resource) -> bool {
-        match self {
-            Self::Emails(allow) => allow
-                .by_principal(principal.id())
-                .is_some_and(|entry| entry.reach().reaches(resource)),
-            Self::Domain(rule) => {
-                principal
-                    .email()
-                    .is_some_and(|email| rule.domain.owns(email))
-                    && rule.reach.reaches(resource)
-            }
-            Self::Anyone(reach) => reach.reaches(resource),
-        }
     }
 
     /// The Google Workspace domain that a domain rule admits, or `None`
@@ -426,7 +364,7 @@ impl Admit {
     #[must_use]
     pub fn domain(&self) -> Option<&WorkspaceDomain> {
         match self {
-            Self::Emails(_) | Self::Anyone(_) => None,
+            Self::Emails(_) | Self::Anyone => None,
             Self::Domain(rule) => Some(&rule.domain),
         }
     }
@@ -436,7 +374,7 @@ impl Admit {
     /// person can change the parameter, so it admits nobody.
     pub(crate) fn hosted_domain_hint(&self) -> Option<&str> {
         match self {
-            Self::Emails(_) | Self::Anyone(_) => None,
+            Self::Emails(_) | Self::Anyone => None,
             Self::Domain(rule) => Some(rule.domain.as_str()),
         }
     }

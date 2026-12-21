@@ -1,16 +1,16 @@
-//! The clock that the server's tables and the loopback authenticator read.
+//! The clock that the server reads.
 
 use std::time::{Instant, SystemTime};
 
 /// Tells the server the time. [`SystemClock`] reads the system clock, and
 /// tests implement the trait to move time by hand.
 pub trait Clock: Send + Sync + 'static {
-    /// The monotonic time now, for launch codes, form tokens and hand-over
-    /// codes.
+    /// The monotonic time now, for the usage page's cache and an upload's
+    /// commit window.
     fn now(&self) -> Instant;
 
-    /// The wall-clock time now, for the state directory's sweep of old
-    /// files.
+    /// The wall-clock time now, for the times that the stores record and
+    /// the metrics lines.
     fn wall(&self) -> SystemTime;
 }
 

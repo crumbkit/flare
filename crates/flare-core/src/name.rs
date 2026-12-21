@@ -1,5 +1,4 @@
-//! The short validated names of pages, bindings, slots, fields, versions and
-//! principals.
+//! The short validated names of pages, slots, fields and principals.
 
 use crate::error::{ParseError, Subject};
 use std::fmt;
@@ -70,17 +69,6 @@ fn check_field(text: &str) -> Result<(), ParseError> {
     )
 }
 
-fn check_version(text: &str) -> Result<(), ParseError> {
-    check_name(
-        Subject::PageVersion,
-        text,
-        128,
-        |character| character.is_ascii_alphanumeric(),
-        |character| character.is_ascii_alphanumeric(),
-        "ASCII letters and digits",
-    )
-}
-
 fn check_principal(text: &str) -> Result<(), ParseError> {
     check_name(
         Subject::PrincipalId,
@@ -131,11 +119,6 @@ name_type!(
     |text| check_label(Subject::PageName, text)
 );
 name_type!(
-    /// The name of a binding: `[a-z0-9][a-z0-9-]{0,63}`.
-    BindingName,
-    |text| check_label(Subject::BindingName, text)
-);
-name_type!(
     /// The name of a slot: `[a-z][a-z0-9_]{0,31}`.
     SlotName,
     check_slot
@@ -145,12 +128,6 @@ name_type!(
     /// character that never start with `$`.
     FieldName,
     check_field
-);
-name_type!(
-    /// An opaque version name: 1 to 128 ASCII letters and digits. In a board
-    /// it is a commit id.
-    PageVersion,
-    check_version
 );
 name_type!(
     /// The id of a principal: 1 to 256 printable ASCII bytes without spaces.

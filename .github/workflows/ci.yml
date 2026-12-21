@@ -2,12 +2,10 @@
 # `lanes` decision in rust-standards.toml records both (BASE-25). The lane
 # job calls the Rust standards' shared lane, and the flare, hosted, reading
 # and ui jobs run the steps that flare adds to it. The lane has no macOS
-# job: the one macOS-only path, flare-auth-oidc's KeychainSecret, runs
-# /usr/bin/security, and its tests run a fake program on Linux.
-# flare-auth-loopback's POSIX file checks behave differently on macOS; the
-# Linux jobs run their tests through a testing hook, and the flare-gates
-# suite on a Mac is their macOS check, as the lanes decision says. The
-# default filter of .config/nextest.toml leaves flare-aws and flare-cli's
+# job: the one macOS-only path, the flare command's keychain.rs, runs
+# /usr/bin/security, and its tests run a recording script in its place on
+# Linux. The flare-gates suite on a Mac is the macOS check, as the lanes
+# decision says. The default filter of .config/nextest.toml leaves flare-aws and flare-cli's
 # serve and hosted_stores tests out of a plain test run, so the shared
 # lane's tests step runs none of them. The flare job runs the serve tests.
 # The hosted job runs flare-aws's tests against a local DynamoDB and a local S3 server, and it

@@ -1,7 +1,6 @@
 //! Unit tests of pages, slots, fills and the fit rule.
 
 use super::*;
-use crate::name::PageVersion;
 
 fn slot_name(text: &str) -> SlotName {
     SlotName::try_from(text).unwrap()
@@ -191,14 +190,4 @@ fn check_fit_names_a_record_of_the_wrong_type() {
             found: found.clone(),
         })
     );
-}
-
-#[test]
-fn a_page_pin_keeps_its_name_and_version() {
-    let pin = PagePin::new(
-        PageName::try_from("home").unwrap(),
-        PageVersion::try_from("v1").unwrap(),
-    );
-    assert_eq!(pin.name().as_str(), "home");
-    assert_eq!(pin.version().as_str(), "v1");
 }

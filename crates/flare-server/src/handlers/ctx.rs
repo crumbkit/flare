@@ -1,7 +1,7 @@
 //! What one request carries into its handler: the shared app state, the
-//! request's headers, URI and arrival time, and the answers every handler
-//! asks of them, such as the page's look, the path to return to, the
-//! site's decision on an access and the sign-in problem.
+//! request's headers and URI, and the answers every handler
+//! asks of them, such as the page's look, the path to return to and the
+//! sign-in problem.
 
 use crate::app::Shared;
 use crate::app::slot::Slot;
@@ -9,14 +9,12 @@ use crate::appearance::Look;
 use crate::auth::Admitted;
 use crate::checks;
 use crate::problem::{Code, Help, Problem};
-use crate::schemas::Schemas;
 use crate::sharing::log_domain_refusal;
 use crate::sign_in::{HostedRefusal, HostedSignIn, Unsigned};
-use crate::site::SiteKind;
+use crate::site::HOME;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{Access, AuthError, Credential, Decision, PageStore, RecordStore, Resource};
+use flare_core::Credential;
 use http::{HeaderMap, Uri};
-use std::time::Instant;
 
 /// Whether the share API's admit rule takes a person the sign-in accepts.
 pub(crate) enum Admission {
@@ -27,16 +25,15 @@ pub(crate) enum Admission {
 }
 
 /// What one request carries into its handler.
-pub(crate) struct Ctx<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> {
-    pub(crate) shared: &'a Shared<P, R, S, K, H>,
+pub(crate) struct Ctx<'a, K: OidcClock, H: HostedSignIn<K>> {
+    pub(crate) shared: &'a Shared<K, H>,
     /// The request's in-work slot, which a handler that only waits lets go.
     pub(crate) slot: &'a Slot<'a>,
     pub(crate) headers: &'a HeaderMap,
     pub(crate) uri: &'a Uri,
-    pub(crate) now: Instant,
 }
 
-impl<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> Ctx<'a, P, R, S, K, H> {
+impl<'a, K: OidcClock, H: HostedSignIn<K>> Ctx<'a, K, H> {
     /// What the page answering this request is drawn with.
     pub(crate) fn look(&self) -> Look<'a> {
         Look::new(&self.shared.brand, self.headers)
@@ -51,11 +48,8 @@ impl<'a, P, R, S, K: OidcClock, H: HostedSignIn<K>> Ctx<'a, P, R, S, K, H> {
     }
 }
 
-impl<P, R, S, K, H> Ctx<'_, P, R, S, K, H>
+impl<K, H> Ctx<'_, K, H>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
@@ -112,45 +106,24 @@ where
         Err(HostedRefusal::SignInNeeded)
     }
 
-    /// Asks the side that admitted the request whether it may do `access`
-    /// to `resource`.
-    pub(crate) async fn allow(
-        &self,
-        admitted: &Admitted,
-        access: Access,
-        resource: &Resource,
-    ) -> Result<(), Problem> {
-        match self.shared.site.authorize(admitted, access, resource).await {
-            Ok(Decision::Allowed) => Ok(()),
-            Ok(_) => Err(Code::Denied.into()),
-            Err(AuthError::Rejected) => Err(self.sign_in_needed()),
-            Err(_) => Err(Code::AuthUnavailable.into()),
-        }
-    }
-
-    /// The 401 problem, with the sign-in link when there is one: the
-    /// OpenID Connect start link when it is on, or the hosted sign-in's
-    /// address. The local site also says to run `flare open`.
+    /// The 401 problem, with the sign-in link: the hosted sign-in's
+    /// address behind a proxy, or the OpenID Connect start link, which
+    /// returns to this request's path.
     pub(crate) fn sign_in_needed(&self) -> Problem {
         let site = &self.shared.site;
-        if let Some(Unsigned::SignInAt(at)) = site.hosted_sign_in().map(HostedSignIn::unsigned) {
+        if let Unsigned::SignInAt(at) = site.hosted_sign_in().unsigned() {
             let help = Help::ProxySignIn(at.map(str::to_owned));
             return Problem::with_help(Code::SignInNeeded, help);
         }
-        let start = self.shared.oidc_origin().map(|origin| {
-            let back = if self.uri.path().starts_with('/') {
-                self.uri.path()
-            } else {
-                site.kind().home()
-            };
-            let encoded: String = form_urlencoded::byte_serialize(back.as_bytes()).collect();
-            format!("{origin}/auth/oidc/start?return_to={encoded}")
-        });
-        let help = match (site.kind(), start) {
-            (SiteKind::Hosted, Some(start)) => Help::HostedSignIn(start),
-            (_, start) => Help::SignIn(start),
+        let back = if self.uri.path().starts_with('/') {
+            self.uri.path()
+        } else {
+            HOME
         };
-        Problem::with_help(Code::SignInNeeded, help)
+        let encoded: String = form_urlencoded::byte_serialize(back.as_bytes()).collect();
+        let origin = site.origin().as_str();
+        let start = format!("{origin}/auth/oidc/start?return_to={encoded}");
+        Problem::with_help(Code::SignInNeeded, Help::HostedSignIn(start))
     }
 
     /// The problem of a credential that the site's sign-in refused. A
@@ -163,11 +136,7 @@ where
                 Code::ProxyRefused.into()
             }
             HostedRefusal::NotAdmitted => {
-                let out = self
-                    .shared
-                    .site
-                    .hosted_sign_in()
-                    .and_then(HostedSignIn::sign_out);
+                let out = self.shared.site.hosted_sign_in().sign_out();
                 Problem::with_help(Code::NotAdmitted, Help::SignOut(out.map(str::to_owned)))
             }
             HostedRefusal::Unavailable => Code::AuthUnavailable.into(),

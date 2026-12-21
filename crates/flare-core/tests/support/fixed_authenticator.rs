@@ -1,25 +1,20 @@
 //! An authenticator with a fixed table, for the Authenticator suite.
 
-use flare_core::{
-    Access, AuthError, Authenticator, Credential, Decision, Principal, PrincipalId, Resource,
-};
+use flare_core::{AuthError, Authenticator, Credential, Principal, PrincipalId};
 use secrecy::ExposeSecret;
 
-/// Accepts one secret, answers with one principal and lets that principal
-/// reach one resource.
+/// Accepts one secret and answers with one principal.
 pub(crate) struct FixedAuthenticator {
     secret: &'static str,
     principal: Principal,
-    reachable: Resource,
 }
 
 impl FixedAuthenticator {
-    pub(crate) fn new(secret: &'static str, principal_id: &str, reachable: Resource) -> Self {
+    pub(crate) fn new(secret: &'static str, principal_id: &str) -> Self {
         let id = PrincipalId::try_from(principal_id).expect("a valid principal id");
         Self {
             secret,
             principal: Principal::new(id),
-            reachable,
         }
     }
 }
@@ -33,19 +28,6 @@ impl Authenticator for FixedAuthenticator {
                 Ok(self.principal.clone())
             }
             _ => Err(AuthError::Rejected),
-        }
-    }
-
-    async fn authorize(
-        &self,
-        principal: &Principal,
-        _access: Access,
-        resource: &Resource,
-    ) -> Result<Decision, AuthError> {
-        if *principal == self.principal && *resource == self.reachable {
-            Ok(Decision::Allowed)
-        } else {
-            Ok(Decision::Denied)
         }
     }
 }

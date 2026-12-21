@@ -1,7 +1,7 @@
 //! Unit tests of the issuer comparison, alone and through `check`.
 
 use super::*;
-use crate::allow::{Admit, Reach};
+use crate::allow::Admit;
 use crate::config::{ClientId, IssuerUrl, RedirectUri};
 use aws_lc_rs::rand::SystemRandom;
 use aws_lc_rs::rsa::{KeyPair, KeySize};
@@ -32,7 +32,7 @@ fn config_for(issuer: &str) -> OidcConfig {
         IssuerUrl::try_from(issuer).unwrap(),
         ClientId::try_from("client").unwrap(),
         RedirectUri::try_from("http://localhost:8740/auth/oidc/callback").unwrap(),
-        Admit::Anyone(Reach::Everything),
+        Admit::Anyone,
     )
 }
 

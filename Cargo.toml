@@ -2,7 +2,6 @@
 resolver = "3"
 members = [
   "crates/flare-aws",
-  "crates/flare-auth-loopback",
   "crates/flare-auth-oidc",
   "crates/flare-core",
   "crates/flare-render",
@@ -23,14 +22,13 @@ rust-version = "1.100.0"
 
 [workspace.dependencies]
 # Random bytes, SHA-256 and constant-time comparison for flare-auth-oidc
-# and flare-auth-loopback; jsonwebtoken's aws_lc_rs backend already brings
-# it in.
+# and flare-server; jsonwebtoken's aws_lc_rs backend already brings it in.
 aws-lc-rs = "1.19.0"
-# Runs flare-auth-oidc's Keychain reader and the flare command's browser
-# opener in a process group of their own, with a deadline and output byte
-# limits (PROC-2). Evaluated in /evals/flare-board-dependencies.
-# Replaces flare-auth-loopback's server file atomically: a new file beside
-# it, synced, renamed, with the directory synced (DUR-1).
+# Runs the flare command's Keychain reader, token command and browser opener
+# in a process group of their own, with a deadline and output byte limits
+# (PROC-2). Evaluated in /evals/flare-board-dependencies.
+# Replaces the flare command's saved login atomically: a new file beside it,
+# synced, renamed, with the directory synced (DUR-1).
 crumbkit-durable = "=0.6.12"
 crumbkit-process = { version = "=0.6.12", default-features = false }
 # base64url for the state, nonce, PKCE verifier and session secrets.
@@ -44,13 +42,13 @@ base64 = "0.23.1"
 aws-config = { version = "=1.13.4", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
 aws-sdk-dynamodb = { version = "=1.141.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
 aws-sdk-s3 = { version = "=1.163.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
-# The types and traits that flare-auth-oidc and flare-auth-loopback
-# implement and that flare-render builds on.
+# The types and traits that flare-auth-oidc implements and that
+# flare-render builds on.
 flare-core = { path = "crates/flare-core", version = "0.1.0" }
-# The method and header types of a request, which flare-auth-loopback checks
-# before a route runs; reqwest and hyper already bring it in.
+# The method and header types of a request, which flare-server checks before
+# a route runs; reqwest and hyper already bring it in.
 http = "1.5.0"
-# The O_NONBLOCK flag for opening flare-auth-loopback's server file, so a
+# The O_NONBLOCK flag for opening flare-auth-oidc's client secret file, so a
 # FIFO in its place cannot block the open; tokio and mio already bring it in.
 libc = "0.2.191"
 # Reads the RFC 3339 time of an access request in `flare requests`, which
@@ -77,8 +75,7 @@ pulldown-cmark = { version = "0.13.6", default-features = false }
 reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "form"] }
 # BASE-24: a credential is held in a type whose Debug prints a placeholder.
 secrecy = "0.10.3"
-# Reads the provider's metadata, token reply, key set and ID token claims,
-# and flare-auth-loopback's server file.
+# Reads the provider's metadata, token reply, key set and ID token claims.
 serde = { version = "1.0.229", features = ["derive"] }
 # Parses the JSON that serde's derived types read. flare-render reads
 # record bodies and schemas with it and writes the new body of an edit.
@@ -91,7 +88,6 @@ url = "2.5.8"
 # The crates that flare-server and the flare binary build on.
 flare-contract = { path = "crates/flare-contract", version = "0.1.0" }
 flare-query = { path = "crates/flare-query", version = "0.1.0" }
-flare-auth-loopback = { path = "crates/flare-auth-loopback", version = "0.1.0" }
 flare-aws = { path = "crates/flare-aws", version = "0.1.0" }
 flare-auth-oidc = { path = "crates/flare-auth-oidc", version = "0.1.0" }
 flare-render = { path = "crates/flare-render", version = "0.1.0" }

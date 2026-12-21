@@ -11,8 +11,6 @@ GET /s/<name> session
 GET /inbox session
 GET /mine session
 GET /flare/usage session-or-json-token
-GET /flare/ session
-GET /pages/<name> session
 GET /cli/login open
 POST /cli/login open
 POST /api/tokens/exchange open

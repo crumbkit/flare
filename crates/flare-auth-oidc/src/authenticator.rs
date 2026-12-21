@@ -1,7 +1,6 @@
 //! [`OidcAuthenticator`]: connect, start and complete a sign-in, sign out,
 //! and the [`Authenticator`] implementation.
 
-use crate::allow::Admit;
 use crate::clock::{Clock, SystemClock};
 use crate::config::OidcConfig;
 use crate::flow::{Callback, KeptState, Outcome, ReturnTo, SignInStart, begin};
@@ -15,8 +14,7 @@ use crate::stores::{DynKeys, DynSessions};
 use crate::token::{self, Expected};
 use flare_core::memory::{MemorySealingKeys, MemorySessionStore};
 use flare_core::{
-    Access, AuthError, Authenticator, Credential, Decision, Person, Principal, Resource,
-    SealingKeys, SessionStore,
+    AuthError, Authenticator, Credential, Person, Principal, SealingKeys, SessionStore,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -246,41 +244,6 @@ impl<C: Clock> Authenticator for OidcAuthenticator<C> {
             .principal(secret, self.clock.now())
             .await?
             .ok_or(AuthError::Rejected)
-    }
-
-    /// Allows a principal the resources its reach names, for read and for
-    /// write, and denies everything else. Under [`Admit::Emails`] the
-    /// principal must be on the allow-list. Under [`Admit::Domain`] it must
-    /// hold a live session of this authenticator, and the rule's reach
-    /// applies; [`Admit::Anyone`] is decided the same way. Makes no request.
-    async fn authorize(
-        &self,
-        principal: &Principal,
-        _access: Access,
-        resource: &Resource,
-    ) -> Result<Decision, AuthError> {
-        let reaches = match &self.config.admit {
-            Admit::Emails(allow) => allow
-                .by_principal(principal.id())
-                .is_some_and(|entry| entry.reach().reaches(resource)),
-            Admit::Domain(rule) => {
-                self.sessions
-                    .holds(principal.id(), self.clock.now())
-                    .await?
-                    && rule.reach().reaches(resource)
-            }
-            Admit::Anyone(reach) => {
-                self.sessions
-                    .holds(principal.id(), self.clock.now())
-                    .await?
-                    && reach.reaches(resource)
-            }
-        };
-        Ok(if reaches {
-            Decision::Allowed
-        } else {
-            Decision::Denied
-        })
     }
 }
 

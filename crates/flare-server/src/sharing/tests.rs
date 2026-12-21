@@ -4,7 +4,7 @@
 
 use super::tokens::{digest, new_secret, token_text};
 use super::{Api, Call, GetFlare, OwnedRefusal, ReadRefusal, Sharing, TokenCheck};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList, Reach};
+use flare_auth_oidc::{Admit, AllowEntry, AllowList};
 use flare_contract::{ApiCode, ExchangeRequest, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
 use flare_core::memory::{
@@ -33,7 +33,6 @@ fn listing(addresses: &[&str]) -> Admit {
             AllowEntry::new(
                 email(address).into(),
                 PrincipalId::try_from(*address).unwrap(),
-                Reach::Everything,
             )
         })
         .collect();
@@ -143,7 +142,7 @@ async fn a_tokens_principal_carries_the_domain_whose_rule_admitted_its_owner() {
         ..mint("0123456789abcdef0123456789abcdef", "ana@example.org")
     };
     let bob = mint("fedcba9876543210fedcba9876543210", "bob@example.org");
-    let api = sharing(&[&ana, &bob], Admit::Anyone(Reach::Everything)).await;
+    let api = sharing(&[&ana, &bob], Admit::Anyone).await;
     let carried = |check: TokenCheck| match check {
         TokenCheck::Principal(principal) => Some(principal.admit_domain().cloned()),
         _ => None,
@@ -784,4 +783,19 @@ async fn a_login_code_of_a_username_buys_a_token_when_the_list_names_its_email_a
         .unwrap();
     let refused = exchanged(rita).await.unwrap_err();
     assert_eq!(refused.code, ApiCode::CodeRefused);
+}
+
+#[tokio::test]
+async fn the_admit_rule_refuses_a_principal_with_no_person_and_admits_a_listed_one() {
+    let api = sharing(&[], listing(&["ana@example.org"])).await;
+    let nameless = Principal::new(PrincipalId::try_from("service-7").unwrap());
+    assert!(matches!(
+        api.admits(&nameless),
+        Err(flare_auth_oidc::AdmitRefusal::NotListed)
+    ));
+    let ana = email("ana@example.org");
+    assert!(
+        api.admits(&Principal::with_email(ana.principal_id(), ana))
+            .is_ok()
+    );
 }

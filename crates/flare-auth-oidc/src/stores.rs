@@ -5,8 +5,8 @@
 //! a handful of calls, so the boxes cost nothing that matters.
 
 use flare_core::{
-    Digest, KeyBytes, KeyId, NewSession, Principal, PrincipalId, SealingKey, SealingKeys,
-    SealingKeysError, SessionRule, SessionStore, SessionStoreError, Timestamp,
+    Digest, KeyBytes, KeyId, NewSession, Principal, SealingKey, SealingKeys, SealingKeysError,
+    SessionRule, SessionStore, SessionStoreError, Timestamp,
 };
 use std::future::Future;
 use std::pin::Pin;
@@ -31,12 +31,6 @@ pub(crate) trait DynSessions: Send + Sync {
         now: Timestamp,
     ) -> Boxed<'a, Result<Option<Principal>, SessionStoreError>>;
 
-    fn holds<'a>(
-        &'a self,
-        person: &'a PrincipalId,
-        now: Timestamp,
-    ) -> Boxed<'a, Result<bool, SessionStoreError>>;
-
     fn remove<'a>(&'a self, digest: &'a Digest) -> Boxed<'a, Result<(), SessionStoreError>>;
 }
 
@@ -58,14 +52,6 @@ impl<T: SessionStore> DynSessions for T {
         now: Timestamp,
     ) -> Boxed<'a, Result<Option<Principal>, SessionStoreError>> {
         Box::pin(SessionStore::principal(self, digest, rule, now))
-    }
-
-    fn holds<'a>(
-        &'a self,
-        person: &'a PrincipalId,
-        now: Timestamp,
-    ) -> Boxed<'a, Result<bool, SessionStoreError>> {
-        Box::pin(SessionStore::holds(self, person, now))
     }
 
     fn remove<'a>(&'a self, digest: &'a Digest) -> Boxed<'a, Result<(), SessionStoreError>> {

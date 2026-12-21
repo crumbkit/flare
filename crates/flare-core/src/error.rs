@@ -8,14 +8,10 @@ use std::fmt;
 pub enum Subject {
     /// A [`PageName`](crate::PageName).
     PageName,
-    /// A [`BindingName`](crate::BindingName).
-    BindingName,
     /// A [`SlotName`](crate::SlotName).
     SlotName,
     /// A [`FieldName`](crate::FieldName).
     FieldName,
-    /// A [`PageVersion`](crate::PageVersion).
-    PageVersion,
     /// A [`PrincipalId`](crate::PrincipalId).
     PrincipalId,
     /// A [`RecordPath`](crate::RecordPath).
@@ -34,8 +30,6 @@ pub enum Subject {
     Slots,
     /// A [`Fills`](crate::Fills).
     Fills,
-    /// The sources of a [`Provenance`](crate::Provenance).
-    Sources,
     /// An [`Email`](crate::Email).
     Email,
     /// A [`Username`](crate::Username).
@@ -92,10 +86,8 @@ impl fmt::Display for Subject {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let text = match self {
             Self::PageName => "page name",
-            Self::BindingName => "binding name",
             Self::SlotName => "slot name",
             Self::FieldName => "field name",
-            Self::PageVersion => "page version",
             Self::PrincipalId => "principal id",
             Self::RecordPath => "record path",
             Self::RecordType => "record type",
@@ -105,7 +97,6 @@ impl fmt::Display for Subject {
             Self::Slot => "slot",
             Self::Slots => "slots",
             Self::Fills => "fills",
-            Self::Sources => "sources",
             Self::Email => "email",
             Self::Username => "username",
             Self::IdentityKind => "identity kind",

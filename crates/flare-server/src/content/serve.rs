@@ -4,11 +4,9 @@ use super::{ContentHost, ViewFailure};
 use crate::handlers::Ctx;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
-use crate::schemas::Schemas;
 use crate::sharing::ReadRefusal;
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::{PageStore, RecordStore};
 use http::header::HeaderName;
 use http::{HeaderMap, Method, StatusCode};
 use std::time::UNIX_EPOCH;
@@ -66,26 +64,16 @@ fn shaped(token: &str) -> bool {
 }
 
 /// Answers one request that arrived with the content host's name.
-pub(crate) async fn serve<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+pub(crate) async fn serve<K, H>(
+    ctx: &Ctx<'_, K, H>,
     host: &ContentHost,
     method: &Method,
 ) -> (Result<Reply, Problem>, &'static str)
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {
-    let Some(flare) = ctx
-        .shared
-        .site
-        .origin()
-        .map(|origin| origin.as_str().to_owned())
-    else {
-        return (Err(Code::Host.into()), "-");
-    };
+    let flare = ctx.shared.site.origin().as_str().to_owned();
     let path = ctx.uri.path();
     let get = method == Method::GET || method == Method::HEAD;
     if path == "/up" && get {
@@ -102,16 +90,13 @@ where
 }
 
 /// The view that `token` names.
-async fn view<P, R, S, K, H>(
-    ctx: &Ctx<'_, P, R, S, K, H>,
+async fn view<K, H>(
+    ctx: &Ctx<'_, K, H>,
     host: &ContentHost,
     token: &str,
     flare: &str,
 ) -> Result<Reply, Problem>
 where
-    P: PageStore,
-    R: RecordStore,
-    S: Schemas,
     K: OidcClock,
     H: HostedSignIn<K>,
 {

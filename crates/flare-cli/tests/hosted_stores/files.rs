@@ -23,7 +23,7 @@ fn hosted(table: &str, bucket: &str) -> Home {
     let secret = home.path().join("client_secret");
     write(&secret, "secret");
     home.write_config(&format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.org","listen":"127.0.0.1:8080","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}}},"oidc":{{"issuer":"https://issuer.example.org","client_id":"flare","client_secret_file":"{secret}","admit":{{"emails":[{{"email":"ada@example.com","principal":"ada","reach":"everything"}}]}}}}}}"#,
+        r#"{{"hosted":{{"origin":"https://flare.example.org","listen":"127.0.0.1:8080","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}}},"oidc":{{"issuer":"https://issuer.example.org","client_id":"flare","client_secret_file":"{secret}","admit":{{"emails":[{{"email":"ada@example.com","principal":"ada"}}]}}}}}}"#,
         secret = secret.display(),
     ));
     home

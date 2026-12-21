@@ -15,7 +15,6 @@ impl Code {
             Self::NotFound => Some(ApiCode::NotFound),
             Self::MethodNotAllowed => Some(ApiCode::MethodNotAllowed),
             Self::Host => Some(ApiCode::WrongHost),
-            Self::Peer => Some(ApiCode::NotThisMachine),
             Self::Origin | Self::CrossSite | Self::Framed => Some(ApiCode::WrongOrigin),
             Self::HeadersTooLarge => Some(ApiCode::HeadersTooLarge),
             Self::BodyTooLarge => Some(ApiCode::BodyTooLarge),
@@ -26,28 +25,15 @@ impl Code {
             Self::ServerBusy => Some(ApiCode::ServerBusy),
             Self::Deadline => Some(ApiCode::ServerDeadline),
             Self::Fault => Some(ApiCode::ServerFault),
-            Self::BadName
-            | Self::BadQuery
+            Self::BadQuery
             | Self::ListLinkStale
             | Self::NotFramed
-            | Self::UnsupportedType
             | Self::SignInNeeded
             | Self::ProxyRefused
             | Self::NotAdmitted
-            | Self::Denied
             | Self::AuthUnavailable
-            | Self::NeedsSession
-            | Self::TokenUnknown
-            | Self::TokenMismatch
             | Self::FormsUnavailable
-            | Self::BindingChanged
             | Self::BadPost
-            | Self::Refused
-            | Self::Conflict
-            | Self::RecordsBusy
-            | Self::RecordNotFound
-            | Self::PageNotFound
-            | Self::BindingNotFound
             | Self::ShareNotFound
             | Self::SharesUnavailable
             | Self::UsageAdminsOnly
@@ -55,15 +41,9 @@ impl Code {
             | Self::UsageDeadline
             | Self::UsageTooManyItems
             | Self::CannotRender
-            | Self::BoardUnavailable
-            | Self::LaunchRefused
-            | Self::NeedsBearer
-            | Self::TooManyCodes
-            | Self::LaunchUnavailable
             | Self::OidcRefused
             | Self::OidcUnavailable
-            | Self::BadReturn
-            | Self::HandoverUnknown => None,
+            | Self::BadReturn => None,
         }
     }
 }

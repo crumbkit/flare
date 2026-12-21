@@ -13,8 +13,7 @@ pub trait ClientSecretSource: Send + Sync {
     fn client_secret(&self) -> Result<SecretString, SecretError>;
 }
 
-/// A client secret that the caller already holds, for tests and for
-/// platforms without the macOS Keychain.
+/// A client secret that the caller already holds, for tests.
 #[derive(Debug, Clone)]
 pub struct FixedSecret(SecretString);
 

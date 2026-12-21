@@ -1,4 +1,4 @@
-//! The limits that keep one client or one large record from exhausting
+//! The limits that keep one client or one large request from exhausting
 //! the server (threat 21).
 
 use std::time::Duration;
@@ -97,36 +97,13 @@ pub struct Limits {
     /// How long one request may take, from its route starting to its
     /// reply. A slower one is dropped and answers 503 `server::deadline`,
     /// and on a path under `/api/` `flare::server::deadline`.
-    /// The request's store calls are dropped before the 503 is sent;
-    /// flare-board's stores stop a dropped call's board child and wait for
-    /// it to end, so no write commits after the 503. The default is 30
-    /// seconds.
+    /// The request's store calls are dropped before the 503 is sent. The
+    /// default is 30 seconds.
     pub request_time: Duration,
-    /// The most form tokens kept at once. One session keeps at most an
-    /// eighth of them, and its next token drops its own oldest. A new
-    /// token past the whole table drops the oldest row. A dropped token's
-    /// post answers 403 `forms::token_unknown`. The default is 1,024.
-    pub form_tokens: usize,
-    /// How long a form token works. The default is one hour.
-    pub form_token_life: Duration,
-    /// The most hand-over codes kept at once. A new code past this drops
-    /// the oldest and signs its session out. The default is 64.
-    pub handover_codes: usize,
-    /// How long a hand-over code works. The default is 60 seconds.
-    pub handover_life: Duration,
-    /// How long the local site serves without a request before it stops by
-    /// itself, as a shutdown would. The hosted site never stops by itself.
-    /// The default is 8 hours.
-    pub idle_exit: Duration,
     /// How long a shutdown lets requests in work finish before it stops
     /// them. A stopped request's store calls are dropped before `serve`
-    /// returns, and flare-board's stores stop and reap the board child of
-    /// each. The default is 5 seconds.
+    /// returns. The default is 5 seconds.
     pub drain: Duration,
-    /// How often the server drops expired launch codes, form tokens and
-    /// hand-over codes and removes their openers. The default is 30
-    /// seconds.
-    pub sweep_every: Duration,
 }
 
 impl Default for Limits {
@@ -146,13 +123,7 @@ impl Default for Limits {
             token_waiters: 16,
             usage_waiters: 16,
             request_time: Duration::from_secs(30),
-            form_tokens: 1024,
-            form_token_life: Duration::from_secs(60 * 60),
-            handover_codes: 64,
-            handover_life: Duration::from_secs(60),
-            idle_exit: Duration::from_secs(8 * 60 * 60),
             drain: Duration::from_secs(5),
-            sweep_every: Duration::from_secs(30),
         }
     }
 }

@@ -21,12 +21,12 @@ pub mod fake_provider;
 )]
 pub mod fake_proxy;
 
-#[path = "../../flare-auth-loopback/tests/support/scratch.rs"]
+#[path = "support/scratch.rs"]
 #[expect(
     clippy::missing_panics_doc,
     clippy::must_use_candidate,
     clippy::new_without_default,
-    reason = "the scratch directory is flare-auth-loopback's test support, which panics on a broken fixture"
+    reason = "the scratch directory is shared test support, which panics on a broken fixture"
 )]
 pub mod scratch;
 
@@ -83,8 +83,6 @@ mod anchors;
 mod api_refusals;
 #[path = "server/api.rs"]
 mod api_routes;
-#[path = "server/authenticators.rs"]
-mod authenticators;
 #[path = "server/brand.rs"]
 mod brand;
 #[path = "server/cli_login.rs"]
@@ -93,14 +91,8 @@ mod cli_login;
 mod comments;
 #[path = "server/compare.rs"]
 mod compare;
-#[path = "server/crashes.rs"]
-mod crashes;
 #[path = "server/domain_rule.rs"]
 mod domain_rule;
-#[path = "server/edits.rs"]
-mod edits;
-#[path = "server/forms.rs"]
-mod forms;
 #[path = "server/headers.rs"]
 mod headers;
 #[path = "server/hosted_sign_in.rs"]
@@ -115,16 +107,8 @@ mod images;
 mod inbox;
 #[path = "server/limits.rs"]
 mod limits;
-#[path = "server/loopback.rs"]
-mod loopback;
 #[path = "server/mine.rs"]
 mod mine;
-#[path = "server/oidc.rs"]
-mod oidc;
-#[path = "server/ops.rs"]
-mod ops;
-#[path = "server/pages.rs"]
-mod pages;
 #[path = "server/process.rs"]
 mod process;
 #[path = "server/proxied.rs"]

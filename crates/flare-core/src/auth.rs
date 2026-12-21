@@ -1,15 +1,14 @@
 //! Principals, credentials and the [`Authenticator`] trait.
 
 use crate::email::Email;
-use crate::name::{BindingName, PageName, PrincipalId};
+use crate::name::PrincipalId;
 use crate::person::Person;
-use crate::record::RecordPath;
 use crate::teams::MailDomain;
 use secrecy::SecretString;
 use std::future::Future;
 
-/// Someone who makes requests: an id that pages, bindings and records are
-/// decided by, the person that shares are decided by, and the email
+/// Someone who makes requests: an id, the person that shares are decided
+/// by, and the email
 /// address that the sign-in verified, which domain rules are decided by,
 /// and the Google Workspace domain whose `domain` rule admitted the
 /// sign-in, if one did.
@@ -138,60 +137,6 @@ impl Credential {
     }
 }
 
-/// What a principal does to a resource. A match on it outside this crate
-/// needs a wildcard arm, so a later kind of access does not break callers:
-///
-/// ```compile_fail,E0004
-/// # use flare_core::Access;
-/// # fn label(access: Access) -> &'static str {
-/// match access {
-///     Access::Read => "read",
-///     Access::Write => "write",
-/// }
-/// # }
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Access {
-    /// The principal reads the resource.
-    Read,
-    /// The principal changes the resource.
-    Write,
-}
-
-/// Something a principal may reach.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
-#[non_exhaustive]
-pub enum Resource {
-    /// A page.
-    Page(PageName),
-    /// A binding. Writing it moves its pin.
-    Binding(BindingName),
-    /// A board record.
-    Record(RecordPath),
-}
-
-/// An authenticator's answer to a request for access. A match on it outside
-/// this crate needs a wildcard arm, so a later answer does not break callers:
-///
-/// ```compile_fail,E0004
-/// # use flare_core::Decision;
-/// # fn allowed(decision: Decision) -> bool {
-/// match decision {
-///     Decision::Allowed => true,
-///     Decision::Denied => false,
-/// }
-/// # }
-/// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[non_exhaustive]
-pub enum Decision {
-    /// The principal may do it.
-    Allowed,
-    /// The principal may not do it.
-    Denied,
-}
-
 /// Why an authenticator could not answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
@@ -204,11 +149,10 @@ pub enum AuthError {
     Unavailable,
 }
 
-/// Turns a credential into a principal and decides what the principal may
-/// reach.
+/// Turns a credential into a principal.
 ///
-/// The routes that set up a session, such as launch codes and OAuth
-/// callbacks, belong to each implementation.
+/// The routes that set up a session, such as OpenID Connect callbacks,
+/// belong to each implementation.
 pub trait Authenticator: Send + Sync {
     /// Identifies the principal that a credential proves.
     ///
@@ -220,18 +164,6 @@ pub trait Authenticator: Send + Sync {
         &self,
         credential: &Credential,
     ) -> impl Future<Output = Result<Principal, AuthError>> + Send;
-
-    /// Decides whether `principal` may do `access` to `resource`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`AuthError::Unavailable`] when the authenticator cannot decide.
-    fn authorize(
-        &self,
-        principal: &Principal,
-        access: Access,
-        resource: &Resource,
-    ) -> impl Future<Output = Result<Decision, AuthError>> + Send;
 }
 
 #[cfg(test)]

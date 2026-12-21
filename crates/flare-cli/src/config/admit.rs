@@ -1,30 +1,19 @@
 //! The `admit` rule of the `oidc` and `proxy` sections: a list of emails,
-//! one domain, or anyone, each with what it may reach.
+//! one domain, or anyone.
 
-use super::reach::{ReachSection, reach};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
 use flare_core::{IdentityKind, PrincipalId};
 use serde::Deserialize;
 
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(super) enum AdmitSection {
-    Emails(EmailsSection),
-    Domain(DomainSection),
-    Anyone(AnyoneSection),
-}
-
+/// The `admit` key as written. It is one struct, so that serde names a key
+/// it does not know, such as the `reach` key of an older config, and
+/// [`admit`] then checks that exactly one rule is given.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct AnyoneSection {
-    anyone: bool,
-    reach: ReachSection,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct EmailsSection {
-    emails: Vec<EmailSection>,
+pub(super) struct AdmitSection {
+    emails: Option<Vec<EmailSection>>,
+    domain: Option<String>,
+    anyone: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -32,21 +21,16 @@ pub(super) struct EmailsSection {
 struct EmailSection {
     email: String,
     principal: String,
-    reach: ReachSection,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct DomainSection {
-    domain: String,
-    reach: ReachSection,
 }
 
 impl AdmitSection {
     /// Whether the rule admits anyone. An `anyone` key of false admits no
     /// one: [`admit`] refuses it, naming the rule.
     pub(super) fn is_anyone(&self) -> bool {
-        matches!(self, Self::Anyone(rule) if rule.anyone)
+        matches!(
+            (&self.emails, &self.domain, self.anyone),
+            (None, None, Some(true))
+        )
     }
 }
 
@@ -58,28 +42,33 @@ impl AdmitSection {
 ///
 /// Returns the problem.
 pub(super) fn admit(section: AdmitSection, key: &str, kind: IdentityKind) -> Result<Admit, String> {
-    Ok(match section {
-        AdmitSection::Emails(list) => {
+    Ok(match (section.emails, section.domain, section.anyone) {
+        (Some(list), None, None) => {
             let mut entries = Vec::new();
-            for entry in list.emails {
+            for entry in list {
                 let person = kind
                     .person(entry.email.as_str())
                     .map_err(|error| error.to_string())?;
                 let principal = PrincipalId::try_from(entry.principal.as_str())
                     .map_err(|error| format!("a principal is not valid: {error}"))?;
-                entries.push(AllowEntry::new(person, principal, reach(entry.reach)?));
+                entries.push(AllowEntry::new(person, principal));
             }
             Admit::Emails(AllowList::new(entries).map_err(|error| error.to_string())?)
         }
-        AdmitSection::Domain(rule) => {
-            let domain = WorkspaceDomain::try_from(rule.domain.as_str())
-                .map_err(|error| error.to_string())?;
-            Admit::Domain(DomainRule::new(domain, reach(rule.reach)?))
+        (None, Some(domain), None) => {
+            let domain =
+                WorkspaceDomain::try_from(domain.as_str()).map_err(|error| error.to_string())?;
+            Admit::Domain(DomainRule::new(domain))
         }
-        AdmitSection::Anyone(rule) if rule.anyone => Admit::Anyone(reach(rule.reach)?),
-        AdmitSection::Anyone(_) => {
+        (None, None, Some(true)) => Admit::Anyone,
+        (None, None, Some(false)) => {
             return Err(format!(
                 "{key}.admit.anyone must be true; to admit fewer people, list emails or a domain"
+            ));
+        }
+        _ => {
+            return Err(format!(
+                "{key}.admit must hold exactly one of emails, domain or anyone"
             ));
         }
     })

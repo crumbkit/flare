@@ -1,5 +1,4 @@
-//! Reads the client secret from a file, such as a container's secret mount,
-//! on a host that has no macOS Keychain.
+//! Reads the client secret from a file, such as a container's secret mount.
 //!
 //! The file is opened with `O_RDONLY | O_NONBLOCK | O_CLOEXEC`. The open
 //! follows symbolic links, as a Kubernetes secret mount needs
@@ -76,9 +75,7 @@ pub(crate) fn check(kind: Kind, owner: u32, mode: u32, user: u32) -> Result<(), 
 
 /// The user this process runs as. A new pipe belongs to the user that made
 /// it, so its owner is this process's user. The standard library has no
-/// safe way to ask for the user id, and the crate forbids unsafe code. This
-/// copies flare-auth-loopback's `state/files.rs`, whose function is
-/// private to that crate.
+/// safe way to ask for the user id, and the crate forbids unsafe code.
 fn user() -> io::Result<u32> {
     let (reader, _writer) = io::pipe()?;
     Ok(File::from(std::os::fd::OwnedFd::from(reader))

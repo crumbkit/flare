@@ -16,7 +16,7 @@ use crate::clock::{Clock, SystemClock};
 use crate::keys::{KeyCache, KeyError, KeySet};
 use crate::provider;
 use crate::refusal::{ProxyConnectError, ProxyRefusal};
-use flare_core::{Access, AuthError, Authenticator, Credential, Decision, Principal, Resource};
+use flare_core::{AuthError, Authenticator, Credential, Principal};
 use secrecy::ExposeSecret as _;
 use std::fmt;
 
@@ -116,21 +116,6 @@ impl<C: Clock> Authenticator for ProxyAuthenticator<C> {
             } else {
                 AuthError::Rejected
             }
-        })
-    }
-
-    /// Allows a principal the resources the admit rule's reach names, for
-    /// read and for write, and denies everything else. Makes no request.
-    async fn authorize(
-        &self,
-        principal: &Principal,
-        _access: Access,
-        resource: &Resource,
-    ) -> Result<Decision, AuthError> {
-        Ok(if self.config.admit.address_reaches(principal, resource) {
-            Decision::Allowed
-        } else {
-            Decision::Denied
         })
     }
 }

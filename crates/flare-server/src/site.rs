@@ -1,37 +1,17 @@
-//! [`Site`]: the one choice, made at start, between the local site on a
-//! person's own machine and the hosted site behind a TLS proxy, and
+//! [`Site`]: the hosted site behind a TLS proxy and its sign-in, and
 //! [`PublicOrigin`], the hosted site's one origin.
-//!
-//! The site decides how a request is admitted to the route table, which
-//! authenticators exist, which routes are served, which cookies are set,
-//! and whether the server writes a server file and exits when idle.
 
-use crate::auth::{Admitted, Gate, Side};
+use crate::auth::Admitted;
 use crate::sign_in::{HostedRefusal, HostedSignIn};
-use flare_auth_loopback::StateDir;
-use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator, SystemClock as OidcSystemClock};
-use flare_core::{Access, AuthError, Credential, Decision, Resource};
+use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator};
+use flare_core::Credential;
 use std::fmt;
 use url::Url;
 
-/// Which site a server is, chosen once when it starts. `H` is the hosted
-/// site's sign-in: flare's own OpenID Connect sign-in by default, the
-/// proxy sign-in, or an embedding app's own [`HostedSignIn`].
-#[expect(
-    clippy::large_enum_variant,
-    reason = "a server holds one site for its whole life, so the size of the larger variant costs nothing"
-)]
-pub enum Site<K: OidcClock = OidcSystemClock, H: HostedSignIn<K> = OidcAuthenticator<K>> {
-    /// The server on a person's own machine: the launch host on a loopback
-    /// address, with the loopback authenticator and, when configured, the
-    /// OpenID Connect one, a server file and openers in `state`, and an
-    /// idle exit.
-    Local {
-        /// The authenticators.
-        gate: Gate<K>,
-        /// Where the server file and openers live.
-        state: StateDir,
-    },
+/// The site a server serves. `H` is the site's sign-in: flare's own OpenID
+/// Connect sign-in by default, the proxy sign-in, or an embedding app's own
+/// [`HostedSignIn`].
+pub enum Site<H = OidcAuthenticator> {
     /// The server behind a TLS-terminating proxy: one plain-HTTP listener
     /// that serves `origin` only, signs people in with `sign_in` alone,
     /// reads only the cookie it names, writes no file and never exits by
@@ -44,128 +24,56 @@ pub enum Site<K: OidcClock = OidcSystemClock, H: HostedSignIn<K> = OidcAuthentic
     },
 }
 
-/// Which site, without what it holds.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum SiteKind {
-    Local,
-    Hosted,
-}
+/// The site's home, `/`, which leads a reader to their Inbox. The brand
+/// mark links here, and a return path that is missing or refused falls
+/// back to it.
+pub(crate) const HOME: &str = "/";
 
-impl SiteKind {
-    /// The site's home: `/` on the hosted site, which leads a reader to
-    /// their shares, and the index `/flare/` on the local site. The brand
-    /// mark links here, and a return path that is missing or refused falls
-    /// back to it.
-    pub(crate) const fn home(self) -> &'static str {
-        match self {
-            Self::Local => "/flare/",
-            Self::Hosted => "/",
-        }
-    }
-}
-
-impl<K: OidcClock, H: HostedSignIn<K>> Site<K, H> {
-    pub(crate) fn kind(&self) -> SiteKind {
-        match self {
-            Self::Local { .. } => SiteKind::Local,
-            Self::Hosted { .. } => SiteKind::Hosted,
-        }
+impl<H> Site<H> {
+    /// The site's sign-in.
+    pub(crate) fn hosted_sign_in(&self) -> &H {
+        let Self::Hosted { sign_in, .. } = self;
+        sign_in
     }
 
-    /// The local site's authenticators.
-    pub(crate) fn gate(&self) -> Option<&Gate<K>> {
-        match self {
-            Self::Local { gate, .. } => Some(gate),
-            Self::Hosted { .. } => None,
-        }
+    /// The site's origin.
+    pub(crate) fn origin(&self) -> &PublicOrigin {
+        let Self::Hosted { origin, .. } = self;
+        origin
     }
 
-    /// The local site's state directory.
-    pub(crate) fn state(&self) -> Option<&StateDir> {
-        match self {
-            Self::Local { state, .. } => Some(state),
-            Self::Hosted { .. } => None,
-        }
+    /// The OpenID Connect authenticator, when the sign-in is flare's own.
+    pub(crate) fn oidc<K: OidcClock>(&self) -> Option<&OidcAuthenticator<K>>
+    where
+        H: HostedSignIn<K>,
+    {
+        self.hosted_sign_in().oidc()
     }
 
-    /// The OpenID Connect authenticator, when the site has one: the gate's
-    /// on the local site, and the hosted sign-in when it is flare's own.
-    pub(crate) fn oidc(&self) -> Option<&OidcAuthenticator<K>> {
-        match self {
-            Self::Local { gate, .. } => gate.oidc(),
-            Self::Hosted { sign_in, .. } => sign_in.oidc(),
-        }
-    }
-
-    /// The hosted site's sign-in.
-    pub(crate) fn hosted_sign_in(&self) -> Option<&H> {
-        match self {
-            Self::Local { .. } => None,
-            Self::Hosted { sign_in, .. } => Some(sign_in),
-        }
-    }
-
-    /// The hosted site's origin.
-    pub(crate) fn origin(&self) -> Option<&PublicOrigin> {
-        match self {
-            Self::Local { .. } => None,
-            Self::Hosted { origin, .. } => Some(origin),
-        }
-    }
-
-    /// Asks the site's authenticators who `credential` names, and why they
-    /// refused it: the gate on the local site, where every rejection needs
-    /// a sign-in, and the sign-in alone on the hosted site. A handler asks
-    /// `Ctx::signed_in`, which also asks the share API's admit rule.
-    pub(crate) async fn sign_in(&self, credential: &Credential) -> Result<Admitted, HostedRefusal> {
-        match self {
-            Self::Local { gate, .. } => {
-                gate.authenticate(credential)
-                    .await
-                    .map_err(|error| match error {
-                        AuthError::Unavailable => HostedRefusal::Unavailable,
-                        _ => HostedRefusal::SignInNeeded,
-                    })
-            }
-            Self::Hosted { sign_in, .. } => Ok(Admitted {
-                principal: sign_in.sign_in(credential).await?,
-                by: Side::Hosted,
-            }),
-        }
-    }
-
-    /// Asks the side that admitted the request.
-    pub(crate) async fn authorize(
+    /// Asks the site's sign-in who `credential` names, and why it refused
+    /// it. A handler asks `Ctx::signed_in`, which also asks the share API's
+    /// admit rule.
+    pub(crate) async fn sign_in<K: OidcClock>(
         &self,
-        admitted: &Admitted,
-        access: Access,
-        resource: &Resource,
-    ) -> Result<Decision, AuthError> {
-        match (self, admitted.by) {
-            (Self::Local { gate, .. }, _) => gate.authorize(admitted, access, resource).await,
-            (Self::Hosted { sign_in, .. }, Side::Hosted) => {
-                sign_in
-                    .authorize(&admitted.principal, access, resource)
-                    .await
-            }
-            (Self::Hosted { .. }, _) => Err(AuthError::Rejected),
-        }
+        credential: &Credential,
+    ) -> Result<Admitted, HostedRefusal>
+    where
+        H: HostedSignIn<K>,
+    {
+        Ok(Admitted {
+            principal: self.hosted_sign_in().sign_in(credential).await?,
+        })
     }
 }
 
-impl<K: OidcClock, H: HostedSignIn<K>> fmt::Debug for Site<K, H> {
+impl<H: fmt::Debug> fmt::Debug for Site<H> {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Local { gate, .. } => formatter
-                .debug_struct("Local")
-                .field("gate", gate)
-                .finish_non_exhaustive(),
-            Self::Hosted { origin, sign_in } => formatter
-                .debug_struct("Hosted")
-                .field("origin", origin)
-                .field("sign_in", sign_in)
-                .finish(),
-        }
+        let Self::Hosted { origin, sign_in } = self;
+        formatter
+            .debug_struct("Hosted")
+            .field("origin", origin)
+            .field("sign_in", sign_in)
+            .finish()
     }
 }
 

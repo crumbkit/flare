@@ -59,10 +59,8 @@ const SOURCES: &[&str] = &[
     "crates/flare-server/tests/server/domain_rule.rs",
     "crates/flare-server/tests/server/hosted.rs",
     "crates/flare-server/tests/server/hosted_sign_in.rs",
-    "crates/flare-server/tests/server/oidc.rs",
     "crates/flare-server/tests/server/proxied.rs",
     "crates/flare-server/tests/hosted_log.rs",
-    "crates/flare-server/tests/log.rs",
     "crates/flare-server/tests/proxy_log.rs",
     "crates/flare-auth-oidc/tests/redaction.rs",
 ];

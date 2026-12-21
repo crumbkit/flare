@@ -15,10 +15,10 @@ use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use flare_auth_oidc::{
     Admit, AllowEntry, AllowList, ClientId, DomainRule, Email, FixedSecret, IssuerUrl, KeptState,
-    OidcAuthenticator, OidcConfig, Reach, RedirectUri, ReturnTo, SignInRefusal, SignedIn,
-    TestClock, WorkspaceDomain,
+    OidcAuthenticator, OidcConfig, RedirectUri, ReturnTo, SignInRefusal, SignedIn, TestClock,
+    WorkspaceDomain,
 };
-use flare_core::{Credential, PageName, PrincipalId, Resource};
+use flare_core::{Credential, PrincipalId};
 use http_body_util::{BodyExt as _, Full};
 use hyper::body::{Bytes, Incoming};
 use hyper::service::service_fn;
@@ -44,8 +44,6 @@ pub const REDIRECT: &str = "http://localhost:8740/auth/oidc/callback";
 pub const EMAIL: &str = "ada@example.com";
 /// The principal that the allow-list gives that person.
 pub const PRINCIPAL: &str = "ada";
-/// The page that the allow-listed person may reach.
-pub const HOME: &str = "home";
 /// The Google Workspace domain of the tests' domain rule.
 pub const DOMAIN: &str = "example.com";
 
@@ -591,24 +589,19 @@ fn mint(state: &State, nonce: &str) -> String {
     format!("{signed}.{}", b64(&signature))
 }
 
-/// The allow-list of the tests: [`EMAIL`] as [`PRINCIPAL`], reaching the
-/// page [`HOME`] only.
+/// The allow-list of the tests: [`EMAIL`] as [`PRINCIPAL`].
 pub fn allow_list() -> AllowList {
-    let home = Resource::Page(PageName::try_from(HOME).expect("a page name"));
     AllowList::new(vec![AllowEntry::new(
         Email::try_from(EMAIL).expect("an email").into(),
         PrincipalId::try_from(PRINCIPAL).expect("a principal id"),
-        Reach::Only(vec![home]),
     )])
     .expect("an allow-list")
 }
 
-/// The domain rule of the tests: every verified account of [`DOMAIN`],
-/// reaching the page [`HOME`] only.
+/// The domain rule of the tests: every verified account of [`DOMAIN`].
 pub fn domain_rule() -> Admit {
-    let home = Resource::Page(PageName::try_from(HOME).expect("a page name"));
     let domain = WorkspaceDomain::try_from(DOMAIN).expect("a domain");
-    Admit::Domain(DomainRule::new(domain, Reach::Only(vec![home])))
+    Admit::Domain(DomainRule::new(domain))
 }
 
 /// A config for the fake that admits the allow-list, with a two second
