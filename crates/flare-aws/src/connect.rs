@@ -208,8 +208,8 @@ impl Stores {
         policy: Policy,
         faults: Faults,
     ) -> Self {
-        let table = Table::new(dynamodb, config.table().as_str(), policy, faults);
-        let bucket = Bucket::new(s3, config.bucket().as_str(), policy, faults);
+        let table = Table::new(dynamodb, config.table().clone(), policy, faults);
+        let bucket = Bucket::new(s3, config.bucket().clone(), policy, faults);
         Self {
             shares: DynamoShareStore::from_table(table.clone()),
             grants: DynamoGrantStore::from_table(table.clone()),

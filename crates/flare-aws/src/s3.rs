@@ -17,6 +17,7 @@ mod teams;
 pub use files::S3FileStore;
 pub use teams::{S3TeamsDocument, TeamsKeyError, TeamsObjectKey};
 
+use crate::config::BucketName;
 use crate::dynamodb::Faults;
 use crate::dynamodb::retry::Policy;
 use std::fmt;
@@ -31,7 +32,7 @@ pub(crate) struct Bucket(Arc<BucketParts>);
 
 struct BucketParts {
     client: S3Client,
-    name: String,
+    name: BucketName,
     policy: Policy,
     faults: Faults,
 }
@@ -47,10 +48,10 @@ impl fmt::Debug for Bucket {
 
 impl Bucket {
     /// The bucket `name` through `client`.
-    pub(crate) fn new(client: S3Client, name: &str, policy: Policy, faults: Faults) -> Self {
+    pub(crate) fn new(client: S3Client, name: BucketName, policy: Policy, faults: Faults) -> Self {
         Self(Arc::new(BucketParts {
             client,
-            name: name.to_owned(),
+            name,
             policy,
             faults,
         }))
@@ -61,7 +62,7 @@ impl Bucket {
     }
 
     pub(crate) fn name(&self) -> &str {
-        &self.0.name
+        self.0.name.as_str()
     }
 
     pub(crate) fn policy(&self) -> &Policy {
@@ -87,7 +88,7 @@ impl Bucket {
             .build();
         Self::new(
             S3Client::from_conf(config),
-            "flare-unreachable",
+            BucketName::try_from("flare-unreachable").unwrap(),
             Policy::STORE,
             Faults::None,
         )

@@ -44,6 +44,7 @@ pub use teams_kind::{TeamsKind, TeamsKindError};
 pub use tokens::DynamoTokenStore;
 pub use usage::DynamoUsageCounts;
 
+use crate::config::TableName;
 use crate::dynamodb::cancel::{Classified, Failure, Reason, classify};
 use crate::dynamodb::retry::{Policy, Resend, Token};
 use crate::dynamodb::transact::Transaction;
@@ -76,7 +77,7 @@ pub(crate) struct Table(Arc<TableParts>);
 
 struct TableParts {
     client: DynamoClient,
-    name: String,
+    name: TableName,
     policy: Policy,
     faults: Faults,
 }
@@ -98,10 +99,15 @@ impl fmt::Debug for Table {
 
 impl Table {
     /// The table `name` through `client`.
-    pub(crate) fn new(client: DynamoClient, name: &str, policy: Policy, faults: Faults) -> Self {
+    pub(crate) fn new(
+        client: DynamoClient,
+        name: TableName,
+        policy: Policy,
+        faults: Faults,
+    ) -> Self {
         Self(Arc::new(TableParts {
             client,
-            name: name.to_owned(),
+            name,
             policy,
             faults,
         }))
@@ -112,7 +118,7 @@ impl Table {
     }
 
     pub(crate) fn name(&self) -> &str {
-        &self.0.name
+        self.0.name.as_str()
     }
 
     pub(crate) fn policy(&self) -> &Policy {
