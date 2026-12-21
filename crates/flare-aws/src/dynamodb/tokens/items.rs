@@ -16,8 +16,8 @@
 //! `admit_domain`, and a token takes it from its code.
 
 use crate::dynamodb::items::{
-    Item, ItemKind, Malformed, admit_domain, attr, keyed, number, read_admit_domain, read_number,
-    read_text, text,
+    Item, ItemKind, Malformed, Rev, admit_domain, attr, keyed, number, read_admit_domain,
+    read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
@@ -39,7 +39,7 @@ pub(crate) struct HeldCode {
     pub(crate) port: u16,
     pub(crate) expires: Timestamp,
     /// The `used_by` of the use that spent the code, or `None`.
-    pub(crate) used_by: Option<String>,
+    pub(crate) used_by: Option<Rev>,
 }
 
 impl HeldCode {
@@ -117,7 +117,9 @@ pub(crate) fn code_from(item: &Item) -> Result<HeldCode, Malformed> {
         admit_domain: read_admit_domain(item, kind)?,
         port,
         expires: Timestamp::from_secs(read_number(item, attr::EXPIRES, kind)?),
-        used_by: read_optional_text(item, attr::USED_BY, kind)?,
+        used_by: read_optional_text(item, attr::USED_BY, kind)?
+            .map(|mark| Rev::parse(&mark).ok_or(Malformed(kind)))
+            .transpose()?,
     })
 }
 
@@ -223,7 +225,7 @@ pub(crate) fn issue(table: &str, code: &LoginCode) -> Option<Transaction> {
 pub(crate) fn spend(
     table: &str,
     digest: &Digest,
-    mark: &str,
+    mark: &Rev,
     now: Timestamp,
 ) -> Option<Transaction> {
     let mut transaction = Transaction::default();
@@ -235,7 +237,10 @@ pub(crate) fn spend(
             "SET #u = :mark",
             "attribute_exists(pk) AND attribute_not_exists(#u) AND #e > :now",
             &[("#u", attr::USED_BY), ("#e", attr::EXPIRES)],
-            vec![(":mark", text(mark)), (":now", number(now.as_secs()))],
+            vec![
+                (":mark", text(mark.as_str())),
+                (":now", number(now.as_secs())),
+            ],
         )?,
     );
     Some(transaction)

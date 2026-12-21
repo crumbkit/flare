@@ -10,7 +10,7 @@ mod items;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
-use crate::dynamodb::items::ItemKind;
+use crate::dynamodb::items::{ItemKind, Rev};
 use crate::dynamodb::keys::Key;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
@@ -141,7 +141,7 @@ struct UseOp<'a> {
 /// A built use: the transaction, its mark and the code it spends.
 struct BuiltUse {
     transaction: Transaction,
-    mark: String,
+    mark: Rev,
     code: HeldCode,
 }
 
@@ -156,7 +156,7 @@ impl Attempt for UseOp<'_> {
             Ok(_) => return Err(Sent::Refused(TokenStoreError::CodeRefused)),
             Err(()) => return Err(Sent::Unavailable),
         };
-        let mark = crate::dynamodb::random_hex().ok_or(Sent::Unavailable)?;
+        let mark = Rev::fresh().ok_or(Sent::Unavailable)?;
         let transaction = items::spend(self.table.name(), self.digest, &mark, self.now)
             .ok_or(Sent::Unavailable)?;
         Ok(BuiltUse {
@@ -179,7 +179,7 @@ impl Attempt for UseOp<'_> {
 
     async fn settle(&self, built: &BuiltUse) -> Settled<UsedCode> {
         match read_code(self.table, self.digest).await {
-            Ok(Some(held)) if held.used_by.as_deref() == Some(built.mark.as_str()) => {
+            Ok(Some(held)) if held.used_by.as_ref() == Some(&built.mark) => {
                 Settled::Matches(held.used())
             }
             Ok(_) => Settled::Differs,

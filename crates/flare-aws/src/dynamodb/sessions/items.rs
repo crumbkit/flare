@@ -39,7 +39,7 @@ pub(crate) struct Ended {
 }
 
 /// The guard's `rev` as it was read, or `None` for a person with none.
-pub(crate) type GuardRead = Option<String>;
+pub(crate) type GuardRead = Option<Rev>;
 
 /// The principal a session item holds. An item with no `person`, which
 /// every item written under the email kind and every item from before
@@ -118,9 +118,11 @@ pub(crate) fn links_of(items: &[Item]) -> Vec<(Timestamp, Digest)> {
         .collect()
 }
 
-/// The `rev` of a guard item.
-pub(crate) fn guard_rev(item: &Item) -> Result<String, Malformed> {
-    read_text(item, attr::REV, ItemKind::SessionGuard).map(str::to_owned)
+/// The `rev` of a guard item. A `rev` that is not one a sign-in writes
+/// makes the item malformed.
+pub(crate) fn guard_rev(item: &Item) -> Result<Rev, Malformed> {
+    let kind = ItemKind::SessionGuard;
+    Rev::parse(read_text(item, attr::REV, kind)?).ok_or(Malformed(kind))
 }
 
 /// The link from `person` to the session `digest` that expires at
@@ -234,7 +236,7 @@ pub(crate) fn create(table: &str, creation: &Creation<'_>) -> Option<Transaction
                 .set_item(Some(guard))
                 .condition_expression("#r = :read")
                 .set_expression_attribute_names(Some(names(&[("#r", attr::REV)])))
-                .set_expression_attribute_values(Some(values(vec![(":read", text(read))])))
+                .set_expression_attribute_values(Some(values(vec![(":read", text(read.as_str()))])))
                 .build()
                 .ok()?;
             TransactWriteItem::builder().put(put).build()

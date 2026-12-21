@@ -27,9 +27,11 @@ pub(crate) type Item = HashMap<String, AttributeValue>;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct Malformed(pub(crate) ItemKind);
 
-/// The value of a grant's `rev`: 128 random bits as 32 hexadecimal
-/// characters, new on every put of the grant item, so a write conditioned
-/// on it applies only to the grant the writer read.
+/// The value of a `rev`, such as a grant's or a session guard's, or of a
+/// login code's `used_by`: 128 random bits as 32 lower-case hexadecimal
+/// characters, new on every write of the item, so a write conditioned on
+/// it applies only to the item the writer read, and a settling read can
+/// tell its own write from another.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Rev(String);
 
@@ -43,6 +45,16 @@ impl Rev {
     #[cfg(test)]
     pub(crate) fn from_bytes(bytes: [u8; 16]) -> Self {
         Self(crate::dynamodb::hex(&bytes))
+    }
+
+    /// The `rev` that `text` spells, or `None` when it is not 32 lower-case
+    /// hexadecimal characters.
+    pub(crate) fn parse(text: &str) -> Option<Self> {
+        let spelled = text.len() == 32
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte));
+        spelled.then(|| Self(text.to_owned()))
     }
 
     /// The `rev` that an item holds.
