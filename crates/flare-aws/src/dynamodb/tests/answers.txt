@@ -1,0 +1,236 @@
+access::failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+comments::add_failed
+  Unavailable <- Conflict(CommentPointer), Unavailable
+  Refused(TooMany) <- Conflict(CommentCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Again <- every other input
+comments::change_failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+cursors::failed
+  Refused(TooMany) <- Conflict(CursorCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+grants::refusal(expected None, folded false)
+  Refused(StaleAuthority) <- Conflict(AdminCheck)
+  Again <- Conflict(GrantItem)
+  Refused(Changed { current: Some(Admin) }) <- Conflict(GrantItem, old admin)
+  Refused(Changed { current: Some(Reader) }) <- Conflict(GrantItem, old reader)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+grants::refusal(expected None, folded true)
+  Refused(StaleAuthority) <- Conflict(AdminCheck), Conflict(GrantItem), Conflict(GrantItem, old reader)
+  Refused(Changed { current: Some(Admin) }) <- Conflict(GrantItem, old admin)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+grants::refusal(expected Some(Reader), folded false)
+  Refused(StaleAuthority) <- Conflict(AdminCheck)
+  Refused(Changed { current: None }) <- Conflict(GrantItem)
+  Refused(Changed { current: Some(Admin) }) <- Conflict(GrantItem, old admin)
+  Again <- Conflict(GrantItem, old reader)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+grants::refusal(expected Some(Reader), folded true)
+  Refused(StaleAuthority) <- Conflict(AdminCheck), Conflict(GrantItem), Conflict(GrantItem, old reader)
+  Refused(Changed { current: Some(Admin) }) <- Conflict(GrantItem, old admin)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+grants::refusal(expected Some(Admin), folded false)
+  Refused(StaleAuthority) <- Conflict(AdminCheck)
+  Refused(Changed { current: None }) <- Conflict(GrantItem)
+  Again <- Conflict(GrantItem, old admin)
+  Refused(Changed { current: Some(Reader) }) <- Conflict(GrantItem, old reader)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+grants::refusal(expected Some(Admin), folded true)
+  Refused(StaleAuthority) <- Conflict(AdminCheck), Conflict(GrantItem), Conflict(GrantItem, old reader)
+  Again <- Conflict(GrantItem, old admin)
+  Refused(TooMany) <- Conflict(GrantCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+identity::failed
+  Again <- Conflict(IdentityMarker)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+recipients::record_failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+recipients::forget_failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Done(false) <- every other input
+responses::failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+responses::index::failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+sealing::failed
+  Again <- Conflict(SealingKeyItem), Conflict(OldSealingKey)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+seen::failed
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- Unavailable
+  Again <- every other input
+sessions::refusal
+  Again <- Conflict(SessionGuard), Conflict(OldSession), Conflict(SessionItem), Conflict(SessionLink)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+shares::create_failed
+  Refused(IdTaken) <- Conflict(ShareItem)
+  Refused(TooManyShares) <- Conflict(ShareCount)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+shares::publish_failed
+  Again <- Conflict(ShareItem), Conflict(Version)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+teams::refusal(creating false)
+  Again <- Conflict(TeamItem), Conflict(MemberItem)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+teams::refusal(creating true)
+  Refused(Taken) <- Conflict(TeamItem)
+  Again <- Conflict(MemberItem)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+teams_kind::failed
+  Again <- Conflict(TeamsMarker)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+tokens::issue_failed
+  Refused(Taken) <- Conflict(CodeItem)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+tokens::use_failed
+  Refused(CodeRefused) <- Conflict(CodeItem)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+tokens::create_failed
+  Refused(Taken) <- Conflict(TokenItem)
+  Again <- Conflict(LabelSlot), Conflict(OldToken)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+tokens::revoke_failed
+  Again <- Conflict(TokenItem)
+  Busy(Conflict) <- Busy(Conflict)
+  Busy(Throttled) <- Busy(Throttled)
+  Unknown(Soon) <- Unknown(Soon)
+  Unknown(AfterGap) <- Unknown(AfterGap)
+  Unavailable <- every other input
+comments
+  Err(TooMany) <- Refused(TooMany)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input
+grants
+  Err(TooMany) <- Refused(TooMany)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input
+sessions
+  Err(Full) <- Refused(Full)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input
+shares
+  Err(IdTaken) <- Refused(IdTaken)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input
+teams
+  Err(Taken) <- Refused(Taken)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input
+tokens
+  Err(Taken) <- Refused(Taken)
+  Err(Unavailable) <- Unavailable
+  Ok(()) <- every other input

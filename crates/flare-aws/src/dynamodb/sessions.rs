@@ -44,7 +44,7 @@ impl DynamoSessionStore {
     }
 }
 
-fn answer<T>(answer: Final<T, SessionStoreError>) -> Result<T, SessionStoreError> {
+pub(super) fn answer<T>(answer: Final<T, SessionStoreError>) -> Result<T, SessionStoreError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),

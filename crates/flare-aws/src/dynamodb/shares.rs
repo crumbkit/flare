@@ -47,7 +47,7 @@ async fn read_share(table: &Table, id: &ShareId) -> Result<Option<Share>, ShareS
 }
 
 /// Turns the loop's answer into the store's.
-fn answer<T>(answer: Final<T, ShareStoreError>) -> Result<T, ShareStoreError> {
+pub(super) fn answer<T>(answer: Final<T, ShareStoreError>) -> Result<T, ShareStoreError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),
@@ -69,6 +69,24 @@ fn refusal<T>(
     }
 }
 
+/// What a failed create means: a taken id or a full count.
+pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, ShareStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::ShareItem => Sent::Refused(ShareStoreError::IdTaken),
+        ItemRole::ShareCount => Sent::Refused(ShareStoreError::TooManyShares),
+        _ => Sent::Unavailable,
+    })
+}
+
+/// What a failed publish means. Another publish moved `latest` since the
+/// read, or wrote the number first, so a fresh read takes the next number.
+pub(super) fn publish_failed<T>(classified: Classified) -> Sent<T, ShareStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::ShareItem | ItemRole::Version => Sent::Again,
+        _ => Sent::Unavailable,
+    })
+}
+
 /// A create of one share with its version 1.
 struct CreateOp<'a> {
     table: &'a Table,
@@ -88,11 +106,7 @@ impl Attempt for CreateOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Share, ShareStoreError> {
         match self.table.transact(built, token, "create").await {
             Ok(()) => Sent::Done(self.share.clone()),
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::ShareItem => Sent::Refused(ShareStoreError::IdTaken),
-                ItemRole::ShareCount => Sent::Refused(ShareStoreError::TooManyShares),
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => create_failed(classified),
         }
     }
 
@@ -149,12 +163,7 @@ impl Attempt for PublishOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.version.number()),
-            // Another publish moved `latest` since the read, or wrote the
-            // number first; a fresh read takes the next number.
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::ShareItem | ItemRole::Version => Sent::Again,
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => publish_failed(classified),
         }
     }
 

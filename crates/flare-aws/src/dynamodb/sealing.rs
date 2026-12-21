@@ -154,14 +154,7 @@ impl Attempt for NewestOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.key.clone()),
-            // Another process wrote the key first, so the call reads again.
-            Err(Classified::Conflict {
-                role: ItemRole::SealingKeyItem | ItemRole::OldSealingKey,
-                ..
-            }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(_) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -174,7 +167,23 @@ impl Attempt for NewestOp<'_> {
     }
 }
 
-fn answer(answer: Final<SealingKey, SealingKeysError>) -> Result<SealingKey, SealingKeysError> {
+/// What a failed key write means. Another process wrote the key first, so
+/// the call reads again.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, SealingKeysError> {
+    match classified {
+        Classified::Conflict {
+            role: ItemRole::SealingKeyItem | ItemRole::OldSealingKey,
+            ..
+        } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        _ => Sent::Unavailable,
+    }
+}
+
+pub(super) fn answer(
+    answer: Final<SealingKey, SealingKeysError>,
+) -> Result<SealingKey, SealingKeysError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),

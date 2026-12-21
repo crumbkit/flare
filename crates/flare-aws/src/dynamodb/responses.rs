@@ -1,6 +1,6 @@
 //! [`DynamoResponseStore`], flare-core's `ResponseStore` on the table.
 
-mod index;
+pub(super) mod index;
 pub(crate) mod items;
 
 use crate::dynamodb::Table;
@@ -102,12 +102,7 @@ impl Attempt for LinkOp<'_> {
     ) -> Sent<ResponseLink, ResponseStoreError> {
         match self.table.transact(&built.transaction, token, "link").await {
             Ok(()) => Sent::Done(built.link.clone()),
-            // Another link moved the counter, or wrote this pair, since the
-            // read; a fresh read takes the next position or finds the pair.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -119,6 +114,18 @@ impl Attempt for LinkOp<'_> {
             Ok(None) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed link means. Another link moved the counter, or wrote
+/// this pair, since the read, so a fresh read takes the next position or
+/// finds the pair.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
+    match classified {
+        Classified::Conflict { .. } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
     }
 }
 

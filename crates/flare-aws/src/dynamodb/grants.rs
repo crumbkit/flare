@@ -84,7 +84,7 @@ async fn mismatch<T>(
 /// What a classified failure of a grant or a revoke means. `folded` says
 /// whether the admin's check joined the grant item's condition, because the
 /// admin acts on their own grant.
-fn refusal<T>(
+pub(super) fn refusal<T>(
     classified: Classified,
     expected: Option<Role>,
     folded: bool,
@@ -121,7 +121,7 @@ fn refusal<T>(
     }
 }
 
-fn answer<T>(answer: Final<T, GrantStoreError>) -> Result<T, GrantStoreError> {
+pub(super) fn answer<T>(answer: Final<T, GrantStoreError>) -> Result<T, GrantStoreError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),

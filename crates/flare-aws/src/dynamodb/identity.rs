@@ -131,14 +131,7 @@ impl Attempt for MarkOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.kind),
-            // Another start wrote the marker first, so the call reads it.
-            Err(Classified::Conflict {
-                role: ItemRole::IdentityMarker,
-                ..
-            }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(_) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -148,6 +141,20 @@ impl Attempt for MarkOp<'_> {
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed marker write means. Another start wrote the marker
+/// first, so the call reads it.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, IdentityError> {
+    match classified {
+        Classified::Conflict {
+            role: ItemRole::IdentityMarker,
+            ..
+        } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        _ => Sent::Unavailable,
     }
 }
 

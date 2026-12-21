@@ -244,14 +244,7 @@ impl Attempt for MarkOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.kind),
-            // Another start changed the marker first, so the call reads it.
-            Err(Classified::Conflict {
-                role: ItemRole::TeamsMarker,
-                ..
-            }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(_) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -261,6 +254,20 @@ impl Attempt for MarkOp<'_> {
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed marker write means. Another start changed the marker
+/// first, so the call reads it.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, TeamsKindError> {
+    match classified {
+        Classified::Conflict {
+            role: ItemRole::TeamsMarker,
+            ..
+        } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        _ => Sent::Unavailable,
     }
 }
 

@@ -180,11 +180,7 @@ impl Attempt for RecordOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(()),
-            // Another record or a forget changed the list since the read.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => record_failed(classified),
         }
     }
 
@@ -202,6 +198,28 @@ impl Attempt for RecordOp<'_> {
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed record means. Another record or a forget changed the
+/// list since the read, so a fresh read sees it.
+pub(super) fn record_failed<T>(classified: Classified) -> Sent<T, RecipientStoreError> {
+    match classified {
+        Classified::Conflict { .. } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
+    }
+}
+
+/// What a failed forget means. A failed condition says the item was not
+/// there, so the list did not hold the person.
+pub(super) fn forget_failed(classified: Classified) -> Sent<bool, RecipientStoreError> {
+    match classified {
+        Classified::Conflict { .. } => Sent::Done(false),
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
     }
 }
 
@@ -225,11 +243,7 @@ impl Attempt for ForgetOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<bool, RecipientStoreError> {
         match self.table.transact(built, token, "recipients").await {
             Ok(()) => Sent::Done(true),
-            // The item was not there, so the list did not hold the person.
-            Err(Classified::Conflict { .. }) => Sent::Done(false),
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => forget_failed(classified),
         }
     }
 

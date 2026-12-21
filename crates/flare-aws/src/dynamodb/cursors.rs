@@ -121,16 +121,7 @@ impl Attempt for AdvanceOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Position, CommentStoreError> {
         match self.table.transact(built, token, "cursor").await {
             Ok(()) => Sent::Done(self.to),
-            Err(Classified::Conflict {
-                role: ItemRole::CursorCount,
-                ..
-            }) => Sent::Refused(CommentStoreError::TooMany),
-            // The cursor was made or moved since the read; a fresh read
-            // sees where it is.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -142,6 +133,22 @@ impl Attempt for AdvanceOp<'_> {
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed advance means. A full count refuses a new cursor, and
+/// otherwise the cursor was made or moved since the read, so a fresh read
+/// sees where it is.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
+    match classified {
+        Classified::Conflict {
+            role: ItemRole::CursorCount,
+            ..
+        } => Sent::Refused(CommentStoreError::TooMany),
+        Classified::Conflict { .. } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
     }
 }
 

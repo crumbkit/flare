@@ -68,7 +68,7 @@ async fn has_pair(table: &Table, team: &TeamName, member: &Person) -> Result<boo
 /// What a failed team transaction means: a taken name for a create, and
 /// otherwise a reason to read again, because a fresh read tells a deleted,
 /// full or already changed team apart.
-fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError> {
+pub(super) fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError> {
     match classified {
         Classified::Conflict {
             role: ItemRole::TeamItem,
@@ -84,7 +84,7 @@ fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError>
     }
 }
 
-fn answer<T>(answer: Final<T, TeamStoreError>) -> Result<T, TeamStoreError> {
+pub(super) fn answer<T>(answer: Final<T, TeamStoreError>) -> Result<T, TeamStoreError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),

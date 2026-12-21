@@ -39,7 +39,7 @@ impl DynamoTokenStore {
 }
 
 /// Turns the loop's answer into the store's.
-fn answer<T>(answer: Final<T, TokenStoreError>) -> Result<T, TokenStoreError> {
+pub(super) fn answer<T>(answer: Final<T, TokenStoreError>) -> Result<T, TokenStoreError> {
     match answer {
         Final::Done(done) => Ok(done),
         Final::Refused(refused) => Err(refused),
@@ -59,6 +59,42 @@ fn refusal<T>(
         Classified::Unknown(resend) => Sent::Unknown(resend),
         Classified::Unavailable(_) => Sent::Unavailable,
     }
+}
+
+/// What a failed issue of a code means: a taken digest.
+pub(super) fn issue_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::CodeItem => Sent::Refused(TokenStoreError::Taken),
+        _ => Sent::Unavailable,
+    })
+}
+
+/// What a failed use of a code means: a code that is spent, expired or
+/// gone.
+pub(super) fn use_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::CodeItem => Sent::Refused(TokenStoreError::CodeRefused),
+        _ => Sent::Unavailable,
+    })
+}
+
+/// What a failed token create means. A taken digest is refused, and a slot
+/// or an old token that changed since the read is read again.
+pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::TokenItem => Sent::Refused(TokenStoreError::Taken),
+        ItemRole::LabelSlot | ItemRole::OldToken => Sent::Again,
+        _ => Sent::Unavailable,
+    })
+}
+
+/// What a failed revoke means. A revoke that ran since the read leaves its
+/// own time, which the next read finds.
+pub(super) fn revoke_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
+    refusal(classified, |role| match role {
+        ItemRole::TokenItem => Sent::Again,
+        _ => Sent::Unavailable,
+    })
 }
 
 async fn read_code(table: &Table, digest: &Digest) -> Result<Option<HeldCode>, ()> {
@@ -99,10 +135,7 @@ impl Attempt for IssueOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), TokenStoreError> {
         match self.table.transact(built, token, "issue code").await {
             Ok(()) => Sent::Done(()),
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::CodeItem => Sent::Refused(TokenStoreError::Taken),
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => issue_failed(classified),
         }
     }
 
@@ -163,10 +196,7 @@ impl Attempt for UseOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.code.used()),
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::CodeItem => Sent::Refused(TokenStoreError::CodeRefused),
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => use_failed(classified),
         }
     }
 
@@ -239,13 +269,7 @@ impl Attempt for CreateOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.previous.clone()),
-            // A slot or an old token that changed since the read is read
-            // again.
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::TokenItem => Sent::Refused(TokenStoreError::Taken),
-                ItemRole::LabelSlot | ItemRole::OldToken => Sent::Again,
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => create_failed(classified),
         }
     }
 
@@ -289,12 +313,7 @@ impl Attempt for RevokeOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), TokenStoreError> {
         match self.table.transact(built, token, "revoke token").await {
             Ok(()) => Sent::Done(()),
-            // A revoke that ran since the read leaves its own time, which
-            // the next read finds.
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::TokenItem => Sent::Again,
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => revoke_failed(classified),
         }
     }
 

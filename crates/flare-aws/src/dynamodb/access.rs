@@ -171,12 +171,7 @@ impl Attempt for AskOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Asked, AccessRequestsError> {
         match self.table.transact(built, token, "access request").await {
             Ok(()) => Sent::Done(Asked::Sent(self.request.clone())),
-            // Another ask stored a live request since the read; a fresh
-            // read answers it.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -188,6 +183,17 @@ impl Attempt for AskOp<'_> {
             Ok(_) => Settled::Differs,
             Err(_) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed ask means. Another ask stored a live request since the
+/// read, so a fresh read answers it.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, AccessRequestsError> {
+    match classified {
+        Classified::Conflict { .. } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
     }
 }
 

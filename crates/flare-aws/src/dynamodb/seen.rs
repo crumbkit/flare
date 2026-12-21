@@ -131,12 +131,7 @@ impl Attempt for MarkOp<'_> {
     async fn send(&self, built: &BuiltMark, token: &Token) -> Sent<SeenMark, SeenStoreError> {
         match self.table.transact(&built.transaction, token, "seen").await {
             Ok(()) => Sent::Done(built.after),
-            // Another mark moved the marker since the read; a fresh read
-            // merges with what it wrote.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -148,6 +143,17 @@ impl Attempt for MarkOp<'_> {
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
+    }
+}
+
+/// What a failed mark means. Another mark moved the marker since the
+/// read, so a fresh read merges with what it wrote.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, SeenStoreError> {
+    match classified {
+        Classified::Conflict { .. } => Sent::Again,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
+        Classified::Unavailable(_) => Sent::Unavailable,
     }
 }
 
