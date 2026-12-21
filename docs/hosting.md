@@ -12,8 +12,10 @@ to them. This page says what the operator sets up around it, and
 - `/up`, for health checks. It answers 200 with no sign-in.
 - `/ready`, which answers 200 when the table and the bucket answer, and
   503 `server::not_ready` when one does not, with no sign-in. Each server
-  keeps the outcome of its last check for 5 seconds, so requests to it
-  cause at most one check of the stores every 5 seconds. A deploy step or
+  keeps the outcome of its last check for 5 seconds from the check's
+  start, so requests to it cause at most one check of the stores every 5
+  seconds, even when callers hang up part way through a check. A check
+  that did not finish counts as not ready for those 5 seconds. A deploy step or
   an operator calls it; the proxy's health check calls `/up`, because a
   check that failed on every server at once during a store outage would
   take every server out of service.

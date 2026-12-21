@@ -25,7 +25,8 @@ This file records the notable changes to flare. The format follows
   request's 30 seconds, and at most 20 seconds.
 - The hosted site serves `GET /ready`, which answers 503
   `server::not_ready` while the table or the bucket does not answer, and
-  checks them at most once every 5 seconds on each server.
+  checks them at most once every 5 seconds on each server, including when
+  callers hang up part way through a check.
 
 - flare uses crumbkit 0.6.12. Each `flare grant` command that
   `flare requests` prints holds each value as one word in fish, as it does

@@ -5,10 +5,14 @@
 //! the process serves. A load balancer's health check calls `/up`; a
 //! deploy step or an operator calls `/ready`.
 //!
-//! Each instance keeps the outcome of its last check for [`KEEP`], and one
+//! Each instance records when its last check started, before the check
+//! runs, and keeps that check's outcome for [`KEEP`] from its start. One
 //! check runs at a time, so requests from strangers cause at most one
-//! check of the stores per instance in that time. A site with no
-//! readiness check, such as one on memory stores, always answers 200.
+//! check of the stores per instance in that time, even when a caller hangs
+//! up or the request's time limit drops it part way through a check. A
+//! check that was dropped before it finished counts as not ready until
+//! [`KEEP`] has passed. A site with no readiness check, such as one on
+//! memory stores, always answers 200.
 
 use crate::clock::Clock;
 use flare_core::Readiness;
@@ -34,10 +38,17 @@ impl<T: Readiness> Checker for T {
     }
 }
 
-/// The site's readiness check and the outcome of its last run.
+/// When the last check started, and its outcome once it finished.
+#[derive(Debug, Clone, Copy)]
+struct Last {
+    started: Instant,
+    outcome: Option<bool>,
+}
+
+/// The site's readiness check and its last run.
 pub(crate) struct Ready {
     checker: Box<dyn Checker>,
-    last: Mutex<Option<(Instant, bool)>>,
+    last: Mutex<Option<Last>>,
 }
 
 impl std::fmt::Debug for Ready {
@@ -55,18 +66,27 @@ impl Ready {
         }
     }
 
-    /// Whether the stores answer: the last outcome while it is younger than
-    /// [`KEEP`] at `clock`'s time, and otherwise a new check's. A request
-    /// that arrives while a check runs waits for it.
+    /// Whether the stores answer. While the last check started less than
+    /// [`KEEP`] ago at `clock`'s time, this is that check's outcome, or
+    /// false if it was dropped before it finished; otherwise a new check
+    /// runs. A request that arrives while a check runs waits for it.
     pub(crate) async fn answer(&self, clock: &dyn Clock) -> bool {
         let mut last = self.last.lock().await;
-        if let Some((at, ready)) = *last
-            && clock.now().saturating_duration_since(at) < KEEP
+        let now = clock.now();
+        if let Some(Last { started, outcome }) = *last
+            && now.saturating_duration_since(started) < KEEP
         {
-            return ready;
+            return outcome.unwrap_or(false);
         }
+        *last = Some(Last {
+            started: now,
+            outcome: None,
+        });
         let ready = self.checker.run().await;
-        *last = Some((clock.now(), ready));
+        *last = Some(Last {
+            started: now,
+            outcome: Some(ready),
+        });
         ready
     }
 }
