@@ -39,9 +39,9 @@ base64 = "0.23.1"
 # starts child processes. default-https-client uses rustls on aws-lc-rs, the
 # version above. The SDK was compared with object_store and with a
 # hand-written client on aws-sigv4 before it was adopted.
-aws-config = { version = "=1.13.4", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-dynamodb = { version = "=1.141.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
-aws-sdk-s3 = { version = "=1.163.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
+aws-config = { version = "=1.14.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
+aws-sdk-dynamodb = { version = "=1.143.0", default-features = false, features = ["default-https-client", "rt-tokio", "behavior-version-latest"] }
+aws-sdk-s3 = { version = "=1.165.0", default-features = false, features = ["default-https-client", "rt-tokio", "http-1x", "behavior-version-latest"] }
 # The types and traits that flare-auth-oidc implements and that
 # flare-render builds on.
 flare-core = { path = "crates/flare-core", version = "0.1.0" }
@@ -66,7 +66,7 @@ mustache2 = { version = "1.0.7", default-features = false }
 # the eight diagram types flare admits are on; limu-scene comes with it.
 # The pin is exact because limu is a young 0.x crate with one author.
 # Evaluated in /evals/flare-diagram-renderers.
-limu = { version = "=0.2.1", default-features = false, features = ["flowchart", "sequence", "state", "class", "er", "gantt", "pie"] }
+limu = { version = "=0.2.2", default-features = false, features = ["flowchart", "sequence", "state", "class", "er", "gantt", "pie"] }
 # Parses Markdown pages in flare-render, which writes the HTML itself, so the
 # html and getopts features stay off.
 pulldown-cmark = { version = "0.13.6", default-features = false }
@@ -143,7 +143,7 @@ http-body-util = "0.1.5"
 # flare-render's word-level comparison of two versions of a Markdown share,
 # with a deadline. Evaluated in /evals/flare-word-diff-crate: the std
 # feature makes the deadline work, and Myers is the algorithm it measured.
-similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
+similar = { version = "=3.3.0", default-features = false, features = ["std", "text"] }
 # Test-only: the HTML tokenizer that flare-render's tests read its output
 # with, as a browser would.
 html5ever = "0.40.1"
