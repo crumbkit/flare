@@ -1,13 +1,13 @@
 //! [`DynamoResponseStore`], flare-core's `ResponseStore` on the table.
 
-mod index;
+pub(super) mod index;
 pub(crate) mod items;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, flare_partition, link_sort_key, response_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::Transaction;
 use flare_core::{
@@ -102,12 +102,7 @@ impl Attempt for LinkOp<'_> {
     ) -> Sent<ResponseLink, ResponseStoreError> {
         match self.table.transact(&built.transaction, token, "link").await {
             Ok(()) => Sent::Done(built.link.clone()),
-            // Another link moved the counter, or wrote this pair, since the
-            // read; a fresh read takes the next position or finds the pair.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -120,6 +115,13 @@ impl Attempt for LinkOp<'_> {
             Err(()) => Settled::Unavailable,
         }
     }
+}
+
+/// What a failed link means. Another link moved the counter, or wrote
+/// this pair, since the read, so a fresh read takes the next position or
+/// finds the pair.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
+    classified.sent(|_, _| Sent::Again)
 }
 
 /// Reads links and turns a failure into the store's.
@@ -143,11 +145,9 @@ impl ResponseStore for DynamoResponseStore {
             table: &self.table,
             link: &link,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(ResponseStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)
     }
 
     async fn head(&self) -> Result<Position, ResponseStoreError> {

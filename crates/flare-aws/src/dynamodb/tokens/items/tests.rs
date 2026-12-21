@@ -98,3 +98,18 @@ fn a_token_item_whose_admit_domain_is_not_a_text_domain_is_malformed() {
         );
     }
 }
+
+#[test]
+fn a_code_whose_used_by_does_not_parse_is_malformed() {
+    let mut item = code_item(&code(None));
+    item.insert(attr::USED_BY.to_owned(), text("not a mark"));
+    assert_eq!(code_from(&item).map(|_| ()), Err(Malformed(ItemKind::Code)));
+}
+
+#[test]
+fn a_code_spent_by_a_use_reads_the_mark_that_use_wrote() {
+    let mark = crate::dynamodb::items::Rev::from_bytes([3; 16]);
+    let mut item = code_item(&code(None));
+    item.insert(attr::USED_BY.to_owned(), text(mark.as_str()));
+    assert_eq!(code_from(&item).map(|held| held.used_by), Ok(Some(mark)));
+}

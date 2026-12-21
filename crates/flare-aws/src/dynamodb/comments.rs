@@ -13,7 +13,7 @@ use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{ItemKind, Rev};
 use crate::dynamodb::keys::{COMMENT_PREFIX, Key, comment_partition, event_sort_key};
 use crate::dynamodb::responses::read_head;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{
@@ -143,20 +143,7 @@ impl Attempt for AddOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(Added::Created(built.comment.clone())),
-            Err(Classified::Conflict {
-                role: ItemRole::CommentCount,
-                ..
-            }) => Sent::Refused(CommentStoreError::TooMany),
-            Err(Classified::Conflict {
-                role: ItemRole::CommentPointer,
-                ..
-            }) => Sent::Unavailable,
-            // The counter moved, or the author's key slot was written, since
-            // the read; a fresh read takes the next position or finds the slot.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => add_failed(classified),
         }
     }
 
@@ -179,6 +166,24 @@ impl Attempt for AddOp<'_> {
             }
         }
     }
+}
+
+/// What a failed add means. The counter moved, or the author's key slot
+/// was written, since the read, so a fresh read takes the next position or
+/// finds the slot.
+pub(super) fn add_failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
+    classified.sent(|role, _| match role {
+        ItemRole::CommentCount => Sent::Refused(CommentStoreError::TooMany),
+        ItemRole::CommentPointer => Sent::Unavailable,
+        _ => Sent::Again,
+    })
+}
+
+/// What a failed edit or delete means. The counter moved, or another
+/// change replaced the comment, since the read, so a fresh read sees the
+/// comment as it is.
+pub(super) fn change_failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
+    classified.sent(|_, _| Sent::Again)
 }
 
 /// What a change does to a comment's text.
@@ -253,12 +258,7 @@ impl Attempt for ChangeOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.after.clone()),
-            // The counter moved, or another change replaced the comment,
-            // since the read; a fresh read sees the comment as it is.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => change_failed(classified),
         }
     }
 
@@ -272,14 +272,6 @@ impl Attempt for ChangeOp<'_> {
     }
 }
 
-fn answer<T>(done: Final<T, CommentStoreError>) -> Result<T, CommentStoreError> {
-    match done {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(CommentStoreError::Unavailable),
-    }
-}
-
 impl CommentStore for DynamoCommentStore {
     async fn add(&self, comment: NewComment) -> Result<Added, CommentStoreError> {
         let op = AddOp {
@@ -287,7 +279,9 @@ impl CommentStore for DynamoCommentStore {
             new: &comment,
             limit: self.limit,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn get(&self, id: &CommentId) -> Result<Comment, CommentStoreError> {
@@ -332,7 +326,9 @@ impl CommentStore for DynamoCommentStore {
             change: &change,
             at,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn delete(&self, id: &CommentId, at: Timestamp) -> Result<Comment, CommentStoreError> {
@@ -343,7 +339,9 @@ impl CommentStore for DynamoCommentStore {
             change: &change,
             at,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 
     async fn events(

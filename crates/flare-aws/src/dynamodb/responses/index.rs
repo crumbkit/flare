@@ -14,7 +14,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, index_entry_sort_key, index_markers_of, index_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::Transaction;
 use flare_core::{IndexEntry, NewEntry, Position, Reader, ResponseStoreError, ShareId};
@@ -39,6 +39,13 @@ async fn marked(table: &Table, entry: &NewEntry) -> Result<bool, ()> {
 }
 
 /// One transaction's worth of entries to write.
+/// What a failed index or unindex means. Another writer moved the counter
+/// or changed one of these markers since the read, so a fresh read skips
+/// what it wrote and takes the next positions.
+pub(in crate::dynamodb) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
+    classified.sent(|_, _| Sent::Again)
+}
+
 struct IndexOp<'a> {
     table: &'a Table,
     entries: &'a [NewEntry],
@@ -77,13 +84,7 @@ impl Attempt for IndexOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), ResponseStoreError> {
         match self.table.transact(built, token, "index").await {
             Ok(()) => Sent::Done(()),
-            // Another writer moved the counter or wrote one of these
-            // markers since the read; a fresh read skips what it wrote and
-            // takes the next positions.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -119,10 +120,7 @@ impl Attempt for UnindexOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), ResponseStoreError> {
         match self.table.transact(built, token, "unindex").await {
             Ok(()) => Sent::Done(()),
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -133,14 +131,6 @@ impl Attempt for UnindexOp<'_> {
             Ok(Some(_)) => Settled::Differs,
             Err(_) => Settled::Unavailable,
         }
-    }
-}
-
-fn answered(outcome: Final<(), ResponseStoreError>) -> Result<(), ResponseStoreError> {
-    match outcome {
-        Final::Done(()) => Ok(()),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(ResponseStoreError::Unavailable),
     }
 }
 
@@ -162,7 +152,9 @@ pub(super) async fn index(table: &Table, entries: Vec<NewEntry>) -> Result<(), R
             table,
             entries: chunk,
         };
-        answered(run(table.policy(), &op).await)?;
+        run(table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)?;
     }
     Ok(())
 }
@@ -193,7 +185,9 @@ pub(super) async fn unindex(
             table,
             entry: &entry,
         };
-        answered(run(table.policy(), &op).await)?;
+        run(table.policy(), &op)
+            .await
+            .result(ResponseStoreError::Unavailable)?;
     }
     Ok(())
 }

@@ -19,7 +19,7 @@ use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{
     Key, MEMBER_PREFIX, TEAM_PREFIX, member_of, member_partition, team_of, team_partition,
 };
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{MAX_MEMBERS, Person, Team, TeamName, TeamState, TeamStore, TeamStoreError};
@@ -68,28 +68,12 @@ async fn has_pair(table: &Table, team: &TeamName, member: &Person) -> Result<boo
 /// What a failed team transaction means: a taken name for a create, and
 /// otherwise a reason to read again, because a fresh read tells a deleted,
 /// full or already changed team apart.
-fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::TeamItem,
-            ..
-        } if creating => Sent::Refused(TeamStoreError::Taken),
-        Classified::Conflict {
-            role: ItemRole::TeamItem | ItemRole::MemberItem,
-            ..
-        } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-    }
-}
-
-fn answer<T>(answer: Final<T, TeamStoreError>) -> Result<T, TeamStoreError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(TeamStoreError::Unavailable),
-    }
+pub(super) fn refusal<T>(classified: Classified, creating: bool) -> Sent<T, TeamStoreError> {
+    classified.sent(|role, _| match role {
+        ItemRole::TeamItem if creating => Sent::Refused(TeamStoreError::Taken),
+        ItemRole::TeamItem | ItemRole::MemberItem => Sent::Again,
+        _ => Sent::Unavailable,
+    })
 }
 
 /// The settled answer of a read that `matches` judges.
@@ -226,7 +210,9 @@ impl DynamoTeamStore {
             table: &self.table,
             op,
         };
-        answer(run(self.table.policy(), &attempt).await)
+        run(self.table.policy(), &attempt)
+            .await
+            .result(TeamStoreError::Unavailable)
     }
 }
 

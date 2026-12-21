@@ -21,7 +21,7 @@ use crate::dynamodb::items::{
     Item, ItemKind, Malformed, attr, keyed, number, read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, PRESENT, Transaction, key_map, names, values};
 use aws_sdk_dynamodb::types::{Delete, Put, TransactWriteItem};
@@ -180,11 +180,7 @@ impl Attempt for RecordOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(()),
-            // Another record or a forget changed the list since the read.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => record_failed(classified),
         }
     }
 
@@ -203,6 +199,18 @@ impl Attempt for RecordOp<'_> {
             Err(()) => Settled::Unavailable,
         }
     }
+}
+
+/// What a failed record means. Another record or a forget changed the
+/// list since the read, so a fresh read sees it.
+pub(super) fn record_failed<T>(classified: Classified) -> Sent<T, RecipientStoreError> {
+    classified.sent(|_, _| Sent::Again)
+}
+
+/// What a failed forget means. A failed condition says the item was not
+/// there, so the list did not hold the person.
+pub(super) fn forget_failed(classified: Classified) -> Sent<bool, RecipientStoreError> {
+    classified.sent(|_, _| Sent::Done(false))
 }
 
 struct ForgetOp<'a> {
@@ -225,11 +233,7 @@ impl Attempt for ForgetOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<bool, RecipientStoreError> {
         match self.table.transact(built, token, "recipients").await {
             Ok(()) => Sent::Done(true),
-            // The item was not there, so the list did not hold the person.
-            Err(Classified::Conflict { .. }) => Sent::Done(false),
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => forget_failed(classified),
         }
     }
 
@@ -257,11 +261,9 @@ impl RecipientStore for DynamoRecipientStore {
             recipient,
             at,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(()) => Ok(()),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(RecipientStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(RecipientStoreError::Unavailable)
     }
 
     async fn list(&self, granter: &PrincipalId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
@@ -279,10 +281,8 @@ impl RecipientStore for DynamoRecipientStore {
             table: &self.table,
             key: Key::recipient(granter, &recipient.principal_id()),
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(forgotten) => Ok(forgotten),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(RecipientStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(RecipientStoreError::Unavailable)
     }
 }

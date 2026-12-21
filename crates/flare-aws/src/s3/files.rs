@@ -15,7 +15,7 @@
 use crate::dynamodb::Faults;
 use crate::dynamodb::error_code;
 use crate::dynamodb::items::ItemKind;
-use crate::dynamodb::retry::{Attempt, Final, Resend, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Resend, Sent, Settled, Token, run};
 use crate::s3::Bucket;
 use crate::s3::fault;
 use crate::s3::keys::object_key;
@@ -231,11 +231,9 @@ impl FileStore for S3FileStore {
             bucket: &self.bucket,
             file: &file,
         };
-        match run(self.bucket.policy(), &op).await {
-            Final::Done(()) => Ok(()),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(FileStoreError::Unavailable),
-        }
+        run(self.bucket.policy(), &op)
+            .await
+            .result(FileStoreError::Unavailable)
     }
 
     async fn get(&self, share: &ShareId, id: &FileId) -> Result<StoredFile, FileStoreError> {
@@ -248,11 +246,9 @@ impl FileStore for S3FileStore {
             share,
             id,
         };
-        match run(self.bucket.policy(), &op).await {
-            Final::Done(()) => Ok(()),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(FileStoreError::Unavailable),
-        }
+        run(self.bucket.policy(), &op)
+            .await
+            .result(FileStoreError::Unavailable)
     }
 
     async fn list(

@@ -208,8 +208,8 @@ impl Stores {
         policy: Policy,
         faults: Faults,
     ) -> Self {
-        let table = Table::new(dynamodb, config.table().as_str(), policy, faults);
-        let bucket = Bucket::new(s3, config.bucket().as_str(), policy, faults);
+        let table = Table::new(dynamodb, config.table().clone(), policy, faults);
+        let bucket = Bucket::new(s3, config.bucket().clone(), policy, faults);
         Self {
             shares: DynamoShareStore::from_table(table.clone()),
             grants: DynamoGrantStore::from_table(table.clone()),
@@ -260,14 +260,22 @@ impl Stores {
     /// team grants and no marker is recorded as stored teams. Call it after
     /// [`Stores::identity`].
     ///
+    /// The check scans the whole table for team grants when the marker does
+    /// not already record `kind`, and the scan may take up to `scan_time`.
+    ///
     /// # Errors
     ///
     /// Returns [`TeamsKindError::Changed`], naming the first team grant it
     /// found and with nothing written, when the marker records other teams
-    /// and a team grant remains, and [`TeamsKindError::Unavailable`] when
+    /// and a team grant remains, [`TeamsKindError::ScanTooSlow`] when the
+    /// scan runs past `scan_time`, and [`TeamsKindError::Unavailable`] when
     /// the table cannot be read or written.
-    pub async fn teams_kind(&self, kind: TeamsKind) -> Result<(), TeamsKindError> {
-        crate::dynamodb::teams_kind::settle(&self.table, kind).await
+    pub async fn teams_kind(
+        &self,
+        kind: TeamsKind,
+        scan_time: Duration,
+    ) -> Result<(), TeamsKindError> {
+        crate::dynamodb::teams_kind::settle(&self.table, kind, scan_time).await
     }
 
     /// Checks that the table exists with the string keys `pk` and `sk`, and

@@ -10,7 +10,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, number, read_number};
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{
     ABSENT, ItemRole, Transaction, count, key_map, names, put, values,
@@ -121,16 +121,7 @@ impl Attempt for AdvanceOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Position, CommentStoreError> {
         match self.table.transact(built, token, "cursor").await {
             Ok(()) => Sent::Done(self.to),
-            Err(Classified::Conflict {
-                role: ItemRole::CursorCount,
-                ..
-            }) => Sent::Refused(CommentStoreError::TooMany),
-            // The cursor was made or moved since the read; a fresh read
-            // sees where it is.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -143,6 +134,16 @@ impl Attempt for AdvanceOp<'_> {
             Err(()) => Settled::Unavailable,
         }
     }
+}
+
+/// What a failed advance means. A full count refuses a new cursor, and
+/// otherwise the cursor was made or moved since the read, so a fresh read
+/// sees where it is.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
+    classified.sent(|role, _| match role {
+        ItemRole::CursorCount => Sent::Refused(CommentStoreError::TooMany),
+        _ => Sent::Again,
+    })
 }
 
 impl CursorStore for DynamoCursorStore {
@@ -169,10 +170,8 @@ impl CursorStore for DynamoCursorStore {
             to,
             limit: self.limit,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(CommentStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(CommentStoreError::Unavailable)
     }
 }

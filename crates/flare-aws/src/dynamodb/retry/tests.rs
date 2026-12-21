@@ -299,3 +299,16 @@ fn a_token_is_32_hexadecimal_characters_and_never_repeats() {
     assert!(first.as_str().bytes().all(|byte| byte.is_ascii_hexdigit()));
     assert_ne!(first.as_str(), second.as_str());
 }
+
+#[test]
+fn a_final_answer_is_the_stores_result_with_its_own_unavailable_error() {
+    assert_eq!(Final::<u8, &str>::Done(3).result("unavailable"), Ok(3));
+    assert_eq!(
+        Final::<u8, &str>::Refused("taken").result("unavailable"),
+        Err("taken")
+    );
+    assert_eq!(
+        Final::<u8, &str>::Unavailable.result("unavailable"),
+        Err("unavailable")
+    );
+}

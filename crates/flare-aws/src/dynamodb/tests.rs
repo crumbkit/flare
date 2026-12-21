@@ -53,3 +53,17 @@ async fn a_connection_that_is_refused_is_unknown_and_is_sent_again_soon() {
         .await;
     assert_eq!(sent, Err(Classified::Unknown(Resend::Soon)));
 }
+
+mod answers;
+
+#[test]
+fn table_and_bucket_cannot_be_swapped() {
+    // The table takes a table name and the bucket a bucket name, so passing
+    // one for the other does not compile.
+    use crate::config::{BucketName, TableName};
+    use crate::dynamodb::retry::Policy;
+    use crate::dynamodb::{DynamoClient, Faults};
+    use crate::s3::{Bucket, S3Client};
+    let _: fn(DynamoClient, TableName, Policy, Faults) -> Table = Table::new;
+    let _: fn(S3Client, BucketName, Policy, Faults) -> Bucket = Bucket::new;
+}

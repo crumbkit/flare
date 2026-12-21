@@ -11,7 +11,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, number, read_number};
 use crate::dynamodb::keys::Key;
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
 use aws_sdk_dynamodb::types::{AttributeValue, Put, TransactWriteItem};
@@ -131,12 +131,7 @@ impl Attempt for MarkOp<'_> {
     async fn send(&self, built: &BuiltMark, token: &Token) -> Sent<SeenMark, SeenStoreError> {
         match self.table.transact(&built.transaction, token, "seen").await {
             Ok(()) => Sent::Done(built.after),
-            // Another mark moved the marker since the read; a fresh read
-            // merges with what it wrote.
-            Err(Classified::Conflict { .. }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(Classified::Unavailable(_)) => Sent::Unavailable,
+            Err(classified) => failed(classified),
         }
     }
 
@@ -149,6 +144,12 @@ impl Attempt for MarkOp<'_> {
             Err(()) => Settled::Unavailable,
         }
     }
+}
+
+/// What a failed mark means. Another mark moved the marker since the
+/// read, so a fresh read merges with what it wrote.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, SeenStoreError> {
+    classified.sent(|_, _| Sent::Again)
 }
 
 impl SeenStore for DynamoSeenStore {
@@ -164,11 +165,9 @@ impl SeenStore for DynamoSeenStore {
             flare,
             mark,
         };
-        match run(self.table.policy(), &op).await {
-            Final::Done(done) => Ok(done),
-            Final::Refused(refused) => Err(refused),
-            Final::Unavailable => Err(SeenStoreError::Unavailable),
-        }
+        run(self.table.policy(), &op)
+            .await
+            .result(SeenStoreError::Unavailable)
     }
 
     async fn get_many(

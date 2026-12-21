@@ -34,6 +34,8 @@ use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction};
 use crate::dynamodb::{Table, error_code};
 use aws_sdk_dynamodb::types::{Put, TransactWriteItem};
 use flare_core::{Group, ShareId, TeamName};
+use std::time::Duration;
+use tokio::time::timeout;
 
 /// The teams a table's team grants were made under.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -83,9 +85,34 @@ pub enum TeamsKindError {
         /// That grant's team.
         team: TeamName,
     },
+    /// The scan for team grants ran past its limit. Nothing was written.
+    #[error(
+        "the scan of the table for team grants stopped after its limit of {}, so nothing was written",
+        spoken(*limit)
+    )]
+    ScanTooSlow {
+        /// How long the scan may take.
+        limit: Duration,
+    },
     /// The table could not be read or written. A retry may succeed.
     #[error("the table's teams marker could not be read or written")]
     Unavailable,
+}
+
+/// `limit` as a person says it: whole minutes in minutes, and anything
+/// else in seconds.
+fn spoken(limit: Duration) -> String {
+    let seconds = limit.as_secs();
+    let unit = |count: u64, one: &str, many: &str| {
+        format!("{count} {}", if count == 1 { one } else { many })
+    };
+    if limit.subsec_nanos() == 0 && seconds >= 60 && seconds.is_multiple_of(60) {
+        unit(seconds / 60, "minute", "minutes")
+    } else if limit.subsec_nanos() == 0 {
+        unit(seconds, "second", "seconds")
+    } else {
+        format!("{} seconds", limit.as_secs_f64())
+    }
 }
 
 /// How a team grantee's id starts, as [`Group`] spells it. A grant the
@@ -174,18 +201,22 @@ async fn first_team_grant(table: &Table) -> Result<Option<TeamGrant>, ()> {
     }
 }
 
-/// A call that records the marker when no team grant stands in the way,
-/// and answers the kind the marker then holds.
+/// How many times a start scans for team grants before it answers
+/// unavailable, when another start changes the marker after each scan.
+const SCANS: u32 = 3;
+
+/// A call that records the marker as `kind` while it still holds `read`,
+/// the kind it held when the scan for team grants began.
 struct MarkOp<'a> {
     table: &'a Table,
     kind: TeamsKind,
+    read: Option<TeamsKind>,
 }
 
-/// A built write: the marker put and the kind it records.
-struct BuiltMarker {
-    transaction: Transaction,
-    kind: TeamsKind,
-}
+/// The marker no longer holds the kind it held when the scan began, so the
+/// start reads it and scans again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct Moved;
 
 /// The put of the marker as `kind`, only while the marker holds `read`.
 fn marker_put(table: &str, kind: TeamsKind, read: Option<TeamsKind>) -> Option<TransactWriteItem> {
@@ -203,77 +234,95 @@ fn marker_put(table: &str, kind: TeamsKind, read: Option<TeamsKind>) -> Option<T
 }
 
 impl Attempt for MarkOp<'_> {
-    type Built = BuiltMarker;
-    type Done = TeamsKind;
-    type Refused = TeamsKindError;
+    type Built = Transaction;
+    type Done = ();
+    type Refused = Moved;
 
-    async fn build(&self) -> Result<BuiltMarker, Sent<TeamsKind, TeamsKindError>> {
-        let read = match read_marker(self.table).await {
-            Ok(Some(recorded)) if recorded == self.kind => return Err(Sent::Done(recorded)),
-            Ok(read) => read,
+    async fn build(&self) -> Result<Transaction, Sent<(), Moved>> {
+        match read_marker(self.table).await {
+            Ok(Some(recorded)) if recorded == self.kind => return Err(Sent::Done(())),
+            Ok(read) if read != self.read => return Err(Sent::Refused(Moved)),
+            Ok(_) => {}
             Err(()) => return Err(Sent::Unavailable),
-        };
-        let found = first_team_grant(self.table)
-            .await
-            .map_err(|()| Sent::Unavailable)?;
-        if let Some(TeamGrant { share, team }) = found {
-            // A table with team grants and no marker was written before the
-            // marker, when every deployment used stored teams.
-            let recorded = read.unwrap_or(TeamsKind::Stored);
-            if recorded != self.kind {
-                return Err(Sent::Refused(TeamsKindError::Changed {
-                    recorded,
-                    share,
-                    team,
-                }));
-            }
         }
         let mut transaction = Transaction::default();
-        let item = marker_put(self.table.name(), self.kind, read).ok_or(Sent::Unavailable)?;
+        let item = marker_put(self.table.name(), self.kind, self.read).ok_or(Sent::Unavailable)?;
         transaction.push(ItemRole::TeamsMarker, item);
-        Ok(BuiltMarker {
-            transaction,
-            kind: self.kind,
-        })
+        Ok(transaction)
     }
 
-    async fn send(&self, built: &BuiltMarker, token: &Token) -> Sent<TeamsKind, TeamsKindError> {
+    async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), Moved> {
         match self
             .table
-            .transact(&built.transaction, token, "write teams marker")
+            .transact(built, token, "write teams marker")
             .await
         {
-            Ok(()) => Sent::Done(built.kind),
-            // Another start changed the marker first, so the call reads it.
-            Err(Classified::Conflict {
-                role: ItemRole::TeamsMarker,
-                ..
-            }) => Sent::Again,
-            Err(Classified::Busy(busy)) => Sent::Busy(busy),
-            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
-            Err(_) => Sent::Unavailable,
+            Ok(()) => Sent::Done(()),
+            Err(classified) => failed(classified),
         }
     }
 
-    async fn settle(&self, built: &BuiltMarker) -> Settled<TeamsKind> {
+    async fn settle(&self, _built: &Transaction) -> Settled<()> {
         match read_marker(self.table).await {
-            Ok(Some(recorded)) if recorded == built.kind => Settled::Matches(recorded),
+            Ok(Some(recorded)) if recorded == self.kind => Settled::Matches(()),
             Ok(_) => Settled::Differs,
             Err(()) => Settled::Unavailable,
         }
     }
 }
 
+/// What a failed marker write means. Another start changed the marker
+/// first, so the call reads it.
+pub(super) fn failed<T>(classified: Classified) -> Sent<T, Moved> {
+    classified.sent(|role, _| match role {
+        ItemRole::TeamsMarker => Sent::Again,
+        _ => Sent::Unavailable,
+    })
+}
+
 /// Records `kind` in the table's teams marker unless a team grant made
 /// under other teams stands in the way, and checks that the marker then
 /// records `kind`.
-pub(crate) async fn settle(table: &Table, kind: TeamsKind) -> Result<(), TeamsKindError> {
-    let op = MarkOp { table, kind };
-    match run(table.policy(), &op).await {
-        Final::Done(recorded) if recorded == kind => Ok(()),
-        // The marker changed to other teams between the build and the
-        // send's last read; the next start scans again.
-        Final::Done(_) | Final::Unavailable => Err(TeamsKindError::Unavailable),
-        Final::Refused(refused) => Err(refused),
+///
+/// The scan for team grants reads the whole table, so it runs before the
+/// write's retry loop and under its own deadline, `scan_time`, and not
+/// under the deadline of one store call.
+pub(crate) async fn settle(
+    table: &Table,
+    kind: TeamsKind,
+    scan_time: Duration,
+) -> Result<(), TeamsKindError> {
+    let unavailable = |()| TeamsKindError::Unavailable;
+    for _ in 0..SCANS {
+        let read = read_marker(table).await.map_err(unavailable)?;
+        if read == Some(kind) {
+            return Ok(());
+        }
+        let found = timeout(scan_time, first_team_grant(table))
+            .await
+            .map_err(|_| TeamsKindError::ScanTooSlow { limit: scan_time })?
+            .map_err(unavailable)?;
+        if let Some(TeamGrant { share, team }) = found {
+            // A table with team grants and no marker was written before the
+            // marker, when every deployment used stored teams.
+            let recorded = read.unwrap_or(TeamsKind::Stored);
+            if recorded != kind {
+                return Err(TeamsKindError::Changed {
+                    recorded,
+                    share,
+                    team,
+                });
+            }
+        }
+        let op = MarkOp { table, kind, read };
+        match run(table.policy(), &op).await {
+            Final::Done(()) => return Ok(()),
+            Final::Refused(Moved) => {}
+            Final::Unavailable => return Err(TeamsKindError::Unavailable),
+        }
     }
+    Err(TeamsKindError::Unavailable)
 }
+
+#[cfg(test)]
+mod tests;

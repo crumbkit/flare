@@ -11,7 +11,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Held, ItemKind, Rev, grant_from, grantee_entry_from, role_of};
 use crate::dynamodb::keys::{ENTRY_PREFIX, GRANT_PREFIX, Key, grantee_partition, share_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
@@ -84,20 +84,14 @@ async fn mismatch<T>(
 /// What a classified failure of a grant or a revoke means. `folded` says
 /// whether the admin's check joined the grant item's condition, because the
 /// admin acts on their own grant.
-fn refusal<T>(
+pub(super) fn refusal<T>(
     classified: Classified,
     expected: Option<Role>,
     folded: bool,
 ) -> Sent<T, GrantStoreError> {
-    match classified {
-        Classified::Conflict {
-            role: ItemRole::AdminCheck,
-            ..
-        } => Sent::Refused(GrantStoreError::StaleAuthority),
-        Classified::Conflict {
-            role: ItemRole::GrantItem,
-            old,
-        } => {
+    classified.sent(|role, old| match role {
+        ItemRole::AdminCheck => Sent::Refused(GrantStoreError::StaleAuthority),
+        ItemRole::GrantItem => {
             let current = old.as_ref().and_then(role_of);
             if old.is_some() && current.is_none() {
                 Sent::Unavailable
@@ -111,22 +105,9 @@ fn refusal<T>(
                 Sent::Again
             }
         }
-        Classified::Conflict {
-            role: ItemRole::GrantCount,
-            ..
-        } => Sent::Refused(GrantStoreError::TooMany),
-        Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-    }
-}
-
-fn answer<T>(answer: Final<T, GrantStoreError>) -> Result<T, GrantStoreError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(GrantStoreError::Unavailable),
-    }
+        ItemRole::GrantCount => Sent::Refused(GrantStoreError::TooMany),
+        _ => Sent::Unavailable,
+    })
 }
 
 /// A grant, read from a `GrantWrite`.
@@ -288,7 +269,9 @@ impl GrantStore for DynamoGrantStore {
             created: write.created(),
             audience: write.audience().cloned(),
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(GrantStoreError::Unavailable)
     }
 
     async fn revoke(&self, revoke: GrantRevoke) -> Result<(), GrantStoreError> {
@@ -299,7 +282,9 @@ impl GrantStore for DynamoGrantStore {
             expected: revoke.expected(),
             by: revoke.by().clone(),
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(GrantStoreError::Unavailable)
     }
 
     async fn get(

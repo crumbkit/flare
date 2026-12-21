@@ -4,7 +4,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{ItemKind, owner_entry_from, share_from, version_from};
 use crate::dynamodb::keys::{ENTRY_PREFIX, Key, owner_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, ItemRole, Transaction};
 use flare_core::{
@@ -46,27 +46,22 @@ async fn read_share(table: &Table, id: &ShareId) -> Result<Option<Share>, ShareS
         })
 }
 
-/// Turns the loop's answer into the store's.
-fn answer<T>(answer: Final<T, ShareStoreError>) -> Result<T, ShareStoreError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(ShareStoreError::Unavailable),
-    }
+/// What a failed create means: a taken id or a full count.
+pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, ShareStoreError> {
+    classified.sent(|role, _| match role {
+        ItemRole::ShareItem => Sent::Refused(ShareStoreError::IdTaken),
+        ItemRole::ShareCount => Sent::Refused(ShareStoreError::TooManyShares),
+        _ => Sent::Unavailable,
+    })
 }
 
-/// What a classified failure of a share write means, given what each failed
-/// item's role means to this write.
-fn refusal<T>(
-    classified: Classified,
-    conflict: impl FnOnce(ItemRole) -> Sent<T, ShareStoreError>,
-) -> Sent<T, ShareStoreError> {
-    match classified {
-        Classified::Conflict { role, .. } => conflict(role),
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-        Classified::Unavailable(_) => Sent::Unavailable,
-    }
+/// What a failed publish means. Another publish moved `latest` since the
+/// read, or wrote the number first, so a fresh read takes the next number.
+pub(super) fn publish_failed<T>(classified: Classified) -> Sent<T, ShareStoreError> {
+    classified.sent(|role, _| match role {
+        ItemRole::ShareItem | ItemRole::Version => Sent::Again,
+        _ => Sent::Unavailable,
+    })
 }
 
 /// A create of one share with its version 1.
@@ -88,11 +83,7 @@ impl Attempt for CreateOp<'_> {
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Share, ShareStoreError> {
         match self.table.transact(built, token, "create").await {
             Ok(()) => Sent::Done(self.share.clone()),
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::ShareItem => Sent::Refused(ShareStoreError::IdTaken),
-                ItemRole::ShareCount => Sent::Refused(ShareStoreError::TooManyShares),
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => create_failed(classified),
         }
     }
 
@@ -149,12 +140,7 @@ impl Attempt for PublishOp<'_> {
             .await
         {
             Ok(()) => Sent::Done(built.version.number()),
-            // Another publish moved `latest` since the read, or wrote the
-            // number first; a fresh read takes the next number.
-            Err(classified) => refusal(classified, |role| match role {
-                ItemRole::ShareItem | ItemRole::Version => Sent::Again,
-                _ => Sent::Unavailable,
-            }),
+            Err(classified) => publish_failed(classified),
         }
     }
 
@@ -170,7 +156,9 @@ impl ShareStore for DynamoShareStore {
             share: new.share(),
             first: new.first_version(),
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(ShareStoreError::Unavailable)
     }
 
     async fn get(&self, id: &ShareId) -> Result<Share, ShareStoreError> {
@@ -187,7 +175,9 @@ impl ShareStore for DynamoShareStore {
             id,
             version: &version,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(ShareStoreError::Unavailable)
     }
 
     async fn version(

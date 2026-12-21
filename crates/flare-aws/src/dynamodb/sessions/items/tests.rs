@@ -49,3 +49,21 @@ fn a_session_item_whose_admit_domain_is_not_a_text_domain_is_malformed() {
         );
     }
 }
+
+#[test]
+fn a_guard_with_a_rev_that_does_not_parse_is_malformed() {
+    for refused in ["not a rev", "", &"A".repeat(32), &"0".repeat(31)] {
+        let guard = super::Item::from([(attr::REV.to_owned(), text(refused))]);
+        assert_eq!(
+            super::guard_rev(&guard),
+            Err(Malformed(ItemKind::SessionGuard))
+        );
+    }
+}
+
+#[test]
+fn a_guard_with_the_rev_a_sign_in_wrote_reads_as_that_rev() {
+    let rev = crate::dynamodb::items::Rev::from_bytes([7; 16]);
+    let guard = super::Item::from([(attr::REV.to_owned(), text(rev.as_str()))]);
+    assert_eq!(super::guard_rev(&guard), Ok(rev));
+}

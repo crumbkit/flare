@@ -2,6 +2,7 @@
 //! with a random name and the template's keys, and one that no request can
 //! reach.
 
+use crate::config::TableName;
 use crate::dynamodb::retry::Policy;
 use crate::dynamodb::{DynamoClient, Faults, Table};
 use aws_sdk_dynamodb::config::{BehaviorVersion, Credentials, Region};
@@ -71,7 +72,15 @@ impl Table {
             .send()
             .await
             .unwrap();
-        Self::new(client, &name, Policy::STORE, Faults::None)
+        let name = TableName::try_from(name.as_str()).unwrap();
+        Self::new(client, name, Policy::STORE, Faults::None)
+    }
+
+    /// A table at `endpoint`, such as a test's own stand-in, under
+    /// `policy`.
+    pub(crate) fn at(endpoint: &str, policy: Policy) -> Self {
+        let name = TableName::try_from("flare-unit").unwrap();
+        Self::new(client(endpoint), name, policy, Faults::None)
     }
 
     /// A table on a port that nothing listens on, with a short deadline.
@@ -82,7 +91,7 @@ impl Table {
         };
         Self::new(
             client("http://127.0.0.1:9"),
-            "flare-unreachable",
+            TableName::try_from("flare-unreachable").unwrap(),
             policy,
             Faults::None,
         )

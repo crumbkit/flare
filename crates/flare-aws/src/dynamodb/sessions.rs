@@ -17,7 +17,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{ItemKind, Rev};
 use crate::dynamodb::keys::{Key, live_links, session_partition};
-use crate::dynamodb::retry::{Attempt, Final, Sent, Settled, Token, run};
+use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use end_all::RemoveAllOp;
@@ -44,31 +44,17 @@ impl DynamoSessionStore {
     }
 }
 
-fn answer<T>(answer: Final<T, SessionStoreError>) -> Result<T, SessionStoreError> {
-    match answer {
-        Final::Done(done) => Ok(done),
-        Final::Refused(refused) => Err(refused),
-        Final::Unavailable => Err(SessionStoreError::Unavailable),
-    }
-}
-
 /// What a failed session write means. A condition on a session, a link or
 /// the guard that failed means that another call changed what this one
 /// read, so the call reads again.
 pub(super) fn refusal<T>(classified: Classified) -> Sent<T, SessionStoreError> {
-    match classified {
-        Classified::Conflict {
-            role:
-                ItemRole::SessionGuard
-                | ItemRole::OldSession
-                | ItemRole::SessionLink
-                | ItemRole::SessionItem,
-            ..
-        } => Sent::Again,
-        Classified::Busy(busy) => Sent::Busy(busy),
-        Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Unknown(resend) => Sent::Unknown(resend),
-    }
+    classified.sent(|role, _| match role {
+        ItemRole::SessionGuard
+        | ItemRole::OldSession
+        | ItemRole::SessionLink
+        | ItemRole::SessionItem => Sent::Again,
+        _ => Sent::Unavailable,
+    })
 }
 
 async fn read_session(table: &Table, digest: &Digest) -> Result<Option<HeldSession>, ()> {
@@ -275,7 +261,9 @@ impl SessionStore for DynamoSessionStore {
             rule,
             now,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(SessionStoreError::Unavailable)
     }
 
     async fn principal(
@@ -337,7 +325,9 @@ impl SessionStore for DynamoSessionStore {
             table: &self.table,
             digest,
         };
-        answer(run(self.table.policy(), &op).await)
+        run(self.table.policy(), &op)
+            .await
+            .result(SessionStoreError::Unavailable)
     }
 
     async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
@@ -346,7 +336,11 @@ impl SessionStore for DynamoSessionStore {
             person,
         };
         for _ in 0..END_ALL_PASSES {
-            if answer(run(self.table.policy(), &op).await)? == 0 {
+            if run(self.table.policy(), &op)
+                .await
+                .result(SessionStoreError::Unavailable)?
+                == 0
+            {
                 return Ok(());
             }
         }
