@@ -153,8 +153,9 @@ impl Attempt for AddOp<'_> {
             }) => Sent::Unavailable,
             // The counter moved, or the author's key slot was written, since
             // the read; a fresh read takes the next position or finds the slot.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }
@@ -254,8 +255,9 @@ impl Attempt for ChangeOp<'_> {
             Ok(()) => Sent::Done(built.after.clone()),
             // The counter moved, or another change replaced the comment,
             // since the read; a fresh read sees the comment as it is.
-            Err(Classified::Conflict { .. } | Classified::Retry) => Sent::Again,
-            Err(Classified::Unknown) => Sent::Unknown,
+            Err(Classified::Conflict { .. }) => Sent::Again,
+            Err(Classified::Busy(busy)) => Sent::Busy(busy),
+            Err(Classified::Unknown(resend)) => Sent::Unknown(resend),
             Err(Classified::Unavailable(_)) => Sent::Unavailable,
         }
     }

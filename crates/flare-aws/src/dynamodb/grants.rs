@@ -116,8 +116,8 @@ fn refusal<T>(
             ..
         } => Sent::Refused(GrantStoreError::TooMany),
         Classified::Conflict { .. } | Classified::Unavailable(_) => Sent::Unavailable,
-        Classified::Retry => Sent::Again,
-        Classified::Unknown => Sent::Unknown,
+        Classified::Busy(busy) => Sent::Busy(busy),
+        Classified::Unknown(resend) => Sent::Unknown(resend),
     }
 }
 

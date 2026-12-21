@@ -326,6 +326,28 @@ fn activity_lists_comment_items_beside_responses() {
 }
 
 #[test]
+fn activity_refuses_a_cursor_that_flare_did_not_write_as_a_bad_answer_and_prints_it_escaped() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let sent = format!("{}\nnorth\u{1b}\u{202e}", cursor(5));
+    let page = json!({"items": [comment_item()], "cursor": sent, "more": false});
+    api.route("GET", "/api/activity", 200, &page);
+    let ran = home.sharing(&["activity", FLARE]);
+    ran.assert_failed("flare::network::bad_answer");
+    let text = ran.all();
+    assert!(!text.contains(['\u{1b}', '\u{202e}']), "{text:?}");
+    assert!(!text.contains(&format!("{}\n", cursor(5))), "{text:?}");
+    api.route("GET", "/api/activity", 200, &page);
+    let json = home.sharing(&["activity", FLARE, "--json"]);
+    json.assert_failed("flare::network::bad_answer");
+    let printed: Value = serde_json::from_str(&json.all()).unwrap();
+    assert!(
+        printed["message"].as_str().unwrap().contains(&sent),
+        "{printed}"
+    );
+}
+
+#[test]
 fn since_last_reads_from_the_larger_cursor_and_saves_it_here_before_printing_and_on_the_server() {
     let api = FakeApi::start();
     let home = logged_in(&api);
