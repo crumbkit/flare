@@ -1,10 +1,12 @@
 //! The arguments of `flare comments`, `comment`, `reply`, `comment-edit`
 //! and `comment-delete`.
 
+use super::values::typed;
 use crate::documents::{COMMENT, COMMENT_DELETE, COMMENT_EDIT, COMMENTS, REPLY};
 use clap::Args;
 use crumbkit::Yes;
 use crumbkit::help::{Effects, Example, Leaf};
+use flare_core::{CommentId, CommentKey};
 use std::path::PathBuf;
 
 /// Where a comment's text comes from: exactly one of `--body` and
@@ -37,34 +39,34 @@ pub(crate) struct CommentArgs {
     /// The text of the comment.
     #[command(flatten)]
     pub(crate) text: Text,
-    /// The key that makes a repeat of this call write nothing; without it, a new random key
-    #[arg(long, value_name = "KEY")]
-    pub(crate) key: Option<String>,
+    /// The key that makes a repeat of this call write nothing: 1 to 64 letters, digits, dots, underscores and hyphens; without it, a new random key
+    #[arg(long, value_name = "KEY", value_parser = typed::<CommentKey>)]
+    pub(crate) key: Option<CommentKey>,
 }
 
 /// The arguments of `flare reply`.
 #[derive(Debug, Args)]
 pub(crate) struct ReplyArgs {
     /// The comment to reply to, which is not itself a reply
-    #[arg(value_name = "COMMENT")]
-    pub(crate) comment: String,
+    #[arg(value_name = "COMMENT", value_parser = typed::<CommentId>)]
+    pub(crate) comment: CommentId,
     /// The flare the comment is on
     #[arg(long, value_name = "FLARE")]
     pub(crate) flare: String,
     /// The text of the reply.
     #[command(flatten)]
     pub(crate) text: Text,
-    /// The key that makes a repeat of this call write nothing; without it, a new random key
-    #[arg(long, value_name = "KEY")]
-    pub(crate) key: Option<String>,
+    /// The key that makes a repeat of this call write nothing: 1 to 64 letters, digits, dots, underscores and hyphens; without it, a new random key
+    #[arg(long, value_name = "KEY", value_parser = typed::<CommentKey>)]
+    pub(crate) key: Option<CommentKey>,
 }
 
 /// The arguments of `flare comment-edit`.
 #[derive(Debug, Args)]
 pub(crate) struct CommentEditArgs {
     /// The comment or reply to edit, which only its author may
-    #[arg(value_name = "COMMENT")]
-    pub(crate) comment: String,
+    #[arg(value_name = "COMMENT", value_parser = typed::<CommentId>)]
+    pub(crate) comment: CommentId,
     /// The new text.
     #[command(flatten)]
     pub(crate) text: Text,
@@ -77,8 +79,8 @@ pub(crate) struct CommentEditArgs {
 #[derive(Debug, Args)]
 pub(crate) struct CommentDeleteArgs {
     /// The comment or reply to delete, which only its author may
-    #[arg(value_name = "COMMENT")]
-    pub(crate) comment: String,
+    #[arg(value_name = "COMMENT", value_parser = typed::<CommentId>)]
+    pub(crate) comment: CommentId,
     /// The confirmation that `--yes` gives without a question.
     #[command(flatten)]
     pub(crate) yes: Yes,
@@ -91,7 +93,7 @@ pub(super) const COMMENTS_LEAF: Leaf = Leaf::new(&["comments"])
         "List a flare's comments, each followed by its replies",
     )
     .needs(&["server"])])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(COMMENTS);
 
 /// The help leaf of `flare comment`.
@@ -118,7 +120,7 @@ pub(super) const COMMENT_LEAF: Leaf = Leaf::new(&["comment"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::additive())
+    .effects(Effects::additive().open_world())
     .document(COMMENT);
 
 /// The help leaf of `flare reply`.
@@ -134,7 +136,7 @@ pub(super) const REPLY_LEAF: Leaf = Leaf::new(&["reply"])
         "Reply to a comment",
     )
     .needs(&["server"])])
-    .effects(Effects::additive())
+    .effects(Effects::additive().open_world())
     .document(REPLY);
 
 /// The help leaf of `flare comment-edit`.
@@ -149,7 +151,7 @@ pub(super) const EDIT_LEAF: Leaf = Leaf::new(&["comment-edit"])
         "Replace your comment's text without a question. Its earlier text is not kept",
     )
     .needs(&["server"])])
-    .effects(Effects::destructive())
+    .effects(Effects::destructive().open_world())
     .document(COMMENT_EDIT);
 
 /// The help leaf of `flare comment-delete`.
@@ -159,5 +161,5 @@ pub(super) const DELETE_LEAF: Leaf = Leaf::new(&["comment-delete"])
         "Delete your comment without a question",
     )
     .needs(&["server"])])
-    .effects(Effects::destructive())
+    .effects(Effects::destructive().open_world())
     .document(COMMENT_DELETE);

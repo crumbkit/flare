@@ -1,6 +1,7 @@
 //! `flare`'s command-line grammar and tool record.
 
 pub(crate) mod comments;
+mod completion;
 mod files;
 mod recipients;
 mod requests;
@@ -9,10 +10,12 @@ mod search;
 mod sharing;
 mod skills;
 mod teams;
+mod values;
 
 pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
+pub(crate) use completion::CompletionVerb;
 pub(crate) use files::{FilesVerb, SweepArgs};
 pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
 pub(crate) use requests::RequestsArgs;
@@ -140,6 +143,12 @@ pub(crate) enum Verb {
     /// standard error when its config sets log.metrics to true. Lines that
     /// are not metric lines are skipped and counted.
     Metrics(MetricsArgs),
+    /// Print flare's shell completion script
+    Completion {
+        /// What to do with the completion script.
+        #[command(subcommand)]
+        command: CompletionVerb,
+    },
     /// Explore flare's commands
     Commands {
         /// What to do with the commands.
@@ -223,21 +232,21 @@ pub const TOOL: Tool = Tool::new()
                             "Serve the hosted site that the config file describes",
                         ).needs(&["hosted"]),
                     ])
-                    .effects(Effects::additive())
+                    .effects(Effects::additive().open_world())
                     .document(SERVE),
     Leaf::new(&["login"])
         .examples(&[Example::new(
             &["https://flare.example.org"],
             "Sign in to a flare server in the browser and keep its token in the Keychain",
         ).needs(&["server", "browser"])])
-        .effects(Effects::additive())
+        .effects(Effects::additive().open_world())
         .document(LOGIN),
     Leaf::new(&["logout"])
         .examples(&[Example::new(
             &[],
             "Revoke this computer's token and delete it from the Keychain",
         ).needs(&["server"])])
-        .effects(Effects::destructive())
+        .effects(Effects::destructive().open_world())
         .document(LOGOUT),
     sharing::SHARE_LEAF,
     Leaf::new(&["show"])
@@ -251,7 +260,7 @@ pub const TOOL: Tool = Tool::new()
                 "Show the first version of a share",
             ).needs(&["server"]),
         ])
-        .effects(Effects::read_only())
+        .effects(Effects::read_only().open_world())
         .document(SHOW),
     sharing::GRANT_LEAF,
     sharing::REVOKE_LEAF,
@@ -294,6 +303,7 @@ pub const TOOL: Tool = Tool::new()
                     .document(COMMANDS_LIST),
                 schemas::LIST_LEAF,
                 schemas::SHOW_LEAF,
+                completion::PRINT_LEAF,
                 Leaf::new(&["self", "usage"])
                     // The report names the first day of the 7, so its output changes
                     // each day and no golden file can hold it.

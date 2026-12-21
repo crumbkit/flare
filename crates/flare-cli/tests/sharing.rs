@@ -2455,7 +2455,7 @@ fn a_labels_file_that_is_not_json_is_refused_naming_labels_json_in_the_path_fiel
         json!({
             "kind": "hint",
             "text": format!(
-                "note the label of every server that {} lists and delete the file; then run `flare login <server> --label <its noted label>` for each of them, ending with {}; without its label, a server's earlier token stays valid until it expires",
+                "write down the label of every server that {} lists; then delete the file; then run `flare login <server> --label <its noted label>` once for each of those servers, and last for {}; a server you skip keeps its earlier token, which stays valid until it expires",
                 labels.display(),
                 api.origin
             ),

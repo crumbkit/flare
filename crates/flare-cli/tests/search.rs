@@ -343,3 +343,35 @@ fn a_valid_search_without_a_login_names_flare_login() {
     let ran = home.sharing(&["search", "budget"]);
     ran.assert_failed("flare::login::needed");
 }
+
+#[test]
+fn search_all_says_truncated_when_500_rows_arrive() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route("GET", "/api/search", 200, &answer_of(500));
+    api.route("GET", "/api/search", 200, &answer_of(500));
+    let all = home.sharing(&["search", "x", "--all", "--json"]);
+    all.assert_ok();
+    let printed: Value = serde_json::from_str(&all.stdout).unwrap();
+    assert_eq!(printed["truncated"], true, "{}", all.stderr);
+    assert_eq!(printed["data"].as_array().unwrap().len(), 500);
+    let text = home.sharing(&["search", "x", "--all"]);
+    text.assert_ok();
+    assert!(
+        text.all().contains("Showing 500 shares, and more match."),
+        "{}",
+        text.all()
+    );
+}
+
+#[test]
+fn search_all_says_whole_when_499_rows_arrive() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route("GET", "/api/search", 200, &answer_of(499));
+    let all = home.sharing(&["search", "x", "--all", "--json"]);
+    all.assert_ok();
+    let printed: Value = serde_json::from_str(&all.stdout).unwrap();
+    assert_eq!(printed["truncated"], false, "{}", all.stderr);
+    assert_eq!(printed["data"].as_array().unwrap().len(), 499);
+}

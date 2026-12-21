@@ -183,6 +183,14 @@ impl Ran {
         assert!(self.all().contains(code), "{code}: {}", self.all());
     }
 
+    /// Asserts that the command line was refused before it ran: exit code
+    /// 2, with standard error naming `argument`, such as `--key` or
+    /// `<COMMENT>`.
+    pub fn assert_refused_naming(&self, argument: &str) {
+        assert_eq!(self.code, Some(2), "{argument}: {}", self.all());
+        assert!(self.stderr.contains(argument), "{argument}: {}", self.all());
+    }
+
     /// Asserts that the run succeeded.
     pub fn assert_ok(&self) {
         assert_eq!(self.code, Some(0), "{}", self.all());

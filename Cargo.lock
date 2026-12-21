@@ -689,6 +689,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "clap_complete"
+version = "4.6.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6a35200383f20018d41c14d1ab19c1727c697f544492143f7d93aa39f0187848"
+dependencies = [
+ "clap",
+ "clap_lex",
+ "is_executable",
+ "shlex",
+]
+
+[[package]]
 name = "clap_derive"
 version = "4.6.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -800,7 +812,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dadcf34fcd5981ae4e055073b7de69049082b51ec2e92b697bfac0b7a9f96548"
 dependencies = [
  "clap",
+ "clap_complete",
  "crumbkit-derive",
+ "crumbkit-durable",
  "is-ai-agent",
  "jiff",
  "rustix",
@@ -1118,6 +1132,7 @@ dependencies = [
  "hyper",
  "hyper-util",
  "jiff",
+ "nix",
  "percent-encoding",
  "rcgen",
  "reqwest",
@@ -1681,6 +1696,15 @@ name = "is-ai-agent"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "429678a6cdd83251e6eff36c484139b2cb5b88f42bea808c019ccec7e60ad49b"
+
+[[package]]
+name = "is_executable"
+version = "1.0.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "82cb6a9f675da968c63b6208c641b9dca58fc0133ae53375736b1767b0cab8bd"
+dependencies = [
+ "windows-sys 0.61.2",
+]
 
 [[package]]
 name = "itoa"

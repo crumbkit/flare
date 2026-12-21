@@ -5,9 +5,12 @@
 //! no setting for the line. [`finish_written`] therefore prints through a
 //! writer that puts [`WROTE`] in its place.
 //!
-//! Shortcut: crumbkit fits a table to a terminal only over the standard
-//! sink, so this command's table prints at its full width. A crumbkit that
-//! lets a dry run say what it wrote replaces this module.
+//! Shortcut: crumbkit fits a table to a terminal and styles its cells only
+//! over the standard sink. This command's sink is built with `Sink::new`
+//! and no styles, so its table prints at its full width and loses the
+//! colours of its cells at a terminal; flare's share rows set no cell style
+//! today, so nothing is lost yet. A crumbkit that lets a dry run say what
+//! it wrote replaces this module.
 
 use crate::codes::Failed;
 use crate::documents::{SHARE, ShareOut};

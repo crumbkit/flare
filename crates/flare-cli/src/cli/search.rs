@@ -39,5 +39,5 @@ pub(super) const LEAF: Leaf = Leaf::new(&["search"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(SEARCH);

@@ -154,6 +154,8 @@ says.
 | `flare shares --with-me --everyone` | `GET /api/shares?scope=with-me&everyone=true` | Anyone signed in |
 
 - A team name has 1 to 40 characters from `a` to `z`, `0` to `9` and `-`.
+  The `flare teams` commands refuse any other name before they sign in,
+  naming the `<NAME>` argument, and exit with code 2.
 - `flare teams show` takes up to 100 names and prints every team that it
   finds, in the order of the names, each followed by its members. A name
   that no team of the caller has fails alone with `flare::teams::not_found`,

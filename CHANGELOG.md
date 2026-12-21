@@ -327,6 +327,28 @@ This file records the notable changes to flare. The format follows
   requests` in place of `--fields share`, and `--fields flare` to `flare
   revoke` in place of `--fields id`.
 
+- A malformed `--key` of `flare comment` or `flare reply`, `--since-last`
+  of `flare activity`, comment id of `flare reply`, `flare comment-edit`
+  or `flare comment-delete`, or team name of a `flare teams` command is
+  refused before flare signs in. The refusal names the argument, such as
+  `--key <KEY>`, says what the value must be, and exits with 2. Before,
+  `--key` was refused with `flare::comments::invalid` and the comment
+  length message, `--since-last` with `flare::requests::bad_query`, and a
+  comment id or team name as not found, each exiting with 1. A script that
+  matched those codes for a malformed value now gets exit code 2. A
+  malformed name in `flare teams show` now refuses the whole command line
+  in place of failing that name alone.
+- The help of every command that reaches a flare server, a hosted site's
+  stores or the browser says `open-world` in its effects line, and
+  `flare commands list` reports the same. These are `serve`, `login`,
+  `logout`, `share`, `show`, `grant`, `revoke`, `grants`, `requests`,
+  `shares`, `activity`, the comment commands, `search`, `teams`,
+  `recipients` and `files sweep`.
+- The recovery for a login labels file that flare cannot use lists its
+  steps in order: write down each server's label, delete the file, then
+  run `flare login` with its noted label once for each server, last for the
+  server being signed in to.
+
 ### Removed
 
 - The crate flare-auth-loopback and the `PagesViewed` metric are gone.
@@ -394,6 +416,13 @@ This file records the notable changes to flare. The format follows
   the 32 lower-case hexadecimal characters a sign-in and a use write. An
   item that holds another value is malformed, so the store answers
   unavailable for it, as it does for an item with another refused value.
+- `flare requests --json` leaves out `total` and sets `"truncated": true`
+  when the server says that older live requests exist past the 100 it
+  lists. Before, it gave the 100 as the total and `"truncated": false`.
+- `flare search` with `--all`, or with a limit of 500, sets
+  `"truncated": true` when 500 shares arrive, the most one search answers,
+  and its text ends with "Showing 500 shares, and more match." Before, it
+  read such an answer as the whole result.
 - `flare share --dry-run --out` refuses a path that is the file being shared
   or one of its images with `flare::files::same_file`, so it does not
   overwrite those files. It compares files rather than path strings, so
@@ -407,6 +436,14 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- `flare completion print` prints the script that registers flare's
+  completion in bash, elvish, fish, PowerShell or zsh: the shell that
+  `--shell` names, or the one that `SHELL` names. It writes no file; load
+  the script from the shell's startup file, such as
+  `source <(flare completion print --shell zsh)` in `~/.zshrc`, or save it
+  where the shell loads completions. The script asks flare for the
+  candidates at each Tab press, and such a request writes no usage log
+  line.
 - A flare built with `FLARE_BUILD_DEFAULT_SERVER` set signs in to that server
   when `flare login` is run without a server argument, and shows that server
   in `--version`. A value that does not start with `https://` or

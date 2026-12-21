@@ -37,5 +37,5 @@ pub(super) const SWEEP_LEAF: Leaf = Leaf::new(&["files", "sweep"])
         "Delete the files that no version lists from the bucket that /etc/flare/config.json names",
     )
     .needs(&["stores"])])
-    .effects(Effects::destructive().idempotent())
+    .effects(Effects::destructive().idempotent().open_world())
     .document(FILES_SWEEP);
