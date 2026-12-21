@@ -41,5 +41,5 @@ Columns:
   latest   The share's latest version.
   format   The share's markup: `markdown`, or `html` for an uploaded HTML file.
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 Children: The version's Markdown follows the share, one line of text for each line of the file. An HTML share prints a line that says so instead.

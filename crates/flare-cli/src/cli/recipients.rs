@@ -52,7 +52,7 @@ pub(super) const LIST_LEAF: Leaf = Leaf::new(&["recipients", "list"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(RECIPIENTS_LIST);
 
 /// The help of `flare recipients forget`.
@@ -62,5 +62,5 @@ pub(super) const FORGET_LEAF: Leaf = Leaf::new(&["recipients", "forget"])
         "Stop suggesting mei@example.org in the sharing dialog",
     )
     .needs(&["server"])])
-    .effects(Effects::destructive().idempotent())
+    .effects(Effects::destructive().idempotent().open_world())
     .document(RECIPIENTS_FORGET);

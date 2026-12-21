@@ -39,4 +39,4 @@ Columns:
   flare    The id of the flare whose grants ended.
   revoked  The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.

@@ -44,4 +44,4 @@ Columns:
   edited  When its text last changed, in RFC 3339 UTC; absent when it never did.
   body    This field contains the text of the comment or reply, or null if its author deleted it.
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.

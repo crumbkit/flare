@@ -39,4 +39,4 @@ Columns:
 Columns that --long adds:
   created  When flare created the team, in RFC 3339 UTC; none for a directory team.
 
-Effects: additive, idempotent, closed-world.
+Effects: additive, idempotent, open-world.

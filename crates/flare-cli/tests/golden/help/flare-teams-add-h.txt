@@ -12,6 +12,6 @@ Options:
 Examples:
   flare teams add design --with mei@example.org,jo@example.org
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare teams add --help` describes them.
 Next: flare teams add --help explains each column.

@@ -1,11 +1,13 @@
 //! The arguments and help of `flare login`, `logout`, `share`, `show`,
 //! `grant`, `revoke`, `grants`, `shares` and `activity`.
 
+use super::values::typed;
 use crate::built_in;
 use crate::documents::{ACTIVITY, GRANT, GRANTS, REVOKE, SHARE, SHARES};
 use clap::Args;
 use crumbkit::help::{Effects, Example, Leaf};
 use crumbkit::{DryRun, Page, Yes};
+use flare_core::CursorName;
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
@@ -115,8 +117,8 @@ pub(crate) struct ActivityArgs {
     #[arg(long, value_name = "CURSOR")]
     pub(crate) since: Option<String>,
     /// Continue from the cursor saved as NAME, the larger of this computer's and the server's, and save where this call ends
-    #[arg(long, value_name = "NAME")]
-    pub(crate) since_last: Option<String>,
+    #[arg(long, value_name = "NAME", value_parser = typed::<CursorName>)]
+    pub(crate) since_last: Option<CursorName>,
     /// How many items to list; --all follows the cursor to the newest.
     #[command(flatten)]
     pub(crate) page: Page<50, 100>,
@@ -164,7 +166,7 @@ pub(super) const SHARE_LEAF: Leaf = Leaf::new(&["share"])
                 "Check review.md as the server would and write its HTML to review.html, sharing nothing",
             ),
         ])
-        .effects(Effects::additive())
+        .effects(Effects::additive().open_world())
         .document(SHARE);
 
 /// The help of `flare grant`.
@@ -190,7 +192,7 @@ pub(super) const GRANT_LEAF: Leaf = Leaf::new(&["grant"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::additive())
+    .effects(Effects::additive().open_world())
     .document(GRANT);
 
 /// The help of `flare revoke`.
@@ -217,7 +219,7 @@ pub(super) const REVOKE_LEAF: Leaf = Leaf::new(&["revoke"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::destructive())
+    .effects(Effects::destructive().open_world())
     .document(REVOKE);
 
 /// The help of `flare grants`.
@@ -227,7 +229,7 @@ pub(super) const GRANTS_LEAF: Leaf = Leaf::new(&["grants"])
         "List the people, teams and everyone grants of a share",
     )
     .needs(&["server"])])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(GRANTS);
 
 /// The help leaf of `flare shares`.
@@ -249,7 +251,7 @@ pub(super) const SHARES_LEAF: Leaf = Leaf::new(&["shares"])
         )
         .needs(&["server"]),
     ])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(SHARES);
 
 /// The help leaf of `flare activity`.
@@ -268,5 +270,5 @@ pub(super) const ACTIVITY_LEAF: Leaf = Leaf::new(&["activity"])
             "List what is new since the last call that used the name inbox, then save where this one ends",
         ).needs(&["server"]),
     ])
-    .effects(Effects::additive().all_or_none())
+    .effects(Effects::additive().all_or_none().open_world())
     .document(ACTIVITY);

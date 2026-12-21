@@ -69,6 +69,8 @@ crumbkit-test.workspace = true
 http-body-util.workspace = true
 hyper = { workspace = true, features = ["server", "http1"] }
 hyper-util = { workspace = true, features = ["tokio"] }
+# tests/terminal.rs runs flare at a pseudo-terminal (CLI-11, CLI-14).
+nix.workspace = true
 rcgen.workspace = true
 tokio = { workspace = true, features = ["net"] }
 tokio-rustls.workspace = true

@@ -28,4 +28,4 @@ Examples:
 Columns:
   stopped  Why the server stopped: `shutdown` after SIGTERM or `interrupted` after Ctrl-C.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.

@@ -45,4 +45,4 @@ Columns:
   granted      The addresses, `team:<name>` and `everyone` that now hold a role on it.
   responds_to  The flares it responds to.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.

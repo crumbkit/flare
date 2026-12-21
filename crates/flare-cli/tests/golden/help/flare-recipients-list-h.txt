@@ -12,6 +12,6 @@ Examples:
   flare recipients list
   flare recipients list --like example.org
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare recipients list --help` describes them.
 Next: flare recipients list --help explains each column.

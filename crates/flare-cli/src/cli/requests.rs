@@ -15,5 +15,5 @@ pub(super) const LEAF: Leaf = Leaf::new(&["requests"])
         "List who asked for access to your flares, with the command that grants each",
     )
     .needs(&["server"])])
-    .effects(Effects::read_only())
+    .effects(Effects::read_only().open_world())
     .document(REQUESTS);

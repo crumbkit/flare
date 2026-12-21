@@ -10,6 +10,6 @@ Options:
 Examples:
   flare teams list
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare teams list --help` describes them.
 Next: flare teams list --help explains each column.

@@ -12,6 +12,6 @@ Options:
 Examples:
   flare teams delete design --yes
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare teams delete --help` describes them.
 Next: flare teams delete --help explains each column.

@@ -5,30 +5,20 @@
 use crate::cli::comments::Text;
 use crate::cli::{CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs};
 use crate::client::Api;
-use crate::codes::{Failed, Refused};
+use crate::codes::Failed;
 use crate::documents::{CommentOut, CommentRow};
 use crate::env::Snapshot;
 use crate::nonce::Nonce;
 use crate::sharing::{body, read_file, session, share_id};
 use crumbkit::{Call, Listing};
-use flare_contract::{
-    ApiCode, Comment, CommentEdit, CommentOrReply, CommentThread, NewComment, Reply,
-};
-use flare_core::{CommentId, CommentKey};
+use flare_contract::{Comment, CommentEdit, CommentOrReply, CommentThread, NewComment, Reply};
+use flare_core::CommentKey;
 use reqwest::Method;
 
 /// The most bytes of a comment file flare reads. A comment holds at most
 /// 8,000 characters, which is at most 32,000 bytes, and the server refuses a
 /// longer one with `flare::comments::invalid`.
 const MAX_BODY_FILE: u64 = 64 * 1024;
-
-/// The comment id that `text` names; anything else is a missing comment, as
-/// the server would answer.
-fn comment_id(api: &Api, text: &str) -> Result<String, Failed> {
-    CommentId::try_from(text)
-        .map(|id| id.as_str().to_owned())
-        .map_err(|_| Refused::new(ApiCode::CommentNotFound, None, api.origin().as_str()).into())
-}
 
 /// The text of a comment, from the argument or the file.
 fn text(args: &Text) -> Result<String, Failed> {
@@ -47,14 +37,12 @@ struct Key {
 }
 
 /// The key that `given` names, or a new random one.
-fn key(api: &Api, given: Option<&str>) -> Result<Key, Failed> {
+fn key(given: Option<&CommentKey>) -> Result<Key, Failed> {
     match given {
-        Some(text) => CommentKey::try_from(text)
-            .map(|key| Key {
-                text: key.as_str().to_owned(),
-                drawn: false,
-            })
-            .map_err(|_| Refused::new(ApiCode::CommentInvalid, None, api.origin().as_str()).into()),
+        Some(key) => Ok(Key {
+            text: key.as_str().to_owned(),
+            drawn: false,
+        }),
         None => Nonce::new()
             .map(|nonce| Key {
                 text: nonce.as_str().to_owned(),
@@ -190,7 +178,7 @@ async fn post(
 pub(crate) async fn comment(args: &CommentArgs, env: &Snapshot) -> Result<CommentOut, Failed> {
     let api = session(env)?;
     let flare = share_id(&api, &args.flare)?;
-    let key = key(&api, args.key.as_deref())?;
+    let key = key(args.key.as_ref())?;
     let request = NewComment {
         flare: flare.as_str().to_owned(),
         parent: None,
@@ -213,8 +201,8 @@ pub(crate) async fn comment(args: &CommentArgs, env: &Snapshot) -> Result<Commen
 pub(crate) async fn reply(args: &ReplyArgs, env: &Snapshot) -> Result<CommentOut, Failed> {
     let api = session(env)?;
     let flare = share_id(&api, &args.flare)?;
-    let parent = comment_id(&api, &args.comment)?;
-    let key = key(&api, args.key.as_deref())?;
+    let parent = args.comment.as_str().to_owned();
+    let key = key(args.key.as_ref())?;
     let request = NewComment {
         flare: flare.as_str().to_owned(),
         parent: Some(parent.clone()),
@@ -238,7 +226,7 @@ pub(crate) async fn reply(args: &ReplyArgs, env: &Snapshot) -> Result<CommentOut
 /// Returns the failure that stopped it.
 pub(crate) async fn edit(args: &CommentEditArgs, env: &Snapshot) -> Result<CommentOut, Failed> {
     let api = session(env)?;
-    let target = format!("/api/comments/{}", comment_id(&api, &args.comment)?);
+    let target = format!("/api/comments/{}", args.comment);
     let request = CommentEdit {
         body: text(&args.text)?,
     };
@@ -253,7 +241,7 @@ pub(crate) async fn edit(args: &CommentEditArgs, env: &Snapshot) -> Result<Comme
 /// Returns the failure that stopped it.
 pub(crate) async fn delete(args: &CommentDeleteArgs, env: &Snapshot) -> Result<CommentOut, Failed> {
     let api = session(env)?;
-    let target = format!("/api/comments/{}", comment_id(&api, &args.comment)?);
+    let target = format!("/api/comments/{}", args.comment);
     let answer: Option<CommentOrReply> = api.send(Method::DELETE, &target, None::<&()>).await?;
     out(body(&api, answer)?)
 }

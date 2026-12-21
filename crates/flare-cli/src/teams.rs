@@ -3,7 +3,7 @@
 
 use crate::cli::ListTeamsArgs;
 use crate::client::Api;
-use crate::codes::{Failed, Refused};
+use crate::codes::Failed;
 use crate::documents::teams::{MembersOut, ShownTeam, TeamDeletedRow, TeamMember, TeamRow};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
@@ -15,12 +15,9 @@ use flare_contract::{
 use flare_core::TeamName;
 use reqwest::Method;
 
-/// The team that `text` names; a malformed name is a missing team, as the
-/// server would answer.
-fn team_path(origin: &str, text: &str) -> Result<String, Failed> {
-    TeamName::try_from(text)
-        .map(|name| format!("/api/teams/{}", name.as_str()))
-        .map_err(|_| Refused::new(ApiCode::TeamNotFound, None, origin).into())
+/// The path of the team `name`.
+fn team_path(name: &TeamName) -> String {
+    format!("/api/teams/{name}")
 }
 
 /// What `flare teams list` adds when a team has no owner.
@@ -58,10 +55,10 @@ fn team_owner(managed_by: &TeamManagedBy) -> Option<&String> {
 /// # Errors
 ///
 /// Returns the failure that stopped it.
-pub(crate) async fn create(name: &str, env: &Snapshot) -> Result<TeamRow, Failed> {
+pub(crate) async fn create(name: &TeamName, env: &Snapshot) -> Result<TeamRow, Failed> {
     let api = session(env)?;
     let request = TeamRequest {
-        name: name.to_owned(),
+        name: name.as_str().to_owned(),
     };
     let answer: Option<TeamSummary> = api.send(Method::POST, "/api/teams", Some(&request)).await?;
     Ok(row(body(&api, answer)?))
@@ -73,13 +70,13 @@ pub(crate) async fn create(name: &str, env: &Snapshot) -> Result<TeamRow, Failed
 ///
 /// Returns the failure that stopped it.
 pub(crate) async fn members(
-    name: &str,
+    name: &TeamName,
     with: &[String],
     add: bool,
     env: &Snapshot,
 ) -> Result<MembersOut, Failed> {
     let api = session(env)?;
-    let target = format!("{}/members", team_path(api.origin().as_str(), name)?);
+    let target = format!("{}/members", team_path(name));
     let request = MembersRequest {
         with: with.to_vec(),
     };
@@ -113,15 +110,15 @@ pub(crate) async fn list(args: &ListTeamsArgs, env: &Snapshot) -> Result<Listing
 
 /// Runs `flare teams show`: one entry for each name, in the order of the
 /// names, which is the team with its members or the failure of that name.
-/// A team that the server does not find, or a malformed name, fails that
-/// name alone, and the command goes on with the next.
+/// A team that the server does not find fails that name alone, and the
+/// command goes on with the next.
 ///
 /// # Errors
 ///
 /// Returns a failure that is not about one name, such as an unreachable
 /// server or an ended login, which stops the command.
 pub(crate) async fn show(
-    names: &[String],
+    names: &[TeamName],
     env: &Snapshot,
 ) -> Result<Batch<ShownTeam, Failed>, Failed> {
     let api = session(env)?;
@@ -138,8 +135,8 @@ pub(crate) async fn show(
 }
 
 /// The team that `name` names, with its members in address order.
-async fn shown(api: &Api, name: &str) -> Result<ShownTeam, Failed> {
-    let target = team_path(api.origin().as_str(), name)?;
+async fn shown(api: &Api, name: &TeamName) -> Result<ShownTeam, Failed> {
+    let target = team_path(name);
     let answer: Option<TeamShown> = api.send(Method::GET, &target, None::<&()>).await?;
     let shown = body(api, answer)?;
     let owner = team_owner(&shown.team.managed_by);
@@ -174,11 +171,14 @@ const MAX_DELETE_CALLS: usize = 1_000;
 ///
 /// Returns the failure that stopped it. The team then opens nothing, and
 /// running the command again goes on.
-pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDeletedRow>, Failed> {
+pub(crate) async fn delete(
+    name: &TeamName,
+    env: &Snapshot,
+) -> Result<Listing<TeamDeletedRow>, Failed> {
     let api = session(env)?;
-    let target = team_path(api.origin().as_str(), name)?;
+    let target = team_path(name);
     let mut removed: u32 = 0;
-    let mut team = name.to_owned();
+    let mut team = name.as_str().to_owned();
     let mut finished = false;
     for _ in 0..MAX_DELETE_CALLS {
         let answer: Option<TeamDeleted> = api.send(Method::DELETE, &target, None::<&()>).await?;
@@ -209,7 +209,7 @@ pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDel
     );
     let step = Step::new("Run the delete again to remove the remaining grants.").call(
         Call::new(&["teams", "delete"])
-            .value("name", name)
+            .value("name", name.as_str())
             .flag("yes"),
     );
     Ok(listing.note(note).step(step))
@@ -220,9 +220,9 @@ pub(crate) async fn delete(name: &str, env: &Snapshot) -> Result<Listing<TeamDel
 /// # Errors
 ///
 /// Returns the failure that stopped it.
-pub(crate) async fn transfer(name: &str, to: &str, env: &Snapshot) -> Result<TeamRow, Failed> {
+pub(crate) async fn transfer(name: &TeamName, to: &str, env: &Snapshot) -> Result<TeamRow, Failed> {
     let api = session(env)?;
-    let target = format!("{}/owner", team_path(api.origin().as_str(), name)?);
+    let target = format!("{}/owner", team_path(name));
     let request = TransferRequest { to: to.to_owned() };
     let answer: Option<TeamSummary> = api.send(Method::PUT, &target, Some(&request)).await?;
     Ok(row(body(&api, answer)?))

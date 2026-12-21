@@ -12,6 +12,6 @@ Options:
 Examples:
   flare recipients forget mei@example.org --yes
 
-Effects: destructive, idempotent, closed-world.
+Effects: destructive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare recipients forget --help` describes them.
 Next: flare recipients forget --help explains each column.

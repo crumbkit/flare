@@ -807,3 +807,90 @@ fn requests_with_none_live_says_so() {
         ran.all()
     );
 }
+
+/// The server's answer of `count` access requests, with `more` saying
+/// whether older live ones exist past them.
+fn requests_page(count: usize, more: bool) -> Value {
+    let items: Vec<Value> = (0..count)
+        .map(|index| request_row(&format!("p{index}@example.org"), "2026-12-13T10:00:00Z"))
+        .collect();
+    json!({"items": items, "more": more})
+}
+
+#[test]
+fn requests_json_says_truncated_when_the_server_has_more() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &requests_page(100, true),
+    );
+    let ran = home.sharing(&["requests", "--json"]);
+    ran.assert_ok();
+    let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+    assert_eq!(printed["truncated"], true, "{printed}");
+    assert!(printed.get("total").is_none(), "{printed}");
+    assert_eq!(printed["summary"]["more"], true, "{printed}");
+    assert_eq!(printed["data"].as_array().unwrap().len(), 100);
+}
+
+#[test]
+fn requests_json_counts_every_request_when_the_server_has_no_more() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    api.route(
+        "GET",
+        "/api/access-requests",
+        200,
+        &requests_page(100, false),
+    );
+    let ran = home.sharing(&["requests", "--json"]);
+    ran.assert_ok();
+    let printed: Value = serde_json::from_str(&ran.stdout).unwrap();
+    assert_eq!(printed["truncated"], false, "{printed}");
+    assert_eq!(printed["total"], 100, "{printed}");
+    assert_eq!(printed["summary"]["more"], false, "{printed}");
+}
+
+#[test]
+fn a_malformed_team_name_is_refused_naming_it_with_exit_2() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let before = api.requests().len();
+    for args in [
+        &["teams", "create", "Design"][..],
+        &["teams", "add", "a/b", "--with", "jo@example.org"],
+        &[
+            "teams",
+            "remove",
+            "a b",
+            "--with",
+            "jo@example.org",
+            "--yes",
+        ],
+        &["teams", "show", "design", "UPPER"],
+        &[
+            "teams",
+            "transfer",
+            "x_y",
+            "--to",
+            "jo@example.org",
+            "--yes",
+        ],
+        &["teams", "delete", "", "--yes"],
+    ] {
+        home.sharing(args).assert_refused_naming("<NAME>");
+    }
+    assert_eq!(api.requests().len(), before);
+    // The twin: a well-formed name reaches the server in the path.
+    api.route(
+        "GET",
+        "/api/teams/design-2",
+        200,
+        &json!({"team": team(1), "members": ["ana@example.org"]}),
+    );
+    home.sharing(&["teams", "show", "design-2"]).assert_ok();
+    assert_eq!(api.requests_to("/api/teams/design-2").len(), 1);
+}

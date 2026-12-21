@@ -92,12 +92,19 @@ pub(crate) async fn search(
         .map_err(|failed| failed.for_search(text))?;
     let answer = body(&api, answer)?;
     let rows: Vec<ShareRow> = answer.items.into_iter().map(row).collect();
-    Ok(args
-        .page
-        .uncounted(rows)
-        .described("shares")
-        .summary(SearchSummary {
-            query: answer.query,
-            partial: answer.partial,
-        }))
+    // A limit under 500 asks for one share more than it prints, so the
+    // page itself tells whether the limit cut the results. A limit of 500
+    // or more, or --all, asks for 500, and an answer that holds 500 may
+    // have been cut by the server's own limit.
+    let at_the_server_limit =
+        rows.len() >= MAX_RESULTS && args.page.limit().is_none_or(|limit| limit >= MAX_RESULTS);
+    let page = if at_the_server_limit {
+        args.page.first_of(rows).capped(true)
+    } else {
+        args.page.uncounted(rows)
+    };
+    Ok(page.described("shares").summary(SearchSummary {
+        query: answer.query,
+        partial: answer.partial,
+    }))
 }

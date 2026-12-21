@@ -184,7 +184,7 @@ fn a_label_that_would_take_the_labels_file_past_64_kib_is_refused_with_its_path_
     assert_eq!(
         refused.recovery(),
         Recovery::hint(format!(
-            "note the label of every server that {name} lists and delete the file; then run `flare login <server> --label <its noted label>` for each of them, ending with https://flare.example; without its label, a server's earlier token stays valid until it expires"
+            "write down the label of every server that {name} lists; then delete the file; then run `flare login <server> --label <its noted label>` once for each of those servers, and last for https://flare.example; a server you skip keeps its earlier token, which stays valid until it expires"
         ))
     );
     assert_eq!(std::fs::read(&file).unwrap(), bytes);
@@ -320,7 +320,7 @@ fn each_state_file_is_read_with_version_1_and_refused_with_version_2_or_with_no_
                     crate::codes::sign_in::sign_in_or_built_in(None, crate::built_in::BUILT_IN)
                 }
                 StateFile::Labels => Recovery::hint(format!(
-                    "note the label of every server that {shown_path} lists and delete the file; then run `flare login <server> --label <its noted label>` for each of them, ending with https://flare.example; without its label, a server's earlier token stays valid until it expires"
+                    "write down the label of every server that {shown_path} lists; then delete the file; then run `flare login <server> --label <its noted label>` once for each of those servers, and last for https://flare.example; a server you skip keeps its earlier token, which stays valid until it expires"
                 )),
                 StateFile::Cursors => Recovery::after(format!("delete {shown_path}"), Then::Retry),
             };

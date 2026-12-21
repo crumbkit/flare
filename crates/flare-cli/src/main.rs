@@ -9,7 +9,12 @@ use std::sync::OnceLock;
 static INTERRUPTED: OnceLock<fn()> = OnceLock::new();
 
 fn main() -> ExitCode {
-    // The usage log starts first (CLI-7). The guard writes this run's line
+    // A shell's completion request is answered before anything else, so it
+    // writes no usage log line.
+    if let Some(code) = flare_cli::complete() {
+        return code;
+    }
+    // The usage log starts first for every other run (CLI-7). The guard writes this run's line
     // when `main` returns, after the output is flushed; `flare serve`
     // writes it early, marked as interrupted, after Ctrl-C.
     let _log = crumbkit_usage::start_under(|write| {

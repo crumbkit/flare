@@ -108,7 +108,10 @@ pub(crate) async fn requests(
         count: rows.len(),
         more: list.more,
     };
+    // The server lists the 100 newest and says whether older ones exist,
+    // so with more the listing counts only what it read.
     Ok(Listing::from_all(rows, None)
+        .capped(list.more)
         .described("requests")
         .summary(summary))
 }

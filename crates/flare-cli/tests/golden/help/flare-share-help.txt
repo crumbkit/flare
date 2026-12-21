@@ -67,5 +67,5 @@ Columns:
   responds_to  The flares it responds to; none after `--update` or a dry run.
   images       The images sent with the document; on a dry run, the images it would send.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
 Children: A dry run lists its checks.

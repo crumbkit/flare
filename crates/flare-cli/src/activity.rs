@@ -139,13 +139,6 @@ fn page_cursor(api: &Api, cursor: &str) -> Result<Cursor, Failed> {
     })
 }
 
-/// The cursor name that `--since-last` gives, which the server and this
-/// computer's file both key by.
-fn cursor_name(api: &Api, text: &str) -> Result<CursorName, Failed> {
-    CursorName::try_from(text)
-        .map_err(|_| Refused::new(ApiCode::BadQuery, None, api.origin().as_str()).into())
-}
-
 /// Runs `flare activity`. With `--all` it follows the cursor until the
 /// server has no more. With `--since-last` it starts from the larger of
 /// `--since` and the cursor this computer saved under the name, and ends by
@@ -174,11 +167,9 @@ pub(crate) async fn activity(
         query.push('&');
         flares.push(id);
     }
-    let name = args
-        .since_last
-        .as_deref()
-        .map(|text| cursor_name(&api, text))
-        .transpose()?;
+    // The cursor name that `--since-last` gives, which the server and this
+    // computer's file both key by.
+    let name = args.since_last.as_ref();
     let given = match &args.since {
         Some(text) => Some(Cursor::try_from(text.as_str()).map_err(|_| {
             Refused::new(ApiCode::BadCursor, None, api.origin().as_str()).for_flares(&flares)

@@ -45,9 +45,10 @@ mod token_command;
 pub use cli::{Cli, TOOL};
 pub use codes::CODES;
 
+use clap::CommandFactory as _;
 use cli::{
-    CommandsVerb, CommentEditArgs, FilesVerb, RecipientsVerb, SKILL, SchemasCommand, SelfVerb,
-    TeamsVerb, Verb,
+    CommandsVerb, CommentEditArgs, CompletionVerb, FilesVerb, RecipientsVerb, SKILL,
+    SchemasCommand, SelfVerb, TeamsVerb, Verb,
 };
 use codes::Failed;
 use env::Snapshot;
@@ -55,6 +56,15 @@ use std::process::ExitCode;
 
 /// The exit code after Ctrl-C (CLI-8).
 const INTERRUPTED: u8 = 130;
+
+/// Answers a shell's completion request, which the script that `flare
+/// completion print` prints sends at each Tab press, and returns its exit
+/// code, or `None` for an ordinary run. The binary calls it before anything
+/// else, so a completion request writes no usage log line.
+#[must_use]
+pub fn complete() -> Option<ExitCode> {
+    crumbkit::complete(Cli::command)
+}
 
 /// Parses the command line, runs the command and returns the exit code.
 /// `interrupted` marks the usage log's line as a run that Ctrl-C ended.
@@ -167,6 +177,12 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         Verb::Metrics(args) => {
             let result = metrics::run(&args);
             crumbkit::finish(run, documents::METRICS, result)
+        }
+        Verb::Completion {
+            command: CompletionVerb::Print(args),
+        } => {
+            let result = crumbkit::completion::print(Cli::command, &args);
+            crumbkit::finish(run, crumbkit::completion::COMPLETION_PRINT, result)
         }
         Verb::Commands {
             command: CommandsVerb::List(args),

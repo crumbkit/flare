@@ -14,6 +14,6 @@ Options:
 Examples:
   flare comment-edit 8d1f0c2a9b7e4c53a6f20e1d4b9c7a85 --body 'Is this final, or a draft?' --yes
 
-Effects: destructive, not idempotent, closed-world.
+Effects: destructive, not idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare comment-edit --help` describes them.
 Next: flare comment-edit --help explains each column.

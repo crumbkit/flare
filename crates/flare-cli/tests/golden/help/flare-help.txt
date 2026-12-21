@@ -26,6 +26,7 @@ Commands
   teams           Manage teams
   recipients      List or forget the people you shared with before
   files           Manage a hosted site's image files
+  completion      Print flare's shell completion script
   commands        Explore flare's commands
   schemas         Explore the JSON documents that flare prints
   skills          Manage flare's agent skill

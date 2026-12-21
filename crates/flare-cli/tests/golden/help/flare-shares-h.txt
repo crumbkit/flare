@@ -15,6 +15,6 @@ Examples:
   flare shares --with-me --limit 20
   flare shares --with-me --cursor fs1.AQAAAABpJIEAqqqqqqqqqqqqqqqqqqqqqg
 
-Effects: read-only, closed-world.
+Effects: read-only, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare shares --help` describes them.
 Next: flare shares --help explains each column.

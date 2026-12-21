@@ -275,7 +275,7 @@ fn comment_edit_sends_a_patch_and_comment_delete_a_delete_and_only_with_yes() {
 }
 
 #[test]
-fn a_refused_edit_keeps_the_servers_code_and_a_malformed_comment_id_is_not_found() {
+fn a_refused_edit_keeps_the_servers_code_and_a_malformed_comment_id_is_refused_naming_it() {
     let api = FakeApi::start();
     let home = logged_in(&api);
     api.route(
@@ -287,7 +287,11 @@ fn a_refused_edit_keeps_the_servers_code_and_a_malformed_comment_id_is_not_found
     home.sharing(&["comment-edit", COMMENT, "--body", "mine now", "--yes"])
         .assert_failed("flare::comments::not_author");
     home.sharing(&["comment-edit", "not-an-id", "--body", "x", "--yes"])
-        .assert_failed("flare::comments::not_found");
+        .assert_refused_naming("<COMMENT>");
+    home.sharing(&["comment-delete", "not-an-id", "--yes"])
+        .assert_refused_naming("<COMMENT>");
+    home.sharing(&["reply", "not-an-id", "--flare", FLARE, "--body", "x"])
+        .assert_refused_naming("<COMMENT>");
     assert_eq!(
         api.requests()
             .iter()
@@ -463,7 +467,7 @@ fn an_activity_call_that_fails_saves_no_cursor_and_a_bad_name_is_refused_before_
     assert!(api.requests_to("/api/cursors/inbox").is_empty());
     let before = api.requests().len();
     home.sharing(&["activity", FLARE, "--since-last", "has space"])
-        .assert_failed("flare::requests::bad_query");
+        .assert_refused_naming("--since-last");
     assert_eq!(api.requests().len(), before);
 }
 
@@ -689,5 +693,27 @@ fn a_comment_the_server_refused_before_it_ran_keeps_its_own_recovery() {
         json!({"kind": "retry"}),
         "{}",
         ran.all()
+    );
+}
+
+#[test]
+fn a_malformed_key_is_refused_naming_key_with_exit_2() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let before = api.requests().len();
+    home.sharing(&["comment", FLARE, "--body", "x", "--key", "has space"])
+        .assert_refused_naming("--key");
+    home.sharing(&[
+        "reply", COMMENT, "--flare", FLARE, "--body", "x", "--key", "a/b",
+    ])
+    .assert_refused_naming("--key");
+    assert_eq!(api.requests().len(), before);
+    // The twin: a well-formed key reaches the server as given.
+    api.route("POST", "/api/comments", 201, &comment(COMMENT, "x"));
+    home.sharing(&["comment", FLARE, "--body", "x", "--key", "note-1.b_2"])
+        .assert_ok();
+    assert_eq!(
+        api.requests_to("/api/comments")[0].json()["key"],
+        "note-1.b_2"
     );
 }

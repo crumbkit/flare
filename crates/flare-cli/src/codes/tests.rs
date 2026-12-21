@@ -110,3 +110,16 @@ fn identity_changed_names_both_kinds_and_gives_the_recorded_one_as_a_field() {
     );
     assert_eq!(changed.code().as_str(), "flare::config::identity_changed");
 }
+
+#[test]
+fn the_labels_hint_names_each_step_in_order() {
+    let repair = super::StateRepair::DeleteLabels {
+        server: "https://flare.example".to_owned(),
+    };
+    assert_eq!(
+        repair.recovery("/state/flare/labels.json"),
+        Recovery::hint(
+            "write down the label of every server that /state/flare/labels.json lists; then delete the file; then run `flare login <server> --label <its noted label>` once for each of those servers, and last for https://flare.example; a server you skip keeps its earlier token, which stays valid until it expires"
+        )
+    );
+}

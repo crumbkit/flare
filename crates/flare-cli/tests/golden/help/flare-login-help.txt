@@ -35,4 +35,4 @@ Columns:
   label    The token's label.
   expires  When the token expires, in RFC 3339 UTC.
 
-Effects: additive, not idempotent, closed-world.
+Effects: additive, not idempotent, open-world.
