@@ -21,7 +21,7 @@ use flare_core::{MAX_SWEPT_FILES, ShareId, Timestamp, sweep_files};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::hash::{BuildHasher as _, RandomState};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// What `flare files sweep` did.
 #[derive(Debug, Serialize, JsonSchema, Row)]
@@ -76,7 +76,7 @@ pub(crate) async fn sweep(args: &SweepArgs, env: &Snapshot) -> Result<Swept, Fai
         .check()
         .await
         .map_err(|error| unavailable(error.to_string()))?;
-    let now = SystemTime::now()
+    let now = flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     let report = sweep_files(

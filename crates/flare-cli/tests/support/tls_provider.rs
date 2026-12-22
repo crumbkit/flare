@@ -28,7 +28,7 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use tokio::net::TcpListener;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::rustls::ServerConfig;
@@ -84,7 +84,7 @@ fn b64(bytes: &[u8]) -> String {
 }
 
 fn now_seconds() -> u64 {
-    SystemTime::now()
+    flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .expect("a time after 1970")
         .as_secs()
@@ -188,7 +188,7 @@ async fn handle(
         .await
         .map(|collected| collected.to_bytes())
         .unwrap_or_default();
-    let mut state = shared.lock().expect("the provider's lock");
+    let mut state = flare_core::lock::recovered(&shared);
     Ok(match parts.uri.path() {
         "/.well-known/openid-configuration" => reply(StatusCode::OK, &metadata(&state.issuer)),
         "/keys" => reply(StatusCode::OK, &json!({ "keys": [jwk(&state.key)] })),

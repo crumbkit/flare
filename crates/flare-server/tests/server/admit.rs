@@ -25,7 +25,7 @@ use flare_core::{
 use flare_server::{ContentHost, PublicOrigin, Sharing};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// Each route of the hosted site as "method pattern need", which
 /// `src/routes/tests.rs` checks against the route table.
@@ -71,7 +71,9 @@ fn listing(names: &[&str]) -> Admit {
 }
 
 fn now() -> Timestamp {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let since = flare_core::clock::wall()
+        .duration_since(UNIX_EPOCH)
+        .unwrap();
     Timestamp::from_secs(since.as_secs())
 }
 

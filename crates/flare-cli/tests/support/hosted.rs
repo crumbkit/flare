@@ -32,7 +32,7 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::runtime::Runtime;
 
 /// The address of the person who asks for access in [`Rig::asking_owner`].
@@ -154,9 +154,12 @@ impl Drop for Server {
 
 /// Waits until `ready` holds, panicking with `what` after [`WAIT`].
 pub fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let start = Instant::now();
+    let start = flare_core::clock::instant();
     while !ready() {
-        assert!(start.elapsed() < WAIT, "timed out waiting for {what}");
+        assert!(
+            flare_core::clock::elapsed(start) < WAIT,
+            "timed out waiting for {what}"
+        );
         #[expect(
             clippy::disallowed_methods,
             reason = "the test polls a child process and a file it cannot wait on"

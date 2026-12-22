@@ -18,7 +18,7 @@ use std::any::Any;
 use std::future::Future;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::pin::Pin;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::task::{Context, Poll};
 use std::time::Duration;
 use tokio::task::JoinSet;
@@ -84,7 +84,9 @@ impl Background {
     /// the request that started it. The tasks that have ended are dropped
     /// first, so the set holds only those that still run.
     pub(crate) fn spawn(&self, work: impl Future<Output = ()> + Send + 'static) {
-        let mut set = self.set.lock().unwrap_or_else(PoisonError::into_inner);
+        // Each write of the set is one insert or one take of the whole set,
+        // so a poisoned lock still holds a whole set.
+        let mut set = flare_core::lock::recovered(&self.set);
         while set.try_join_next().is_some() {}
         set.spawn(work.in_current_span());
     }
@@ -92,7 +94,8 @@ impl Background {
     /// Aborts every task and waits for each to end. A task started later
     /// is kept as usual.
     pub(crate) async fn abort(&self) {
-        let mut set = std::mem::take(&mut *self.set.lock().unwrap_or_else(PoisonError::into_inner));
+        // One take of the whole set, as in `spawn` above.
+        let mut set = std::mem::take(&mut *flare_core::lock::recovered(&self.set));
         set.abort_all();
         while set.join_next().await.is_some() {}
     }
@@ -157,9 +160,11 @@ impl Stall {
     /// woken when it does.
     pub(crate) fn poll_passed(&mut self, cx: &mut Context<'_>) -> bool {
         let limit = self.limit;
-        let timer = self
-            .timer
-            .get_or_insert_with(|| Box::pin(tokio::time::sleep_until(TokioInstant::now() + limit)));
+        let timer = self.timer.get_or_insert_with(|| {
+            Box::pin(tokio::time::sleep_until(
+                TokioInstant::from_std(flare_core::clock::instant()) + limit,
+            ))
+        });
         timer.as_mut().poll(cx).is_ready()
     }
 

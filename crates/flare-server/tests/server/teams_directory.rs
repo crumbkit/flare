@@ -21,13 +21,13 @@ struct Sync(Arc<Mutex<Value>>);
 
 impl Sync {
     fn write(&self, document: Value) {
-        *self.0.lock().unwrap() = document;
+        *flare_core::lock::recovered(&self.0) = document;
     }
 }
 
 impl TeamsDocument for Sync {
     async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
-        Ok(serde_json::to_vec(&*self.0.lock().unwrap()).unwrap())
+        Ok(serde_json::to_vec(&*flare_core::lock::recovered(&self.0)).unwrap())
     }
 }
 
@@ -37,7 +37,7 @@ struct Clock(Arc<Mutex<Instant>>);
 
 impl Clock {
     fn pass_max_age(&self) {
-        *self.0.lock().unwrap() += DOCUMENT_MAX_AGE;
+        *flare_core::lock::recovered(&self.0) += DOCUMENT_MAX_AGE;
     }
 }
 
@@ -53,12 +53,12 @@ fn design_with(members: &[&str]) -> Value {
 /// the document, its clock and the tokens of alice, bob and carol.
 async fn directory_site() -> (Api, Sync, Clock, [String; 3]) {
     let sync = Sync(Arc::new(Mutex::new(design_with(&["alice", "bob"]))));
-    let clock = Clock(Arc::new(Mutex::new(Instant::now())));
+    let clock = Clock(Arc::new(Mutex::new(flare_core::clock::instant())));
     let ticks = Arc::clone(&clock.0);
     let teams = DocumentTeams::load(sync.clone(), IdentityKind::Email)
         .await
         .unwrap()
-        .with_clock(move || *ticks.lock().unwrap());
+        .with_clock(move || *flare_core::lock::recovered(&ticks));
     let api = Api::start_with_teams(teams).await;
     let tokens = [
         api.token_for("alice").await,

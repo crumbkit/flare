@@ -15,8 +15,9 @@ use std::process::{Command, Output};
 /// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
 /// check is the `skill` job, and KIT-1 and KIT-3, which a review in
 /// standards.toml judges instead. The shared lane's clippy, deny and tests
-/// judge the Rust standards' rules too.
-const JOB_RULES: [(&str, &[&str]); 15] = [
+/// judge the Rust standards' rules too, and the `ui` job's Biome lint and
+/// tests judge typescript-standards' BASE-7.
+const JOB_RULES: [(&str, &[&str]); 22] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -31,12 +32,23 @@ const JOB_RULES: [(&str, &[&str]); 15] = [
     ("rust-standards/SVC-12", &["lane"]),
     ("rust-standards/PROC-1", &["lane"]),
     ("rust-standards/BASE-24", &["lane"]),
+    ("rust-standards/BASE-5", &["lane"]),
+    ("rust-standards/BASE-21", &["lane"]),
+    ("rust-standards/BASE-50", &["lane"]),
+    ("rust-standards/SVC-2", &["lane"]),
+    ("rust-standards/SVC-4", &["lane"]),
+    ("rust-standards/SVC-5", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
+    ("typescript-standards/BASE-7", &["ui"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
 /// version pin in its index.
 const PINNED_RULE: &str = "rust-standards/BASE-58";
+
+/// The rule bound in ui/typescript-standards.toml that `trew report` judges
+/// by the version pin in its index, which it reads as ui/.node-version.
+const PINNED_TYPESCRIPT_RULE: &str = "typescript-standards/BASE-35";
 
 /// The cases of the suite `gates`, in the order the script prints them. Each
 /// is the job of ci.yml with that name, and the ruleset of main requires all
@@ -341,6 +353,21 @@ fn each_bound_rust_rule_is_judged_once() {
     {
         assert!(covered.insert(rule.clone()), "{rule} is judged twice");
     }
+    assert_eq!(covered, bound);
+}
+
+#[test]
+fn each_bound_typescript_rule_is_judged_once() {
+    let map = table("ui/typescript-standards.toml");
+    let bound: BTreeSet<String> = tables(&map, "binding")
+        .into_iter()
+        .map(|binding| format!("typescript-standards/{}", string(binding, "rule")))
+        .collect();
+    let mut covered = job_rules("typescript-standards");
+    assert!(
+        covered.insert(PINNED_TYPESCRIPT_RULE.to_owned()),
+        "{PINNED_TYPESCRIPT_RULE} is judged twice"
+    );
     assert_eq!(covered, bound);
 }
 
@@ -814,4 +841,170 @@ fn every_test_file_under_src_that_calls_expose_secret_is_compiled_only_for_tests
         "BASE-24: these files call expose_secret under the rule for tests, but their module \
          `tests` is not declared with #[cfg(test)] on the line before: {not_test_only:?}"
     );
+}
+
+/// The most lines that BASE-21 allows a production `.rs` file.
+const MOST_LINES: usize = 1_000;
+
+/// Whether BASE-21 leaves the file at `relative` without a limit: a file
+/// that holds only tests, under `tests/` or named `tests.rs`, or a file
+/// under `benches/`.
+fn has_no_line_limit(relative: &str) -> bool {
+    is_a_test_file(relative) || relative.split('/').any(|part| part == "benches")
+}
+
+#[test]
+fn every_production_rust_file_has_at_most_1000_lines() {
+    let over: Vec<(String, usize)> = rust_files(&root().join("crates"))
+        .into_iter()
+        .map(|path| relative(&path))
+        .filter(|relative| !has_no_line_limit(relative))
+        .map(|relative| {
+            let lines = text(&relative).lines().count();
+            (relative, lines)
+        })
+        .filter(|(_, lines)| *lines > MOST_LINES)
+        .collect();
+
+    assert!(
+        over.is_empty(),
+        "BASE-21: these production files have more than {MOST_LINES} lines: {over:?}. Split \
+         each by responsibility"
+    );
+}
+
+#[test]
+fn a_file_under_benches_or_tests_has_no_line_limit_and_a_source_file_has_one() {
+    assert!(has_no_line_limit("crates/a/benches/render.rs"));
+    assert!(has_no_line_limit("crates/a/tests/server.rs"));
+    assert!(has_no_line_limit("crates/a/src/seal/tests.rs"));
+    assert!(!has_no_line_limit("crates/a/src/seal.rs"));
+}
+
+/// The call texts that read the clock. `.elapsed(` is the method form of
+/// `Instant::elapsed` and `SystemTime::elapsed`.
+const CLOCK_READS: [&str; 5] = [
+    "Instant::now",
+    "SystemTime::now",
+    "Timestamp::now",
+    "Zoned::now",
+    ".elapsed(",
+];
+
+/// Whether `text` reads the clock on a line that is not a comment.
+///
+/// This reads text and resolves nothing, as the BASE-5 binding's checks
+/// say: it misses a read through a renamed import, such as
+/// `use std::time::Instant as I` and then `I::now()`, a read inside a macro
+/// that another crate defines, and a read in a dependency.
+fn reads_the_clock(text: &str) -> bool {
+    text.lines().any(|line| {
+        !line.trim_start().starts_with("//") && CLOCK_READS.iter().any(|read| line.contains(read))
+    })
+}
+
+/// The calls of each `std::sync` lock type that take, wait on or empty it,
+/// which other types share, so each counts only in a file that names its
+/// type.
+const LOCK_CALLS: [(&str, &[&str]); 3] = [
+    ("Mutex", &[".lock()", ".into_inner()"]),
+    ("RwLock", &[".read()", ".write()", ".into_inner()"]),
+    ("Condvar", &[".wait(", ".wait_timeout(", ".wait_while("]),
+];
+
+/// Whether `text` takes a `std::sync` lock or handles a poisoned one on a
+/// line that is not a comment.
+///
+/// A line counts when it names `PoisonError` or `LockResult`, or calls
+/// `.clear_poison(`, or calls one of a lock type's [`LOCK_CALLS`] in a file
+/// that names that type, with no `.await` after it, which a Tokio lock
+/// needs. It reads text and resolves nothing, as the BASE-50 binding's
+/// checks say: it misses a lock that a file reaches through another
+/// module's field or a type alias with no lock type named in the file, and
+/// a call through a renamed import.
+fn takes_a_lock(text: &str) -> bool {
+    let calls: Vec<&str> = LOCK_CALLS
+        .iter()
+        .filter(|(lock, _)| text.contains(lock))
+        .flat_map(|(_, calls)| calls.iter().copied())
+        .collect();
+    text.lines()
+        .filter(|line| !line.trim_start().starts_with("//"))
+        .any(|line| {
+            ["PoisonError", "LockResult", ".clear_poison("]
+                .iter()
+                .any(|name| line.contains(name))
+                || calls.iter().any(|call| {
+                    line.match_indices(call)
+                        .any(|(at, _)| !line[at + call.len()..].starts_with(".await"))
+                })
+        })
+}
+
+/// This file, which names every clock read and lock call in its tables and
+/// tests, so the BASE-5 and BASE-50 searches leave it out.
+const THIS_FILE: &str = "crates/flare-cli/tests/standards.rs";
+
+/// Returns every `.rs` file under crates/ whose text `holds` matches,
+/// relative to the repository root. Test files count too: BASE-5 and
+/// BASE-50 have no rule for tests, so a test reads the clock and takes a
+/// lock through the owner as well.
+fn files_where(holds: fn(&str) -> bool) -> BTreeSet<String> {
+    rust_files(&root().join("crates"))
+        .into_iter()
+        .map(|path| relative(&path))
+        .filter(|relative| relative != THIS_FILE && holds(&text(relative)))
+        .collect()
+}
+
+/// Returns the owners of the binding of `rule` in rust-standards.toml.
+fn owners_of(rule: &str) -> BTreeSet<String> {
+    let map = table("rust-standards.toml");
+    let binding = tables(&map, "binding")
+        .into_iter()
+        .find(|binding| string(binding, "rule") == rule)
+        .unwrap_or_else(|| panic!("rust-standards.toml binds {rule}"));
+    strings(binding, "owners")
+}
+
+#[test]
+fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
+    assert_eq!(
+        files_where(reads_the_clock),
+        owners_of("BASE-5"),
+        "BASE-5: a file reads the clock and is not the owner that the BASE-5 binding in \
+         rust-standards.toml lists, or an owner no longer reads it. Read the time through \
+         flare_core::clock"
+    );
+}
+
+#[test]
+fn the_base_50_binding_lists_exactly_the_files_that_take_a_lock() {
+    assert_eq!(
+        files_where(takes_a_lock),
+        owners_of("BASE-50"),
+        "BASE-50: a file takes a std::sync lock and is not the owner that the BASE-50 binding \
+         in rust-standards.toml lists, or an owner no longer takes one. Take the lock through \
+         flare_core::lock"
+    );
+}
+
+#[test]
+fn a_clock_read_or_a_lock_in_a_comment_counts_for_nothing() {
+    assert!(reads_the_clock("let now = Instant::now();\n"));
+    assert!(reads_the_clock("let took = started.elapsed();\n"));
+    assert!(!reads_the_clock(
+        "/// [`Instant::now`] unless a test sets it\n"
+    ));
+    assert!(takes_a_lock(
+        "use std::sync::Mutex;\nlet held = state.lock();\n"
+    ));
+    assert!(takes_a_lock(
+        "held.unwrap_or_else(PoisonError::into_inner)\n"
+    ));
+    assert!(!takes_a_lock(
+        "use tokio::sync::Mutex;\nlet held = gate.lock().await;\n"
+    ));
+    assert!(!takes_a_lock("read(input.lock(), shown)\n"));
+    assert!(!takes_a_lock("// a Mutex whose .lock() is in a comment\n"));
 }

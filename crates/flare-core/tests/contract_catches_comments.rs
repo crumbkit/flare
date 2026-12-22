@@ -146,7 +146,7 @@ struct KeepsTheAnchor(Wrapped, std::sync::Mutex<Vec<(CommentId, Anchor)>>);
 
 impl KeepsTheAnchor {
     fn kept(&self, comment: Comment) -> Comment {
-        let kept = self.1.lock().unwrap();
+        let kept = flare_core::lock::recovered(&self.1);
         let anchor = kept
             .iter()
             .find(|(id, _)| id == &comment.id)
@@ -158,10 +158,7 @@ impl KeepsTheAnchor {
 impl CommentStore for KeepsTheAnchor {
     async fn add(&self, comment: NewComment) -> Result<Added, CommentStoreError> {
         if let Some(anchor) = &comment.anchor {
-            self.1
-                .lock()
-                .unwrap()
-                .push((comment.id.clone(), anchor.clone()));
+            flare_core::lock::recovered(&self.1).push((comment.id.clone(), anchor.clone()));
         }
         self.0.add(comment).await
     }

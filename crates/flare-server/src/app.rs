@@ -30,7 +30,6 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
 use tracing::Instrument as _;
 
@@ -248,7 +247,7 @@ where
     /// Answers one request.
     pub(crate) async fn respond(&self, request: Request<Incoming>) -> Response<Body> {
         let id = self.touch();
-        let started = Instant::now();
+        let started = flare_core::clock::instant();
         let method = request.method().clone();
         let headers = request.headers().clone();
         let uri = request.uri().clone();
@@ -273,7 +272,7 @@ where
                 let handled = handlers::handle(shared, &slot, request).instrument(span);
                 // Each store call takes its time from what remains of the
                 // request's own limit (SVC-7).
-                let deadline = Instant::now() + shared.limits.request_time;
+                let deadline = flare_core::clock::instant() + shared.limits.request_time;
                 let work = tasks::caught(flare_core::deadline::serving(deadline, handled));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
@@ -285,7 +284,8 @@ where
                 }
             }
         };
-        let millis = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let millis =
+            u64::try_from(flare_core::clock::elapsed(started).as_millis()).unwrap_or(u64::MAX);
         tracing::info!(
             request = id,
             method = %method,

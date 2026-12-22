@@ -11,7 +11,7 @@ use crate::{
     Granter, NewComment, NewLink, NewShare, NewVersion, Person, PrincipalId, ResponseStore, Role,
     ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Seconds in a day.
 const DAY: u64 = 24 * 60 * 60;
@@ -138,7 +138,7 @@ pub fn weeks() -> Weeks {
 
 /// A budget that no clause reaches.
 fn ample() -> Budget {
-    Budget::new(Instant::now() + Duration::from_secs(60), 1_000_000)
+    Budget::new(crate::clock::instant() + Duration::from_secs(60), 1_000_000)
 }
 
 /// Writes two shares of Ana in the last complete week, one on Sunday at
@@ -328,9 +328,9 @@ where
     U: UsageCounts,
 {
     seed(stores, people).await?;
-    let late = Budget::new(Instant::now(), 1_000_000);
+    let late = Budget::new(crate::clock::instant(), 1_000_000);
     let deadline = stores.usage.count(&weeks(), &late).await;
-    let small = Budget::new(Instant::now() + Duration::from_secs(60), 3);
+    let small = Budget::new(crate::clock::instant() + Duration::from_secs(60), 3);
     let capped = stores.usage.count(&weeks(), &small).await;
     ensure(
         deadline == Err(UsageError::Deadline) && capped == Err(UsageError::TooManyItems),

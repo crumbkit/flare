@@ -25,7 +25,7 @@ use crumbkit_process::{Capture, Escalation, Input, Outcome, RunOptions, Signal, 
 use std::ffi::OsStr;
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How long the program may run.
 const DEADLINE: Duration = Duration::from_secs(10);
@@ -62,7 +62,7 @@ pub(crate) fn open(target: impl AsRef<OsStr>, env: &Snapshot) -> Result<(), Fail
     )]
     let mut command = Command::new(&program);
     command.arg(target);
-    let deadline = Instant::now()
+    let deadline = flare_core::clock::instant()
         .checked_add(DEADLINE)
         .ok_or_else(|| failed(None, "the deadline is too far away".to_owned()))?;
     let options = RunOptions::new()

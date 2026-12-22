@@ -59,7 +59,8 @@ export interface SharingDialogOptions {
   readonly suggest: LoadSuggestions;
   readonly forget: Forget;
   readonly onClose: () => void;
-  readonly now?: () => number;
+  /** Reads the wall-clock time in milliseconds; the app passes its clock's owner (BASE-7). */
+  readonly now: () => number;
   /** Writes a grant's creation time as a row shows it; the default is "24 Nov". */
   readonly formatDate?: (iso: string) => string;
 }
@@ -152,7 +153,7 @@ const shortDate = (iso: string) =>
 
 export function useSharingDialog(options: SharingDialogOptions): SharingDialogProps {
   const { title, identity, own, viewer, onClose } = options;
-  const now = options.now ?? Date.now;
+  const { now } = options;
   const titleId = useId();
   const alertId = useId();
   const everyoneId = useId();

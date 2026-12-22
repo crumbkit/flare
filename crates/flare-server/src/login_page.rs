@@ -191,7 +191,8 @@ impl LoginPages {
             return Err(PageFailure::Spent);
         }
         let digest = secret::digest_of_text(body);
-        let mut taken = self.taken.lock().map_err(|_| PageFailure::Unavailable)?;
+        let mut taken =
+            flare_core::lock::held(&self.taken).map_err(|_| PageFailure::Unavailable)?;
         taken.retain(|(_, at)| now < at.saturating_add(PAGE_LIFE.saturating_add(AHEAD)));
         if taken.iter().any(|(seen, _)| secret::same(seen, &digest)) {
             return Err(PageFailure::Spent);

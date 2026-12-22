@@ -109,7 +109,7 @@ impl Budget {
     /// reads the monotonic clock.
     #[must_use]
     pub fn passed(&self) -> bool {
-        Instant::now() >= self.deadline
+        crate::clock::instant() >= self.deadline
     }
 }
 

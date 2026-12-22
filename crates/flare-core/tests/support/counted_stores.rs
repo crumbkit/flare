@@ -47,18 +47,14 @@ impl Probe {
     /// read after the next `granted_page`, as a revoke that lands just
     /// after the listing does.
     pub(crate) fn revoke_after_listing(&self, share: ShareId, grantee: PrincipalId) {
-        self.0
-            .revoke_after_listing
-            .lock()
-            .unwrap()
-            .push((share, grantee));
+        flare_core::lock::recovered(&self.0.revoke_after_listing).push((share, grantee));
     }
 
     /// Makes `team` disappear from every `teams_of` after the next
     /// `granted_page`, as a removal from the team that lands just after
     /// the listing does.
     pub(crate) fn leave_after_listing(&self, team: TeamName) {
-        self.0.leave_after_listing.lock().unwrap().push(team);
+        flare_core::lock::recovered(&self.0.leave_after_listing).push(team);
     }
 
     fn one(&self) {
@@ -66,34 +62,22 @@ impl Probe {
     }
 
     fn listed(&self) {
-        let pending: Vec<_> = self
-            .0
-            .revoke_after_listing
-            .lock()
-            .unwrap()
+        let pending: Vec<_> = flare_core::lock::recovered(&self.0.revoke_after_listing)
             .drain(..)
             .collect();
-        self.0.revoked.lock().unwrap().extend(pending);
-        let teams: Vec<_> = self
-            .0
-            .leave_after_listing
-            .lock()
-            .unwrap()
+        flare_core::lock::recovered(&self.0.revoked).extend(pending);
+        let teams: Vec<_> = flare_core::lock::recovered(&self.0.leave_after_listing)
             .drain(..)
             .collect();
-        self.0.left.lock().unwrap().extend(teams);
+        flare_core::lock::recovered(&self.0.left).extend(teams);
     }
 
     fn is_revoked(&self, share: &ShareId, grantee: &PrincipalId) -> bool {
-        self.0
-            .revoked
-            .lock()
-            .unwrap()
-            .contains(&(share.clone(), grantee.clone()))
+        flare_core::lock::recovered(&self.0.revoked).contains(&(share.clone(), grantee.clone()))
     }
 
     fn has_left(&self, team: &TeamName) -> bool {
-        self.0.left.lock().unwrap().contains(team)
+        flare_core::lock::recovered(&self.0.left).contains(team)
     }
 }
 

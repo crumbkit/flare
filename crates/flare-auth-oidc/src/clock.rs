@@ -17,7 +17,7 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> SystemTime {
-        SystemTime::now()
+        flare_core::clock::wall()
     }
 }
 
@@ -41,7 +41,7 @@ pub use manual::TestClock;
 #[cfg(feature = "testing")]
 mod manual {
     use super::Clock;
-    use std::sync::{Arc, Mutex, PoisonError};
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, SystemTime};
 
     /// A clock that starts at the system time and moves only when a test
@@ -53,12 +53,13 @@ mod manual {
         /// A clock set to the system time now.
         #[must_use]
         pub fn new() -> Self {
-            Self(Arc::new(Mutex::new(SystemTime::now())))
+            Self(Arc::new(Mutex::new(flare_core::clock::wall())))
         }
 
         /// Moves the clock forward by `by`.
         pub fn advance(&self, by: Duration) {
-            let mut now = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+            // One addition to the time, so a poisoned lock holds a whole time.
+            let mut now = flare_core::lock::recovered(&self.0);
             *now += by;
         }
     }
@@ -71,7 +72,7 @@ mod manual {
 
     impl Clock for TestClock {
         fn now(&self) -> SystemTime {
-            *self.0.lock().unwrap_or_else(PoisonError::into_inner)
+            *flare_core::lock::recovered(&self.0)
         }
     }
 }

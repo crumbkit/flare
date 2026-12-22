@@ -45,7 +45,7 @@ use flare_core::TokenId;
 use secrecy::{ExposeSecret as _, SecretString};
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The Keychain service of every flare token.
 const SERVICE: &str = "flare-cli";
@@ -90,7 +90,7 @@ fn run(
     let program = program(env);
     let mut command = Command::new(&program);
     command.args(args).env_clear();
-    let deadline = Instant::now()
+    let deadline = flare_core::clock::instant()
         .checked_add(DEADLINE)
         .ok_or_else(|| failed(action, "the deadline is too far away"))?;
     let stdout = if capture {

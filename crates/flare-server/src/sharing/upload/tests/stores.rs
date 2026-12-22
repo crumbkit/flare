@@ -35,11 +35,11 @@ pub(super) struct SharesInner {
 
 impl Shares {
     pub(super) fn creates(&self, script: &[Commit]) {
-        self.0.creates.lock().unwrap().extend(script);
+        flare_core::lock::recovered(&self.0.creates).extend(script);
     }
 
     pub(super) fn publishes(&self, script: &[Commit]) {
-        self.0.publishes.lock().unwrap().extend(script);
+        flare_core::lock::recovered(&self.0.publishes).extend(script);
     }
 
     /// Every share the store holds for `owner`.
@@ -50,7 +50,7 @@ impl Shares {
 
 impl ShareStore for Shares {
     async fn create(&self, new: NewShare) -> Result<Share, ShareStoreError> {
-        let next = self.0.creates.lock().unwrap().pop_front();
+        let next = flare_core::lock::recovered(&self.0.creates).pop_front();
         match next {
             None => self.0.store.create(new).await,
             Some(Commit::Refuse(error)) => Err(error),
@@ -70,7 +70,7 @@ impl ShareStore for Shares {
         id: &ShareId,
         version: NewVersion,
     ) -> Result<ShareVersion, ShareStoreError> {
-        let next = self.0.publishes.lock().unwrap().pop_front();
+        let next = flare_core::lock::recovered(&self.0.publishes).pop_front();
         match next {
             None => self.0.store.publish(id, version).await,
             Some(Commit::Refuse(error)) => Err(error),
@@ -126,11 +126,11 @@ pub(super) struct FilesInner {
 impl Files {
     /// Makes the `nth` put, counted from 1, do `put`.
     pub(super) fn put_at(&self, nth: usize, put: Put) {
-        *self.0.put_at.lock().unwrap() = Some((nth, put));
+        *flare_core::lock::recovered(&self.0.put_at) = Some((nth, put));
     }
 
     pub(super) fn deletes(&self, delete: Delete) {
-        *self.0.deletes.lock().unwrap() = delete;
+        *flare_core::lock::recovered(&self.0.deletes) = delete;
     }
 
     /// Stamps every later put with `time`.
@@ -155,7 +155,7 @@ impl Files {
 impl FileStore for Files {
     async fn put(&self, file: NewFile) -> Result<(), FileStoreError> {
         let nth = self.0.puts.fetch_add(1, Ordering::SeqCst) + 1;
-        let scripted = *self.0.put_at.lock().unwrap();
+        let scripted = *flare_core::lock::recovered(&self.0.put_at);
         match scripted {
             Some((at, Put::Refuse)) if at == nth => Err(FileStoreError::Unavailable),
             Some((at, Put::Hang)) if at == nth => std::future::pending().await,
@@ -168,7 +168,7 @@ impl FileStore for Files {
     }
 
     async fn delete(&self, share: &ShareId, id: &FileId) -> Result<(), FileStoreError> {
-        let delete = *self.0.deletes.lock().unwrap();
+        let delete = *flare_core::lock::recovered(&self.0.deletes);
         match delete {
             Delete::Pass => self.0.store.delete(share, id).await,
             Delete::Fail => Err(FileStoreError::Unavailable),
@@ -210,7 +210,7 @@ pub(super) struct Steps {
 impl Steps {
     pub(super) fn new(step: Duration) -> Self {
         Self {
-            start: Instant::now(),
+            start: flare_core::clock::instant(),
             reads: AtomicUsize::new(0),
             step,
         }
@@ -224,6 +224,6 @@ impl Clock for Steps {
     }
 
     fn wall(&self) -> SystemTime {
-        SystemTime::now()
+        flare_core::clock::wall()
     }
 }

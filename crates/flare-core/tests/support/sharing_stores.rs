@@ -101,11 +101,11 @@ impl<G> InterleavingGrants<G> {
 
     /// Runs `action` before the next write.
     pub(crate) fn arm(&self, action: impl FnOnce() + Send + 'static) {
-        *self.action.lock().unwrap() = Some(Box::new(action));
+        *flare_core::lock::recovered(&self.action) = Some(Box::new(action));
     }
 
     fn interleave(&self) {
-        let action = self.action.lock().unwrap().take();
+        let action = flare_core::lock::recovered(&self.action).take();
         if let Some(action) = action {
             action();
         }

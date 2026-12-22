@@ -25,7 +25,7 @@ use hyper_util::rt::TokioIo;
 use serde_json::{Map, Value, json};
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 use tokio::net::TcpListener;
 
 /// The issuer that the proxy's tokens name.
@@ -108,7 +108,7 @@ fn b64(bytes: &[u8]) -> String {
 
 /// Seconds since the Unix epoch, now.
 pub fn now_seconds() -> u64 {
-    SystemTime::now()
+    flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .expect("a time after 1970")
         .as_secs()
@@ -157,7 +157,7 @@ impl FakeProxy {
     }
 
     fn with<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
-        change(&mut self.state.lock().expect("the fake's lock"))
+        change(&mut flare_core::lock::recovered(&self.state))
     }
 
     /// The key set's URL.
@@ -336,7 +336,7 @@ async fn handle(
     shared: Arc<Mutex<State>>,
     request: Request<Incoming>,
 ) -> Result<Response<Full<Bytes>>, Infallible> {
-    let mut state = shared.lock().expect("the fake's lock");
+    let mut state = flare_core::lock::recovered(&shared);
     if request.uri().path() != "/jwks" {
         return Ok(reply(StatusCode::NOT_FOUND, &json!({})));
     }

@@ -29,7 +29,7 @@ use serde_json::{Map, Value, json};
 use std::collections::{HashMap, HashSet};
 use std::convert::Infallible;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 use tokio::net::TcpListener;
 use tokio::sync::Notify;
 use url::Url;
@@ -163,7 +163,7 @@ fn b64(bytes: &[u8]) -> String {
 
 /// Seconds since the Unix epoch, now.
 pub fn now_seconds() -> u64 {
-    SystemTime::now()
+    flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .expect("a time after 1970")
         .as_secs()
@@ -227,7 +227,7 @@ impl Fake {
     }
 
     fn with<T>(&self, change: impl FnOnce(&mut State) -> T) -> T {
-        change(&mut self.state.lock().expect("the fake's lock"))
+        change(&mut flare_core::lock::recovered(&self.state))
     }
 
     /// The fake's issuer URL.
@@ -395,7 +395,7 @@ async fn handle(
     let to_token = seen.path == "/token";
     let to_keys = seen.path == "/keys";
     let (stall, released) = {
-        let mut state = shared.lock().expect("the fake's lock");
+        let mut state = flare_core::lock::recovered(&shared);
         state.seen.push(seen.clone());
         (
             to_token && state.token_reply == TokenReply::Stall,
@@ -411,7 +411,7 @@ async fn handle(
             // between the two still wakes it.
             let release = released.notified();
             let held = {
-                let state = shared.lock().expect("the fake's lock");
+                let state = flare_core::lock::recovered(&shared);
                 (to_token && state.token_reply == TokenReply::Hold)
                     || (to_keys && state.keys_reply == KeysReply::Hold)
             };
@@ -421,7 +421,7 @@ async fn handle(
             release.await;
         }
     }
-    let mut state = shared.lock().expect("the fake's lock");
+    let mut state = flare_core::lock::recovered(&shared);
     Ok(match seen.path.as_str() {
         "/.well-known/openid-configuration" => reply(StatusCode::OK, state.metadata.clone()),
         "/keys" => keys(&state),

@@ -27,7 +27,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use stores::{Commit, Delete, Files, Lapsing, Put, Shares, Steps};
 
 /// The wall-clock time of every upload and every stored file.
@@ -390,7 +390,7 @@ pub(super) struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -401,7 +401,7 @@ impl std::io::Write for Captured {
 
 impl Captured {
     pub(super) fn text(&self) -> String {
-        String::from_utf8(self.0.lock().unwrap().clone()).unwrap()
+        String::from_utf8(flare_core::lock::recovered(&self.0).clone()).unwrap()
     }
 }
 
@@ -675,13 +675,13 @@ async fn a_share_whose_every_save_is_throttled_is_refused_and_the_sweep_deletes_
 
 #[tokio::test]
 async fn a_share_whose_save_meets_up_to_four_server_errors_is_saved_without_the_6_second_wait() {
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     for error in [Write::Fail, Write::Down, Write::LoseAnswer] {
         for count in 1..=4 {
             saves_one_share_with_its_files(create(&TWO), &vec![error; count], Write::Answer).await;
         }
     }
-    let took = started.elapsed();
+    let took = flare_core::clock::elapsed(started);
     assert!(took < Duration::from_secs(6), "{took:?}");
 }
 
@@ -690,9 +690,9 @@ async fn a_share_whose_save_meets_up_to_four_server_errors_is_saved_without_the_
 /// seconds that follow a timeout.
 async fn saves_both_kinds_without_the_6_second_wait(script: &[Write], then: Write) {
     for upload in [create(&TWO), create_html()] {
-        let started = Instant::now();
+        let started = flare_core::clock::instant();
         saves_one_share_with_its_files(upload, script, then).await;
-        let took = started.elapsed();
+        let took = flare_core::clock::elapsed(started);
         assert!(
             took < Duration::from_secs(6),
             "{script:?} then {then:?}: {took:?}"
@@ -725,9 +725,9 @@ async fn a_share_whose_save_is_still_in_progress_twice_is_saved_once_without_a_6
 
 #[tokio::test]
 async fn a_share_whose_save_runs_into_its_timeout_is_sent_again_after_6_more_seconds() {
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer).await;
-    let took = started.elapsed();
+    let took = flare_core::clock::elapsed(started);
     let (timeout, gap) = (Duration::from_secs(6), Duration::from_secs(6));
     assert!(took >= timeout + gap, "{took:?}");
     assert!(took < Duration::from_secs(20), "{took:?}");

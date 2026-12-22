@@ -21,6 +21,7 @@
 
 mod access;
 mod auth;
+pub mod clock;
 mod comment;
 pub mod contract;
 pub mod deadline;
@@ -29,6 +30,7 @@ mod error;
 mod file;
 mod flares;
 mod grant;
+pub mod lock;
 pub mod memory;
 mod name;
 mod page;

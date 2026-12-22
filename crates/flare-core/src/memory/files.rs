@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 use std::collections::btree_map::Entry;
 use std::ops::Bound;
 use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// The key of one file: its share and its id.
 type Key = (ShareId, FileId);
@@ -50,7 +50,7 @@ impl MemoryFileStore {
         let set = locked(&self.time).and_then(|slot| *slot);
         set.unwrap_or_else(|| {
             Timestamp::from_secs(
-                SystemTime::now()
+                crate::clock::wall()
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |since| since.as_secs()),
             )

@@ -16,6 +16,7 @@ import { formatLabel } from "@flare/headless/responses/a11y";
 import { useInbox } from "@flare/react/useInbox";
 import { Fragment, useState } from "react";
 import { inboxLoader } from "../api/inbox.ts";
+import { now as clockNow } from "../clock.ts";
 import { shownTime } from "../comments/format.ts";
 
 export interface InboxPageProps {
@@ -86,7 +87,7 @@ function Row({
   );
 }
 
-export function InboxPage({ onFresh, now = Date.now, timeZone }: InboxPageProps) {
+export function InboxPage({ onFresh, now = clockNow, timeZone }: InboxPageProps) {
   const [load] = useState(inboxLoader);
   const inbox = useInbox(load, onFresh);
   const { view } = inbox;

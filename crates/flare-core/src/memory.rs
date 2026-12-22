@@ -69,8 +69,9 @@ pub use usage::MemoryUsage;
 
 use std::sync::{Mutex, MutexGuard};
 
-/// The one place that takes a lock. A poisoned lock yields `None`, and the
-/// caller turns that into its own `Unavailable` error.
+/// Takes a store's lock through [`crate::lock::held`]. A poisoned lock
+/// yields `None`, and the caller turns that into its own `Unavailable`
+/// error, because a store's maps hold invariants across several writes.
 fn locked<T>(mutex: &Mutex<T>) -> Option<MutexGuard<'_, T>> {
-    mutex.lock().ok()
+    crate::lock::held(mutex).ok()
 }

@@ -8,7 +8,7 @@ use crate::{
     FileBytes, FileCursor, FileId, FileStore, FileStoreError, ListedFile, MAX_FILE_BYTES,
     MAX_FILE_PAGE, MediaType, NewFile, ShareId, StoredFile, Timestamp,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 mod start;
 
@@ -222,7 +222,7 @@ pub async fn the_largest_file_reads_back<F: FileStore>(
 /// This machine's time, for the clauses that check a store's time.
 fn wall() -> Timestamp {
     Timestamp::from_secs(
-        SystemTime::now()
+        crate::clock::wall()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs()),
     )

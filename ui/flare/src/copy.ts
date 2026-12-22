@@ -1,3 +1,6 @@
+import { writeClipboard } from "./clipboard.ts";
+import { after } from "./clock.ts";
+
 const COPIED_FOR_MS = 1500;
 
 /**
@@ -11,12 +14,12 @@ export function wireCopyButtons(root: ParentNode): void {
     button.hidden = false;
     button.addEventListener("click", () => {
       const text = block?.querySelector("pre")?.textContent ?? "";
-      navigator.clipboard.writeText(text).then(
+      writeClipboard(text).then(
         () => {
           button.textContent = "Copied";
-          setTimeout(() => {
+          after(COPIED_FOR_MS, () => {
             button.textContent = "Copy";
-          }, COPIED_FOR_MS);
+          });
         },
         () => {
           button.textContent = "Copy failed";

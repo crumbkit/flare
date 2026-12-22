@@ -178,12 +178,12 @@ fn cancel_in_the_browser_stops_the_login_at_once_and_says_so() {
     let api = FakeApi::start();
     let home = Home::new();
     home.cancelling_opener();
-    let started = std::time::Instant::now();
+    let started = flare_core::clock::instant();
     let ran = home.sharing(&["login", &api.origin]);
     assert!(
-        started.elapsed() < std::time::Duration::from_secs(60),
+        flare_core::clock::elapsed(started) < std::time::Duration::from_secs(60),
         "the login waited {:?}",
-        started.elapsed()
+        flare_core::clock::elapsed(started)
     );
     ran.assert_failed("flare::login::failed");
     assert!(
@@ -1353,9 +1353,9 @@ fn a_login_whose_replaced_server_hangs_ends_within_seconds_and_keeps_that_token(
     let home = logged_in(&first);
     first.route_hanging("DELETE", &format!("/api/tokens/{TOKEN_ID}"));
     second.issue_token(SECOND_TOKEN_ID, SECOND_TOKEN);
-    let started = std::time::Instant::now();
+    let started = flare_core::clock::instant();
     let ran = home.sharing(&["login", &second.origin]);
-    let took = started.elapsed();
+    let took = flare_core::clock::elapsed(started);
     ran.assert_ok();
     assert_unrevoked_line(&ran, &home, &first);
     assert!(took < std::time::Duration::from_secs(20), "{took:?}");

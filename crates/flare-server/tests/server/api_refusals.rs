@@ -15,7 +15,7 @@ use flare_core::{
     CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use flare_server::{Limits, Sharing};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
@@ -134,7 +134,7 @@ async fn start(limits: Limits, stuck: Stuck) -> Hosted {
         .as_ref()
         .try_into()
         .unwrap();
-    let now = SystemTime::now()
+    let now = flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs();
@@ -444,7 +444,7 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
     );
     let holder = async {
         let reply = exchange_call().send().await;
-        (reply, Instant::now())
+        (reply, flare_core::clock::instant())
     };
     let finish = async {
         let held = first_reply(
@@ -457,7 +457,7 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
         slow.write_all(rest).await.unwrap();
         let mut raw = Vec::new();
         slow.read_to_end(&mut raw).await.unwrap();
-        (parse(&raw), Instant::now())
+        (parse(&raw), flare_core::clock::instant())
     };
     let ((held, held_done), (answer, answered)) = tokio::join!(holder, finish);
     assert_refused(

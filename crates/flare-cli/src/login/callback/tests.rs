@@ -11,7 +11,7 @@ const CODE: &str = "abcdefghijklmnopqrstuvwxyz0123456789ABCDEFG";
 async fn an_idle_connection_does_not_hold_the_callback_behind_it() {
     let callback = Callback::bind().await.unwrap();
     let port = callback.port();
-    let started = Instant::now();
+    let started = Instant::from_std(flare_core::clock::instant());
     let browser = async move {
         // A connection that opens first and never sends a byte.
         let idle = TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -33,9 +33,9 @@ async fn an_idle_connection_does_not_hold_the_callback_behind_it() {
     assert!(code.is_ok(), "{:?}", code.err());
     assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
     assert!(
-        started.elapsed() < Duration::from_secs(10),
+        flare_core::clock::elapsed(started.into_std()) < Duration::from_secs(10),
         "the callback waited {:?}",
-        started.elapsed()
+        flare_core::clock::elapsed(started.into_std())
     );
 }
 

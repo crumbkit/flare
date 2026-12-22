@@ -7,6 +7,7 @@ import { cancelText, quoteText } from "@flare/headless/comments/passage";
 import type { Comment, Posted } from "@flare/headless/comments/thread";
 import { useComposer } from "@flare/react/useComposer";
 import { type KeyboardEvent, useEffect } from "react";
+import { writeClipboard } from "../clipboard.ts";
 import { FailureAlert, MAX_LENGTH } from "./fields.tsx";
 import { useSend } from "./send.ts";
 
@@ -40,6 +41,7 @@ export function PassageCard({
     maxLength: MAX_LENGTH,
     owner,
     onSent,
+    writeClipboard,
   });
   const text = "draft" in composer.state ? composer.state.draft.text : "";
   useEffect(() => onText(text), [onText, text]);

@@ -100,12 +100,12 @@ impl Table {
 
     /// How many writes were applied.
     pub(super) fn applied(&self) -> usize {
-        self.0.lock().unwrap().tokens.len()
+        flare_core::lock::recovered(&self.0).tokens.len()
     }
 
     /// Has the next writes follow `script` and then all do `then`.
     pub(super) fn follow(&self, script: &[Write], then: Write) {
-        let mut state = self.0.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.0);
         state.script = script.iter().copied().collect();
         state.then = then;
     }
@@ -113,7 +113,7 @@ impl Table {
     /// Sets the latest version of every share to `number`, as that many
     /// publishes would.
     pub(super) fn set_latest(&self, number: u32) {
-        let mut state = self.0.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.0);
         for item in state.items.values_mut() {
             if item.get("latest").is_some() {
                 item["latest"] = json!({ "N": number.to_string() });
@@ -149,7 +149,7 @@ impl Table {
         let mut body = vec![0; length];
         reader.read_exact(&mut body).unwrap();
         let request: Value = serde_json::from_slice(&body).unwrap();
-        let mut state = self.0.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.0);
         let reply = match call.as_str() {
             "transactwriteitems" => state.write(&request),
             "getitem" => match state.items.get(&key(&request["Key"])) {

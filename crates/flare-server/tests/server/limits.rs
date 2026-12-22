@@ -327,15 +327,15 @@ async fn a_hosted_connection_past_the_connections_limit_waits_until_an_idle_one_
                 .unwrap(),
         );
     }
-    let started = std::time::Instant::now();
+    let started = flare_core::clock::instant();
     let reply = tokio::time::timeout(Duration::from_secs(10), hosted.get("/up").send())
         .await
         .expect("the waiting connection is served");
     assert_eq!(reply.status, 200);
     assert!(
-        started.elapsed() >= Duration::from_millis(400),
+        flare_core::clock::elapsed(started) >= Duration::from_millis(400),
         "the third connection was served before an idle one closed, after {:?}",
-        started.elapsed()
+        flare_core::clock::elapsed(started)
     );
     for mut stream in idle {
         let mut raw = Vec::new();

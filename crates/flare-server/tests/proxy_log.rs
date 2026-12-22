@@ -55,7 +55,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -82,7 +82,7 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
         .send()
         .await;
     assert_eq!(read.status, 200);
-    let before = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let before = String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap();
     // No message prints the log: a failure is exactly when it can hold a
     // token, and CI's logs are public.
     assert!(
@@ -98,7 +98,7 @@ async fn a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_n
         .send()
         .await;
     assert_eq!(refused.code().as_deref(), Some("auth::proxy_refused"));
-    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let text = String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap();
     assert!(
         text.contains("refused a credential"),
         "the log of {} lines has no refusal",

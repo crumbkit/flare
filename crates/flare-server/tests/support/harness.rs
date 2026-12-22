@@ -15,21 +15,21 @@ pub struct TestTime(Arc<Mutex<Duration>>);
 impl TestTime {
     /// Moves the clock forward by `by`.
     pub fn advance(&self, by: Duration) {
-        *self.0.lock().unwrap() += by;
+        *flare_core::lock::recovered(&self.0) += by;
     }
 
     fn offset(&self) -> Duration {
-        *self.0.lock().unwrap()
+        *flare_core::lock::recovered(&self.0)
     }
 }
 
 impl Clock for TestTime {
     fn now(&self) -> Instant {
-        Instant::now() + self.offset()
+        flare_core::clock::instant() + self.offset()
     }
 
     fn wall(&self) -> SystemTime {
-        SystemTime::now() + self.offset()
+        flare_core::clock::wall() + self.offset()
     }
 }
 
@@ -297,10 +297,10 @@ pub async fn first_reply<F: std::future::Future<Output = Reply>>(
     wanted: impl Fn(&Reply) -> bool,
     call: impl Fn() -> F,
 ) -> Reply {
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     loop {
         let reply = call().await;
-        if wanted(&reply) || started.elapsed() >= limit {
+        if wanted(&reply) || flare_core::clock::elapsed(started) >= limit {
             return reply;
         }
         #[expect(

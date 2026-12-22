@@ -116,6 +116,7 @@ describe("the page comment field", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Comment" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Copy text" }));
+    // biome-ignore lint/style/noRestrictedGlobals: BASE-7: the test reads back the stubbed clipboard.
     expect(await navigator.clipboard.readText()).toBe(text);
   });
 

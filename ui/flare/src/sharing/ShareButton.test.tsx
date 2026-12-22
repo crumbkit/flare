@@ -105,6 +105,7 @@ describe("ShareButton", () => {
   });
   it("shortens a long flare id in the shown link, and copies the whole link", async () => {
     const user = userEvent.setup();
+    // biome-ignore lint/style/noRestrictedGlobals: BASE-7: the test watches the stubbed clipboard.
     const writeText = vi.spyOn(navigator.clipboard, "writeText");
     render(
       <ShareButton

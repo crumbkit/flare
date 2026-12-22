@@ -37,7 +37,7 @@ impl Scripted {
     }
 
     fn tokens(&self) -> Vec<(u32, String, Instant)> {
-        self.tokens.lock().unwrap().clone()
+        flare_core::lock::recovered(&self.tokens).clone()
     }
 }
 
@@ -47,23 +47,24 @@ impl Attempt for Scripted {
     type Refused = &'static str;
 
     async fn build(&self) -> Result<u32, Sent<u32, &'static str>> {
-        let mut builds = self.builds.lock().unwrap();
+        let mut builds = flare_core::lock::recovered(&self.builds);
         *builds += 1;
         Ok(*builds)
     }
 
     async fn send(&self, built: &u32, token: &Token) -> Sent<u32, &'static str> {
-        self.tokens
-            .lock()
-            .unwrap()
-            .push((*built, token.as_str().to_owned(), Instant::now()));
-        let next = self.sends.lock().unwrap().pop_front();
+        flare_core::lock::recovered(&self.tokens).push((
+            *built,
+            token.as_str().to_owned(),
+            flare_core::clock::instant(),
+        ));
+        let next = flare_core::lock::recovered(&self.sends).pop_front();
         next.or_else(|| self.then.clone())
             .unwrap_or(Sent::Unavailable)
     }
 
     async fn settle(&self, _built: &u32) -> Settled<u32> {
-        *self.settled.lock().unwrap() += 1;
+        *flare_core::lock::recovered(&self.settled) += 1;
         self.settle.clone().unwrap_or(Settled::Unavailable)
     }
 }
@@ -106,7 +107,7 @@ async fn a_fresh_attempt_after_a_cancellation_rebuilds_and_takes_a_new_token() {
     let attempt = Scripted::new(vec![Sent::Again, Sent::Done(4)]);
     assert_eq!(run(&quick(2_000), &attempt).await, Final::Done(4));
     let tokens = attempt.tokens();
-    assert_eq!(*attempt.builds.lock().unwrap(), 2);
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 2);
     assert_eq!((tokens[0].0, tokens[1].0), (1, 2));
     assert_ne!(tokens[0].1, tokens[1].1);
 }
@@ -116,14 +117,14 @@ async fn cancellations_stop_after_five_attempts_with_unavailable() {
     let mut attempt = Scripted::new(Vec::new());
     attempt.then = Some(Sent::Again);
     assert_eq!(run(&quick(5_000), &attempt).await, Final::Unavailable);
-    assert_eq!(*attempt.builds.lock().unwrap(), 5);
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 5);
 }
 
 #[tokio::test]
 async fn a_refusal_is_returned_and_nothing_is_settled() {
     let attempt = Scripted::new(vec![Sent::Refused("taken")]);
     assert_eq!(run(&quick(500), &attempt).await, Final::Refused("taken"));
-    assert_eq!(*attempt.settled.lock().unwrap(), 0);
+    assert_eq!(*flare_core::lock::recovered(&attempt.settled), 0);
 }
 
 #[tokio::test]
@@ -131,10 +132,10 @@ async fn a_send_that_commits_and_loses_every_answer_is_settled_as_done_at_the_de
     let mut attempt = Scripted::new(Vec::new());
     attempt.then = Some(Sent::Unknown(Resend::AfterGap));
     attempt.settle = Some(Settled::Matches(9));
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     assert_eq!(run(&quick(300), &attempt).await, Final::Done(9));
-    assert!(started.elapsed() < Duration::from_millis(1_500));
-    assert_eq!(*attempt.settled.lock().unwrap(), 1);
+    assert!(flare_core::clock::elapsed(started) < Duration::from_millis(1_500));
+    assert_eq!(*flare_core::lock::recovered(&attempt.settled), 1);
     let tokens = attempt.tokens();
     assert!(tokens.len() >= 2);
     assert!(tokens.iter().all(|(_, token, _)| *token == tokens[0].1));
@@ -156,7 +157,7 @@ async fn a_refusal_of_a_resend_after_an_unknown_outcome_is_returned_and_nothing_
     ]);
     attempt.settle = Some(Settled::Matches(5));
     assert_eq!(run(&quick(2_000), &attempt).await, Final::Refused("stale"));
-    assert_eq!(*attempt.settled.lock().unwrap(), 0);
+    assert_eq!(*flare_core::lock::recovered(&attempt.settled), 0);
 }
 
 #[tokio::test]
@@ -196,9 +197,9 @@ async fn a_server_error_is_resent_with_its_token_and_does_not_wait_the_gap() {
         resend_gap: Duration::from_secs(10),
         ..quick(20_000)
     };
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     assert_eq!(run(&policy, &attempt).await, Final::Done(3));
-    assert!(started.elapsed() < policy.resend_gap);
+    assert!(flare_core::clock::elapsed(started) < policy.resend_gap);
     let tokens = attempt.tokens();
     assert_eq!(tokens.len(), 5);
     assert!(tokens.iter().all(|(_, token, _)| *token == tokens[0].1));
@@ -232,7 +233,7 @@ async fn throttles_after_an_unknown_outcome_never_read_as_nothing_written() {
         attempt.then = Some(Sent::Busy(Busy::Throttled));
         attempt.settle = Some(settled);
         assert_eq!(run(&quick(2_000), &attempt).await, Final::Unavailable);
-        assert_eq!(*attempt.builds.lock().unwrap(), 1);
+        assert_eq!(*flare_core::lock::recovered(&attempt.builds), 1);
         assert_eq!(attempt.tokens().len(), 6);
     }
 }
@@ -255,7 +256,7 @@ async fn throttles_alone_rebuild_with_new_tokens_and_wait_longer_each_time_for_f
         ..quick(5_000)
     };
     assert_eq!(run(&policy, &attempt).await, Final::Unavailable);
-    assert_eq!(*attempt.builds.lock().unwrap(), 5);
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 5);
     let tokens = attempt.tokens();
     for (number, pair) in tokens.windows(2).enumerate() {
         assert_ne!(pair[0].1, pair[1].1);
@@ -286,9 +287,9 @@ async fn the_deadline_bounds_a_send_that_never_answers() {
             Settled::Differs
         }
     }
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     assert_eq!(run(&quick(200), &Hangs).await, Final::Unavailable);
-    assert!(started.elapsed() < Duration::from_millis(1_500));
+    assert!(flare_core::clock::elapsed(started) < Duration::from_millis(1_500));
 }
 
 #[test]
@@ -323,18 +324,18 @@ async fn a_call_inside_a_request_stops_at_the_requests_deadline_and_one_outside_
         attempt
     };
     let attempt = never();
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     let deadline = started + Duration::from_millis(150);
     let answer = flare_core::deadline::serving(deadline, run(&quick(3_000), &attempt)).await;
     assert_eq!(answer, Final::Unavailable);
-    let took = started.elapsed();
+    let took = flare_core::clock::elapsed(started);
     assert!(took < Duration::from_millis(1_500), "{took:?}");
     // The twin: outside any request the call runs to the policy's own
     // deadline.
     let attempt = never();
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     assert_eq!(run(&quick(600), &attempt).await, Final::Unavailable);
-    assert!(started.elapsed() >= Duration::from_millis(600));
+    assert!(flare_core::clock::elapsed(started) >= Duration::from_millis(600));
 }
 
 #[tokio::test]
@@ -347,13 +348,13 @@ async fn a_read_inside_a_request_whose_deadline_passed_answers_a_timeout_and_one
             .ok();
         Ok(1)
     };
-    let passed = Instant::now();
+    let passed = flare_core::clock::instant();
     let answer: Answer = flare_core::deadline::serving(passed, bounded(slow)).await;
     assert!(matches!(
         answer,
         Err(aws_sdk_dynamodb::error::SdkError::TimeoutError(_))
     ));
-    let later = Instant::now() + Duration::from_secs(5);
+    let later = flare_core::clock::instant() + Duration::from_secs(5);
     let quick_read = async { Ok(2) };
     let answer: Answer = flare_core::deadline::serving(later, bounded(quick_read)).await;
     assert_eq!(answer.ok(), Some(2));

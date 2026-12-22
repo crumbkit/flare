@@ -85,11 +85,11 @@ struct Captured {
 impl Captured {
     /// The text written since byte `from`.
     fn since(&self, from: usize) -> String {
-        String::from_utf8(self.bytes.lock().unwrap()[from..].to_vec()).unwrap()
+        String::from_utf8(flare_core::lock::recovered(&self.bytes)[from..].to_vec()).unwrap()
     }
 
     fn len(&self) -> usize {
-        self.bytes.lock().unwrap().len()
+        flare_core::lock::recovered(&self.bytes).len()
     }
 }
 
@@ -98,7 +98,7 @@ impl Write for Captured {
         if self.closed.load(Ordering::SeqCst) {
             return Err(std::io::Error::from(std::io::ErrorKind::BrokenPipe));
         }
-        self.bytes.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.bytes).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 

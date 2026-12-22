@@ -22,7 +22,7 @@
 
 use crate::html::escape_into;
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use title::is_title;
 use words::words;
 
@@ -116,18 +116,18 @@ pub fn compare(old: &str, new: &str, budget: Duration) -> Comparison {
 /// [`compare`] with `most` in place of [`MAX_RUNS`].
 fn compare_within(old: &str, new: &str, budget: Duration, most: usize) -> Comparison {
     let (old_words, new_words) = (Unit::Word.split(old), Unit::Word.split(new));
-    let deadline = Instant::now() + budget;
+    let deadline = flare_core::clock::instant() + budget;
     let ops =
         capture_diff_slices_deadline(Algorithm::Myers, &old_words, &new_words, Some(deadline));
     let runs = ops
         .iter()
         .filter(|op| !matches!(op, DiffOp::Equal { .. }))
         .count();
-    if Instant::now() < deadline && runs <= most {
+    if flare_core::clock::instant() < deadline && runs <= most {
         return written(Unit::Word, &old_words, &new_words, &ops);
     }
     let (old_lines, new_lines) = (Unit::Line.split(old), Unit::Line.split(new));
-    let deadline = Instant::now() + LINE_BUDGET;
+    let deadline = flare_core::clock::instant() + LINE_BUDGET;
     let ops =
         capture_diff_slices_deadline(Algorithm::Myers, &old_lines, &new_lines, Some(deadline));
     written(Unit::Line, &old_lines, &new_lines, &ops)

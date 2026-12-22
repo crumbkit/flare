@@ -39,22 +39,22 @@ impl Sync {
     }
 
     fn write_bytes(&self, bytes: Vec<u8>) {
-        *self.held.lock().unwrap() = Some(Ok(bytes));
+        *flare_core::lock::recovered(&self.held) = Some(Ok(bytes));
     }
 
     fn fail(&self, reason: &str) {
-        *self.held.lock().unwrap() = Some(Err(reason.to_owned()));
+        *flare_core::lock::recovered(&self.held) = Some(Err(reason.to_owned()));
     }
 
     fn reads(&self) -> usize {
-        *self.reads.lock().unwrap()
+        *flare_core::lock::recovered(&self.reads)
     }
 }
 
 impl TeamsDocument for Sync {
     async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
-        *self.reads.lock().unwrap() += 1;
-        match self.held.lock().unwrap().clone() {
+        *flare_core::lock::recovered(&self.reads) += 1;
+        match flare_core::lock::recovered(&self.held).clone() {
             Some(Ok(bytes)) => Ok(bytes),
             Some(Err(reason)) => Err(DocumentUnreadable::new(reason)),
             None => Err(DocumentUnreadable::new("no document")),
@@ -78,11 +78,11 @@ struct Gate {
 
 impl Slow {
     fn shut(&self) {
-        self.gate.lock().unwrap().shut = true;
+        flare_core::lock::recovered(&self.gate).shut = true;
     }
 
     fn open(&self) {
-        let mut gate = self.gate.lock().unwrap();
+        let mut gate = flare_core::lock::recovered(&self.gate);
         gate.shut = false;
         if let Some(waker) = gate.waiting.take() {
             waker.wake();
@@ -94,7 +94,7 @@ impl TeamsDocument for Slow {
     async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
         let read = self.sync.read().await;
         std::future::poll_fn(|context| {
-            let mut gate = self.gate.lock().unwrap();
+            let mut gate = flare_core::lock::recovered(&self.gate);
             if gate.shut {
                 gate.waiting = Some(context.waker().clone());
                 Poll::Pending
@@ -113,17 +113,17 @@ struct Clock(Arc<Mutex<Instant>>);
 
 impl Clock {
     fn new() -> Self {
-        Self(Arc::new(Mutex::new(Instant::now())))
+        Self(Arc::new(Mutex::new(flare_core::clock::instant())))
     }
 
     fn advance(&self, by: Duration) {
-        let mut now = self.0.lock().unwrap();
+        let mut now = flare_core::lock::recovered(&self.0);
         *now += by;
     }
 
     fn reader(&self) -> impl Fn() -> Instant + Send + std::marker::Sync + 'static + use<> {
         let held = Arc::clone(&self.0);
-        move || *held.lock().unwrap()
+        move || *flare_core::lock::recovered(&held)
     }
 }
 
@@ -389,18 +389,20 @@ fn a_refused_reread_keeps_the_last_good_copy_and_reports_why() {
     let report = Arc::clone(&seen);
     let teams = teams
         .with_clock(clock.reader())
-        .on_refused(move |refusal: &DocumentRefused| report.lock().unwrap().push(refusal.clone()));
+        .on_refused(move |refusal: &DocumentRefused| {
+            flare_core::lock::recovered(&report).push(refusal.clone())
+        });
     sync.write_bytes(b"{".to_vec());
     clock.advance(DOCUMENT_MAX_AGE);
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 2);
     assert!(matches!(
-        seen.lock().unwrap().as_slice(),
+        flare_core::lock::recovered(&seen).as_slice(),
         [DocumentRefused::Malformed { .. }]
     ));
     sync.fail("access denied");
     clock.advance(DOCUMENT_MAX_AGE);
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 2);
-    assert_eq!(seen.lock().unwrap().len(), 2);
+    assert_eq!(flare_core::lock::recovered(&seen).len(), 2);
     sync.write(&json!({"teams": {"design": ["ana@example.com"]}}));
     clock.advance(DOCUMENT_MAX_AGE);
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 1);

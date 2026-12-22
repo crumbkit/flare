@@ -25,7 +25,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -92,7 +92,7 @@ async fn a_failing_call_logs_its_operation_and_code_and_no_personal_data() {
         .await;
     assert_eq!(granted, Err(ShareError::Unavailable));
 
-    let log = String::from_utf8(captured.0.lock().unwrap().clone()).unwrap();
+    let log = String::from_utf8(flare_core::lock::recovered(&captured.0).clone()).unwrap();
     assert!(log.contains("ResourceNotFoundException"), "{log}");
     assert!(log.contains("Query"), "{log}");
     assert!(log.contains("GetItem"), "{log}");

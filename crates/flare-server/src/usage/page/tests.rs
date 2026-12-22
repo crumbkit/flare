@@ -3,14 +3,17 @@ use crate::appearance::{Look, Theme, plain};
 use crate::usage::Counted;
 use flare_contract::UsageReport;
 use flare_core::{Budget, PrincipalId, Tally, Timestamp, Weeks};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Sunday 13 December 2026, 21:05 UTC.
 const NOW: u64 = 1_797_195_900;
 
 fn counted() -> Counted {
     let weeks = Weeks::before(Timestamp::from_secs(NOW), 12);
-    let budget = Budget::new(Instant::now() + Duration::from_secs(60), 1_000);
+    let budget = Budget::new(
+        flare_core::clock::instant() + Duration::from_secs(60),
+        1_000,
+    );
     let mut tally = Tally::new(&weeks, &budget);
     let owner = PrincipalId::try_from("sam@example.org").unwrap();
     tally.share(&owner, Timestamp::from_secs(NOW - 8 * 24 * 3_600));

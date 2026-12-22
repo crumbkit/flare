@@ -1,5 +1,5 @@
 use super::{remaining, serving};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const LIMIT: Duration = Duration::from_secs(20);
 
@@ -13,12 +13,12 @@ fn a_call_inside_a_request_takes_what_remains_of_its_deadline() {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap();
-    let deadline = Instant::now() + Duration::from_secs(5);
+    let deadline = crate::clock::instant() + Duration::from_secs(5);
     let left = runtime.block_on(serving(deadline, async { remaining(LIMIT) }));
     assert!(left <= Duration::from_secs(5), "{left:?}");
     assert!(left > Duration::from_secs(4), "{left:?}");
     // The twin: a request with more time than the limit gives the limit.
-    let late = Instant::now() + Duration::from_secs(60);
+    let late = crate::clock::instant() + Duration::from_secs(60);
     assert_eq!(
         runtime.block_on(serving(late, async { remaining(LIMIT) })),
         LIMIT
@@ -30,7 +30,7 @@ fn a_call_after_the_deadline_has_no_time() {
     let runtime = tokio::runtime::Builder::new_current_thread()
         .build()
         .unwrap();
-    let passed = Instant::now();
+    let passed = crate::clock::instant();
     let left = runtime.block_on(serving(passed, async { remaining(LIMIT) }));
     assert_eq!(left, Duration::ZERO);
 }

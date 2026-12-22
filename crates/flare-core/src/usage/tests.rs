@@ -1,6 +1,6 @@
 use super::{Budget, Tally, UsageError, Weeks};
 use crate::{PrincipalId, ShareId, Timestamp};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const DAY: u64 = 24 * 60 * 60;
 
@@ -12,7 +12,7 @@ fn owner(text: &str) -> PrincipalId {
 }
 
 fn later() -> Budget {
-    Budget::new(Instant::now() + Duration::from_secs(60), 1_000)
+    Budget::new(crate::clock::instant() + Duration::from_secs(60), 1_000)
 }
 
 #[test]
@@ -91,7 +91,7 @@ fn a_response_linked_to_two_flares_counts_once() {
 #[test]
 fn reading_more_items_than_the_cap_fails_the_count() {
     let weeks = Weeks::before(Timestamp::from_secs(MONDAY), 12);
-    let budget = Budget::new(Instant::now() + Duration::from_secs(60), 10);
+    let budget = Budget::new(crate::clock::instant() + Duration::from_secs(60), 10);
     let mut tally = Tally::new(&weeks, &budget);
     assert_eq!(tally.read(10), Ok(()));
     assert_eq!(tally.read(1), Err(UsageError::TooManyItems));
@@ -100,7 +100,7 @@ fn reading_more_items_than_the_cap_fails_the_count() {
 #[test]
 fn a_passed_deadline_fails_the_next_read() {
     let weeks = Weeks::before(Timestamp::from_secs(MONDAY), 12);
-    let budget = Budget::new(Instant::now(), 1_000);
+    let budget = Budget::new(crate::clock::instant(), 1_000);
     let mut tally = Tally::new(&weeks, &budget);
     assert_eq!(tally.read(1), Err(UsageError::Deadline));
 }

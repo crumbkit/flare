@@ -8,7 +8,7 @@ use tokio::sync::watch;
 fn counted(seconds: u64) -> Counted {
     let at = Timestamp::from_secs(1_800_000_000 + seconds);
     let weeks = Weeks::before(at, USAGE_WEEKS);
-    let budget = Budget::new(Instant::now() + Duration::from_secs(20), 10);
+    let budget = Budget::new(flare_core::clock::instant() + Duration::from_secs(20), 10);
     Counted {
         usage: Tally::new(&weeks, &budget).finish(),
         at,
@@ -30,7 +30,7 @@ fn done(started: Instant, counted: Result<Counted, UsageError>) -> State {
 #[test]
 fn empty_has_no_result_no_running_count_and_starts_the_first_count() {
     let mut state = State::Empty;
-    assert!(state.standing(Instant::now()).is_none());
+    assert!(state.standing(flare_core::clock::instant()).is_none());
     assert!(state.running().is_none());
     assert!(state.last().is_none());
     assert_eq!(state.outcome(), Err(UsageError::Unavailable));
@@ -44,7 +44,7 @@ fn first_has_a_running_count_and_no_result_and_a_stop_returns_to_empty() {
     state.start(channel());
     assert!(state.running().is_some());
     assert!(state.last().is_none());
-    assert!(state.standing(Instant::now()).is_none());
+    assert!(state.standing(flare_core::clock::instant()).is_none());
     // A second start keeps the count that runs.
     state.start(channel());
     assert!(matches!(state, State::First(_)));
@@ -54,7 +54,7 @@ fn first_has_a_running_count_and_no_result_and_a_stop_returns_to_empty() {
 
 #[test]
 fn a_young_done_answers_its_result_at_once_and_its_failure_too() {
-    let now = Instant::now();
+    let now = flare_core::clock::instant();
     let state = done(now, Ok(counted(1)));
     assert!(matches!(state, State::Done(_)));
     assert_eq!(
@@ -68,7 +68,7 @@ fn a_young_done_answers_its_result_at_once_and_its_failure_too() {
 
 #[test]
 fn an_old_done_stands_no_longer_and_a_start_moves_it_to_again_with_its_result() {
-    let now = Instant::now();
+    let now = flare_core::clock::instant();
     let mut state = done(now, Ok(counted(1)));
     assert!(state.standing(now + RECOUNT).is_none());
     state.start(channel());
@@ -79,7 +79,7 @@ fn an_old_done_stands_no_longer_and_a_start_moves_it_to_again_with_its_result() 
 
 #[test]
 fn again_answers_the_earlier_result_and_a_stop_returns_to_the_same_done() {
-    let now = Instant::now();
+    let now = flare_core::clock::instant();
     let mut state = done(now, Ok(counted(1)));
     state.start(channel());
     assert!(state.standing(now).is_none());
@@ -91,7 +91,7 @@ fn again_answers_the_earlier_result_and_a_stop_returns_to_the_same_done() {
 
 #[test]
 fn a_finished_recount_replaces_the_result_and_a_failed_one_keeps_it_with_its_own_time() {
-    let first = Instant::now();
+    let first = flare_core::clock::instant();
     let later = first + RECOUNT;
     let mut state = done(first, Ok(counted(1)));
     state.start(channel());
