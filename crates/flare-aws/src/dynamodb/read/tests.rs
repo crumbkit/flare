@@ -85,7 +85,7 @@ async fn a_read_of_many_keys_asks_in_batches_of_at_most_100() {
     let keys = pair_keys(250);
     let sizes = std::sync::Mutex::new(Vec::new());
     let read = get_many_with(&quick(), &keys, ItemKind::Link, |wanted| {
-        sizes.lock().unwrap().push(wanted.keys().len());
+        flare_core::lock::recovered(&sizes).push(wanted.keys().len());
         let consistent = wanted.consistent_read() == Some(true);
         async move {
             assert!(consistent);
@@ -97,7 +97,7 @@ async fn a_read_of_many_keys_asks_in_batches_of_at_most_100() {
     })
     .await;
     assert_eq!(read, Ok(Vec::new()));
-    assert_eq!(*sizes.lock().unwrap(), vec![100, 100, 50]);
+    assert_eq!(*flare_core::lock::recovered(&sizes), vec![100, 100, 50]);
 }
 
 #[tokio::test]
@@ -106,7 +106,7 @@ async fn a_batch_asks_again_for_its_unprocessed_keys_and_fails_after_five_rounds
     // The first two answers leave the last key unprocessed; the third reads it.
     let asked = std::sync::Mutex::new(Vec::new());
     let read = get_many_with(&quick(), &keys, ItemKind::Link, |wanted| {
-        let mut asked = asked.lock().unwrap();
+        let mut asked = flare_core::lock::recovered(&asked);
         asked.push(wanted.keys().len());
         let round = asked.len();
         let left = (round < 3).then(|| batch_keys(&keys[3..]).unwrap());
@@ -119,7 +119,7 @@ async fn a_batch_asks_again_for_its_unprocessed_keys_and_fails_after_five_rounds
     })
     .await;
     assert_eq!(read, Ok(Vec::new()));
-    assert_eq!(*asked.lock().unwrap(), vec![4, 1, 1]);
+    assert_eq!(*flare_core::lock::recovered(&asked), vec![4, 1, 1]);
     // A batch that always leaves keys unprocessed fails after five asks.
     let rounds = std::sync::atomic::AtomicUsize::new(0);
     let read = get_many_with(&quick(), &keys, ItemKind::Link, |_| {

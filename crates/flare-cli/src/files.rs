@@ -76,7 +76,7 @@ pub(crate) async fn sweep(args: &SweepArgs, env: &Snapshot) -> Result<Swept, Fai
         .check()
         .await
         .map_err(|error| unavailable(error.to_string()))?;
-    let now = SystemTime::now()
+    let now = flare_core::clock::wall()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
     let report = sweep_files(

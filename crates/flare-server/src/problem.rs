@@ -12,6 +12,8 @@ use http::StatusCode;
 use http::header::{ACCEPT, HeaderMap};
 
 mod on_api;
+#[cfg(test)]
+mod tests;
 
 pub(crate) use on_api::document_reply;
 

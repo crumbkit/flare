@@ -73,7 +73,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -98,7 +98,7 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
     let _guard = tracing::subscriber::set_default(subscriber);
     let hosted = Hosted::start().await;
     let session = hosted.sign_in().await;
-    let good = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let good = String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap();
     // No message prints the log: a failure is exactly when it can hold a
     // secret, and CI's logs are public.
     assert!(
@@ -121,7 +121,7 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
     assert_eq!(refused.code().as_deref(), Some("oidc::refused"));
     assert!(cookie_pair(&refused, SESSION).is_none());
     assert_eq!(hosted.read_home(&session).await, 200);
-    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let text = String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap();
     for part in ["sign-in was refused", "oidc::refused", "NotAllowed"] {
         assert!(
             text.contains(part),
@@ -166,7 +166,7 @@ async fn a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one
         .exchange("a-wrong-code-that-is-not-logged", "test")
         .await;
     assert!((400..500).contains(&status), "{status}");
-    let text = String::from_utf8(log.0.lock().unwrap().clone()).unwrap();
+    let text = String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap();
     let alice = value_of(&alice);
     let secrets = [
         ("the sign-in state", state.as_str()),

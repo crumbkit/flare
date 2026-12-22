@@ -32,6 +32,7 @@ function deferred<T>() {
   return { promise, settle };
 }
 
+// biome-ignore lint/style/noRestrictedGlobals: BASE-7: the test waits one turn of the event loop.
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 describe("rowsOf", () => {

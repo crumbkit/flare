@@ -10,6 +10,7 @@ import { useThread } from "@flare/react/useThread";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client.ts";
 import { commentsQuery } from "../api/comments.ts";
+import { now as clockNow } from "../clock.ts";
 import { CommentCard } from "./cards.tsx";
 import { PageField } from "./fields.tsx";
 import type { ReadingHost } from "./host.ts";
@@ -42,7 +43,7 @@ export interface SectionProps {
   readonly page?: ReadingHost;
 }
 
-export function CommentsSection({ flare, owner, now = Date.now, timeZone, page }: SectionProps) {
+export function CommentsSection({ flare, owner, now = clockNow, timeZone, page }: SectionProps) {
   const query = useQuery(commentsQuery(flare));
   // A failed refetch keeps the data it had, so the thread and every draft
   // in its fields stay; only a first load that fails shows the failure.

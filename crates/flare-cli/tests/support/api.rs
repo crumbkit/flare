@@ -107,7 +107,7 @@ impl FakeApi {
         } else {
             "application/json"
         };
-        self.routes.lock().unwrap().push(Route {
+        flare_core::lock::recovered(&self.routes).push(Route {
             method,
             path: path.to_owned(),
             status,
@@ -135,7 +135,7 @@ impl FakeApi {
         body: &str,
         length: usize,
     ) {
-        self.routes.lock().unwrap().push(Route {
+        flare_core::lock::recovered(&self.routes).push(Route {
             method,
             path: path.to_owned(),
             status,
@@ -187,7 +187,7 @@ impl FakeApi {
 
     /// Every request so far.
     pub fn requests(&self) -> Vec<Request> {
-        self.requests.lock().unwrap().clone()
+        flare_core::lock::recovered(&self.requests).clone()
     }
 
     /// The requests to `path`, whatever their query.
@@ -224,14 +224,14 @@ impl FakeApi {
         let mut body = vec![0; length];
         reader.read_exact(&mut body).unwrap();
         let path = target.split('?').next().unwrap_or_default().to_owned();
-        self.requests.lock().unwrap().push(Request {
+        flare_core::lock::recovered(&self.requests).push(Request {
             method: method.clone(),
             target,
             headers,
             body: String::from_utf8(body).unwrap(),
         });
         let route = {
-            let mut routes = self.routes.lock().unwrap();
+            let mut routes = flare_core::lock::recovered(&self.routes);
             let found = routes
                 .iter()
                 .position(|route| route.method == method && route.path == path);

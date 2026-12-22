@@ -155,9 +155,9 @@ fn a_helper_that_does_not_exist_fails_with_token_command_failed() {
 fn a_helper_past_its_deadline_is_killed_within_a_second_of_it() {
     let api = FakeApi::start();
     let (home, _helper) = with_helper(&api, "sleep 30\n", Some(1));
-    let started = Instant::now();
+    let started = flare_core::clock::instant();
     let ran = home.sharing(&["shares"]);
-    let took = started.elapsed();
+    let took = flare_core::clock::elapsed(started);
     ran.assert_failed("flare::login::token_command_timeout");
     assert!(took < Duration::from_secs(3), "took {took:?}");
     assert!(api.requests().is_empty());

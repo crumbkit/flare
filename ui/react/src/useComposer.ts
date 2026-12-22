@@ -52,6 +52,8 @@ export interface UseComposerOptions<P> {
   readonly threadIsEmpty?: boolean;
   /** Runs once for each post the server stored, such as to add it to the thread. */
   readonly onSent?: (posted: P) => void;
+  /** Writes a draft the server did not take to the clipboard; the app passes its clipboard's owner (BASE-7). */
+  readonly writeClipboard: (text: string) => Promise<void>;
   /** Makes a draft's idempotency key. The default is a random UUID. */
   readonly newKey?: () => DraftKey;
 }
@@ -216,7 +218,7 @@ export function useComposer<P>(options: UseComposerOptions<P>): ComposerProps<P>
         onClick:
           failure.failure === "no-answer"
             ? submit
-            : () => void navigator.clipboard.writeText(failure.draft.text),
+            : () => void options.writeClipboard(failure.draft.text),
       },
     },
     statusProps: {

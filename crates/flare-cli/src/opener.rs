@@ -62,7 +62,7 @@ pub(crate) fn open(target: impl AsRef<OsStr>, env: &Snapshot) -> Result<(), Fail
     )]
     let mut command = Command::new(&program);
     command.arg(target);
-    let deadline = Instant::now()
+    let deadline = flare_core::clock::instant()
         .checked_add(DEADLINE)
         .ok_or_else(|| failed(None, "the deadline is too far away".to_owned()))?;
     let options = RunOptions::new()

@@ -252,8 +252,8 @@ impl StateFile {
             std::fs::create_dir_all(directory)
                 .map_err(|error| directory_uncreatable(directory, error))?;
         }
-        let _held =
-            PathLock::acquire(&lock, Instant::now() + LOCK_WAIT).map_err(|error| match error {
+        let _held = PathLock::acquire(&lock, flare_core::clock::instant() + LOCK_WAIT).map_err(
+            |error| match error {
                 LockError::Busy { .. } => Failed::StateBusy {
                     file: self.name(),
                     path: path.display().to_string(),
@@ -267,7 +267,8 @@ impl StateFile {
                         path.display()
                     ),
                 },
-            })?;
+            },
+        )?;
         let mut content = self.load(env)?.unwrap_or_default();
         if change(&mut content)? {
             self.store(env, &content)?;

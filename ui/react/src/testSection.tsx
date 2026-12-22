@@ -15,6 +15,15 @@ import {
 import { useComposer } from "./useComposer.ts";
 import { useThread } from "./useThread.ts";
 
+/**
+ * The tests' clipboard, which writes to the clipboard that jsdom's
+ * user-event stubs, so a test reads back what the composer copied.
+ */
+function writeClipboard(text: string): Promise<void> {
+  // biome-ignore lint/style/noRestrictedGlobals: BASE-7: test support writes the stubbed clipboard that the tests read.
+  return navigator.clipboard.writeText(text);
+}
+
 export function keys(): () => DraftKey {
   let next = 0;
   return () => {
@@ -79,6 +88,7 @@ export function ReplyField({ parent, send, onSent }: ReplyFieldProps) {
     maxLength: 2000,
     owner: "Ana Okafor",
     newKey: keys(),
+    writeClipboard,
     onSent,
   });
   return (
@@ -113,6 +123,7 @@ export function PageField({ send, threadIsEmpty, maxLength = 2000, onSent }: Pag
     owner: "Ana Okafor",
     threadIsEmpty,
     newKey: keys(),
+    writeClipboard,
     ...(onSent ? { onSent } : {}),
   });
   return (

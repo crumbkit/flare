@@ -9,7 +9,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -34,7 +34,7 @@ fn written(
         "served"
     );
     tracing::info!(target: flare_server::METRICS_TARGET, "{}", r#"{"PagesViewed":1}"#);
-    String::from_utf8(log.0.lock().unwrap().clone()).unwrap()
+    String::from_utf8(flare_core::lock::recovered(&log.0).clone()).unwrap()
 }
 
 #[test]

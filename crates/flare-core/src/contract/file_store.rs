@@ -222,7 +222,7 @@ pub async fn the_largest_file_reads_back<F: FileStore>(
 /// This machine's time, for the clauses that check a store's time.
 fn wall() -> Timestamp {
     Timestamp::from_secs(
-        SystemTime::now()
+        crate::clock::wall()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs()),
     )

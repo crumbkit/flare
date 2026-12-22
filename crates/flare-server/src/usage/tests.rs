@@ -19,7 +19,7 @@ struct Hand {
 impl Hand {
     fn new() -> Self {
         Self {
-            start: Instant::now(),
+            start: flare_core::clock::instant(),
             offset: Arc::default(),
         }
     }
@@ -58,12 +58,12 @@ impl Scripted {
     }
 
     fn fail_with(&self, error: Option<UsageError>) {
-        *self.fail.lock().unwrap() = error;
+        *flare_core::lock::recovered(&self.fail) = error;
     }
 
     fn hold(&self) -> Arc<Notify> {
         let gate = Arc::new(Notify::new());
-        *self.hold.lock().unwrap() = Some(gate.clone());
+        *flare_core::lock::recovered(&self.hold) = Some(gate.clone());
         gate
     }
 }
@@ -71,11 +71,11 @@ impl Scripted {
 impl UsageCounts for Scripted {
     async fn count(&self, weeks: &Weeks, budget: &Budget) -> Result<Usage, UsageError> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst) + 1;
-        let gate = self.hold.lock().unwrap().clone();
+        let gate = flare_core::lock::recovered(&self.hold).clone();
         if let Some(gate) = gate {
             gate.notified().await;
         }
-        let failed = *self.fail.lock().unwrap();
+        let failed = *flare_core::lock::recovered(&self.fail);
         if let Some(error) = failed {
             return Err(error);
         }
@@ -228,7 +228,7 @@ struct Captured(Arc<Mutex<Vec<u8>>>);
 
 impl std::io::Write for Captured {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
-        self.0.lock().unwrap().extend_from_slice(bytes);
+        flare_core::lock::recovered(&self.0).extend_from_slice(bytes);
         Ok(bytes.len())
     }
 
@@ -239,7 +239,7 @@ impl std::io::Write for Captured {
 
 impl Captured {
     fn warnings(&self) -> Vec<String> {
-        String::from_utf8(self.0.lock().unwrap().clone())
+        String::from_utf8(flare_core::lock::recovered(&self.0).clone())
             .unwrap()
             .lines()
             .filter(|line| line.contains("WARN"))

@@ -31,13 +31,13 @@ struct Manual(Mutex<Instant>);
 
 impl Manual {
     fn pass(&self, by: Duration) {
-        *self.0.lock().unwrap() += by;
+        *flare_core::lock::recovered(&self.0) += by;
     }
 }
 
 impl Clock for Manual {
     fn now(&self) -> Instant {
-        *self.0.lock().unwrap()
+        *flare_core::lock::recovered(&self.0)
     }
 
     fn wall(&self) -> SystemTime {
@@ -48,7 +48,7 @@ impl Clock for Manual {
 #[tokio::test]
 async fn a_store_that_does_not_answer_makes_the_check_fail_and_one_that_answers_makes_it_pass() {
     let checker = Switched::default();
-    let clock = Manual(Mutex::new(Instant::now()));
+    let clock = Manual(Mutex::new(flare_core::clock::instant()));
     let ready = Ready::new(checker.clone());
     assert!(ready.answer(&clock).await);
     checker.down.store(true, Ordering::SeqCst);
@@ -60,7 +60,7 @@ async fn a_store_that_does_not_answer_makes_the_check_fail_and_one_that_answers_
 #[tokio::test]
 async fn an_outcome_stands_for_5_seconds_and_the_next_request_after_runs_a_new_check() {
     let checker = Switched::default();
-    let clock = Manual(Mutex::new(Instant::now()));
+    let clock = Manual(Mutex::new(flare_core::clock::instant()));
     let ready = Ready::new(checker.clone());
     assert!(ready.answer(&clock).await);
     checker.down.store(true, Ordering::SeqCst);
@@ -79,7 +79,7 @@ async fn a_check_dropped_part_way_counts_as_started_so_a_request_within_5_second
  {
     let checker = Switched::default();
     checker.hangs.store(true, Ordering::SeqCst);
-    let clock = Manual(Mutex::new(Instant::now()));
+    let clock = Manual(Mutex::new(flare_core::clock::instant()));
     let ready = Ready::new(checker.clone());
     let dropped = tokio::time::timeout(Duration::from_millis(10), ready.answer(&clock)).await;
     assert!(dropped.is_err(), "the hanging check finished");

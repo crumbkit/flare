@@ -21,10 +21,10 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
-        Instant::now()
+        flare_core::clock::instant()
     }
 
     fn wall(&self) -> SystemTime {
-        SystemTime::now()
+        flare_core::clock::wall()
     }
 }

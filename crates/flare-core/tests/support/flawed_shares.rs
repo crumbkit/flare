@@ -75,7 +75,7 @@ impl FlawedShares {
 
 impl ShareStore for FlawedShares {
     async fn create(&self, new: NewShare) -> Result<Share, ShareStoreError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.state);
         if state.shares.contains_key(new.id()) && self.flaw != ShareFlaw::OverwritesATakenId {
             return Err(ShareStoreError::IdTaken);
         }
@@ -94,7 +94,7 @@ impl ShareStore for FlawedShares {
     }
 
     async fn get(&self, id: &ShareId) -> Result<Share, ShareStoreError> {
-        let state = self.state.lock().unwrap();
+        let state = flare_core::lock::recovered(&self.state);
         state
             .shares
             .get(id)
@@ -107,7 +107,7 @@ impl ShareStore for FlawedShares {
         id: &ShareId,
         version: NewVersion,
     ) -> Result<ShareVersion, ShareStoreError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.state);
         let latest = state
             .shares
             .get(id)
@@ -119,7 +119,7 @@ impl ShareStore for FlawedShares {
         if self.flaw == ShareFlaw::ReusesANumberInARace {
             drop(state);
             self.barrier.wait();
-            state = self.state.lock().unwrap();
+            state = flare_core::lock::recovered(&self.state);
         }
         let next = latest.next().unwrap();
         let (share, versions) = state.shares.get_mut(id).unwrap();
@@ -138,7 +138,7 @@ impl ShareStore for FlawedShares {
         id: &ShareId,
         number: ShareVersion,
     ) -> Result<SharedVersion, ShareStoreError> {
-        let state = self.state.lock().unwrap();
+        let state = flare_core::lock::recovered(&self.state);
         let (share, versions) = state.shares.get(id).ok_or(ShareStoreError::NotFound)?;
         if number > share.latest() {
             if self.flaw == ShareFlaw::ServesAboveLatest {
@@ -156,7 +156,7 @@ impl ShareStore for FlawedShares {
     }
 
     async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.state);
         let everyone = self.flaw == ShareFlaw::ListsOtherOwners;
         let now = Self::owned(&state, owner, everyone);
         if self.flaw == ShareFlaw::ListsLate {
@@ -203,7 +203,7 @@ impl FlawedFiles {
 impl FileStore for FlawedFiles {
     async fn put(&self, file: NewFile) -> Result<(), FileStoreError> {
         let key = self.key(file.share(), file.id());
-        let mut files = self.files.lock().unwrap();
+        let mut files = flare_core::lock::recovered(&self.files);
         if files.contains_key(&key) && self.flaw != FileFlaw::OverwritesATakenId {
             return Err(FileStoreError::IdTaken);
         }
@@ -212,7 +212,7 @@ impl FileStore for FlawedFiles {
     }
 
     async fn get(&self, share: &ShareId, id: &FileId) -> Result<StoredFile, FileStoreError> {
-        let files = self.files.lock().unwrap();
+        let files = flare_core::lock::recovered(&self.files);
         files
             .get(&self.key(share, id))
             .cloned()
@@ -222,7 +222,7 @@ impl FileStore for FlawedFiles {
 
     async fn delete(&self, share: &ShareId, id: &FileId) -> Result<(), FileStoreError> {
         if self.flaw != FileFlaw::KeepsADeletedFile {
-            self.files.lock().unwrap().remove(&self.key(share, id));
+            flare_core::lock::recovered(&self.files).remove(&self.key(share, id));
         }
         Ok(())
     }
@@ -232,7 +232,7 @@ impl FileStore for FlawedFiles {
         after: Option<&FileCursor>,
         limit: usize,
     ) -> Result<FilePage, FileStoreError> {
-        let files = self.files.lock().unwrap();
+        let files = flare_core::lock::recovered(&self.files);
         let skip = match after {
             Some(cursor) if self.flaw != FileFlaw::RepeatsTheFirstPage => {
                 cursor.as_str().parse::<usize>().unwrap()

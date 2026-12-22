@@ -8,7 +8,7 @@ use crate::provider::{Provider, ReplyError};
 use jsonwebtoken::DecodingKey;
 use serde::Deserialize;
 use std::collections::HashMap;
-use std::sync::{Mutex, PoisonError};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime};
 
 /// How long a fetched key set is used before it is fetched again.
@@ -235,12 +235,14 @@ impl KeyCache {
         }
     }
 
-    fn lock(&self) -> std::sync::MutexGuard<'_, Cached> {
-        self.cached.lock().unwrap_or_else(PoisonError::into_inner)
+    /// The cached key set. Each write replaces the whole set or one key's
+    /// entry in one step, so a poisoned lock still holds a whole cache.
+    fn cached(&self) -> std::sync::MutexGuard<'_, Cached> {
+        flare_core::lock::recovered(&self.cached)
     }
 
     fn look_up(&self, kid: &str, now: SystemTime) -> Lookup {
-        let mut cached = self.lock();
+        let mut cached = self.cached();
         cached.follow_clock_back(now);
         let stale = has_passed(cached.fetched, KEY_SET_LIFETIME, now);
         let may_fetch = cached
@@ -302,7 +304,7 @@ impl KeyCache {
             None => self.refreshing.lock().await,
         };
         {
-            let cached = self.lock();
+            let cached = self.cached();
             if cached.completed != seen {
                 // Another sign-in's fetch completed while this one waited,
                 // so this one takes that fetch's outcome.
@@ -315,7 +317,7 @@ impl KeyCache {
         };
         // The outcome is stored before `_refreshing` is released, so each
         // waiter finds it.
-        let mut cached = self.lock();
+        let mut cached = self.cached();
         cached.last_attempt = Some(now);
         cached.completed += 1;
         match fetched {
@@ -332,7 +334,7 @@ impl KeyCache {
 
 impl std::fmt::Debug for KeyCache {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        let cached = self.lock();
+        let cached = self.cached();
         formatter
             .debug_struct("KeyCache")
             .field("keys", &cached.keys.0.len())

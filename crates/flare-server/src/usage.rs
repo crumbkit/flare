@@ -36,7 +36,7 @@ use flare_core::{
 use state::State;
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant, SystemTime};
 use tokio::sync::watch;
 
@@ -230,14 +230,14 @@ impl UsagePage {
 /// The state, whether or not a task panicked while it held it: each write
 /// to it is whole, so a panic leaves no half-written state.
 fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
-    state.lock().unwrap_or_else(PoisonError::into_inner)
+    flare_core::lock::recovered(state)
 }
 
 /// One count of the weeks before `at`, which fails once it passes
 /// [`DEADLINE`].
 async fn count(counter: Arc<dyn Counter>, at: Timestamp) -> Result<Counted, UsageError> {
     let weeks = Weeks::before(at, USAGE_WEEKS);
-    let budget = Budget::new(Instant::now() + DEADLINE, MAX_USAGE_ITEMS);
+    let budget = Budget::new(flare_core::clock::instant() + DEADLINE, MAX_USAGE_ITEMS);
     let usage = crate::tasks::within(DEADLINE, counter.run(&weeks, &budget))
         .await
         .ok_or(UsageError::Deadline)??;

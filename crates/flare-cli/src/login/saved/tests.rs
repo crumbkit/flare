@@ -376,7 +376,7 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
     std::fs::create_dir_all(&flare).unwrap();
     let held = crumbkit_durable::PathLock::acquire(
         &flare.join("labels.lock"),
-        std::time::Instant::now() + std::time::Duration::from_secs(1),
+        flare_core::clock::instant() + std::time::Duration::from_secs(1),
     )
     .unwrap();
     let changing = {
@@ -413,7 +413,7 @@ fn a_lock_held_past_the_wait_fails_as_busy_and_asks_for_the_command_again() {
     std::fs::create_dir_all(&flare).unwrap();
     let _held = crumbkit_durable::PathLock::acquire(
         &flare.join("labels.lock"),
-        std::time::Instant::now() + std::time::Duration::from_secs(1),
+        flare_core::clock::instant() + std::time::Duration::from_secs(1),
     )
     .unwrap();
     let busy = remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap_err();
@@ -437,7 +437,7 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     std::fs::create_dir_all(&flare).unwrap();
     let held = crumbkit_durable::PathLock::acquire(
         &flare.join("cursors.lock"),
-        std::time::Instant::now() + std::time::Duration::from_secs(1),
+        flare_core::clock::instant() + std::time::Duration::from_secs(1),
     )
     .unwrap();
     let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();

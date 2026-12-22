@@ -468,6 +468,7 @@ for (const [way, selectText] of Object.entries(ways)) {
       await page.evaluate(
         () =>
           new Promise<void>((resolve) =>
+            // biome-ignore lint/style/noRestrictedGlobals: BASE-7: the browser waits for two frames before the test reads the layout.
             requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve))),
           ),
       );

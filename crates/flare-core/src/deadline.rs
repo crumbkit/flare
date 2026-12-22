@@ -27,7 +27,7 @@ pub async fn serving<F: Future>(deadline: Instant, work: F) -> F::Output {
 #[must_use]
 pub fn remaining(limit: Duration) -> Duration {
     DEADLINE
-        .try_with(|deadline| deadline.saturating_duration_since(Instant::now()))
+        .try_with(|deadline| deadline.saturating_duration_since(crate::clock::instant()))
         .map_or(limit, |left| left.min(limit))
 }
 

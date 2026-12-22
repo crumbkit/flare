@@ -71,7 +71,9 @@ fn listing(names: &[&str]) -> Admit {
 }
 
 fn now() -> Timestamp {
-    let since = SystemTime::now().duration_since(UNIX_EPOCH).unwrap();
+    let since = flare_core::clock::wall()
+        .duration_since(UNIX_EPOCH)
+        .unwrap();
     Timestamp::from_secs(since.as_secs())
 }
 

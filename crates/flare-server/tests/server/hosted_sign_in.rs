@@ -130,13 +130,13 @@ async fn twenty_parallel_callbacks_take_four_token_requests_eight_wait_and_a_sig
     let query = hosted.fake.approve(&location);
     let before = hosted.fake.token_requests();
     hosted.fake.token_reply(TokenReply::Hold);
-    let began = Instant::now();
+    let began = flare_core::clock::instant();
     let mut callbacks = JoinSet::new();
     for _ in 0..20 {
         let call = hosted.callback(&query).cookie(&kept);
         callbacks.spawn(async move {
             let reply = call.send().await;
-            (reply, began.elapsed())
+            (reply, flare_core::clock::elapsed(began))
         });
     }
     let (mut at_once, mut after_wait) = (0, 0);
@@ -189,10 +189,10 @@ async fn a_callback_that_finds_every_slot_taken_by_replays_waits_and_signs_in_wh
         let call = hosted.callback(&junk).cookie(&junk_kept);
         replays.spawn(call.send());
     }
-    let held = Instant::now();
+    let held = flare_core::clock::instant();
     while hosted.fake.token_requests() < 4 {
         assert!(
-            held.elapsed() < Duration::from_secs(10),
+            flare_core::clock::elapsed(held) < Duration::from_secs(10),
             "the replays reach the provider"
         );
         tokio::task::yield_now().await;

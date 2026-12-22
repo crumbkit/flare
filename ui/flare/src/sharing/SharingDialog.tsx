@@ -8,6 +8,8 @@ import { copiedText, copyText, roleLabel, youText } from "@flare/headless/sharin
 import { type GrantRow, HIDDEN_TEAM } from "@flare/headless/sharing/grants";
 import { type SharingDialogOptions, useSharingDialog } from "@flare/react/useSharingDialog";
 import { useState } from "react";
+import { writeClipboard } from "../clipboard.ts";
+import { now as clockNow } from "../clock.ts";
 import type { ShareButtonProps } from "./ShareButton.tsx";
 
 /** The class names that are not false, joined by spaces. */
@@ -65,7 +67,7 @@ function CopyLink({ link }: { readonly link: string }) {
         type="button"
         className="text-btn"
         onClick={() => {
-          void navigator.clipboard.writeText(link).then(() => setCopied(true));
+          void writeClipboard(link).then(() => setCopied(true));
         }}
       >
         {copied ? copiedText : copyText}
@@ -85,7 +87,7 @@ export function SharingDialog(
     viewer: props.viewer,
     onClose,
     ...api,
-    ...(now === undefined ? {} : { now }),
+    now: now ?? clockNow,
   });
   const { field, suggestions, everyone, grants, refusal, noAnswer } = dialog;
   const link = `${props.origin}/s/${encodeURIComponent(props.flare)}`;

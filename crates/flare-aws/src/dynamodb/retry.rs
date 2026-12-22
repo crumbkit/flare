@@ -205,7 +205,7 @@ pub(crate) trait Attempt: Sync {
 
 /// Waits until `until`.
 async fn pause(until: Instant) {
-    let wait = until.saturating_duration_since(Instant::now());
+    let wait = until.saturating_duration_since(Instant::from_std(flare_core::clock::instant()));
     #[expect(
         clippy::disallowed_methods,
         reason = "retry.rs is flare-aws's clock owner: it waits between attempts and before a resend"
@@ -231,7 +231,7 @@ fn backoff(first: Duration, number: u32) -> Duration {
 /// Waits the backoff before attempt `number` of a read that asks again,
 /// such as a batch read whose keys DynamoDB left unprocessed.
 pub(crate) async fn back_off(policy: &Policy, number: u32) {
-    pause(Instant::now() + backoff(policy.backoff, number)).await;
+    pause(Instant::from_std(flare_core::clock::instant()) + backoff(policy.backoff, number)).await;
 }
 
 /// The waits of one call, and the cancellations, conflicts and throttles it
@@ -251,7 +251,8 @@ impl<'a> Waits<'a> {
     fn new(policy: &'a Policy) -> Self {
         Self {
             policy,
-            deadline: Instant::now() + flare_core::deadline::remaining(policy.deadline),
+            deadline: Instant::from_std(flare_core::clock::instant())
+                + flare_core::deadline::remaining(policy.deadline),
             gap: policy.resend_gap,
             soon: 0,
             cancellations: 0,
@@ -260,7 +261,7 @@ impl<'a> Waits<'a> {
 
     /// Waits `wait`, or until the deadline when that comes first.
     async fn wait(&self, wait: Duration) {
-        pause((Instant::now() + wait).min(self.deadline)).await;
+        pause((Instant::from_std(flare_core::clock::instant()) + wait).min(self.deadline)).await;
     }
 
     /// Waits before the resend of a send whose outcome is unknown.
@@ -333,7 +334,9 @@ async fn send_until_answered<A: Attempt>(
     };
     let mut unknown = false;
     loop {
-        let remaining = waits.deadline.saturating_duration_since(Instant::now());
+        let remaining = waits
+            .deadline
+            .saturating_duration_since(Instant::from_std(flare_core::clock::instant()));
         if remaining.is_zero() {
             break;
         }
@@ -383,7 +386,9 @@ async fn send_until_answered<A: Attempt>(
 pub(crate) async fn run<A: Attempt>(policy: &Policy, attempt: &A) -> Final<A::Done, A::Refused> {
     let mut waits = Waits::new(policy);
     loop {
-        let remaining = waits.deadline.saturating_duration_since(Instant::now());
+        let remaining = waits
+            .deadline
+            .saturating_duration_since(Instant::from_std(flare_core::clock::instant()));
         let answer = match timeout(remaining, attempt.build()).await {
             Err(_) => return Final::Unavailable,
             Ok(Ok(built)) => send_until_answered(policy, attempt, &built, &mut waits).await,

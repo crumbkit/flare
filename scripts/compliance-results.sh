@@ -29,12 +29,18 @@ jobs="$gates skill"
 
 # The rules that each job checks, in the order printed. `lane` runs clippy,
 # deny and the tests of the default filter, which include the BASE-24 owners
-# tests in crates/flare-cli/tests/standards.rs.
+# tests in crates/flare-cli/tests/standards.rs, and the owner and line
+# tests of BASE-5, BASE-21 and BASE-50 there.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
   crumbkit/KIT-7 crumbkit/KIT-DUR-1 crumbkit/KIT-DUR-2 crumbkit/KIT-PROC-1
   rust-standards/DUR-1 rust-standards/DUR-4 rust-standards/SVC-1
-  rust-standards/SVC-12 rust-standards/PROC-1 rust-standards/BASE-24"
+  rust-standards/SVC-12 rust-standards/PROC-1 rust-standards/BASE-24
+  rust-standards/BASE-5 rust-standards/BASE-21 rust-standards/BASE-50
+  rust-standards/SVC-2 rust-standards/SVC-4 rust-standards/SVC-5"
 skill_rules="crumbkit/KIT-SKILL-1"
+# The `ui` job's Biome lint and tests, flare/src/owners.test.ts among them,
+# judge typescript-standards' BASE-7.
+ui_rules="typescript-standards/BASE-7"
 
 refuse() {
   echo "compliance-results: $1" >&2
@@ -109,6 +115,9 @@ for rule in $lane_rules; do
 done
 for rule in $skill_rules; do
   add "$rule" skill
+done
+for rule in $ui_rules; do
+  add "$rule" ui
 done
 for job in $gates; do
   add "gates/$job" "$job"

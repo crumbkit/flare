@@ -96,10 +96,10 @@ impl<D: TeamsDocument> DocumentTeams<D> {
         Ok(Self {
             document,
             kind,
-            now: Instant::now,
+            now: crate::clock::instant,
             held: Mutex::new(Held {
                 copy: Arc::new(copy),
-                read_at: Instant::now(),
+                read_at: crate::clock::instant(),
                 reading: false,
             }),
             report: None,
@@ -119,9 +119,9 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
             report,
             ..
         } = self;
-        let mut held = held
-            .into_inner()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Each write of the held copy is one step, so a poisoned lock
+        // still holds a whole copy.
+        let mut held = crate::lock::into_value(held);
         held.read_at = now();
         DocumentTeams {
             document,
@@ -145,7 +145,7 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
     /// call found it old and read the document.
     async fn current(&self) -> Result<Arc<Directory>, TeamsError> {
         let (copy, stale) = {
-            let mut held = self.held.lock().map_err(|_| TeamsError::Unavailable)?;
+            let mut held = crate::lock::held(&self.held).map_err(|_| TeamsError::Unavailable)?;
             let now = (self.now)();
             let stale =
                 !held.reading && now.saturating_duration_since(held.read_at) >= DOCUMENT_MAX_AGE;
@@ -159,7 +159,7 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
         }
         let reading = Reading(&self.held);
         let outcome = read(&self.document, self.kind).await;
-        let mut held = self.held.lock().map_err(|_| TeamsError::Unavailable)?;
+        let mut held = crate::lock::held(&self.held).map_err(|_| TeamsError::Unavailable)?;
         held.read_at = (self.now)();
         match outcome {
             Ok(fresh) => held.copy = Arc::new(fresh),
@@ -176,10 +176,9 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
 
     /// The copy in memory.
     fn copy(&self) -> Arc<Directory> {
-        let held = self
-            .held
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Each write of the held copy is one step, so a poisoned lock still
+        // holds a whole copy.
+        let held = crate::lock::recovered(&self.held);
         Arc::clone(&held.copy)
     }
 }
@@ -190,10 +189,9 @@ struct Reading<'a>(&'a Mutex<Held>);
 
 impl Drop for Reading<'_> {
     fn drop(&mut self) {
-        let mut held = self
-            .0
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // Clearing the flag is one write, so a poisoned lock still holds a
+        // whole copy.
+        let mut held = crate::lock::recovered(self.0);
         held.reading = false;
     }
 }

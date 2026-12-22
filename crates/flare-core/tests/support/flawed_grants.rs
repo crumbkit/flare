@@ -124,7 +124,7 @@ impl FlawedGrants {
 
 impl GrantStore for FlawedGrants {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.state);
         let key = (write.share().clone(), write.grantee().clone());
         if self.is(GrantFlaw::RefusesAnUnseenShare)
             && state.counts.get(write.share()).copied().unwrap_or(0) == 0
@@ -148,7 +148,7 @@ impl GrantStore for FlawedGrants {
         if self.is(GrantFlaw::LosesAGrantInARace) {
             drop(state);
             self.barrier.wait();
-            state = self.state.lock().unwrap();
+            state = flare_core::lock::recovered(&self.state);
         }
         let kept = if self.is(GrantFlaw::RevivesARevokedGrant) && current.is_none() {
             state.aside.get(&key).cloned()
@@ -182,7 +182,7 @@ impl GrantStore for FlawedGrants {
     }
 
     async fn revoke(&self, revoke: GrantRevoke) -> Result<(), GrantStoreError> {
-        let mut state = self.state.lock().unwrap();
+        let mut state = flare_core::lock::recovered(&self.state);
         let key = (revoke.share().clone(), revoke.grantee().clone());
         let current = state.items.get(&key).map(Grant::role);
         let ignore_expected = self.is(GrantFlaw::IgnoresExpectedOnRevoke);
@@ -217,7 +217,7 @@ impl GrantStore for FlawedGrants {
         share: &ShareId,
         grantee: &PrincipalId,
     ) -> Result<Option<Grant>, GrantStoreError> {
-        let state = self.state.lock().unwrap();
+        let state = flare_core::lock::recovered(&self.state);
         if self.is(GrantFlaw::ShowsGrantOnOtherShares) {
             return Ok(state
                 .items
@@ -229,7 +229,7 @@ impl GrantStore for FlawedGrants {
     }
 
     async fn of_share(&self, share: &ShareId) -> Result<Vec<Grant>, GrantStoreError> {
-        let state = self.state.lock().unwrap();
+        let state = flare_core::lock::recovered(&self.state);
         let mut grants: Vec<Grant> = state
             .items
             .values()
@@ -246,7 +246,7 @@ impl GrantStore for FlawedGrants {
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
-        let state = self.state.lock().unwrap();
+        let state = flare_core::lock::recovered(&self.state);
         let after = if self.is(GrantFlaw::IgnoresTheKey) {
             None
         } else {

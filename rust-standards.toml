@@ -114,6 +114,60 @@ checks = [
 ]
 note = "flare-aws is the only crate that depends on the AWS SDK. connect.rs loads the SDK config from the provider chain and builds both clients, and connect/stand_ins.rs builds them for the stand-ins behind the `testing` feature; dynamodb.rs and s3.rs hold each client behind a crate-private type, and every request goes through them. No public item of flare-aws names an SDK type, so a crate that uses the stores sees only flare-core's traits, the config type and Stores."
 
+[[binding]]
+rule = "BASE-5"
+owners = ["crates/flare-core/src/clock.rs"]
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses Instant::now, Instant::elapsed, SystemTime::now and SystemTime::elapsed, Tokio's Instant::now and Instant::elapsed, and jiff's Timestamp::now and Zoned::now in code that no `expect(clippy::disallowed_methods)` covers. Some items in src/ and tests/ carry such an expect for other calls, such as starting a process, so clippy checks no clock read in them",
+  "the_base_5_binding_lists_exactly_the_files_that_read_the_clock in crates/flare-cli/tests/standards.rs, which compares the .rs files under crates/, tests included, whose text holds `Instant::now`, `SystemTime::now`, `Timestamp::now`, `Zoned::now` or `.elapsed(` on a line that is not a comment with this binding's owners. It leaves out its own file, which names each read. It reads text and resolves no names, so it misses a read through a renamed import, such as `use std::time::Instant as I` and then `I::now()`, a read inside a macro from another crate, and a read in a dependency",
+  "the clippy entries of BASE-6, DUR-1, PROC-1 and CLI-1 in clippy.toml, which give the environment, durable files, processes and the standard streams one owner each, as their bindings and comments say",
+]
+note = "crates/flare-core/src/clock.rs reads the monotonic clock and the wall clock, each read behind an `expect` with a BASE-5 reason, and every crate of flare reads the time through clock::instant, clock::wall and clock::elapsed; each crate that reads the clock depends on flare-core. A type that a test moves through time, such as flare-server's Clock and flare-auth-oidc's Clock, reads flare_core::clock in its system implementation. Tokio's timers take a Tokio Instant made with Instant::from_std from clock::instant."
+
+[[binding]]
+rule = "BASE-21"
+owners = ["crates/flare-cli/tests/standards.rs"]
+checks = ["every_production_rust_file_has_at_most_1000_lines in crates/flare-cli/tests/standards.rs, which counts the lines of every .rs file under crates/ except files under a `tests/` or `benches/` folder and files named `tests.rs`, and fails naming each file over 1,000 lines"]
+note = "flare lists no exception. Its largest production file has 466 lines."
+
+[[binding]]
+rule = "BASE-50"
+owners = ["crates/flare-core/src/lock.rs"]
+checks = [
+  "clippy disallowed_methods (clippy.toml), which refuses each std::sync lock, wait and poison-recovery method in code that no `expect(clippy::disallowed_methods)` covers. Some items in src/ and tests/ carry such an expect for other calls, such as starting a process, so clippy checks no lock call in them",
+  "the_base_50_binding_lists_exactly_the_files_that_take_a_lock in crates/flare-cli/tests/standards.rs, which compares the .rs files under crates/, tests included, whose text takes a std::sync lock with this binding's owners. It leaves out its own file. A line counts when it names PoisonError or LockResult, calls `.clear_poison(`, or calls `.lock()` or `.into_inner()` in a file that names Mutex, `.read()`, `.write()` or `.into_inner()` in a file that names RwLock, or a wait in a file that names Condvar, with no `.await` after the call, which a Tokio lock needs. It reads text and resolves no types, so it misses a lock that a file reaches through another module's field or a type alias with no lock type named in the file, and a call through a renamed import",
+]
+note = "The functions of crates/flare-core/src/lock.rs take every std::sync lock of flare. lock::recovered and lock::into_value recover a poisoned lock, and a caller uses them only when every write under the lock is one step, which a comment at the call says: flare-server's task set and usage state, flare-auth-oidc's sealing-key and signing-key caches, and the held copy of flare-core's teams document. lock::held returns lock::Poisoned, which flare-core's memory stores, the teams document's read and flare-server's login page turn into their own Unavailable error, because their data holds invariants across several writes. Tokio's locks, in flare-server's ready.rs and flare-auth-oidc's keys.rs, are async and never poisoned, so the rule does not cover them."
+
+[[binding]]
+rule = "SVC-2"
+owners = ["crates/flare-server/src/listen.rs", "crates/flare-server/src/tasks.rs"]
+checks = [
+  "shutdown_lets_a_slow_hosted_request_finish_and_closes_the_listener in crates/flare-server/tests/server/process.rs, which stops the server while a sign-in callback waits on the provider and checks that the callback is answered and the listener closed",
+  "a_drain_past_its_limit_stops_a_hosted_request_in_work_before_serve_returns in the same file, which checks that a request still in work when the drain limit passes is stopped before serve returns",
+]
+note = "On shutdown, serve stops accepting, lets the connections in Tasks finish within Limits::drain, then aborts what remains and waits for each task to end, as the SVC-1 binding says."
+
+[[binding]]
+rule = "SVC-4"
+owners = ["crates/flare-contract/src/problem.rs", "crates/flare-server/src/problem.rs"]
+checks = [
+  "the tests in crates/flare-contract/src/problem/tests.rs that list every ApiCode, such as the_schema_of_a_problem_lists_each_code_with_its_title_beside_any_newer_code and every_code_parses_back_from_its_text_and_an_unknown_text_does_not",
+  "every_code_of_the_server_answers_its_own_status_and_stable_text in crates/flare-server/src/problem/tests.rs, which lists every code of a page's path with its status and text",
+  "each_refusal_before_or_around_an_api_route_has_one_api_code_with_the_same_status in crates/flare-server/src/problem/on_api/tests.rs",
+  "the refusal tests in crates/flare-server/tests/server/api_refusals.rs, which check that each API route answers each refusal with a code of the schema",
+]
+note = "flare owns its error format. Every refusal of the JSON API is an RFC 9457 problem document whose code is a `flare::<area>::<kind>` ApiCode, which flare-contract defines with its status, title and recovery. A page's path answers a client that asks for JSON with a problem document and a browser with a small page, each with a code of flare-server's Code."
+
+[[binding]]
+rule = "SVC-5"
+owners = ["crates/flare-server/src/secret.rs", "crates/flare-auth-oidc/src/flow.rs"]
+checks = [
+  "a_refused_hosted_callback_logs_its_refusal_and_no_secret_and_a_good_one_logs_none in crates/flare-server/tests/hosted_log.rs, which logs at every level through a sign-in and a refused callback and searches the log for each secret of the sign-in",
+  "a_refused_proxy_token_logs_its_check_and_no_token_and_a_good_one_logs_none in crates/flare-server/tests/proxy_log.rs, which searches the log for the proxy's token",
+]
+note = "flare logs no header, token or credential. A secret is held in a secrecy::SecretString, whose Debug prints a placeholder, and only the BASE-24 owners read its value. A refusal names its code and never the value that was refused. A comment post logs its validated idempotency key in one field (SVC-10)."
+
 [[decision]]
 id = "lanes"
 requirement = """

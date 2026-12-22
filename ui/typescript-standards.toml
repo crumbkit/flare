@@ -7,6 +7,24 @@ standards = { version = "0.1.0", commit = "59d74aa" }
 
 profiles = ["base"]
 
+[[binding]]
+rule = "BASE-7"
+owners = ["flare/src/api/client.ts", "flare/src/clipboard.ts", "flare/src/clock.ts"]
+checks = [
+  "Biome noRestrictedGlobals and noConsole (biome.jsonc), which refuse fetch, localStorage, sessionStorage, navigator, setTimeout, setInterval, requestAnimationFrame, performance and the console outside their owners. client.ts has an override for fetch, and clipboard.ts and clock.ts mark their one call each with a biome-ignore comment",
+  "flare/src/owners.test.ts, which fails when a shipped file of flare/src, react/src or headless/src other than an effect's owner holds that effect's call text: `fetch(`, localStorage or sessionStorage, `navigator.`, Date.now, performance.now, setTimeout, setInterval, requestAnimationFrame or `console.`. It reads text, so it misses a call through another spelling, such as a renamed global or `globalThis.fetch`. It leaves out tests and the modules that only tests import, whose names start with `test`",
+]
+note = "client.ts is the network's owner and the only caller of fetch. clipboard.ts is the clipboard's owner: every Copy button writes through writeClipboard, and the React binding's composer takes it as an option. clock.ts is the clock's owner: it reads the time and runs the copy buttons' timers, and the components that show a time take `now` as a prop whose default is clock.ts's now, as the React binding's sharing dialog takes it as an option. Nothing uses storage, and nothing writes to the console. Tests that stub or read the clipboard, or wait on a timer, carry a biome-ignore comment with a BASE-7 reason."
+
+[[binding]]
+rule = "BASE-35"
+owners = [".node-version"]
+checks = [
+  "`trew report`'s judgement of the pin that ../standards/typescript-standards.toml declares, which it reads as ui/.node-version, in the `compliance` job in ../.github/workflows/ci.yml, which runs on every run of ci.yml on main except pull requests",
+  "review of the setup-node steps in ../.github/workflows/ci.yml and ../.github/workflows/release.yml",
+]
+note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file: ui/.node-version`. It is the one place the Node version is written."
+
 [[decision]]
 id = "lanes"
 requirement = """

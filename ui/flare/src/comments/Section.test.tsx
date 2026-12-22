@@ -270,6 +270,7 @@ describe("artboard 05: failed, with retry", () => {
     expect(screen.queryByRole("button", { name: "Comment" })).not.toBeInTheDocument();
     expect(within(alert).queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
     await user.click(within(alert).getByRole("button", { name: "Copy text" }));
+    // biome-ignore lint/style/noRestrictedGlobals: BASE-7: the test reads back the stubbed clipboard.
     expect(await navigator.clipboard.readText()).toBe(text);
   });
 

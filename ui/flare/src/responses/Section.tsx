@@ -18,6 +18,8 @@ import type { ResponseRow } from "@flare/headless/responses/list";
 import { useResponses } from "@flare/react/useResponses";
 import { Fragment, useEffect, useState } from "react";
 import { responsesLoader } from "../api/responses.ts";
+import { writeClipboard } from "../clipboard.ts";
+import { after, now as clockNow } from "../clock.ts";
 import { shownTime } from "../comments/format.ts";
 
 const HEADING = "responses-heading";
@@ -79,10 +81,10 @@ function Command({ flare }: { readonly flare: string }) {
   const command = commandFor(flare);
   const [label, setLabel] = useState(copyText);
   const copy = () => {
-    navigator.clipboard.writeText(command).then(
+    writeClipboard(command).then(
       () => {
         setLabel(copiedText);
-        setTimeout(() => setLabel(copyText), COPIED_FOR_MS);
+        after(COPIED_FOR_MS, () => setLabel(copyText));
       },
       () => setLabel(copyFailedText),
     );
@@ -105,7 +107,7 @@ function Command({ flare }: { readonly flare: string }) {
   );
 }
 
-export function ResponsesSection({ flare, onHidden, now = Date.now, timeZone }: ResponsesProps) {
+export function ResponsesSection({ flare, onHidden, now = clockNow, timeZone }: ResponsesProps) {
   const [load] = useState(() => responsesLoader(flare));
   const responses = useResponses(load, HEADING);
   const { view } = responses;

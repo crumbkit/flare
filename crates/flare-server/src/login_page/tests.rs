@@ -211,7 +211,7 @@ async fn an_instance_remembers_at_most_its_bound_of_taken_pages() {
             .await
             .unwrap();
     }
-    assert_eq!(pages.taken.lock().unwrap().len(), TAKEN);
+    assert_eq!(flare_core::lock::recovered(&pages.taken).len(), TAKEN);
 }
 
 #[tokio::test]

@@ -23,7 +23,7 @@ use flare_core::{KeyBytes, KeyId, SealingKey, Timestamp};
 use secrecy::SecretString;
 use secrecy::zeroize::Zeroize as _;
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 /// How long a pending sign-in stays usable, in seconds.
@@ -99,14 +99,17 @@ impl Sealer {
         pick: impl FnOnce(&Cache) -> Option<&Held>,
         now: SystemTime,
     ) -> Option<SealingKey> {
-        let cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        // Each write of the cache is one replacement, so a poisoned lock
+        // still holds a whole cache.
+        let cache = flare_core::lock::recovered(&self.cache);
         pick(&cache)
             .filter(|held| is_fresh(held, now))
             .map(|held| held.key.clone())
     }
 
     fn keep(&self, key: &SealingKey, now: SystemTime, as_current: bool) {
-        let mut cache = self.cache.lock().unwrap_or_else(PoisonError::into_inner);
+        // One replacement of a slot, as in `pick` above.
+        let mut cache = flare_core::lock::recovered(&self.cache);
         let held = Held {
             key: key.clone(),
             read: now,
