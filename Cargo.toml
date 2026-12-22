@@ -66,7 +66,7 @@ mustache2 = { version = "1.0.7", default-features = false }
 # the eight diagram types flare admits are on; limu-scene comes with it.
 # The pin is exact because limu is a young 0.x crate with one author.
 # Evaluated in /evals/flare-diagram-renderers.
-limu = { version = "=0.2.1", default-features = false, features = ["flowchart", "sequence", "state", "class", "er", "gantt", "pie"] }
+limu = { version = "=0.2.2", default-features = false, features = ["flowchart", "sequence", "state", "class", "er", "gantt", "pie"] }
 # Parses Markdown pages in flare-render, which writes the HTML itself, so the
 # html and getopts features stay off.
 pulldown-cmark = { version = "0.13.6", default-features = false }
@@ -117,7 +117,7 @@ schemars = "1.2.3"
 # bring tracing in. tracing-subscriber, evaluated in
 # /evals/flare-server-dependencies, writes it to standard error.
 tracing = { version = "0.1.44", default-features = false, features = ["std"] }
-tracing-subscriber = { version = "=0.3.23", default-features = false, features = ["fmt", "std"] }
+tracing-subscriber = { version = "=0.3.24", default-features = false, features = ["fmt", "std"] }
 # Decodes a form post's body; url and reqwest already bring it in.
 form_urlencoded = "1.2.2"
 # Encodes and decodes the person in the path of
@@ -143,7 +143,7 @@ http-body-util = "0.1.5"
 # flare-render's word-level comparison of two versions of a Markdown share,
 # with a deadline. Evaluated in /evals/flare-word-diff-crate: the std
 # feature makes the deadline work, and Myers is the algorithm it measured.
-similar = { version = "=3.2.1", default-features = false, features = ["std", "text"] }
+similar = { version = "=3.3.0", default-features = false, features = ["std", "text"] }
 # Test-only: the HTML tokenizer that flare-render's tests read its output
 # with, as a browser would.
 html5ever = "0.40.1"
