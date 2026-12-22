@@ -39,8 +39,7 @@ export interface GrantListing {
 }
 
 export type GrantListResult =
-  | { readonly kind: "listed"; readonly list: GrantListing }
-  | { readonly kind: "failed" };
+  { readonly kind: "listed"; readonly list: GrantListing } | { readonly kind: "failed" };
 
 /** The body of `DELETE /api/grants/{id}` that ends one grant. `everyone` in `with` names everyone signed in. */
 export interface RevokeBody {
