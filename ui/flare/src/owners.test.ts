@@ -6,10 +6,11 @@
 // such as a renamed global or `globalThis.fetch`.
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-const UI = fileURLToPath(new URL("../..", import.meta.url));
+// Vitest runs each package's tests from the package's folder, ui/flare,
+// and jsdom gives import.meta.url no file scheme.
+const UI = join(process.cwd(), "..");
 const PACKAGES = ["flare/src", "react/src", "headless/src"];
 
 /** Each effect, the call texts that perform it, and the one file allowed them. */
