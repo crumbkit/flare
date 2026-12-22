@@ -17,13 +17,7 @@ z.config({ jitless: true });
  * repeat, so nothing retries them.
  */
 export type ApiFailure =
-  | "no-answer"
-  | "refused"
-  | "full"
-  | "signed-out"
-  | "invalid"
-  | "failed"
-  | "malformed";
+  "no-answer" | "refused" | "full" | "signed-out" | "invalid" | "failed" | "malformed";
 
 export class ApiError extends Error {
   readonly kind: ApiFailure;
