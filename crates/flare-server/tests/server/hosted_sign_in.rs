@@ -6,7 +6,7 @@
 use crate::fake_provider::{TokenReply, form};
 use crate::harness::{cookie_pair, cookies_told, limits};
 use crate::hosted::{Admits, Hosted, KEPT, SESSION};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use tokio::task::JoinSet;
 
 #[tokio::test]

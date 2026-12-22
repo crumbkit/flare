@@ -1,6 +1,6 @@
 use super::{Budget, Tally, UsageError, Weeks};
 use crate::{PrincipalId, ShareId, Timestamp};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const DAY: u64 = 24 * 60 * 60;
 

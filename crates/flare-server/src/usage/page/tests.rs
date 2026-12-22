@@ -3,7 +3,7 @@ use crate::appearance::{Look, Theme, plain};
 use crate::usage::Counted;
 use flare_contract::UsageReport;
 use flare_core::{Budget, PrincipalId, Tally, Timestamp, Weeks};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Sunday 13 December 2026, 21:05 UTC.
 const NOW: u64 = 1_797_195_900;

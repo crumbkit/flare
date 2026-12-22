@@ -33,9 +33,9 @@ async fn an_idle_connection_does_not_hold_the_callback_behind_it() {
     assert!(code.is_ok(), "{:?}", code.err());
     assert!(answer.starts_with("HTTP/1.1 200 OK"), "{answer}");
     assert!(
-        flare_core::clock::elapsed(started) < Duration::from_secs(10),
+        flare_core::clock::elapsed(started.into_std()) < Duration::from_secs(10),
         "the callback waited {:?}",
-        flare_core::clock::elapsed(started)
+        flare_core::clock::elapsed(started.into_std())
     );
 }
 

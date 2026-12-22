@@ -30,7 +30,6 @@ use std::fmt;
 use std::marker::PhantomData;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::time::Instant;
 use tokio::sync::{Semaphore, SemaphorePermit};
 use tracing::Instrument as _;
 

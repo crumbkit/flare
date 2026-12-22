@@ -32,7 +32,7 @@ use api::{FakeApi, Fakes as _, TOKEN_ID, problem};
 use run::Home;
 use serde_json::{Value, json};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The token that the helper prints.
 const PROXY_TOKEN: &str = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhZGEifQ.c2lnbmF0dXJl";

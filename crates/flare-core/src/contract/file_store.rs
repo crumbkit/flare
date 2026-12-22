@@ -8,7 +8,7 @@ use crate::{
     FileBytes, FileCursor, FileId, FileStore, FileStoreError, ListedFile, MAX_FILE_BYTES,
     MAX_FILE_PAGE, MediaType, NewFile, ShareId, StoredFile, Timestamp,
 };
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 mod start;
 

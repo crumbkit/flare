@@ -21,7 +21,7 @@ use flare_core::{MAX_SWEPT_FILES, ShareId, Timestamp, sweep_files};
 use schemars::JsonSchema;
 use serde::Serialize;
 use std::hash::{BuildHasher as _, RandomState};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// What `flare files sweep` did.
 #[derive(Debug, Serialize, JsonSchema, Row)]

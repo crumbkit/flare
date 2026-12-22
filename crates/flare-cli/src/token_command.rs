@@ -31,7 +31,7 @@ use crumbkit_process::{
 };
 use secrecy::SecretString;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The most standard output the command may print.
 const MAX_OUTPUT: usize = 16 * 1024;

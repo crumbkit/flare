@@ -1,5 +1,5 @@
 use super::{remaining, serving};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 const LIMIT: Duration = Duration::from_secs(20);
 

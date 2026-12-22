@@ -11,7 +11,7 @@ use crate::{
     Granter, NewComment, NewLink, NewShare, NewVersion, Person, PrincipalId, ResponseStore, Role,
     ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
 };
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Seconds in a day.
 const DAY: u64 = 24 * 60 * 60;

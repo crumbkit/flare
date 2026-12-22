@@ -15,7 +15,7 @@ use flare_core::{
     CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use flare_server::{Limits, Sharing};
-use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 

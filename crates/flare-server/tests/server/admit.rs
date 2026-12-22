@@ -25,7 +25,7 @@ use flare_core::{
 use flare_server::{ContentHost, PublicOrigin, Sharing};
 use serde_json::{Value, json};
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::UNIX_EPOCH;
 
 /// Each route of the hosted site as "method pattern need", which
 /// `src/routes/tests.rs` checks against the route table.

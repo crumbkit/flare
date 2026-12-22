@@ -5,7 +5,7 @@
 use crate::api::Api;
 use crate::harness::Reply;
 use std::sync::atomic::Ordering;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// Artboard 01's sample share, which the acceptance journey also loads.
 const SAMPLE: &str = include_str!("../support/sample.md");

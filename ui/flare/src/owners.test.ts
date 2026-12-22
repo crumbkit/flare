@@ -1,6 +1,6 @@
 // BASE-7: each effect of ui/ has one owning module. Biome's
 // noRestrictedGlobals refuses a bare global outside its owner, but a
-// biome-ignore comment turns it off for one line, so this test reads the
+// suppression comment (biome-ignore) turns it off for one line, so this test reads the
 // text of every shipped file of the three packages as well. It reads text
 // and resolves no names, so it misses a call through another spelling,
 // such as a renamed global or `globalThis.fetch`.

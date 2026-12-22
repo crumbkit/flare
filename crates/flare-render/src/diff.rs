@@ -22,7 +22,7 @@
 
 use crate::html::escape_into;
 use similar::{Algorithm, DiffOp, capture_diff_slices_deadline};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use title::is_title;
 use words::words;
 

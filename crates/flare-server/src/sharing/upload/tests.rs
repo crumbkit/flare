@@ -27,7 +27,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::AtomicUsize;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 use stores::{Commit, Delete, Files, Lapsing, Put, Shares, Steps};
 
 /// The wall-clock time of every upload and every stored file.

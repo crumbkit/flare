@@ -56,7 +56,7 @@
             // BASE-7. A project that uses storage names its owner in an
             // override below, as src/api/client.ts is named for fetch.
             // flare/src/clipboard.ts owns navigator and flare/src/clock.ts
-            // owns the timers; each marks its one call with a biome-ignore
+            // owns the timers; each marks its one call with a suppression
             // comment, as do the tests that stub or read the clipboard.
             "deniedGlobals": {
               "fetch": "Fetch only through src/api/client.ts (BASE-7).",

@@ -45,7 +45,7 @@ use flare_core::TokenId;
 use secrecy::{ExposeSecret as _, SecretString};
 use std::path::PathBuf;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The Keychain service of every flare token.
 const SERVICE: &str = "flare-cli";
