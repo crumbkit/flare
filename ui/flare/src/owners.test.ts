@@ -13,9 +13,13 @@ import { describe, expect, it } from "vitest";
 const UI = join(process.cwd(), "..");
 const PACKAGES = ["flare/src", "react/src", "headless/src"];
 
-/** Each effect, the call texts that perform it, and the one file allowed them. */
+/**
+ * Each effect, the call texts that perform it, and the one file allowed
+ * them. A text is a string, or a pattern where a plain string would also
+ * match another name, as `fetch(` matches `refetch(`.
+ */
 const EFFECTS = [
-  { effect: "the network", calls: ["fetch("], owner: "flare/src/api/client.ts" },
+  { effect: "the network", calls: [/(?<![\w.])fetch\(/], owner: "flare/src/api/client.ts" },
   { effect: "storage", calls: ["localStorage", "sessionStorage"], owner: undefined },
   { effect: "the clipboard", calls: ["navigator."], owner: "flare/src/clipboard.ts" },
   {
@@ -52,7 +56,9 @@ describe("each effect of ui/ has one owning module (BASE-7)", () => {
     it(`only ${owner ?? "no file"} performs ${effect}`, () => {
       const callers = SHIPPED.filter((file) => {
         const text = readFileSync(join(UI, file), "utf8");
-        return calls.some((call) => text.includes(call));
+        return calls.some((call: string | RegExp) =>
+          typeof call === "string" ? text.includes(call) : call.test(text),
+        );
       });
       expect(callers).toEqual(owner === undefined ? [] : [owner]);
     });
