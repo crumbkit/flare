@@ -21,7 +21,10 @@ flare --version
 formula up to an hour after the release appears. Running the tap's Update
 formulas workflow by hand writes it at once.
 
-The Linux binaries are built on Ubuntu 24.04 and need glibc 2.39 or later.
+The Linux binaries are built in Amazon Linux 2023 and need glibc 2.34 or
+later, so they start on Amazon Linux 2023, Debian 12, Ubuntu 22.04 and later
+releases of each. The `build` job fails when a Linux binary needs a newer
+glibc, and it starts each archived Linux program in Amazon Linux 2023.
 There is no build for Intel Macs or Windows. On Linux, `flare login` refuses
 with `flare::keychain::unavailable` before it opens the browser, unless
 `FLARE_KEYCHAIN` names a program that stores the token, because Linux has no
@@ -90,11 +93,16 @@ raises the version and tag that version.
 | The `advisories` job finds an advisory. Update the dependency. When no fixed version exists and the advisory does not affect flare, record an ignore with the reason and a review date: in deny.toml for a Rust crate, and under `auditConfig.ignoreGhsas` in ui/pnpm-workspace.yaml for an npm package | Yes | Retag |
 | The `scripts` job fails because `pnpm install` refuses the lockfile or `pnpm run build` fails | Yes | Retag |
 | A `build` job fails to build, the binary does not print `flare <version>`, or the archived program lacks a browser script | Yes | Retag |
+| A `build` job cannot pull the Amazon Linux 2023 image or install its packages with dnf | Yes | Re-run the failed jobs |
+| The `glibc floor` step says a Linux binary needs a glibc above 2.34, because a dependency calls a newer glibc function | Yes | Pin the dependency or remove the call on main, then retag |
+| The `start in Amazon Linux 2023` step fails because the archived program does not start or prints another version | Yes | Find the cause in the job's log, fix it on main, then retag |
 | A `build` job reports that the browser scripts differ from the ones that the `scripts` job built | Yes | Find out what changed them, as described below, then start a new run |
 | The `browser` job fails before its test starts, because a package, a browser or a container image could not be downloaded | Yes | Re-run the failed jobs |
 | The `browser` job's test fails | Yes | Find the cause in the job's log, as described below. Retag when flare or the test is at fault |
 | The `browser` job reports that an archive's checksum did not match, or the `formula` or `release` job that the archives differ from the ones that the `build` jobs made | Yes | Find out what changed them, as described below, then start a new run |
 | The `formula` job fails because the tap's `scripts/formula` refuses the archive names | Yes | Retag, after the archive names in release.yml are fixed |
+| The `release` job's `check the draft` step finds that the draft holds other files than the run built, or that an archive does not match SHA256SUMS | No, a draft exists and stays unpublished | Start a new run for the same tag |
+| The `release` job was cancelled before it started, because a third run for the same tag was started while it waited | Yes, or a draft from the running job | Wait for the running job to end, then start a new run if the tag still has no published release |
 | The `release` job fails for a reason that no other row names | See below | Re-run the failed jobs |
 | The `release` job refuses the tag because its release is already published | No, the release is published | Raise the version and tag it |
 | The `release` job cannot read whether the tag has a release, because the token, a rate limit, the network or GitHub failed | Unchanged: the job writes nothing | Re-run the failed jobs once GitHub answers |
@@ -132,12 +140,25 @@ commit whose release.yml drops the check still publishes that commit. The
 repository has no tag ruleset that limits who creates `v*` tags, so nothing
 stops such a deliberate bypass.
 
-`gh release create` makes a draft release, uploads the files and then
-publishes the draft. When an upload fails, gh deletes the draft, so no
-release exists. When the job is stopped during the upload, by its 10-minute
-timeout or a cancel, the draft stays. The tap reads only published releases,
-so it ignores the draft and keeps the older formula. A re-run of the
-`release` job finds the draft, replaces its files and publishes it.
+The `release` job creates a draft release with the files, or replaces the
+files of a draft that an earlier run left. It then downloads the draft's
+files, and publishes the draft only when their names are exactly the files
+the run built and every archive matches the run's SHA256SUMS. Otherwise the
+job fails with a message that ends `so it stays a draft`, and the recovery is
+a new run for the same tag, which builds every file again. When an upload
+fails, gh deletes a draft it has just created, so no release exists. When the
+job is stopped before it publishes, by its 10-minute timeout or a cancel, the
+draft stays. The tap reads only published releases, so it ignores the draft
+and keeps the older formula. A re-run of the `release` job finds the draft,
+replaces its files, checks them and publishes it.
+
+Only one `release` job runs at a time for a tag, because the job has a
+concurrency group named for the tag. A second run's `release` job waits in
+the Actions tab until the first one ends, and then finds the first one's
+release. GitHub keeps only one waiting job per group, so when a third run for
+the same tag reaches its `release` job, GitHub cancels the job that was
+waiting before it starts. A running `release` job is never cancelled this
+way.
 
 The `release` job replaces files only on a draft. A manual run, or a re-run
 of the `release` job, on a tag whose release is already published fails with

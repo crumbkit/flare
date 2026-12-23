@@ -120,3 +120,42 @@ fn the_floor_check_fails_a_binary_that_names_no_glibc_version() {
         printed(&output)
     );
 }
+
+fn release_workflow() -> String {
+    std::fs::read_to_string(root().join(".github/workflows/release.yml")).unwrap()
+}
+
+#[test]
+fn the_release_workflow_checks_each_linux_binary_against_glibc_2_34_and_starts_it_in_amazon_linux_2023()
+ {
+    let text = release_workflow();
+    assert!(
+        text.contains("sh scripts/glibc-floor.sh \"target/$TARGET/release/flare\" 2.34"),
+        "release.yml does not run the glibc floor check on the built binary"
+    );
+    assert!(
+        text.contains("public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:"),
+        "release.yml does not pin Amazon Linux 2023 by digest"
+    );
+    assert!(
+        text.contains("scripts/glibc-floor.sh]"),
+        "a pull request that changes the floor check does not run release.yml"
+    );
+}
+
+#[test]
+fn the_release_job_runs_one_at_a_time_per_tag_and_never_cancels_a_running_release() {
+    let text = release_workflow();
+    let release = text
+        .split("\n  release:\n")
+        .nth(1)
+        .expect("release.yml has a release job");
+    assert!(
+        release.contains("group: release-${{ needs.version.outputs.tag }}"),
+        "the release job has no concurrency group per tag"
+    );
+    assert!(
+        release.contains("cancel-in-progress: false"),
+        "the release job's concurrency group may cancel a running release"
+    );
+}
