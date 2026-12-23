@@ -171,6 +171,8 @@ codes! {
         |_| hint("select between 3 and 500 characters on a version the flare has, as the detail says")),
     TooManyComments => ("flare::comments::too_many", 409, "A flare holds at most 2,000 comments and replies.",
         |_| hint("share the file again as a new flare to continue the discussion")),
+    TooManyYourComments => ("flare::comments::too_many_yours", 409, "One person writes at most 200 comments and replies on a flare; its owner has no such limit.",
+        |_| hint("edit one of your comments, or ask the flare's owner to share the file again as a new flare")),
     CommentsUnavailable => ("flare::comments::unavailable", 503, "The comment store did not answer.",
         |_| Recovery::Retry),
     CursorNotFound => ("flare::cursors::not_found", 404, "You have saved no cursor with this name.",

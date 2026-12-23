@@ -1,7 +1,7 @@
 // The `send` a composer calls, built from a TanStack Query mutation. The
 // mutation throws an ApiError for every failure (BASE-23); `send` maps each
-// answer the server would repeat (lost access, a full flare, an ended
-// session, invalid text) back into the composer's result union, and lets
+// answer the server would repeat (lost access, a full flare, the writer's
+// own limit on the flare, an ended session, invalid text) back into the composer's result union, and lets
 // every other failure reject, which the composer shows as no answer with
 // Retry. A retried draft keeps its key, so the server stores it once.
 import type { Anchor } from "@flare/headless/comments/anchor";
@@ -15,6 +15,7 @@ import { commentsQuery, postComment } from "../api/comments.ts";
 const refusals: Partial<Record<ApiFailure, Refusal>> = {
   refused: "refused",
   full: "full",
+  "yours-full": "yours-full",
   "signed-out": "signed-out",
   invalid: "invalid",
 };

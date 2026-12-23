@@ -29,6 +29,11 @@ pub const MAX_COMMENT_CHARS: usize = 8_000;
 /// read of a flare's comments returns all of them.
 pub const MAX_COMMENTS_PER_FLARE: usize = 2_000;
 
+/// The most comments and replies, together, that one person writes on
+/// one flare, deleted ones included. The flare's owner has no such limit
+/// and is held only by [`MAX_COMMENTS_PER_FLARE`].
+pub const MAX_COMMENTS_PER_PERSON: usize = 200;
+
 /// The most named cursors one person has.
 pub const MAX_CURSORS_PER_PERSON: usize = 32;
 
@@ -213,6 +218,9 @@ pub struct NewComment {
     /// The text on the page it is about, or `None` for a comment on the
     /// whole flare and for a reply.
     pub anchor: Option<Anchor>,
+    /// Whether the author owns the flare, so that
+    /// [`MAX_COMMENTS_PER_PERSON`] does not hold them.
+    pub by_owner: bool,
 }
 
 impl NewComment {
@@ -236,6 +244,7 @@ impl NewComment {
             key,
             at,
             anchor: None,
+            by_owner: false,
         }
     }
 
@@ -243,6 +252,14 @@ impl NewComment {
     #[must_use]
     pub fn with_anchor(mut self, anchor: Option<Anchor>) -> Self {
         self.anchor = anchor;
+        self
+    }
+
+    /// The same comment, written by the flare's owner when `by_owner` is
+    /// true.
+    #[must_use]
+    pub fn with_by_owner(mut self, by_owner: bool) -> Self {
+        self.by_owner = by_owner;
         self
     }
 }

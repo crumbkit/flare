@@ -55,6 +55,7 @@ pub(crate) enum ItemRole {
     CommentEvent,
     CommentKeySlot,
     CommentCount,
+    CommentAuthorCount,
     CursorItem,
     CursorCount,
     IndexMarker,
@@ -66,6 +67,7 @@ pub(crate) enum ItemRole {
     EvictedRecipient,
     AccessRequestItem,
     AccessRequestEntry,
+    AccessRequestDay,
 }
 
 /// The items of one transaction, with the role of each.

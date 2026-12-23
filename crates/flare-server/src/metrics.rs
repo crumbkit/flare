@@ -85,6 +85,8 @@ pub(crate) enum Event {
     FileCleanupFailed,
     /// `POST /s/<id>/access` stored a new request for access.
     AccessRequested,
+    /// A person reached one of the limits on what one person may write.
+    LimitReached { limit: Limit },
 }
 
 impl Event {
@@ -99,6 +101,7 @@ impl Event {
             Self::TokenRefused => Metric::TokensRefused,
             Self::FileCleanupFailed => Metric::FilesCleanupFailed,
             Self::AccessRequested => Metric::AccessRequests,
+            Self::LimitReached { .. } => Metric::LimitsReached,
         }
     }
 
@@ -108,6 +111,7 @@ impl Event {
         match self {
             Self::Request { route, status } => vec![route, status.text()],
             Self::SignInRefused { reason } => vec![reason.text()],
+            Self::LimitReached { limit } => vec![limit.text()],
             _ => Vec::new(),
         }
     }
@@ -124,12 +128,13 @@ pub(crate) enum Metric {
     TokensRefused,
     FilesCleanupFailed,
     AccessRequests,
+    LimitsReached,
 }
 
 impl Metric {
     /// Every metric, in the order docs/metrics.md lists them.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 8] = [
+    pub(crate) const ALL: [Self; 9] = [
         Self::Requests,
         Self::SharesCreated,
         Self::SignIns,
@@ -138,6 +143,7 @@ impl Metric {
         Self::TokensRefused,
         Self::FilesCleanupFailed,
         Self::AccessRequests,
+        Self::LimitsReached,
     ];
 
     /// The metric's name in CloudWatch.
@@ -151,6 +157,7 @@ impl Metric {
             Self::TokensRefused => "TokensRefused",
             Self::FilesCleanupFailed => "FilesCleanupFailed",
             Self::AccessRequests => "AccessRequests",
+            Self::LimitsReached => "LimitsReached",
         }
     }
 
@@ -158,7 +165,7 @@ impl Metric {
     pub(crate) fn dimensions(self) -> &'static [&'static str] {
         match self {
             Self::Requests => &["Route", "StatusClass"],
-            Self::SignInsRefused => &["Reason"],
+            Self::SignInsRefused | Self::LimitsReached => &["Reason"],
             _ => &[],
         }
     }
@@ -192,6 +199,31 @@ impl StatusClass {
             Self::Redirect => "3xx",
             Self::ClientError => "4xx",
             Self::ServerError => "5xx",
+        }
+    }
+}
+
+/// Which limit on one person a refusal reached.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Limit {
+    /// A person who does not own a flare wrote the most comments and
+    /// replies one person may write on it.
+    Comments,
+    /// A person made the most new access requests one person makes in one
+    /// UTC day.
+    AccessRequests,
+}
+
+impl Limit {
+    /// Every limit, in the order docs/metrics.md lists them.
+    #[cfg(test)]
+    pub(crate) const ALL: [Self; 2] = [Self::Comments, Self::AccessRequests];
+
+    /// The limit as the `Reason` dimension holds it.
+    pub(crate) fn text(self) -> &'static str {
+        match self {
+            Self::Comments => "comment_limit",
+            Self::AccessRequests => "access_limit",
         }
     }
 }

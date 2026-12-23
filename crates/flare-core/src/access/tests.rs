@@ -29,8 +29,9 @@ fn a_list_orders_the_newest_request_first() {
 #[test]
 fn an_ask_answers_the_request_the_store_holds_whether_sent_or_not() {
     let first = request(5);
-    assert_eq!(Asked::Sent(first.clone()).request(), &first);
-    assert_eq!(Asked::AlreadySent(first.clone()).request(), &first);
+    assert_eq!(Asked::Sent(first.clone()).request(), Some(&first));
+    assert_eq!(Asked::AlreadySent(first.clone()).request(), Some(&first));
+    assert_eq!(Asked::LimitReached.request(), None);
 }
 
 #[test]
@@ -39,4 +40,15 @@ fn a_list_of_one_more_than_a_hundred_keeps_the_newest_hundred_and_says_more_exis
     assert_eq!(list.items.len(), 100);
     assert!(list.more);
     assert_eq!(list.items.last().map(|one| one.asked.as_secs()), Some(1));
+}
+
+#[test]
+fn a_requests_day_is_the_utc_day_it_was_made_on() {
+    assert_eq!(request(0).day(), 0);
+    assert_eq!(request(86_399).day(), 0);
+    assert_eq!(request(86_400).day(), 1);
+    assert_eq!(
+        request(86_400 * 3 + 5).day_start(),
+        Timestamp::from_secs(86_400 * 3)
+    );
 }

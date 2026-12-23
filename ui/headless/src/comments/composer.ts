@@ -24,11 +24,12 @@ export interface Draft {
 
 /**
  * Why the server refused a send. `refused` means the writer has lost access,
- * `full` that the page holds as many posts as it may, `signed-out` that the
- * writer's session ended, and `invalid` that the text holds something the
- * server does not store, such as a control character.
+ * `full` that the page holds as many posts as it may, `yours-full` that the
+ * writer has written as many posts on the page as one person may,
+ * `signed-out` that the writer's session ended, and `invalid` that the text
+ * holds something the server does not store, such as a control character.
  */
-export type Refusal = "refused" | "full" | "signed-out" | "invalid";
+export type Refusal = "refused" | "full" | "yours-full" | "signed-out" | "invalid";
 
 /** The outcomes of a send that the server answered. A refusal with no reason means lost access. */
 export type SendResult<P> =

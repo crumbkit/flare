@@ -737,7 +737,8 @@ requests:
 - Shares, login codes and CLI tokens live in the table and the bucket, so
   a restart keeps them.
 - The table's TTL deletes expired login codes, CLI tokens with their label
-  slots, sessions and old keys. Every read compares the expiry with the
+  slots, sessions, old keys, access requests and each person's daily count
+  of new access requests. Every read compares the expiry with the
   clock first, so a late deletion changes no answer.
 
 ## The table's time-to-live
@@ -745,8 +746,11 @@ requests:
 DynamoDB deletes an item some time after the time in its `expires_at`
 attribute, often a few days later, when the table's time-to-live setting
 reads that attribute. Login codes, CLI tokens, the label slots that name
-each person's latest token, sessions, superseded sealing keys and access
-requests carry it. A CLI token and its label slot carry the token's expiry,
+each person's latest token, sessions, superseded sealing keys, access
+requests and each person's count of new access requests on one UTC day
+carry it. A day's count carries the time two days after its day starts.
+Each author's count of comments and replies on a flare carries none, and
+stays as long as the flare's comments. A CLI token and its label slot carry the token's expiry,
 90 days after `flare login` made it, and a revoke or `flare logout` does
 not move it. Once DynamoDB deletes them, the table keeps no record that
 the token existed or whose it was. An operator who wants a longer record

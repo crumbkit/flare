@@ -68,6 +68,25 @@ async fn a_person_who_can_open_a_flare_comments_and_replies_and_the_thread_nests
 }
 
 #[tokio::test]
+async fn a_reader_past_200_comments_on_a_flare_is_refused_and_its_owner_still_writes() {
+    let api = Api::start().await;
+    let (alice, bob, flare) = pair(&api).await;
+    for n in 0..200 {
+        let (status, body) = post(&api, &bob, &flare, None, &format!("bob-{n}")).await;
+        assert_eq!(status, 201, "comment {n}: {body}");
+    }
+    let (status, over) = post(&api, &bob, &flare, None, "bob-over").await;
+    assert_eq!(status, 409, "{over}");
+    assert_eq!(code(&over), "flare::comments::too_many_yours");
+    // A repeat of an earlier key still answers the first comment.
+    let (status, repeat) = post(&api, &bob, &flare, None, "bob-3").await;
+    assert_eq!(status, 200, "{repeat}");
+    // The admitted twin: the flare's owner still writes.
+    let (status, own) = post(&api, &alice, &flare, None, "alice-1").await;
+    assert_eq!(status, 201, "{own}");
+}
+
+#[tokio::test]
 async fn a_reply_to_a_reply_is_refused_and_a_reply_to_the_comment_is_admitted() {
     let api = Api::start().await;
     let (alice, _bob, flare) = pair(&api).await;

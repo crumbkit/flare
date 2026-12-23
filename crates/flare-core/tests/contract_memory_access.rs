@@ -33,3 +33,13 @@ fn concurrent_asks_store_one_request() {
     ))
     .unwrap();
 }
+
+#[test]
+fn the_daily_limit_holds() {
+    let fixture = AccessFixture::standard().unwrap();
+    let store = MemoryAccessRequests::new().with_day_limit(3);
+    block_on(access_requests::the_daily_limit_holds(
+        &store, &fixture, 3, &Threads,
+    ))
+    .unwrap();
+}

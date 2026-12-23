@@ -8,6 +8,31 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- One person writes at most 200 comments and replies on one flare, and
+  their deleted ones still count. The 201st write fails with the new code
+  `flare::comments::too_many_yours`, status 409, and the comment field
+  says that the person has written 200 comments and replies on the page.
+  The flare's owner has no such limit; the 2,000 of the flare still holds
+  for everyone. A hosted table stores one count item for each author on
+  each flare, `CMTF#<flare>` / `N#<author>`, kept as long as the flare's
+  comments, and counts only comments written after the upgrade.
+- One signed-in person makes at most 20 new access requests in one UTC
+  day, across every flare. The 21st press of "Ask the owner for access"
+  that day writes nothing and answers 429 with a page that says to ask
+  again tomorrow and has no button. A press on a flare whose request still
+  lives does not count. A hosted table stores one count item for each
+  person and day, `ASKBY#<requester>` / `D#<yyyymmdd>`, whose `expires_at`
+  lets the time-to-live delete it about two days later.
+- The new metric `LimitsReached` counts each refusal at one of these two
+  limits, with the `Reason` `comment_limit` or `access_limit`, and names
+  no person, flare or title.
+- flare-core: `CommentStoreError::TooManyYours`, `FlareError::TooManyYourComments`,
+  `Asked::LimitReached`, `NewComment::by_owner`, `MAX_COMMENTS_PER_PERSON`
+  and `MAX_NEW_REQUESTS_PER_DAY` are new. `Asked::request` answers an
+  `Option`, which is `None` for `LimitReached`. The contract suites gain
+  `the_person_limit_holds` and `the_daily_limit_holds`, and
+  `a_list_holds_the_newest_hundred` now asks as one person per request.
+
 - A CLI token's item and the label slot that names it carry the token's
   expiry, 90 days after its creation, in `expires_at`, so the table's
   time-to-live deletes both some time after the token ends, usually within

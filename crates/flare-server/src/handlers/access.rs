@@ -16,8 +16,10 @@
 //! on another site cannot post it. The route answers 303 back to `/s/<id>`
 //! once the request is stored or was already held, the not-found page when
 //! the deployment does not turn requests on, the flare is missing or the
-//! caller can open it, and the no-access page with a try-again message when
-//! a store did not answer.
+//! caller can open it, the no-access page with a try-again message when a
+//! store did not answer, and the no-access page with an ask-tomorrow
+//! message and no button, status 429, when the person already made
+//! [`MAX_NEW_REQUESTS_PER_DAY`] new requests that UTC day.
 
 use super::Ctx;
 use crate::appearance::Look;
@@ -25,14 +27,14 @@ use crate::assets;
 use crate::auth::Admitted;
 use crate::docs::escape;
 use crate::header::header;
-use crate::metrics::Event;
+use crate::metrics::{Event, Limit};
 use crate::problem::{Code, Problem};
 use crate::reading::script_tags;
 use crate::reply::Reply;
 use crate::sharing::{AskRefusal, Asking};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_core::Timestamp;
+use flare_core::{MAX_NEW_REQUESTS_PER_DAY, Timestamp};
 use http::StatusCode;
 use std::time::UNIX_EPOCH;
 
@@ -84,6 +86,9 @@ pub(crate) enum Gate {
     Asked(u64),
     /// The ask did not reach a store: the try-again message and the button.
     Failed,
+    /// The person made the most new requests one person makes in one UTC
+    /// day: the ask-tomorrow message and no button.
+    Limit,
 }
 
 /// The date of `seconds` since 1970, such as "13 December 2026", and as an
@@ -131,6 +136,9 @@ pub(crate) fn document(
         Gate::Failed => format!(
             "<p class=\"msg bad\" role=\"alert\">Your request may not have been sent. Try again.</p>{button}"
         ),
+        Gate::Limit => format!(
+            "<p class=\"msg bad\" role=\"alert\">You have asked for access to {MAX_NEW_REQUESTS_PER_DAY} flares today, the most in one day. You can ask again tomorrow.</p>"
+        ),
     };
     format!(
         "<!DOCTYPE html>\n{html}\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n{head}{script}</head>\n<body class=\"flare access\">\n{header}<main class=\"screen\">\n<div class=\"gate\"><h1>You cannot open this flare</h1><p>A flare is at this link, but it is not shared with you.</p>{under}</div>\n</main>\n</body>\n</html>\n",
@@ -142,13 +150,14 @@ pub(crate) fn document(
 }
 
 /// The no-access page as a reply: 403, since the reader may not open the
-/// flare, or 503 when the ask did not reach a store. Its policy lets it
-/// run flare's own scripts when it loads the menus entry.
+/// flare, 503 when the ask did not reach a store, or 429 when the person
+/// reached the day's limit of new requests. Its policy lets it run flare's
+/// own scripts when it loads the menus entry.
 pub(crate) fn reply(look: &Look<'_>, reader: &str, id: &str, gate: Gate) -> Reply {
-    let status = if gate == Gate::Failed {
-        StatusCode::SERVICE_UNAVAILABLE
-    } else {
-        StatusCode::FORBIDDEN
+    let status = match gate {
+        Gate::Failed => StatusCode::SERVICE_UNAVAILABLE,
+        Gate::Limit => StatusCode::TOO_MANY_REQUESTS,
+        Gate::Ask | Gate::Asked(_) => StatusCode::FORBIDDEN,
     };
     let menus = assets::menus_entry();
     let reply = Reply::html(status, document(look, reader, id, gate, menus));
@@ -190,6 +199,12 @@ where
 {
     let api = ctx.shared.sharing.as_deref().ok_or(Code::NotFound)?;
     match api.ask(&admitted.principal, id, now(ctx)).await {
+        Ok(Asking::LimitReached) => {
+            ctx.shared.count(Event::LimitReached {
+                limit: Limit::AccessRequests,
+            });
+            Ok(reply(&ctx.look(), &reader(admitted), id, Gate::Limit))
+        }
         Ok(asking) => {
             if asking == Asking::Sent {
                 ctx.shared.count(Event::AccessRequested);

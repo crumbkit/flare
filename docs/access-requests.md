@@ -24,6 +24,12 @@ written.
   may not have been sent. Try again." and the button. A retry writes
   nothing more if the first request was stored.
 - A missing flare and a malformed id still get the not-found page.
+- One person makes at most 20 new requests in one UTC day, across every
+  flare. The 21st press that day writes nothing and answers 429 with "You
+  have asked for access to 20 flares today, the most in one day. You can
+  ask again tomorrow." and no button. A press on a flare whose request
+  still lives is not a new request and does not count. The owner sees
+  nothing of a refused press.
 
 The request carries no message. Flare sends no email or chat notice.
 
@@ -71,12 +77,19 @@ DynamoDB's time-to-live deletes it. Flare also hides an expired item that
 the time-to-live has not yet deleted. The flare-aws README gives the item
 keys.
 
+The same write raises a count of the person's new requests that UTC day,
+one item per person and day that holds the person's id and the number.
+It carries `expires_at` two days after the day starts, so the
+time-to-live deletes it after about two days. The in-memory store keeps no
+count and counts the requests it holds.
+
 ## Reads and limits
 
 - A person without access who opens the flare makes one read of their own
   request.
-- A press makes one conditional write of the flare's item and one write of
-  the owner's item.
+- A press makes one conditional write of the flare's item, one write of
+  the owner's item and one conditional write of the day's count, in one
+  transaction.
 - The owner's reading page reads the owner's requests newest first and
   keeps those on the flare. It stops at the first expired request or once
   it holds 101, so it reads at worst every live request of the owner.
@@ -84,4 +97,5 @@ keys.
   100 and say whether more exist.
 - Each stored request counts once in the metric `AccessRequests`
   ([metrics.md](metrics.md)). A press that finds a request already waiting
-  is not counted.
+  is not counted. A press refused at the day's limit counts once in
+  `LimitsReached` with the `Reason` `access_limit`.

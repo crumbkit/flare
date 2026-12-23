@@ -95,7 +95,10 @@ impl super::Refused {
             )),
             ApiCode::ServerDeadline | ApiCode::ServerFault => Some(Recovery::Retry),
             ApiCode::HtmlNotUtf8 => Some(Recovery::after("save the file as UTF-8", Then::Retry)),
-            ApiCode::TooManyVersions | ApiCode::VersionKindChanged | ApiCode::TooManyComments => {
+            ApiCode::TooManyVersions
+            | ApiCode::VersionKindChanged
+            | ApiCode::TooManyComments
+            | ApiCode::TooManyYourComments => {
                 Some(Recovery::Run(Call::new(&["share"]).arg("file")))
             }
             _ => None,

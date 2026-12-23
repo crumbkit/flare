@@ -1,3 +1,4 @@
+use super::comments::yyyymmdd;
 use super::{Key, entry_of, grantee_of};
 use flare_core::{
     Digest, Person, Position, PrincipalId, Reader, ShareId, ShareVersion, Timestamp, TokenId,
@@ -41,6 +42,9 @@ fn every_key(
         ),
         Key::index_marker(&Reader::Person(person.clone()), share, other),
         Key::seen(person, share),
+        Key::comment_count(share),
+        Key::comment_author_count(share, person),
+        Key::asks_by(person, created.as_secs() / 86_400),
     ]
 }
 
@@ -250,4 +254,23 @@ fn a_group_readers_index_has_its_own_partition_apart_from_every_person() {
         Key::index_entry(&everyone, &flare, Position::new(1)).pk,
         "ACT#everyone"
     );
+}
+
+#[test]
+fn a_day_names_its_utc_date_in_eight_digits() {
+    assert_eq!(yyyymmdd(0), "19700101");
+    assert_eq!(yyyymmdd(59), "19700301");
+    assert_eq!(yyyymmdd(11_016), "20000229");
+    assert_eq!(yyyymmdd(20_810), "20261223");
+    assert_eq!(yyyymmdd(20_819), "20270101");
+}
+
+#[test]
+fn one_persons_day_counts_are_kept_apart_by_day_and_by_person() {
+    let ana = principal("ana@example.org");
+    let jo = principal("jo@example.org");
+    assert_eq!(Key::asks_by(&ana, 20_810).sk, "D#20261223");
+    assert_eq!(Key::asks_by(&ana, 20_810).pk, "ASKBY#ana@example.org");
+    assert_ne!(Key::asks_by(&ana, 20_810), Key::asks_by(&ana, 20_811));
+    assert_ne!(Key::asks_by(&ana, 20_810), Key::asks_by(&jo, 20_810));
 }

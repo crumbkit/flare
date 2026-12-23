@@ -10,6 +10,13 @@
 //! absent or expired, so one person holds one live request per flare. A
 //! replaced expired request leaves its old owner item until the
 //! time-to-live removes it, and every read skips an expired item.
+//!
+//! The same transaction raises the requester's count of the UTC day,
+//! `ASKBY#<requester>` / `D#<yyyymmdd>`, only below the day's limit. The
+//! count item's `expires_at` is two days after the day starts, so the
+//! table's time-to-live removes it once no ask can read it. A repeat of a
+//! live request returns before the transaction is built, so it never
+//! raises the count.
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
@@ -19,23 +26,61 @@ use crate::dynamodb::items::{
 use crate::dynamodb::keys::Key;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
-use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
-use aws_sdk_dynamodb::types::{Put, TransactWriteItem};
+use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
+use aws_sdk_dynamodb::types::{Put, TransactWriteItem, Update};
 use flare_core::{
-    AccessRequest, AccessRequests, AccessRequestsError, Asked, MAX_LISTED_REQUESTS, PrincipalId,
-    RequestList, ShareId, Timestamp,
+    AccessRequest, AccessRequests, AccessRequestsError, Asked, MAX_LISTED_REQUESTS,
+    MAX_NEW_REQUESTS_PER_DAY, PrincipalId, RequestList, ShareId, Timestamp,
 };
 
 /// Keeps access requests in the table.
 #[derive(Debug, Clone)]
 pub struct DynamoAccessRequests {
     table: Table,
+    day_limit: usize,
 }
 
 impl DynamoAccessRequests {
     pub(crate) fn from_table(table: Table) -> Self {
-        Self { table }
+        Self {
+            table,
+            day_limit: MAX_NEW_REQUESTS_PER_DAY,
+        }
     }
+
+    /// The same store with `limit` new requests per person and day, so a
+    /// test reaches the limit with a few requests.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_day_limit(mut self, limit: usize) -> Self {
+        self.day_limit = limit;
+        self
+    }
+}
+
+/// How long a day's count item lives after its day starts: two days, in
+/// seconds, so it outlives every ask of its day.
+const DAY_COUNT_LIFE: u64 = 2 * 24 * 60 * 60;
+
+/// Raises the requester's count of the request's day by one only below
+/// `limit`, and sets the item's expiry.
+fn day_count(table: &str, request: &AccessRequest, limit: usize) -> Option<TransactWriteItem> {
+    let key = Key::asks_by(&request.requester, request.day());
+    let expires = request.day_start().as_secs().saturating_add(DAY_COUNT_LIFE);
+    let update = Update::builder()
+        .table_name(table)
+        .set_key(Some(key_map(&key)))
+        .update_expression("ADD #n :one SET #t = :expires")
+        .condition_expression("attribute_not_exists(#n) OR #n < :max")
+        .set_expression_attribute_names(Some(names(&[("#n", attr::COUNT), ("#t", attr::TTL)])))
+        .set_expression_attribute_values(Some(values(vec![
+            (":one", number(1)),
+            (":expires", number(expires)),
+            (":max", number(u64::try_from(limit).ok()?)),
+        ])))
+        .build()
+        .ok()?;
+    Some(TransactWriteItem::builder().update(update).build())
 }
 
 /// The partition of a flare's requests.
@@ -137,6 +182,7 @@ fn put_unless_live(table: &str, item: Item, now: Timestamp) -> Option<TransactWr
 struct AskOp<'a> {
     table: &'a Table,
     request: &'a AccessRequest,
+    day_limit: usize,
 }
 
 impl Attempt for AskOp<'_> {
@@ -165,13 +211,17 @@ impl Attempt for AskOp<'_> {
             ItemRole::AccessRequestEntry,
             put(name, item(&at_owner, request), Some(ABSENT)).ok_or(Sent::Unavailable)?,
         );
+        transaction.push(
+            ItemRole::AccessRequestDay,
+            day_count(name, request, self.day_limit).ok_or(Sent::Unavailable)?,
+        );
         Ok(transaction)
     }
 
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Asked, AccessRequestsError> {
         match self.table.transact(built, token, "access request").await {
             Ok(()) => Sent::Done(Asked::Sent(self.request.clone())),
-            Err(classified) => failed(classified),
+            Err(classified) => ask_failed(classified),
         }
     }
 
@@ -186,10 +236,16 @@ impl Attempt for AskOp<'_> {
     }
 }
 
-/// What a failed ask means. Another ask stored a live request since the
-/// read, so a fresh read answers it.
-pub(super) fn failed<T>(classified: Classified) -> Sent<T, AccessRequestsError> {
-    classified.sent(|_, _| Sent::Again)
+/// What a failed ask means. The day's count at its limit means the limit
+/// is reached. Otherwise another ask stored a live request since the read,
+/// so a fresh read answers it. The flare's item ranks before the count, so
+/// a repeat that met the other ask reads again and answers the first
+/// request.
+pub(super) fn ask_failed(classified: Classified) -> Sent<Asked, AccessRequestsError> {
+    classified.sent(|role, _| match role {
+        ItemRole::AccessRequestDay => Sent::Done(Asked::LimitReached),
+        _ => Sent::Again,
+    })
 }
 
 impl DynamoAccessRequests {
@@ -263,6 +319,7 @@ impl AccessRequests for DynamoAccessRequests {
         let op = AskOp {
             table: &self.table,
             request: &request,
+            day_limit: self.day_limit,
         };
         run(self.table.policy(), &op)
             .await

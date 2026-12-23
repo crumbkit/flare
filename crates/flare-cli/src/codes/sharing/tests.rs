@@ -155,6 +155,7 @@ fn a_full_share_a_changed_kind_and_a_full_comment_thread_run_flare_share_for_a_n
         ApiCode::TooManyVersions,
         ApiCode::VersionKindChanged,
         ApiCode::TooManyComments,
+        ApiCode::TooManyYourComments,
     ] {
         assert_eq!(
             Refused::new(code, None, SERVER).recovery(),
@@ -183,7 +184,7 @@ fn no_share_api_hint_that_says_to_share_again_reaches_the_cli_as_a_hint() {
             code.text()
         );
     }
-    assert_eq!(checked, 7, "seven share API hints say to share again");
+    assert_eq!(checked, 8, "eight share API hints say to share again");
 }
 
 #[test]

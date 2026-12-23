@@ -26,8 +26,12 @@ pub enum AccessRequestsError {
 pub trait AccessRequests: Send + Sync {
     /// Stores `request` unless the same person has a live request on the
     /// same flare at `request.asked`, in which case it writes nothing and
-    /// answers that first request. Two asks of one person on one flare
-    /// that run together store one request.
+    /// answers that first request. Otherwise, when the person already made
+    /// [`MAX_NEW_REQUESTS_PER_DAY`](crate::MAX_NEW_REQUESTS_PER_DAY) new
+    /// requests on the UTC day of `request.asked`, it writes nothing and
+    /// answers [`Asked::LimitReached`]. Two asks of one person on one
+    /// flare that run together store one request, and asks that run
+    /// together never store more than the day's limit.
     ///
     /// # Errors
     ///

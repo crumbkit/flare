@@ -1,4 +1,5 @@
-access::failed
+access::ask_failed
+  Done(LimitReached) <- Conflict(AccessRequestDay)
   Busy(Conflict) <- Busy(Conflict)
   Busy(Throttled) <- Busy(Throttled)
   Unknown(Soon) <- Unknown(Soon)
@@ -8,6 +9,7 @@ access::failed
 comments::add_failed
   Unavailable <- Conflict(CommentPointer), Unavailable
   Refused(TooMany) <- Conflict(CommentCount)
+  Refused(TooManyYours) <- Conflict(CommentAuthorCount)
   Busy(Conflict) <- Busy(Conflict)
   Busy(Throttled) <- Busy(Throttled)
   Unknown(Soon) <- Unknown(Soon)

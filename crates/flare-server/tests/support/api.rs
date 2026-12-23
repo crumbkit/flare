@@ -248,7 +248,14 @@ impl Api {
     /// A server on a deployment that turns access requests on, keeping
     /// them in a memory store that fails while `faults.access` is on.
     pub async fn start_asking_owner() -> Self {
-        Self::launch(Admit::Anyone, None, (false, true), |app, _| app).await
+        Self::start_asking_owner_with(|app| app).await
+    }
+
+    /// The server of [`Api::start_asking_owner`], whose app `extra`
+    /// finishes after the share API is added, such as by turning metrics
+    /// on.
+    pub async fn start_asking_owner_with(extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {
+        Self::launch(Admit::Anyone, None, (false, true), |app, _| extra(app)).await
     }
 
     /// The server of [`Api::start_asking_owner`], which a browser reaches

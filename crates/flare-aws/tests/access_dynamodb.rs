@@ -46,6 +46,57 @@ async fn concurrent_asks_store_one_request() {
         .unwrap();
 }
 
+#[tokio::test(flavor = "multi_thread")]
+async fn the_daily_limit_holds() {
+    let fixture = AccessFixture::standard().unwrap();
+    let stores = fresh().await;
+    let store = stores.access.clone().with_day_limit(3);
+    access_requests::the_daily_limit_holds(&store, &fixture, 3, &Joined)
+        .await
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_days_count_expires_two_days_after_the_day_starts() {
+    let config = fresh_config().await;
+    let stores = Stores::connect_at(&config, &endpoints());
+    let day = 20_810;
+    stores
+        .access
+        .ask(request(day * 86_400 + 5_000))
+        .await
+        .unwrap();
+    let scanned = stand_in::dynamodb_client()
+        .scan()
+        .table_name(config.table().as_str())
+        .send()
+        .await
+        .unwrap();
+    let counts: Vec<(String, String, String, String)> = scanned
+        .items()
+        .iter()
+        .filter_map(|item| {
+            let pk = item.get("pk")?.as_s().ok()?.clone();
+            pk.starts_with("ASKBY#").then_some(())?;
+            Some((
+                pk,
+                item.get("sk")?.as_s().ok()?.clone(),
+                item.get("n")?.as_n().ok()?.clone(),
+                item.get(stand_in::TTL_ATTRIBUTE)?.as_n().ok()?.clone(),
+            ))
+        })
+        .collect();
+    assert_eq!(
+        counts,
+        [(
+            "ASKBY#jo@example.org".to_owned(),
+            "D#20261223".to_owned(),
+            "1".to_owned(),
+            ((day + 2) * 86_400).to_string(),
+        )]
+    );
+}
+
 fn request(asked: u64) -> AccessRequest {
     AccessRequest::new(
         ShareId::from_random([4; 16]),

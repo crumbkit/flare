@@ -45,6 +45,8 @@ const ROLES: [ItemRole; 41] = [
     ItemRole::OldSealingKey,
     ItemRole::OldSession,
     ItemRole::CommentCount,
+    ItemRole::CommentAuthorCount,
+    ItemRole::AccessRequestDay,
     ItemRole::CursorCount,
     ItemRole::EvictedRecipient,
     ItemRole::Version,
@@ -169,7 +171,7 @@ fn finals<R: Debug + Copy>(
 fn answers() -> String {
     let mut table = String::new();
     let t = &mut table;
-    sends(t, "access::failed", access::failed::<()>);
+    sends(t, "access::ask_failed", access::ask_failed);
     sends(t, "comments::add_failed", comments::add_failed::<()>);
     sends(t, "comments::change_failed", comments::change_failed::<()>);
     sends(t, "cursors::failed", cursors::failed::<()>);

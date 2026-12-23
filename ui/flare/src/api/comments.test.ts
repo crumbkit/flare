@@ -213,6 +213,28 @@ describe("posting a comment", () => {
     );
     expect(failure instanceof ApiError && failure.kind).toBe("full");
   });
+
+  it("names the writer's own limit on a flare apart from a full flare", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(409, { code: "flare::comments::too_many_yours" })),
+    );
+    const failure = await postComment({ flare: "f1", body: "x", key: "k" }).catch(
+      (error: unknown) => error,
+    );
+    expect(failure instanceof ApiError && failure.kind).toBe("yours-full");
+  });
+
+  it("reads a 409 whose body is not a problem document as a full flare", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("busy", { status: 409 })),
+    );
+    const failure = await postComment({ flare: "f1", body: "x", key: "k" }).catch(
+      (error: unknown) => error,
+    );
+    expect(failure instanceof ApiError && failure.kind).toBe("full");
+  });
 });
 
 describe("a comment on highlighted text", () => {

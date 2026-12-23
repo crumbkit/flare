@@ -599,6 +599,11 @@
           "type": "string"
         },
         {
+          "const": "flare::comments::too_many_yours",
+          "description": "One person writes at most 200 comments and replies on a flare; its owner has no such limit.",
+          "type": "string"
+        },
+        {
           "const": "flare::comments::unavailable",
           "description": "The comment store did not answer.",
           "type": "string"

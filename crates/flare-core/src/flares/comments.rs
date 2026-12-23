@@ -84,6 +84,7 @@ fn comment_refused(error: CommentStoreError) -> FlareError {
     match error {
         CommentStoreError::NotFound | CommentStoreError::Deleted => FlareError::CommentNotFound,
         CommentStoreError::TooMany => FlareError::TooManyComments,
+        CommentStoreError::TooManyYours => FlareError::TooManyYourComments,
         _ => FlareError::CommentsUnavailable,
     }
 }
@@ -166,9 +167,11 @@ impl<
     /// reply, [`FlareError::AnchorOnReply`] for a reply with an anchor,
     /// [`FlareError::AnchorKind`] for an anchor on a flare that is not
     /// Markdown, [`FlareError::AnchorInvalid`] for an anchor on a version
-    /// the flare does not have, [`FlareError::TooManyComments`] and
-    /// [`FlareError::CommentsUnavailable`]. Each refusal comes before any
-    /// write.
+    /// the flare does not have, [`FlareError::TooManyComments`],
+    /// [`FlareError::TooManyYourComments`] when the caller, who does not
+    /// own the flare, wrote the most comments one person may write on it,
+    /// and [`FlareError::CommentsUnavailable`]. Each refusal comes before
+    /// any write.
     pub async fn post_comment(
         &self,
         who: &Principal,
@@ -201,6 +204,7 @@ impl<
                 return Err(FlareError::ReplyToReply);
             }
         }
+        let by_owner = opened.share.owner() == &author;
         let new = NewComment::new(
             draft.id,
             draft.flare,
@@ -210,7 +214,8 @@ impl<
             draft.key,
             at,
         )
-        .with_anchor(draft.anchor);
+        .with_anchor(draft.anchor)
+        .with_by_owner(by_owner);
         match self.comments.add(new).await.map_err(comment_refused)? {
             Added::Created(comment) => Ok(Posted {
                 comment,

@@ -212,6 +212,11 @@ fn the_comment_and_cursor_codes_carry_the_statuses_the_routes_answer() {
         ),
         (ApiCode::TooManyComments, "flare::comments::too_many", 409),
         (
+            ApiCode::TooManyYourComments,
+            "flare::comments::too_many_yours",
+            409,
+        ),
+        (
             ApiCode::CommentsUnavailable,
             "flare::comments::unavailable",
             503,

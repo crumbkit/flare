@@ -5,6 +5,7 @@
 mod anchors;
 mod changes;
 mod latest;
+mod limits;
 
 pub use anchors::an_anchor_reads_back_and_a_delete_erases_it;
 pub use changes::{
@@ -12,11 +13,12 @@ pub use changes::{
     an_unknown_comment_is_not_found, concurrent_edit_and_delete_leave_one_consistent_state,
 };
 pub use latest::the_latest_comments_list_holds_a_flares_comments_newest_first;
+pub use limits::{the_flare_limit_holds, the_person_limit_holds};
 
 use super::{Clause, RunTogether, Violation, ensure, fixture, unexpected};
 use crate::{
-    Added, Comment, CommentAction, CommentBody, CommentId, CommentKey, CommentStore,
-    CommentStoreError, NewComment, Position, PrincipalId, ShareId, Timestamp,
+    Added, Comment, CommentAction, CommentBody, CommentId, CommentKey, CommentStore, NewComment,
+    Position, PrincipalId, ShareId, Timestamp,
 };
 
 /// The people, flares and texts that the suite uses.
@@ -25,6 +27,7 @@ use crate::{
 pub struct CommentFixture {
     ana: PrincipalId,
     jo: PrincipalId,
+    bo: PrincipalId,
 }
 
 impl CommentFixture {
@@ -38,6 +41,7 @@ impl CommentFixture {
         Ok(Self {
             ana: fixture(PrincipalId::try_from("ana@example.org"))?,
             jo: fixture(PrincipalId::try_from("jo@example.org"))?,
+            bo: fixture(PrincipalId::try_from("bo@example.org"))?,
         })
     }
 
@@ -330,41 +334,5 @@ pub async fn concurrent_comments_get_distinct_positions<C: CommentStore>(
         one_each && listed.len() == 1,
         Clause::ConcurrentCommentsGetDistinctPositions,
         || format!("same key: {first:?} and {second:?}, listed {listed:?}"),
-    )
-}
-
-/// A flare that holds `limit` comments refuses the next with too many and
-/// writes nothing, a repeat of an earlier key still answers the first
-/// comment, and another flare is not affected. The caller builds the store
-/// with that limit.
-///
-/// # Errors
-///
-/// Returns [`Clause::TheFlareLimitHolds`] otherwise.
-pub async fn the_flare_limit_holds<C: CommentStore>(
-    store: &C,
-    contract_fixture: &CommentFixture,
-    limit: u8,
-) -> Result<(), Violation> {
-    for tag in 1..=limit {
-        unexpected(store.add(contract_fixture.comment(tag, 1, None)?).await)?;
-    }
-    let over = store
-        .add(contract_fixture.comment(limit.saturating_add(1), 1, None)?)
-        .await;
-    let repeat = unexpected(store.add(contract_fixture.comment(2, 1, None)?).await)?;
-    let other = unexpected(
-        store
-            .add(contract_fixture.comment(limit.saturating_add(2), 2, None)?)
-            .await,
-    )?;
-    let listed = unexpected(store.of_flare(&flare_id(1)).await)?;
-    ensure(
-        over == Err(CommentStoreError::TooMany)
-            && matches!(repeat, Added::Repeated(_))
-            && created(other).is_some()
-            && listed.len() == usize::from(limit),
-        Clause::TheFlareLimitHolds,
-        || format!("over {over:?}, repeat {repeat:?}, listed {}", listed.len()),
     )
 }
