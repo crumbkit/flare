@@ -1,7 +1,8 @@
 //! Unit tests of the key cache's fetches: a sign-in that waits for another
 //! sign-in's fetch, a held key looked up during a fetch, and a sign-in
-//! dropped during its own fetch. The cache reads only the monotonic clock,
-//! so tests/proxy.rs moves the system clock back through the crate's clock.
+//! dropped during its own fetch. tests/proxy.rs sets the system clock back
+//! and suspends the host through the crate's clock, and the clock's own
+//! tests cover how an age is measured on both clocks.
 //!
 //! Each test polls the sign-ins by hand, so the second sign-in is waiting on
 //! the cache before the first one's fetch answers.
@@ -16,6 +17,7 @@ use std::cell::Cell;
 use std::pin::{Pin, pin};
 use std::sync::LazyLock;
 use std::task::{Context, Poll, Waker};
+use std::time::{Instant, UNIX_EPOCH};
 use tokio::sync::watch;
 
 /// The reply that a held fetch gives once a test sets it.
@@ -76,9 +78,12 @@ fn key_set(kids: &[&str]) -> Vec<u8> {
 }
 
 /// The time the cache's first set was fetched, the same at every call.
-fn start() -> Instant {
+fn start() -> Moment {
     static START: LazyLock<Instant> = LazyLock::new(flare_core::clock::instant);
-    *START
+    Moment {
+        instant: *START,
+        wall: UNIX_EPOCH + Duration::from_secs(1_800_000_000),
+    }
 }
 
 /// A cache that holds the key `old`, fetched at [`start`], and keeps its
@@ -110,7 +115,7 @@ fn waits<F: Future>(sign_in: Pin<&mut F>) -> bool {
 /// endpoint received.
 async fn two_sign_ins(
     kid: &str,
-    now: Instant,
+    now: Moment,
     answer: Answer,
 ) -> (Option<KeyError>, Option<KeyError>, usize) {
     let cache = oidc_cache();
@@ -259,7 +264,7 @@ async fn under_the_oidc_rule_a_stale_set_whose_fetch_fails_refuses_held_and_new_
 async fn held_keys_stop_answering_a_day_after_the_last_successful_fetch() {
     let cache = cache();
     let down = Endpoint::answering(Err(ReplyError::Unreachable));
-    let before = start() + HELD_KEYS_LIFETIME - REFRESH_INTERVAL;
+    let before = start() + (HELD_KEYS_LIFETIME - REFRESH_INTERVAL);
     let found = cache.key_with("old", before, || down.fetch()).await;
     assert_eq!(found.err(), None, "the held key answers within the day");
     let after = start() + HELD_KEYS_LIFETIME;
@@ -304,7 +309,7 @@ async fn a_held_key_answers_at_once_while_another_lookup_fetches_the_stale_set()
 async fn a_lookup_during_a_fetch(
     cache: &KeyCache,
     kid: &str,
-    now: Instant,
+    now: Moment,
     answer: Answer,
 ) -> (bool, Option<KeyError>, Option<KeyError>, usize) {
     let endpoint = Endpoint::held();
@@ -340,7 +345,7 @@ async fn a_held_key_a_day_past_the_last_fetch_waits_for_a_fetch_in_progress_and_
     );
     // The admitted twin: one second earlier the held key answers at once,
     // and the fetch's failure leaves it answering.
-    let before = after - Duration::from_secs(1);
+    let before = start() + (HELD_KEYS_LIFETIME - Duration::from_secs(1));
     assert_eq!(
         a_lookup_during_a_fetch(&cache(), "old", before, down()).await,
         (false, None, None, 1),
