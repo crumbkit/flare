@@ -29,16 +29,22 @@ const refresh = setting("FLARE_JOURNEY_REFRESH");
 const outside = setting("FLARE_JOURNEY_OUTSIDE");
 
 /**
- * The warning Chromium logs for each name in the content host's
- * Permissions-Policy that it does not recognise. The headless Chromium the
- * journey runs does not recognise `web-share`, which the list keeps for
- * browsers that do; any other unrecognised name fails the journey.
+ * The features of the content host's Permissions-Policy that a Chromium
+ * build the journey runs does not recognise: the Linux build has no
+ * `bluetooth` and the macOS headless shell has no `web-share`. The list
+ * keeps both for the builds that offer them.
+ */
+const platformFeatures = ["bluetooth", "web-share"];
+
+/**
+ * Whether `text` is the warning Chromium logs for a name in the content
+ * host's Permissions-Policy that it does not recognise, other than a
+ * platform feature. Such a name fails the journey.
  */
 function unrecognisedFeature(text: string): boolean {
-  return (
-    text.startsWith("Error with Permissions-Policy header: Unrecognized feature") &&
-    text !== "Error with Permissions-Policy header: Unrecognized feature: 'web-share'."
-  );
+  const prefix = "Error with Permissions-Policy header: Unrecognized feature: ";
+  if (!text.startsWith(prefix)) return false;
+  return !platformFeatures.some((feature) => text === `${prefix}'${feature}'.`);
 }
 
 /**
@@ -254,15 +260,19 @@ test("a blank target and a download link in an uploaded page do nothing", async 
   await expect(inner.getByText("The links page draws its own text.")).toBeVisible();
 
   // The sandbox has no allow-popups and no allow-downloads, so the browser
-  // opens no window and saves the `data:` file nowhere. A browser follows
-  // the download link to the outside origin as a navigation of the frame,
-  // which the reading page's frame-src refuses. That link is clicked last
-  // as the marker: once its refusal arrives, the browser has handled the
+  // opens no window and saves the `data:` file nowhere. Chromium refuses
+  // that download in the sandbox; WebKit follows the `data:` link as a
+  // navigation of the frame, which the reading page's frame-src refuses. A
+  // browser follows the download link to the outside origin as a
+  // navigation too, and frame-src refuses it. That link is clicked last as
+  // the marker: once its refusal arrives, the browser has handled the
   // clicks before it.
   await inner.locator("#blank").click();
   await inner.locator("#download").click();
   await inner.locator("#download-outside").click();
-  await expect.poll(() => violations).toEqual([`frame-src blocked ${outside}`]);
+  const refused = [`frame-src blocked ${outside}`];
+  if (browserName === "webkit") refused.unshift("frame-src blocked data");
+  await expect.poll(() => violations).toEqual(refused);
   expect(opened).toEqual([]);
   expect(saved).toEqual([]);
   expect(context.pages()).toEqual([page]);

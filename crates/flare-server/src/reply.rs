@@ -285,10 +285,11 @@ const DNS_PREFETCH_CONTROL: HeaderName = HeaderName::from_static("x-dns-prefetch
 /// feature this fixed list names, so neither the uploaded page nor a frame
 /// inside it gets the feature. Chromium logs a warning for each name it
 /// does not recognise, and the HTML journey fails on that warning, so the
-/// list names only features that the journey's Chromium recognises, and
-/// `web-share`, which that Chromium does not recognise and the list keeps
-/// for browsers that do. A feature a browser adds later is not denied
-/// until it joins this list.
+/// list names only features that the journey's Chromium builds recognise.
+/// The two exceptions are `bluetooth`, which the Linux build leaves out,
+/// and `web-share`, which the macOS headless shell leaves out; the list
+/// keeps both for the builds that offer them. A feature a browser adds
+/// later is not denied until it joins this list.
 const DENY_FEATURES: &str = "accelerometer=(), autoplay=(), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=()";
 
 impl Reply {
