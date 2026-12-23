@@ -158,7 +158,7 @@ repairs it:
 | State | Entered when | Leaves to | Stored |
 | --- | --- | --- | --- |
 | active | A code exchange succeeds | revoked, expired | SHA-256 hash, owner address, label, created time, expiry 90 days after creation, the expiry again in `expires_at`, and under a `domain` rule that rule's domain |
-| revoked | `flare logout`, `DELETE /api/tokens/{id}` by its owner, or a new token for the same owner with the same label | expired | Revoked time; the hash stays so a revoked token answers 401, and `expires_at` does not change |
+| revoked | `flare logout`, `DELETE /api/tokens/{id}` by its owner, a new token for the same owner with the same label, or an operator's `flare people sign-out` | expired | Revoked time; the hash stays so a revoked token answers 401, and `expires_at` does not change |
 | expired | The expiry passes | none | Treated as unusable on read; DynamoDB's time-to-live deletes the item and its label slot |
 
 - A request with an expired, revoked or unknown token answers 401
@@ -186,7 +186,8 @@ repairs it:
   `flare::tokens::sign_in_needed`. Under a `domain` or `anyone` rule the
   server cannot tell from an address whether its account still belongs to
   the domain, so a token made under the current rule keeps working until it
-  expires or its owner revokes it.
+  expires, its owner revokes it, or an operator runs
+  `flare people sign-out`, as docs/hosting.md's offboarding steps say.
 - `flare logout --yes` revokes the token whose id the Keychain's token
   holds, deletes the Keychain item and forgets `login.json`. A token the
   server no longer knows still counts as logged out. `revoked` is false

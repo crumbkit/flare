@@ -394,5 +394,6 @@ impl Admit {
     }
 }
 
+mod session_id;
 #[cfg(test)]
 mod tests;

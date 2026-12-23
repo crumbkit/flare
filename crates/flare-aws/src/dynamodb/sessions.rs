@@ -330,19 +330,20 @@ impl SessionStore for DynamoSessionStore {
             .result(SessionStoreError::Unavailable)
     }
 
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
         let op = RemoveAllOp {
             table: &self.table,
             person,
         };
+        let mut ended = 0;
         for _ in 0..END_ALL_PASSES {
-            if run(self.table.policy(), &op)
+            let pass = run(self.table.policy(), &op)
                 .await
-                .result(SessionStoreError::Unavailable)?
-                == 0
-            {
-                return Ok(());
+                .result(SessionStoreError::Unavailable)?;
+            if pass == 0 {
+                return Ok(ended);
             }
+            ended += pass;
         }
         Err(SessionStoreError::Unavailable)
     }

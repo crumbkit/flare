@@ -284,3 +284,40 @@ fn every_workspace_domain_converts_to_the_mail_domain_of_the_same_name() {
         );
     }
 }
+
+#[test]
+fn a_listed_person_s_sessions_are_kept_under_their_entry_s_principal() {
+    let list = AllowList::new(vec![entry("ana@example.org", "ana-entry")]).unwrap();
+    let ana = Person::from(Email::try_from("ana@example.org").unwrap());
+    assert_eq!(
+        Admit::Emails(list).session_id(&ana),
+        Some(PrincipalId::try_from("ana-entry").unwrap())
+    );
+}
+
+#[test]
+fn an_unlisted_person_s_sessions_are_kept_under_their_address_unless_an_entry_holds_it() {
+    let list = AllowList::new(vec![
+        entry("ana@example.org", "ana-entry"),
+        entry("bo@example.org", "jo@example.org"),
+    ])
+    .unwrap();
+    let rule = Admit::Emails(list);
+    let rita = Person::from(Email::try_from("rita@example.org").unwrap());
+    assert_eq!(rule.session_id(&rita), Some(rita.principal_id()));
+    let jo = Person::from(Email::try_from("jo@example.org").unwrap());
+    assert_eq!(rule.session_id(&jo), None, "bo's entry holds jo's address");
+}
+
+#[test]
+fn under_a_domain_or_anyone_rule_a_person_s_sessions_are_kept_under_their_own_id() {
+    let domain = Admit::Domain(DomainRule::new(
+        WorkspaceDomain::try_from("example.org").unwrap(),
+    ));
+    let ana = Person::from(Email::try_from("ana@example.org").unwrap());
+    let ada = Person::try_from("ada").unwrap();
+    for rule in [domain, Admit::Anyone] {
+        assert_eq!(rule.session_id(&ana), Some(ana.principal_id()));
+        assert_eq!(rule.session_id(&ada), Some(ada.principal_id()));
+    }
+}

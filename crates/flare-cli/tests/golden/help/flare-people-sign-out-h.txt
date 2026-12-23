@@ -1,0 +1,18 @@
+End every session and revoke every token of one person on the hosted site
+
+Usage: flare people sign-out [OPTIONS] <PERSON>
+
+Arguments:
+  <PERSON>  The person: an address, or a username on a site under hosted.identity's username_claim
+
+Options:
+      --config <PATH>  The config file whose hosted.stores names the table; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
+      --yes            Proceed without asking for confirmation
+  -h, --help           Print help (see more with '--help')
+
+Examples:
+  flare people sign-out ana@example.com --config /etc/flare/config.json --yes
+
+Effects: destructive, idempotent, open-world.
+Global flags: --json, --fields <FIELD>, --full, --no-input. `flare people sign-out --help` describes them.
+Next: flare people sign-out --help explains each column.

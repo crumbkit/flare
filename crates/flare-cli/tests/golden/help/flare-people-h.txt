@@ -1,0 +1,12 @@
+Sign one person out of a hosted site
+
+Usage: flare people [OPTIONS] <COMMAND>
+
+Commands:
+  sign-out  End every session and revoke every token of one person on the hosted site
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare people --help` describes them.
+Next: flare people <COMMAND> -h

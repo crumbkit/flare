@@ -114,4 +114,18 @@ impl TokenStore for MemoryTokenStore {
         state.tokens.insert(id.clone(), token.revoked_at(at));
         Ok(())
     }
+
+    async fn active_of(
+        &self,
+        owner: &Person,
+        now: Timestamp,
+    ) -> Result<Vec<TokenId>, TokenStoreError> {
+        let state = locked(&self.state).ok_or(TokenStoreError::Unavailable)?;
+        Ok(state
+            .tokens
+            .values()
+            .filter(|token| token.owner() == owner && token.is_active(now))
+            .map(|token| token.id().clone())
+            .collect())
+    }
 }

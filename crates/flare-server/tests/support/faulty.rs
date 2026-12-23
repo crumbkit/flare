@@ -162,6 +162,14 @@ impl TokenStore for FaultyTokens {
         self.check().await?;
         self.inner.revoke(id, owner, at).await
     }
+    async fn active_of(
+        &self,
+        owner: &Person,
+        now: Timestamp,
+    ) -> Result<Vec<TokenId>, TokenStoreError> {
+        self.check().await?;
+        self.inner.active_of(owner, now).await
+    }
 }
 
 /// A response store that fails while its switch is on, and fails its

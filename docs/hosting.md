@@ -107,16 +107,12 @@ writes no line and creates no folder.
   domain where someone else, such as a former employee, could have created
   one lets that account sign in. A `domain` rule admits only accounts of
   the Workspace domain, so it avoids this.
-- Under a `domain` rule, a CLI token keeps working after its owner's
-  account is suspended or leaves the Workspace domain, until the token
-  expires up to 90 days after it was issued. The server checks the
+- Under a `domain` or `anyone` rule, a CLI token keeps working after its
+  owner's account is suspended or leaves the Workspace domain, until the
+  token expires up to 90 days after it was issued. The server checks the
   owner's address and the domain whose rule admitted them on each
   request, and neither shows that the account left. To end such a
-  person's access sooner, delete their token items from the table: each
-  has the partition key `TOKEN#<id>`, the sort key `TOKEN` and the
-  person's address in `owner`. A deleted token answers 401
-  `flare::tokens::sign_in_needed`. The other remedy is to switch to an
-  `emails` rule that leaves the person off and restart the server.
+  person's access, follow [Offboarding a person](#offboarding-a-person).
 - Register `<origin>/auth/oidc/callback` as the redirect URI of the Google
   client, such as `https://flare.example.com/auth/oidc/callback`.
 - `flare serve` logs to standard error. Each line that a request's work
@@ -836,9 +832,30 @@ of who signed in exports the table before then.
   sign in again, but their live session can last up to 7 days after
   sign-in. While that session is live, they can still get a flare token
   with `flare login`. That token works until revoked or expired, up to 90
-  days after issue, as [The share API](#the-share-api) says.
-- Ending every session of one person means deleting the items under
-  `SESSOF#<person id>` and the sessions they name.
+  days after issue.
+
+## Offboarding a person
+
+flare never asks Google again after a sign-in, so a suspended account
+keeps its sessions and tokens until they expire: up to 7 days for a
+session and 90 days for a token. To end a person's access at once:
+
+1. Suspend or remove the account in the directory, or take the address
+   off an `emails` list and restart the server. Until then the person
+   can sign in again.
+2. Run `flare people sign-out <person> --config <path> --yes` with the
+   config of `flare serve`. `<person>` is the address, or the username on
+   a site under `hosted.identity`'s `username_claim`. The command ends
+   every session of the person, waits 61 seconds so that a login code
+   issued just before has expired, and revokes every active token of the
+   person. It prints how many sessions it ended and how many tokens it
+   revoked.
+
+The person's next page asks them to sign in, and their next `flare`
+command fails with 401 `flare::tokens::sign_in_needed`. The command acts
+on the table that `--config` names, so run it once for each site. When a
+store does not answer, it stops with `flare::stores::unavailable`; run it
+again, and it finishes the work and counts only what it changed.
 
 ## The domain name
 

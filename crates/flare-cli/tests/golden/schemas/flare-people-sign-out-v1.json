@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare/people-sign-out/v1",
+  "description": "How many sessions of one person a sign-out ended and how many of their tokens it revoked.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "$ref": "#/$defs/SignedOut"
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flare/people-sign-out/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "data"
+  ],
+  "$defs": {
+    "SignedOut": {
+      "description": "What `flare people sign-out` changed. It holds no address, token id or\nlabel.",
+      "type": "object",
+      "properties": {
+        "sessions_ended": {
+          "description": "The sessions of the person that it deleted, live or expired.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        },
+        "tokens_revoked": {
+          "description": "The active tokens of the person that it revoked.",
+          "type": "integer",
+          "format": "uint",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "sessions_ended",
+        "tokens_revoked"
+      ]
+    }
+  }
+}

@@ -323,7 +323,7 @@ impl SessionStore for KeptSessions {
     async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {
         self.0.remove(digest).await
     }
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
         self.0.remove_all_of(person).await
     }
 }
@@ -379,10 +379,10 @@ impl SealingKeys for KeptKeys {
 /// What outlasts a server: its stores, the provider and the clock.
 pub(crate) struct Kept {
     pub(crate) fake: Fake,
-    clock: TestClock,
-    sessions: Arc<MemorySessionStore>,
+    pub(crate) clock: TestClock,
+    pub(crate) sessions: Arc<MemorySessionStore>,
     keys: Arc<MemorySealingKeys>,
-    tokens: Arc<MemoryTokenStore>,
+    pub(crate) tokens: Arc<MemoryTokenStore>,
     files: Arc<MemoryFileStore>,
     shares: FaultyShares,
     grants: MemoryGrantStore,

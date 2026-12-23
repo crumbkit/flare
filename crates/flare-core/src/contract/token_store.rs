@@ -323,3 +323,46 @@ pub async fn a_new_token_with_the_same_label_revokes_the_old<T: TokenStore>(
         },
     )
 }
+
+/// The active tokens of an owner are each token of that owner that is not
+/// revoked and has not expired, one per label, and none of another
+/// owner's.
+///
+/// # Errors
+///
+/// Returns [`Clause::TheActiveTokensOfAnOwnerAreNamed`] otherwise.
+pub async fn the_active_tokens_of_an_owner_are_named<T: TokenStore>(
+    store: &T,
+    contract_fixture: &TokenFixture,
+) -> Result<(), Violation> {
+    let (owner, other) = (&contract_fixture.owner, &contract_fixture.other_owner);
+    let (label, other_label) = (&contract_fixture.label, &contract_fixture.other_label);
+    let third = fixture(TokenLabel::try_from("flare on desk"))?;
+    let fourth = fixture(TokenLabel::try_from("flare on build host"))?;
+    let expired = contract_fixture.token(20, owner, &fourth, 0);
+    let replaced = contract_fixture.token(21, owner, label, 1000);
+    let kept = contract_fixture.token(22, owner, other_label, 1001);
+    let revoked = contract_fixture.token(23, owner, &third, 1002);
+    let theirs = contract_fixture.token(24, other, label, 1003);
+    let latest = contract_fixture.token(25, owner, label, 1004);
+    for token in [&expired, &replaced, &kept, &revoked, &theirs, &latest] {
+        unexpected(store.create(token.clone()).await)?;
+    }
+    unexpected(store.revoke(revoked.id(), owner, at(1005)).await)?;
+    let now = at(TOKEN_LIFE + 500);
+    let mut active = unexpected(store.active_of(owner, now).await)?;
+    active.sort();
+    let mut wanted = vec![kept.id().clone(), latest.id().clone()];
+    wanted.sort();
+    ensure(
+        active == wanted,
+        Clause::TheActiveTokensOfAnOwnerAreNamed,
+        || format!("active {active:?}, wanted {wanted:?}"),
+    )?;
+    let none = unexpected(store.active_of(owner, at(TOKEN_LIFE + 2000)).await)?;
+    ensure(
+        none.is_empty(),
+        Clause::TheActiveTokensOfAnOwnerAreNamed,
+        || format!("after every expiry {none:?}"),
+    )
+}

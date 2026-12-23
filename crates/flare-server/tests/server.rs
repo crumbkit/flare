@@ -125,6 +125,8 @@ mod responses;
 mod search;
 #[path = "server/sharing_dialog.rs"]
 mod sharing_dialog;
+#[path = "server/sign_out.rs"]
+mod sign_out;
 #[path = "server/teams.rs"]
 mod teams;
 #[path = "server/teams_directory.rs"]

@@ -90,4 +90,18 @@ pub trait TokenStore: Send + Sync {
         owner: &Person,
         at: Timestamp,
     ) -> impl Future<Output = Result<(), TokenStoreError>> + Send;
+
+    /// The ids of every active token of `owner` at `now`: each token that
+    /// is not revoked and expires after `now`. An owner holds at most one
+    /// active token per label, so the answer holds one id per label at
+    /// most, in no set order.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TokenStoreError::Unavailable`].
+    fn active_of(
+        &self,
+        owner: &Person,
+        now: Timestamp,
+    ) -> impl Future<Output = Result<Vec<TokenId>, TokenStoreError>> + Send;
 }

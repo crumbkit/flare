@@ -55,6 +55,14 @@ pub(crate) struct Key {
     pub(crate) sk: String,
 }
 
+/// The start of every label slot's sort key.
+pub(crate) const LABEL_SLOT_PREFIX: &str = "L#";
+
+/// The partition that holds every label slot of `owner`.
+pub(crate) fn label_partition(owner: &Person) -> String {
+    format!("LABELS#{}", owner.as_str())
+}
+
 impl Key {
     fn new(pk: String, sk: impl Into<String>) -> Self {
         Self { pk, sk: sk.into() }
@@ -127,8 +135,8 @@ impl Key {
     /// label is the sort key's variable last part.
     pub(crate) fn label_slot(owner: &Person, label: &TokenLabel) -> Self {
         Self::new(
-            format!("LABELS#{}", owner.as_str()),
-            format!("L#{}", label.as_str()),
+            label_partition(owner),
+            format!("{LABEL_SLOT_PREFIX}{}", label.as_str()),
         )
     }
 

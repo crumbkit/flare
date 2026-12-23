@@ -278,13 +278,23 @@ pub async fn removing_ends_sessions<S: SessionStore>(
     unexpected(store.remove(&digest(55)).await)?;
     let one = unexpected(store.principal(&digest(1), &rule(), now).await)?;
     let two = unexpected(store.principal(&digest(2), &rule(), now).await)?;
-    unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
+    let ended = unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
     let gone = unexpected(store.principal(&digest(2), &rule(), now).await)?;
     let kept = unexpected(store.principal(&digest(100), &rule(), now).await)?;
+    let again = unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
     ensure(
-        one.is_none() && two.is_some() && gone.is_none() && kept.is_some(),
+        one.is_none()
+            && two.is_some()
+            && gone.is_none()
+            && kept.is_some()
+            && ended == 2
+            && again == 0,
         Clause::RemovingEndsSessions,
-        || format!("one {one:?}, two {two:?}, gone {gone:?}, kept {kept:?}"),
+        || {
+            format!(
+                "one {one:?}, two {two:?}, gone {gone:?}, kept {kept:?}, ended {ended}, again {again}"
+            )
+        },
     )
 }
 

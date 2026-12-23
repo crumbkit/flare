@@ -18,7 +18,8 @@
 //! its sign-in before it checks its stores. That includes the tests of a
 //! start whose `hosted.teams` changed, in `hosted_stores/teams.rs`. The
 //! tests of `flare files sweep`, in `hosted_stores/files.rs`, start no
-//! server and run on every system.
+//! server and run on every system, as do the tests of `flare people
+//! sign-out`, in `hosted_stores/people.rs`.
 //!
 //! `hosted_stores/access.rs` runs a request for access through the
 //! no-access page on a config with `hosted.no_access = "ask_owner"`.
@@ -91,6 +92,8 @@ pub mod tls_provider;
 mod access;
 #[path = "hosted_stores/files.rs"]
 mod files;
+#[path = "hosted_stores/people.rs"]
+mod people;
 #[cfg(unix)]
 #[path = "hosted_stores/printed.rs"]
 mod printed;

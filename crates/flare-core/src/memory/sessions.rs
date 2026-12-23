@@ -129,9 +129,10 @@ impl SessionStore for MemorySessionStore {
         Ok(())
     }
 
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
         let mut table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
+        let before = table.len();
         table.retain(|_, live| live.principal.id() != person);
-        Ok(())
+        Ok(before - table.len())
     }
 }

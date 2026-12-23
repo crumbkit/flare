@@ -167,6 +167,7 @@ mod tokens {
         a_revoke_keeps_its_first_time,
         a_revoke_by_another_owner_is_not_found,
         a_new_token_with_the_same_label_revokes_the_old,
+        the_active_tokens_of_an_owner_are_named,
     );
 
     people_concurrent_suite!(token_store, tokens, TokenFixture;

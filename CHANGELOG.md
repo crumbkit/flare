@@ -543,6 +543,17 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- `flare people sign-out <person> --config <path> --yes` ends every
+  browser session of one person on a hosted site and revokes every active
+  CLI token they hold. It waits 61 seconds between the two, so that a
+  login code issued just before cannot buy a new token, and prints only
+  how many sessions it ended and how many tokens it revoked. The hosting
+  guide's offboarding steps run it after the account is suspended, in
+  place of deleting items from the table by hand.
+- flare-core's `TokenStore` has a new required method, `active_of`, which
+  names the active tokens of one owner, and `SessionStore::remove_all_of`
+  answers how many sessions it deleted. A store written outside flare
+  adds the method and the count.
 - `flare self figures list`, `flare self runs list` and `flare self runs
   export` read the flare command's usage log back, beside `flare self
   usage`. The help of `flare self usage` names the log's file and the

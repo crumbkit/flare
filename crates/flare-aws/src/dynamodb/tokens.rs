@@ -4,14 +4,15 @@
 //! whose answer is lost is settled by a consistent read of the item it
 //! wrote: an issue by the code's owner, port and expiry, a use by its
 //! `used_by` mark, a create by the token's digest, and a revoke by the
-//! token's revoked time.
+//! token's revoked time. The active tokens of an owner are read from the
+//! owner's label slots, each of which names the latest token of one label.
 
 mod items;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{ItemKind, Rev};
-use crate::dynamodb::keys::Key;
+use crate::dynamodb::keys::{Key, LABEL_SLOT_PREFIX, label_partition};
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
@@ -306,6 +307,39 @@ impl Attempt for RevokeOp<'_> {
     }
 }
 
+/// The most label slots one read of an owner's active tokens follows: a
+/// million. An owner gets a new label only by a `flare login`, so no owner
+/// comes near it, and each slot is a small item, so a thousand of them fit
+/// in one page.
+const ALL_SLOTS: usize = 1_000_000;
+
+/// The ids of the active tokens of `owner` at `now`, read from the owner's
+/// label slots. A token older than its slot's latest was revoked when the
+/// slot moved on, so the slots name every active token.
+async fn active_of(table: &Table, owner: &Person, now: Timestamp) -> Result<Vec<TokenId>, ()> {
+    let slots = table
+        .query(
+            &label_partition(owner),
+            LABEL_SLOT_PREFIX,
+            ALL_SLOTS,
+            None,
+            ItemKind::LabelSlot,
+        )
+        .await
+        .map_err(|_| ())?;
+    let mut active = Vec::new();
+    for slot in &slots {
+        let id = slot_token(slot).map_err(malformed)?;
+        if let Some(token) = read_token(table, &id).await?
+            && token.owner() == owner
+            && token.is_active(now)
+        {
+            active.push(id);
+        }
+    }
+    Ok(active)
+}
+
 impl TokenStore for DynamoTokenStore {
     async fn issue_code(&self, code: LoginCode) -> Result<(), TokenStoreError> {
         let op = IssueOp {
@@ -360,5 +394,15 @@ impl TokenStore for DynamoTokenStore {
         run(self.table.policy(), &op)
             .await
             .result(TokenStoreError::Unavailable)
+    }
+
+    async fn active_of(
+        &self,
+        owner: &Person,
+        now: Timestamp,
+    ) -> Result<Vec<TokenId>, TokenStoreError> {
+        active_of(&self.table, owner, now)
+            .await
+            .map_err(|()| TokenStoreError::Unavailable)
     }
 }

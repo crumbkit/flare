@@ -40,7 +40,7 @@
     {
       "rule": "help-budget/root",
       "applies_to": "flare",
-      "reason": "The root lists 18 verbs, five of them the comment commands, and 8 groups, and each needs a line.",
+      "reason": "The root lists 18 verbs, five of them the comment commands, and 9 groups, and each needs a line.",
       "costs": [
         "Each read of the page can cost 600 bytes more than the default, about 150 tokens."
       ],
@@ -296,6 +296,11 @@
     {
       "declaration": "example-precondition",
       "applies_to": "flare files sweep --config /etc/flare/config.json --yes",
+      "declares": "The example runs only in a test run that provides stores."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare people sign-out ana@example.com --config /etc/flare/config.json --yes",
       "declares": "The example runs only in a test run that provides stores."
     },
     {

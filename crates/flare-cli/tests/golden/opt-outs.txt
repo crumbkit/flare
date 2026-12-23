@@ -18,7 +18,7 @@ suite/skip: Check::Twins
 
 help-budget/root: flare
   Budget: 2100 bytes, where the default is 1500 bytes.
-  Reason: The root lists 18 verbs, five of them the comment commands, and 8 groups, and each needs a line.
+  Reason: The root lists 18 verbs, five of them the comment commands, and 9 groups, and each needs a line.
   Cost: Each read of the page can cost 600 bytes more than the default, about 150 tokens.
 
 path-budget/command: flare skills print
@@ -26,7 +26,7 @@ path-budget/command: flare skills print
   Reason: It prints the 6,406-byte skill.
   Cost: An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens.
 
-flare has 50 declarations.
+flare has 51 declarations.
 
 root-verbs: flare serve, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare requests, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -165,6 +165,9 @@ example-precondition: flare search budget --everyone
   Declares: The example runs only in a test run that provides server.
 
 example-precondition: flare files sweep --config /etc/flare/config.json --yes
+  Declares: The example runs only in a test run that provides stores.
+
+example-precondition: flare people sign-out ana@example.com --config /etc/flare/config.json --yes
   Declares: The example runs only in a test run that provides stores.
 
 example-precondition: flare self usage

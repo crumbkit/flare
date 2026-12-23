@@ -220,7 +220,8 @@ pub trait SessionStore: Send + Sync {
     -> impl Future<Output = Result<(), SessionStoreError>> + Send;
 
     /// Ends every session of `person`, which is how an operator signs one
-    /// person out. Sessions are kept under the id their principal carries,
+    /// person out, and answers how many sessions it deleted, live or
+    /// expired. A second call answers 0. Sessions are kept under the id their principal carries,
     /// which is the id the sign-in named (an allow-list entry's own id under
     /// an emails rule), so `person` is that id and not one derived from the
     /// address.
@@ -232,7 +233,7 @@ pub trait SessionStore: Send + Sync {
     fn remove_all_of(
         &self,
         person: &PrincipalId,
-    ) -> impl Future<Output = Result<(), SessionStoreError>> + Send;
+    ) -> impl Future<Output = Result<usize, SessionStoreError>> + Send;
 }
 
 #[cfg(test)]
