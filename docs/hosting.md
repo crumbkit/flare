@@ -56,7 +56,8 @@ to them. This page says what the operator sets up around it, and
 ```
 
 - `hosted.origin` is the public origin people type: `https://<host>` or
-  `https://<host>:<port>`, with no path, not even a trailing slash.
+  `https://<host>:<port>`, with no path, not even a trailing slash, and a
+  host that does not end with a dot.
 - `hosted.listen` is the address of the one plain-HTTP listener, such as
   `127.0.0.1:8080`.
 - flare refuses a config that gives one key twice in one object, at any
@@ -254,7 +255,9 @@ section must have `stores`.
   sends nothing to the address and counts no clicks.
 - `content_origin` is the https origin of the content host, which serves the
   HTML file of an uploaded HTML share to a frame of the reading page
-  ([html.md](html.md)). It must be on a separate domain from `origin`:
+  ([html.md](html.md)). Its host may not end with a dot, because a
+  browser treats `flare.example.com.` and `flare.example.com` as one site.
+  It must be on a separate domain from `origin`:
   flare refuses a `content_origin` whose host is `origin`'s host on any
   port, a name under that host (`content.flare.example.com` beside
   `flare.example.com`) or a name that host is under (`example.com`). The

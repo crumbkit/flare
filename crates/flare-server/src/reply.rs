@@ -282,15 +282,20 @@ const PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-poli
 const DNS_PREFETCH_CONTROL: HeaderName = HeaderName::from_static("x-dns-prefetch-control");
 
 /// The content host's `Permissions-Policy`: an empty allowlist for each
-/// feature a page could use, so neither the uploaded page nor a frame
-/// inside it gets the feature. It names only features that Chromium
-/// recognises, since Chromium logs an error for any other name.
-const DENY_FEATURES: &str = "accelerometer=(), autoplay=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), sync-xhr=(), usb=(), web-share=()";
+/// feature this fixed list names, so neither the uploaded page nor a frame
+/// inside it gets the feature. Chromium logs a warning for each name it
+/// does not recognise, and the HTML journey fails on that warning, so the
+/// list names only features that the journey's Chromium recognises, and
+/// `web-share`, which that Chromium does not recognise and the list keeps
+/// for browsers that do. A feature a browser adds later is not denied
+/// until it joins this list.
+const DENY_FEATURES: &str = "accelerometer=(), autoplay=(), bluetooth=(), camera=(), clipboard-read=(), clipboard-write=(), display-capture=(), encrypted-media=(), fullscreen=(), geolocation=(), gyroscope=(), hid=(), local-fonts=(), magnetometer=(), microphone=(), midi=(), payment=(), picture-in-picture=(), publickey-credentials-get=(), screen-wake-lock=(), serial=(), storage-access=(), sync-xhr=(), usb=(), web-share=(), window-management=()";
 
 impl Reply {
     /// The response of the content host, with its policy, no cache, no
-    /// referrer, no permission for any browser feature, no DNS prefetching,
-    /// a separate browsing context group and `Strict-Transport-Security`.
+    /// referrer, no permission for any browser feature on the deny list, no
+    /// DNS prefetching, a separate browsing context group, no load by
+    /// another origin and `Strict-Transport-Security`.
     /// An invalid policy turns the reply into an empty 500.
     fn into_view_response(self) -> Response<Body> {
         let policy = self
@@ -313,6 +318,14 @@ impl Reply {
         headers.insert(PERMISSIONS_POLICY, HeaderValue::from_static(DENY_FEATURES));
         headers.insert(DNS_PREFETCH_CONTROL, HeaderValue::from_static("off"));
         headers.insert(COOP, HeaderValue::from_static("same-origin"));
+        // Another site cannot load a content address as an image, a
+        // script, a style or a fetch while its view token lives. The Fetch
+        // standard skips this check on a navigation, so the reading page's
+        // own frame still loads the page. That holds while the reading page
+        // sends no Cross-Origin-Embedder-Policy, which it does not. The
+        // header does not stop another site from framing the page: the
+        // policy's frame-ancestors does that.
+        headers.insert(CORP, HeaderValue::from_static("same-origin"));
         headers.insert(STRICT_TRANSPORT_SECURITY, HeaderValue::from_static(HSTS));
         response
     }
