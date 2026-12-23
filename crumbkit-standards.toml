@@ -80,7 +80,7 @@ note = "profiles names crumbkit, crumbkit-durable, crumbkit-process, crumbkit-sk
 rule = "KIT-8"
 owners = ["crates/flare-cli/src/main.rs"]
 checks = ["one_run_appends_exactly_one_line in crates/flare-cli/tests/usage.rs runs the built `flare` once with XDG_STATE_HOME set to a temporary folder and reads exactly one line from <folder>/flare/usage.jsonl, and the PLANTED tests and flare_usage_log_off_writes_no_line_and_creates_no_directory there check what the lines hold and the off switch"]
-note = "flare is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLARE_USAGE_LOG=off turns the log off. flare serve's hosted site writes nothing to this log."
+note = "flare is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLARE_USAGE_LOG=off turns the log off. A `flare serve` run writes its own line when it stops, and the requests it answers write nothing."
 
 [[binding]]
 rule = "KIT-DUR-1"

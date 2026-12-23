@@ -206,18 +206,19 @@ fn flare_mounts_each_command_of_crumbkit_at_its_fixed_path() {
 /// The variables that each run of the PLANTED tests sets, each holding
 /// `PLANTED`: one that nothing reads, the trace state, a program name that
 /// the log refuses because it is not lower case, a malformed trace parent,
-/// and the keychain program, which flare reads. The log copies an
+/// and the keychain and opener programs, which flare reads. The log copies an
 /// environment value into a line on purpose only in three fields:
 /// `program`, from a valid `FLARE_PROGRAM`, and `trace` and `parent`, from a
 /// valid `TRACEPARENT`. Each value here is invalid for those fields or read
 /// by no field, so none may reach the log. `FLARE_USAGE_LOG` is left out,
 /// because a value other than an on value turns the log off.
-const PLANTED_VARIABLES: [(&str, &str); 5] = [
+const PLANTED_VARIABLES: [(&str, &str); 6] = [
     ("FLARE_TEST_UNRELATED", PLANTED),
     ("TRACESTATE", "vendor=PLANTED"),
     ("FLARE_PROGRAM", PLANTED),
     ("TRACEPARENT", "00-PLANTED-PLANTED-01"),
     ("FLARE_KEYCHAIN", "/PLANTED/keychain"),
+    ("FLARE_OPENER", "/PLANTED/opener"),
 ];
 
 /// A command of flare's tree: the words that run it, the long name of each
@@ -264,11 +265,12 @@ fn tree() -> Vec<Node> {
 }
 
 /// Runs each command line of `runs` with the PLANTED variables, in a fresh
-/// folder of its own home, and asserts that each run left exactly one line
-/// and that no line holds `PLANTED`.
+/// folder named `PLANTED` in its own home, so a log that copied the working
+/// folder would hold `PLANTED`, and asserts that each run left exactly one
+/// line and that no line holds `PLANTED`.
 fn assert_no_planted_value_reaches_the_log(runs: &[Vec<String>]) {
     let home = Home::new();
-    let dir = home.path().join("work");
+    let dir = home.path().join(PLANTED);
     std::fs::create_dir(&dir).unwrap();
     for args in runs {
         let args: Vec<&str> = args.iter().map(String::as_str).collect();

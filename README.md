@@ -58,8 +58,9 @@ spent waiting for a lock, the program that ran flare (such as
 trace ids, and keyed hashes of the session and of the whole argument list.
 It holds no argument value, file path, URL, address, share id or error
 text. A value or a path that the caller typed appears only inside the hash
-of the argument list. The hashes' key is `usage.key` in the same folder. The
-hosted site writes nothing to this log.
+of the argument list. The hashes' key is `usage.key` in the same folder. A
+`flare serve` run writes its own line when it stops, and the requests it
+answers write nothing.
 
 The folder is readable only by its owner (mode 0700), and so are its files
 (mode 0600). Lines have no age limit. When the file grows past 10 MB, the

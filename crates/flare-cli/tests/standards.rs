@@ -375,9 +375,13 @@ fn each_bound_typescript_rule_is_judged_once() {
 
 #[test]
 fn the_lane_job_calls_the_shared_lane_and_the_flare_job_runs_the_serve_tests() {
+    let commit = string(map_standards(&table("rust-standards.toml")), "commit").to_owned();
     assert!(
-        ci_job("lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
-        "the `lane` job calls the shared lane, which runs clippy, deny and the tests"
+        ci_job("lane").contains(&format!(
+            "uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@{commit}\n"
+        )),
+        "the `lane` job calls the shared lane, which runs clippy, deny and the tests, at the \
+         commit {commit} that rust-standards.toml's standards.commit names (adoption.md)"
     );
     assert!(
         ci_job("flare").contains("-E 'binary_id(flare-cli::serve)'"),

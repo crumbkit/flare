@@ -45,7 +45,7 @@ env:
 
 jobs:
   # The pull-request lane of the Rust standards, from the shared workflow at
-  # the commit that the `lane-commit` decision in rust-standards.toml names.
+  # the commit that `standards.commit` in rust-standards.toml names.
   # Its check is `lane / lane`. flare adopts the library profile, so the lane
   # also runs its rustdoc and features steps (LIB-2, LIB-5). Its tests step
   # runs the default filter of .config/nextest.toml, which leaves out the
@@ -56,7 +56,7 @@ jobs:
   lane:
     permissions:
       contents: read # The shared lane's actions/checkout reads the repository.
-    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@5ba71ff31c5f5d8e69b34d04bb65bd0177f7ebeb
+    uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@d7213853f146f375c77d75fd4e7116414db745e3
     with:
       library: true
       # The pull-request lane's time budget (BASE-25).
