@@ -9,11 +9,11 @@
 //!
 //! `creators` is a list of addresses and `@domain` entries, which selects
 //! flare-core's [`CreatorList`], or the value `"anyone admitted"`, which
-//! selects [`AllAdmitted`] and lets everyone the `oidc.admit` rule admits
-//! share. Left out, it defaults to [`AllAdmitted`] for a `domain` or
-//! `emails` rule. An `anyone` rule admits every verified address, so it
-//! needs `creators` written out, and the operator chooses `"anyone
-//! admitted"` on purpose. An app that embeds flare-server passes its own
+//! selects [`AllAdmitted`] and lets everyone the `admit` rule admits
+//! share. Left out, it defaults to [`AllAdmitted`] for a `domain`,
+//! `emails` or `usernames` rule. An `anyone` rule admits every verified
+//! address, so it needs `creators` written out, and the operator chooses
+//! `"anyone admitted"` on purpose. An app that embeds flare-server passes its own
 //! [`Creators`] to `Flares::new`; the `flare` command offers only these two.
 //!
 //! `get_flare` is the https address that the reading page's Get Flare link

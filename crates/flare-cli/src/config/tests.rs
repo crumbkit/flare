@@ -751,6 +751,23 @@ fn a_key_given_twice_is_refused_at_every_level_naming_its_place() {
     }
 }
 
+/// A proxy site that names people by username and lists them under
+/// `usernames`.
+const PROXY_USERNAMES: &str = r#"{"hosted":{"identity":{"username_claim":"preferred_username"},"origin":"https://flare.example.com","listen":"127.0.0.1:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{"usernames":[{"username":"ana","principal":"ana"}]}}}"#;
+
+#[test]
+fn a_key_given_twice_in_a_usernames_entry_is_refused_naming_its_place() {
+    let twice = PROXY_USERNAMES.replacen(
+        r#""username":"ana""#,
+        r#""username":"ana","username":"bo""#,
+        1,
+    );
+    assert_eq!(repeated(&twice).0, "proxy.admit.usernames[0].username");
+    // The twin: the entry with one username loads.
+    let loaded = parse(PROXY_USERNAMES);
+    assert!(loaded.is_ok(), "{:?}", loaded.err());
+}
+
 #[test]
 fn a_repeated_key_is_refused_with_its_line_and_without_either_value() {
     let text = "{\n\"oidc\": {\n\"issuer\": \"https://accounts.google.com\",\n\"client_id\": \"first-client-value\",\n\"client_id\": \"second-client-value\",\n\"admit\": {\"domain\": \"example.com\"}\n}\n}";

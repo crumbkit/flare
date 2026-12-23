@@ -26,7 +26,6 @@
 //! repeats a value from the file.
 
 use flare_auth_oidc::{ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
-use flare_core::IdentityKind;
 use flare_server::PublicOrigin;
 use serde::Deserialize;
 use serde_json::Value;
@@ -47,7 +46,7 @@ mod teams;
 mod tests;
 mod usage;
 
-use admit::{AdmitSection, admit};
+use admit::{AdmitSection, Listed, Section, admit};
 pub(crate) use client::{Client, TokenCommand};
 use proxy::ProxySection;
 pub(crate) use read::{load, path};
@@ -332,6 +331,6 @@ fn oidc(
     let issuer = IssuerUrl::try_from(section.issuer.as_str()).map_err(|error| error.to_string())?;
     let client =
         ClientId::try_from(section.client_id.as_str()).map_err(|error| error.to_string())?;
-    let admit = admit(section.admit, "oidc", IdentityKind::Email)?;
+    let admit = admit(section.admit, Section::Oidc, Listed::Addresses)?;
     Ok(OidcConfig::new(issuer, client, redirect, admit).with_identity(identity))
 }

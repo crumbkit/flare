@@ -2,7 +2,7 @@
 //! token that a single sign-on proxy in front of it sets as a cookie. It
 //! holds no secret. A refusal names the key.
 
-use super::admit::{AdmitSection, admit};
+use super::admit::{AdmitSection, Listed, Section, admit};
 use flare_auth_oidc::{
     Audience, CookieName, Identity, IdentityClaim, KeySetUrl, ProxyAlgorithm, ProxyAlgorithms,
     ProxyConfig, ProxyIssuer, ProxyLink,
@@ -36,8 +36,8 @@ fn at<T, E: std::fmt::Display>(key: &str, result: Result<T, E>) -> Result<T, Str
 }
 
 /// The proxy sign-in's settings from the section, naming people as
-/// `identity` says. Under the username kind the admit list names
-/// usernames.
+/// `identity` says. Under the username kind the admit rule lists
+/// `usernames`, and under the email kind `emails`.
 ///
 /// # Errors
 ///
@@ -58,8 +58,7 @@ pub(super) fn proxy(section: ProxySection, identity: Identity) -> Result<ProxyCo
         "algorithms",
         listed.and_then(|listed| ProxyAlgorithms::new(&listed)),
     )?;
-    let admit = admit(section.admit, "proxy", identity.kind())
-        .map_err(|problem| format!("proxy.admit: {problem}"))?;
+    let admit = admit(section.admit, Section::Proxy, Listed::from(identity.kind()))?;
     let mut config = ProxyConfig::new(
         at("issuer", ProxyIssuer::try_from(section.issuer.as_str()))?,
         at("audience", Audience::try_from(section.audience.as_str()))?,

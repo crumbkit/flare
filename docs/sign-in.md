@@ -56,8 +56,9 @@ or neither.
 - `identity_claim` names the claim that holds the email address. It is
   `email` when left out. It is refused beside `hosted.identity`'s
   `username_claim`, which then names the claim instead.
-- `admit` is the same rule that the `oidc` section takes. The hosted
-  section's share API follows it too.
+- `admit` is the same rule that the `oidc` section takes, except that its
+  list is `usernames` under `hosted.identity`'s `username_claim`, as the
+  next section says. The hosted section's share API follows it too.
 - `sign_in_url`, optional, is linked from the 401 page that a reader with no
   cookie gets, and `flare login` sends the browser there when it has no
   cookie.
@@ -77,16 +78,40 @@ or neither.
 - The proxy's token must carry the claim. `email_verified` is not required.
   The token's `email` is kept beside the username only when
   `email_verified` is true.
-- An `emails` admit entry names a username in its `email` key. A `domain`
-  rule admits a username whose token carries a verified email at the
-  domain. An `anyone` rule admits every username.
+- The proxy section's admit rule lists usernames under `usernames`, each
+  as `{"username", "principal"}`, in place of `emails`:
+
+  ```json
+  "admit": {
+    "usernames": [
+      { "username": "ana", "principal": "ana" },
+      { "username": "bo.li", "principal": "bo" }
+    ]
+  }
+  ```
+
+  A site that names people by address keeps its `emails` list:
+
+  ```json
+  "admit": {
+    "emails": [ { "email": "ana@example.com", "principal": "ana" } ]
+  }
+  ```
+
+  Under `username_claim`, `proxy.admit.emails` is refused, and under the
+  email kind `proxy.admit.usernames` is refused. Each refusal is
+  `flare::config::invalid` and names the list to use. A `domain` rule
+  admits a username whose token carries a verified email at the domain.
+  An `anyone` rule admits every username.
 - flare's own OpenID Connect sign-in reads the username from the ID
   token's claim of that name, and refuses a sign-in without it. Its admit
-  rule still judges the verified email, so its `emails` entries stay
-  addresses.
+  rule still judges the verified email, so it takes `emails`, whose entries
+  stay addresses, and refuses `oidc.admit.usernames`.
 - The share API's table records the kind on first start. `flare serve`
   exits with `flare::config::identity_changed`, writing nothing, when the
-  config names the other kind. Restore the config or use a new table.
+  config names the other kind. Restore the config or use a new table. A
+  proxy site that moves to the other kind with a new table also switches
+  its admit list between `emails` and `usernames`.
 
 ## How a token is checked
 
