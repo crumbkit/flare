@@ -83,7 +83,7 @@ impl<H: fmt::Debug> fmt::Debug for Site<H> {
 pub enum OriginError {
     /// The text is not an https URL with a host and nothing after it.
     #[error(
-        "the origin must be https://<host> or https://<host>:<port>, with no user, path, query or fragment, not even a trailing slash"
+        "the origin must be https://<host> or https://<host>:<port>, with no user, path, query or fragment, not even a trailing slash, and a host that does not end with a dot"
     )]
     NotAnOrigin,
 }
@@ -100,7 +100,8 @@ pub struct PublicOrigin {
 impl TryFrom<&str> for PublicOrigin {
     type Error = OriginError;
 
-    /// Admits `https://<host>` or `https://<host>:<port>` and nothing more.
+    /// Admits `https://<host>` or `https://<host>:<port>` and nothing more,
+    /// with a host that does not end with a dot.
     fn try_from(text: &str) -> Result<Self, OriginError> {
         Self::parse(text, "https")
     }
@@ -122,9 +123,12 @@ impl PublicOrigin {
         if url.scheme() != scheme || !plain {
             return Err(refused);
         }
+        // A browser treats `flare.example.com.` and `flare.example.com` as
+        // one site for cookies, so a host that ends with a dot would pass
+        // the separate-domain check while sharing the site's cookies.
         let host = url
             .host_str()
-            .filter(|host| !host.is_empty())
+            .filter(|host| !host.is_empty() && !host.ends_with('.'))
             .ok_or(refused)?;
         let authority = match url.port() {
             Some(port) => format!("{host}:{port}"),

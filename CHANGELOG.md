@@ -15,6 +15,20 @@ This file records the notable changes to flare. The format follows
   wall-clock time back, as when the system clock is set back, and
   `TestClock::suspend` moves only the wall-clock time forward, as when the
   host is suspended.
+- flare refuses a `hosted.origin` or `hosted.content_origin` whose host
+  ends with a dot, such as `https://usercontent.example.org.`, and its
+  message names the dot. A browser treats that host and the host without
+  the dot as one site, so such a content origin shared cookies with the
+  site while flare took it for a separate domain. A config that names such
+  an origin stops `flare serve` after the upgrade; remove the dot.
+- The content host's replies carry `Cross-Origin-Resource-Policy:
+  same-origin`, so another site cannot load an uploaded page's address as
+  an image, a script, a style or a fetch while its view token lives. The
+  reading page's own frame still loads it.
+- The content host's `Permissions-Policy` also denies `bluetooth`,
+  `serial`, `hid`, `local-fonts`, `window-management` and
+  `storage-access`, which makes 26 features.
+
 - `FLARE_USAGE_LOG=off` now turns the flare command's usage log off, with
   the same values as before. `CRUMBKIT_USAGE_LOG` no longer turns it off,
   so a person who set `CRUMBKIT_USAGE_LOG=off` sets `FLARE_USAGE_LOG=off`

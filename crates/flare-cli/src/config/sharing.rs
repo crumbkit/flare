@@ -225,7 +225,7 @@ pub(crate) fn sharing(keys: Keys<'_>, anyone: bool, kind: IdentityKind) -> Resul
 /// a separate domain from the site's `origin`.
 fn content_origin_from(text: &str, origin: &PublicOrigin) -> Result<PublicOrigin, String> {
     let content = PublicOrigin::try_from(text).map_err(|_| {
-        "hosted.content_origin must be an https origin with a host, such as https://usercontent.example.org".to_owned()
+        "hosted.content_origin must be an https origin with a host and nothing after it, not even a trailing slash, and a host that does not end with a dot, such as https://usercontent.example.org".to_owned()
     })?;
     if content.is_separate_domain_from(origin) {
         Ok(content)

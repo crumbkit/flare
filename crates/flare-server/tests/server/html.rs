@@ -80,9 +80,10 @@ fn framed(api: &Api, path: &str) -> crate::harness::Call {
 
 /// The features that the content host's `Permissions-Policy` denies to
 /// the uploaded page and to any frame inside it.
-const DENIED_FEATURES: [&str; 20] = [
+const DENIED_FEATURES: [&str; 26] = [
     "accelerometer",
     "autoplay",
+    "bluetooth",
     "camera",
     "clipboard-read",
     "clipboard-write",
@@ -91,6 +92,8 @@ const DENIED_FEATURES: [&str; 20] = [
     "fullscreen",
     "geolocation",
     "gyroscope",
+    "hid",
+    "local-fonts",
     "magnetometer",
     "microphone",
     "midi",
@@ -98,15 +101,19 @@ const DENIED_FEATURES: [&str; 20] = [
     "picture-in-picture",
     "publickey-credentials-get",
     "screen-wake-lock",
+    "serial",
+    "storage-access",
     "sync-xhr",
     "usb",
     "web-share",
+    "window-management",
 ];
 
 /// Checks the headers every content reply carries, whatever its status:
 /// `content_type`, the policy that `csp_start` begins, no cache, no
 /// referrer, no browser feature, no DNS prefetching, its own browsing
-/// context group, HSTS, and no frame refusal, cookie or CORS header.
+/// context group, no load by another origin, HSTS, and no frame refusal,
+/// cookie or CORS header.
 fn assert_content_headers(api: &Api, reply: &Reply, content_type: &str, csp_start: &str) {
     assert_eq!(reply.header("content-type"), Some(content_type));
     assert_eq!(reply.header("x-dns-prefetch-control"), Some("off"));
@@ -115,6 +122,10 @@ fn assert_content_headers(api: &Api, reply: &Reply, content_type: &str, csp_star
     assert_eq!(reply.header("referrer-policy"), Some("no-referrer"));
     assert_eq!(
         reply.header("cross-origin-opener-policy"),
+        Some("same-origin")
+    );
+    assert_eq!(
+        reply.header("cross-origin-resource-policy"),
         Some("same-origin")
     );
     assert_eq!(
@@ -197,6 +208,60 @@ async fn an_uploaded_page_is_served_with_dns_prefetching_off() {
         assert!(csp.contains(directive), "{directive} in {csp}");
     }
     assert!(!csp.contains("webrtc"), "{csp}");
+}
+
+/// Another site cannot load a content address as an image, a script or a
+/// fetch while its view token lives: every content reply, the page and each
+/// refusal, says only its own origin may load it.
+#[tokio::test]
+async fn a_content_reply_carries_cross_origin_resource_policy_same_origin() {
+    let api = Api::start_with_content_host().await;
+    let (_, src) = shared(&api).await;
+    let path = content_path(&src);
+    let served = framed(&api, &path).send().await;
+    assert_eq!(served.status, 200, "{}", served.body);
+    let bare = api
+        .hosted
+        .request("GET", &path)
+        .host(&content_host(&api))
+        .send()
+        .await;
+    assert_eq!(bare.status, 403);
+    let unknown = framed(&api, "/other").send().await;
+    assert_eq!(unknown.status, 404);
+    for reply in [&served, &bare, &unknown] {
+        assert_eq!(
+            reply.header("cross-origin-resource-policy"),
+            Some("same-origin"),
+            "{}",
+            reply.status
+        );
+    }
+}
+
+/// The twin: the reading page that frames the file keeps flare's own
+/// headers, so it still refuses to be framed, and it sends no
+/// Cross-Origin-Embedder-Policy.
+#[tokio::test]
+async fn the_reading_page_of_an_html_share_keeps_its_own_headers() {
+    let api = Api::start_with_content_host().await;
+    let (id, _) = shared(&api).await;
+    let bob = api.session("bob").await;
+    let page = api.browser("GET", &format!("/s/{id}"), &bob).send().await;
+    assert_eq!(page.status, 200, "{}", page.body);
+    for (name, value) in [
+        ("cross-origin-resource-policy", "same-origin"),
+        ("cross-origin-opener-policy", "same-origin"),
+        ("referrer-policy", "same-origin"),
+        ("x-frame-options", "DENY"),
+        ("x-content-type-options", "nosniff"),
+    ] {
+        assert_eq!(page.header(name), Some(value), "{name}");
+    }
+    assert_eq!(page.header("permissions-policy"), None);
+    // Browsers would apply the content host's Cross-Origin-Resource-Policy
+    // to the frame if the reading page sent an embedder policy.
+    assert_eq!(page.header("cross-origin-embedder-policy"), None);
 }
 
 #[tokio::test]
@@ -365,10 +430,38 @@ async fn a_new_version_of_an_html_share_replaces_the_file_and_a_markdown_version
     assert_eq!(refused["code"], "flare::versions::kind_changed");
 }
 
+/// The uploaded page of the journey that holds a plain link, a link with
+/// `target="_blank"` and a `download` link, each to `outside`, and a
+/// `download` link to a `data:` address. A browser ignores `download` on a
+/// link to another origin and follows it as a navigation, so only the
+/// `data:` link asks for a download that the sandbox alone refuses.
+fn links_page(outside: &str) -> String {
+    format!(
+        "<!doctype html><title>Links</title><p>The links page draws its own text.</p>\n<p><a id=\"plain\" href=\"{outside}/?data=link\">A plain link</a></p>\n<p><a id=\"blank\" href=\"{outside}/?data=blank\" target=\"_blank\">A new window</a></p>\n<p><a id=\"download\" href=\"data:text/plain,probe\" download=\"probe.txt\">A download</a></p>\n<p><a id=\"download-outside\" href=\"{outside}/?data=download\" download=\"probe.txt\">A download from elsewhere</a></p>\n"
+    )
+}
+
+/// The uploaded page of the journey whose `<meta http-equiv="refresh">`
+/// asks the browser to load `outside` at once.
+fn refresh_page(outside: &str) -> String {
+    format!(
+        "<!doctype html><title>Refresh</title><meta http-equiv=\"refresh\" content=\"0; url={outside}/?data=refresh\"><p>The refresh page draws its own text.</p>\n"
+    )
+}
+
+/// The id of the HTML share that alice uploads with `page` for bob.
+async fn uploaded(api: &Api, token: &str, page: &[u8]) -> String {
+    let reply = upload(api, token, form(page)).await;
+    assert_eq!(reply.status, 201, "{}", reply.body);
+    let shared: Value = serde_json::from_str(&reply.body).unwrap();
+    shared["share"]["id"].as_str().unwrap().to_owned()
+}
+
 /// The journey of `ui/flare/tests/acceptance/html.spec.ts`: alice uploads the
-/// Compliance page that `flightdeck compliance build` wrote, bob's session
+/// Compliance page that `flightdeck compliance build` wrote and the two
+/// pages that try to leave the frame without a script, bob's session
 /// stands for his sign-in in the browser, and Chromium and WebKit draw the
-/// page in the frame with no policy violation. `FLARE_HTML_JOURNEY` names
+/// pages in the frame with no policy violation. `FLARE_HTML_JOURNEY` names
 /// the `ui/flare` directory; with it unset the test only checks that the
 /// reading page frames the uploaded file.
 #[tokio::test(flavor = "multi_thread")]
@@ -383,10 +476,12 @@ async fn a_flightdeck_compliance_file_draws_in_the_frame_in_a_browser() {
     let file = std::fs::read(&fixture).unwrap();
     let api = Api::start_with_content_host().await;
     let token = api.token_for("alice").await;
-    let reply = upload(&api, &token, form(&file)).await;
-    assert_eq!(reply.status, 201, "{}", reply.body);
-    let shared: Value = serde_json::from_str(&reply.body).unwrap();
-    let id = shared["share"]["id"].as_str().unwrap().to_owned();
+    let id = uploaded(&api, &token, &file).await;
+    // An origin that is neither the site nor the content host. The server
+    // listens on its port, so a request that reached it would show.
+    let outside = format!("http://elsewhere.localhost:{}", api.hosted.port);
+    let links = uploaded(&api, &token, links_page(&outside).as_bytes()).await;
+    let refresh = uploaded(&api, &token, refresh_page(&outside).as_bytes()).await;
     let bob = api.session("bob").await;
     let page = api.browser("GET", &format!("/s/{id}"), &bob).send().await;
     assert_eq!(page.status, 200, "{}", page.body);
@@ -406,6 +501,9 @@ async fn a_flightdeck_compliance_file_draws_in_the_frame_in_a_browser() {
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARE", &id)
+            .env("FLARE_JOURNEY_LINKS", &links)
+            .env("FLARE_JOURNEY_REFRESH", &refresh)
+            .env("FLARE_JOURNEY_OUTSIDE", &outside)
             .status()
     })
     .unwrap();
