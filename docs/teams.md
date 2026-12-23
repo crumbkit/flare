@@ -192,8 +192,9 @@ says.
   only through a team or an everyone grant holds no grant of their own to
   end, and gets `flare::grants::through_team` (409). Nothing changes, and a
   repeat gets the same answer. The reader leaves the team with
-  `flare teams remove <name> --with <their address>`, or asks the flare's
-  owner to revoke the team or everyone grant.
+  `flare teams remove <name> --with <their address>`, which also ends
+  their access to everything else shared with that team, or asks the
+  flare's owner to revoke the team or everyone grant.
 
 ## Limits
 

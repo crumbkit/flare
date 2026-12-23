@@ -344,3 +344,18 @@ fn the_everyone_unbounded_refusal_names_the_setting_that_allows_it() {
     };
     assert!(text.contains("hosted.everyone_signed_in"), "{text}");
 }
+
+#[test]
+fn the_through_team_refusal_says_that_leaving_the_team_ends_its_other_shares() {
+    let Recovery::Hint { text } = ApiCode::GrantThroughTeam.recovery("https://flare.example.org")
+    else {
+        panic!("a hint");
+    };
+    assert_eq!(
+        text,
+        "leaving a team also ends your access to everything else shared with that team; \
+         if a team gives you the flare and you still want to leave the team, run \
+         flare teams remove <team> --with <your address>; if an everyone grant does, \
+         ask the flare's owner to revoke it"
+    );
+}

@@ -116,18 +116,21 @@ pub struct Sharing<
 }
 
 /// The share service's view of the site's admit rule, which an everyone
-/// grant records as its audience. Only the rule that admits everyone
-/// signed in maps to [`Admission::Anyone`]; a rule this match does not
-/// know, which `Admit` being non-exhaustive allows, maps to the narrowest
-/// audience, [`Admission::Listed`].
+/// grant records as its audience. A rule this match does not know, which
+/// `Admit` being non-exhaustive allows, maps to [`Admission::Anyone`], as
+/// the rule that admits everyone signed in does, so an everyone grant
+/// under it is refused unless the deployment turns on
+/// `everyone_signed_in`.
 fn admission(admit: &Admit) -> Admission {
     match admit {
         Admit::Anyone => Admission::Anyone,
         Admit::Domain(rule) => Admission::Domain(MailDomain::from(rule.domain())),
         Admit::Emails(_) => Admission::Listed,
-        // A rule added to `Admit` after this match records the narrowest
-        // audience until the match names it.
-        _ => Admission::Listed,
+        // A rule added to `Admit` after this match may admit anyone, so
+        // its everyone grants meet the same refusal as `Admit::Anyone`'s
+        // until the match names it. Listed would record the admitted
+        // audience, which opens to everyone the new rule signs in.
+        _ => Admission::Anyone,
     }
 }
 

@@ -126,7 +126,7 @@ codes! {
     GrantChanged => ("flare::grants::changed", 409, "A grant changed while yours was written.",
         |_| Recovery::Retry),
     GrantThroughTeam => ("flare::grants::through_team", 409, "This flare reaches you through a team or an everyone grant, so you hold no grant of your own to leave.",
-        |_| hint("if a team gives you the flare, leave the team with flare teams remove <team> --with <your address>; if an everyone grant does, ask the flare's owner to revoke it")),
+        |_| hint("leaving a team also ends your access to everything else shared with that team; if a team gives you the flare and you still want to leave the team, run flare teams remove <team> --with <your address>; if an everyone grant does, ask the flare's owner to revoke it")),
     NotAnAddress => ("flare::recipients::not_an_address", 400, "Each --with names an email address on this deployment.",
         |_| hint("name each recipient by address, such as --with ana@example.org")),
     NotAUsername => ("flare::recipients::not_a_username", 400, "Each --with names a username on this deployment.",
