@@ -36,7 +36,7 @@ use crate::login_page::{LoginPage, PageFailure};
 use crate::problem::{Code, Help, Problem};
 use crate::reply::Reply;
 use crate::secret::{self, Digest};
-use crate::sharing::{Api, LoginRedirect, Refusal};
+use crate::sharing::{Api, LoginRedirect, LoginState, Refusal};
 use crate::sign_in::{HostedRefusal, HostedSignIn, Unsigned};
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
@@ -45,9 +45,6 @@ use flare_render::FormToken;
 use http::StatusCode;
 use hyper::body::Incoming;
 use page::Confirm;
-
-/// The shortest and longest state that `flare login` sends.
-const STATE_CHARS: std::ops::RangeInclusive<usize> = 16..=128;
 
 /// The characters of the code that `flare login` prints.
 const CODE_ALPHABET: &[u8] = flare_contract::LOGIN_CODE_ALPHABET;
@@ -58,7 +55,7 @@ const DAY: u64 = 24 * 60 * 60;
 /// The `/cli/login` link's port, state and code.
 struct Link {
     port: u16,
-    state: String,
+    state: LoginState,
     code: String,
 }
 
@@ -74,12 +71,7 @@ impl Link {
             .query("port")
             .and_then(|text| text.parse::<u16>().ok())
             .filter(|port| *port != 0)?;
-        let state = ctx.query("state").filter(|state| {
-            STATE_CHARS.contains(&state.len())
-                && state
-                    .bytes()
-                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
-        })?;
+        let state = LoginState::try_from(ctx.query("state")?.as_str()).ok()?;
         let code = ctx.query("code").filter(|code| is_code(code))?;
         Some(Self { port, state, code })
     }
@@ -88,7 +80,9 @@ impl Link {
     fn path(&self) -> String {
         format!(
             "/cli/login?port={}&state={}&code={}",
-            self.port, self.state, self.code
+            self.port,
+            self.state.as_str(),
+            self.code
         )
     }
 }
@@ -315,7 +309,8 @@ where
         }
         Answer::Cancel => Ok(Reply::see_other(format!(
             "http://127.0.0.1:{}/callback?state={}&cancelled=1",
-            page.port, page.state
+            page.port,
+            page.state.as_str()
         ))),
     }
 }

@@ -3,7 +3,7 @@ use super::{NextRun, Refused, SharingFailed};
 use crate::cli::Cli;
 use crate::codes::Failed;
 use clap::CommandFactory as _;
-use crumbkit::{Call, Failure as _, Recovery, Then};
+use crumbkit::{Call, Failure as _, Recovery, RenderCall as _, Then};
 use flare_contract::{ApiCode, Recovery as ApiRecovery};
 
 const SERVER: &str = "https://flare.example.org";
@@ -272,5 +272,30 @@ fn an_image_over_the_upload_limit_asks_for_a_smaller_image_then_retries() {
             "make the image smaller, such as by saving a screenshot as JPEG",
             Then::Retry,
         )
+    );
+}
+
+#[test]
+fn a_reader_who_cannot_leave_a_flare_through_a_team_is_warned_then_given_flare_teams_remove() {
+    let refused = Refused::new(ApiCode::GrantThroughTeam, None, SERVER);
+    let remove = Call::new(&["teams", "remove"]).arg("name").arg("with");
+    assert_eq!(
+        refused.recovery(),
+        Recovery::after(
+            "note that leaving the team also ends your access to everything else shared with it",
+            Then::Run(remove.clone()),
+        )
+    );
+    // The command keeps the question that `flare teams remove` asks
+    // before it removes anyone, so it carries no `--yes`.
+    let line = remove
+        .render(&mut Cli::command())
+        .expect("flare teams remove renders");
+    assert_eq!(line, "flare teams remove <NAME> --with <PERSON>");
+    assert_eq!(
+        refused.alternatives(),
+        vec![Recovery::hint(
+            "if an everyone grant gives you the flare, ask the flare's owner to revoke it"
+        )]
     );
 }

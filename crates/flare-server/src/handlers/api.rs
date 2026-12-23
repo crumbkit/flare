@@ -19,7 +19,9 @@ use super::body::{Senders, read_body};
 use crate::metrics::Event;
 use crate::problem::{Code, Problem, document_reply};
 use crate::reply::Reply;
-use crate::sharing::{Api, Call, Refusal, search_call};
+use crate::sharing::{
+    Api, Call, Refusal, comment_id, cursor_name, search_call, share_id, team_name, token_id,
+};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
@@ -274,7 +276,10 @@ where
     })
 }
 
-/// Parses an authenticated route's request.
+/// Parses an authenticated route's request. The ids in the path and the
+/// query are parsed here, once, each refused with the code its route has
+/// always answered. A route that takes a body reads it first, so a
+/// malformed body is refused as it was before ids were parsed here.
 async fn call<K, H>(
     ctx: &Ctx<'_, K, H>,
     route: ApiRoute,
@@ -285,53 +290,56 @@ where
     K: OidcClock,
     H: HostedSignIn<K>,
 {
+    let share = || share_id(name);
+    let team = || team_name(name);
     Ok(match route {
         ApiRoute::CreateShare => body_of(ctx, body, Senders::SignedIn)
             .await?
             .map(Call::Create),
         ApiRoute::PublishVersion => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::Publish(name.to_owned(), request)),
+            .and_then(|request| Ok(Call::Publish(share()?, request))),
         ApiRoute::Grant => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::Grant(name.to_owned(), request)),
+            .and_then(|request| Ok(Call::Grant(share()?, request))),
         ApiRoute::RevokeGrants => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::RevokeGrants(name.to_owned(), request)),
+            .and_then(|request| Ok(Call::RevokeGrants(share()?, request))),
         ApiRoute::CreateTeam => body_of(ctx, body, Senders::SignedIn)
             .await?
             .map(Call::CreateTeam),
         ApiRoute::AddMembers => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::AddMembers(name.to_owned(), request)),
+            .and_then(|request| Ok(Call::AddMembers(team()?, request))),
         ApiRoute::RemoveMembers => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::RemoveMembers(name.to_owned(), request)),
-        ApiRoute::ListGrants => Ok(Call::ListGrants(name.to_owned())),
+            .and_then(|request| Ok(Call::RemoveMembers(team()?, request))),
+        ApiRoute::ListGrants => share().map(Call::ListGrants),
         ApiRoute::ListTeams => Ok(Call::ListTeams),
-        ApiRoute::ShowTeam => Ok(Call::ShowTeam(name.to_owned())),
-        ApiRoute::DeleteTeam => Ok(Call::DeleteTeam(name.to_owned())),
+        ApiRoute::ShowTeam => team().map(Call::ShowTeam),
+        ApiRoute::DeleteTeam => team().map(Call::DeleteTeam),
         ApiRoute::TransferTeam => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::TransferTeam(name.to_owned(), request)),
-        ApiRoute::OpenShare => version(ctx).map(|number| Call::Open(name.to_owned(), number)),
-        ApiRoute::RevokeToken => Ok(Call::Revoke(name.to_owned())),
+            .and_then(|request| Ok(Call::TransferTeam(team()?, request))),
+        ApiRoute::OpenShare => version(ctx).and_then(|number| Ok(Call::Open(share()?, number))),
+        ApiRoute::RevokeToken => token_id(name).map(Call::Revoke),
         ApiRoute::ListShares => reads::list(ctx),
         ApiRoute::Activity => reads::activity(ctx),
         ApiRoute::Responses => reads::responses(ctx, name),
         ApiRoute::Comments => ctx
             .query("flare")
-            .map(Call::Comments)
-            .ok_or_else(|| ApiCode::BadQuery.into()),
+            .ok_or_else(|| ApiCode::BadQuery.into())
+            .and_then(|flare| share_id(&flare))
+            .map(Call::Comments),
         ApiRoute::PostComment => body_of(ctx, body, Senders::SignedIn).await?.map(Call::Post),
         ApiRoute::EditComment => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::Edit(name.to_owned(), request)),
-        ApiRoute::DeleteComment => Ok(Call::Delete(name.to_owned())),
-        ApiRoute::Cursor => Ok(Call::Cursor(name.to_owned())),
+            .and_then(|request| Ok(Call::Edit(comment_id(name)?, request))),
+        ApiRoute::DeleteComment => comment_id(name).map(Call::Delete),
+        ApiRoute::Cursor => cursor_name(name).map(Call::Cursor),
         ApiRoute::SaveCursor => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|request| Call::SaveCursor(name.to_owned(), request)),
+            .and_then(|request| Ok(Call::SaveCursor(cursor_name(name)?, request))),
         ApiRoute::Search => flag(ctx, "everyone").and_then(|everyone| {
             number(ctx, MAX_LIST, DEFAULT_LIST)
                 .and_then(|limit| search_call(every(ctx.uri, "q"), limit, everyone))
@@ -341,7 +349,7 @@ where
         ApiRoute::AccessRequests => Ok(Call::AccessRequests),
         ApiRoute::Seen => body_of(ctx, body, Senders::SignedIn)
             .await?
-            .map(|marker| Call::Seen(name.to_owned(), marker)),
+            .and_then(|marker| Ok(Call::Seen(share()?, marker))),
         ApiRoute::Recipients => reads::recipients(ctx),
         ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
         ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::CliAnswer | ApiRoute::ShareFile => {

@@ -26,6 +26,12 @@ pub enum ShareError {
     /// The request would grant to, revoke or otherwise change the owner.
     #[error("the owner of a share cannot be changed")]
     OwnerCannotBeChanged,
+    /// The caller left a share that reaches them only through a team or an
+    /// everyone grant, so they hold no grant of their own to end. Nothing
+    /// was written; leaving the team, or the owner's revoke of the group's
+    /// grant, settles it, and a retry does not.
+    #[error("the share reaches the caller through a team or everyone, not a grant of their own")]
+    HeldThroughGroup,
     /// The target's grant changed between the read and the write. Nothing
     /// was written; the caller reads again.
     #[error("the grant changed since it was read")]

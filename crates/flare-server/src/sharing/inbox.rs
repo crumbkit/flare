@@ -5,7 +5,7 @@
 //! both routes answer 503.
 
 use super::convert::{flare_error, format_of, share_error};
-use super::run::{json, share_id};
+use super::run::json;
 use super::{Answer, Sharing};
 use flare_contract::{
     ApiCode, Cursor, FlareRef, InboxList, InboxNew, InboxRow as WireRow, SeenMarker, utc,
@@ -156,18 +156,17 @@ where
     pub(super) async fn mark_seen(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         marker: &SeenMarker,
         now: Timestamp,
     ) -> Answer {
-        let id = share_id(id)?;
         let cursor = Cursor::try_from(marker.cursor.as_str()).map_err(|_| ApiCode::BadCursor)?;
         let version = ShareVersion::try_from(marker.version).map_err(|_| ApiCode::BadBody)?;
         let held = self
             .flares
             .mark_seen(
                 who,
-                &id,
+                id,
                 Position::new(cursor.position()),
                 version,
                 &self.seen,

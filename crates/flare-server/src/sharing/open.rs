@@ -1,12 +1,12 @@
 //! `GET /api/shares/{id}`: one version of a share, as the caller sees it.
 
 use super::convert::{share_error, standing, summary};
-use super::run::{json, share_id};
+use super::run::json;
 use super::{Answer, Sharing};
 use flare_contract::OpenedShare;
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore, ResponseStore,
-    ShareContent, ShareStore, ShareVersion, Teams,
+    ShareContent, ShareId, ShareStore, ShareVersion, Teams,
 };
 
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
@@ -28,14 +28,13 @@ where
     pub(super) async fn open(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         number: Option<ShareVersion>,
     ) -> Answer {
-        let id = share_id(id)?;
         let opened = self
             .flares
             .shares()
-            .open(who, &id, number)
+            .open(who, id, number)
             .await
             .map_err(share_error)?;
         let content = match opened.version.content() {
@@ -44,7 +43,7 @@ where
         };
         let version = opened.version.number().get();
         let mut share = summary(&opened.share, standing(opened.standing));
-        share.comments = self.live_comments(who, &id).await.ok();
+        share.comments = self.live_comments(who, id).await.ok();
         json(
             200,
             &OpenedShare {

@@ -31,8 +31,8 @@ mod tests;
 pub(super) use commit::Payload;
 pub(crate) use prepare::prepare;
 
+use super::call::share_id;
 use super::convert::share_error;
-use super::run::share_id;
 use super::tokens::random_id;
 use super::{Answer, Refusal, Sharing, check_share, check_version};
 use crate::clock::Clock;
@@ -77,11 +77,11 @@ pub(crate) enum Upload {
     /// `POST /api/shares` with images.
     Create(ShareRequest, Vec<ImagePart>),
     /// `POST /api/shares/{id}/versions` with images.
-    Publish(String, VersionRequest, Vec<ImagePart>),
+    Publish(ShareId, VersionRequest, Vec<ImagePart>),
     /// `POST /api/shares` with the file of an HTML share.
     CreateHtml(ShareRequest, Bytes),
     /// `POST /api/shares/{id}/versions` with the file of an HTML share.
-    PublishHtml(String, VersionRequest, Bytes),
+    PublishHtml(ShareId, VersionRequest, Bytes),
 }
 
 /// The answer of an upload, and whether a delete of a file it sent
@@ -260,11 +260,10 @@ where
     pub(super) async fn publish(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         request: VersionRequest,
         timing: &Timing<'_>,
     ) -> Answer {
-        let id = share_id(id)?;
         let text = check_version(&request)?;
         // This does less than an idempotent publish would: it takes no key,
         // so a client that repeats a post whose answer was lost writes a
@@ -273,7 +272,7 @@ where
         let content = ShareContent::Document(text);
         let mut cleanup_failed = false;
         let payload = Payload::none();
-        self.publish_share(who, &id, content, &payload, timing, &mut cleanup_failed)
+        self.publish_share(who, id, content, &payload, timing, &mut cleanup_failed)
             .await
     }
 
@@ -304,19 +303,18 @@ where
     async fn publish_upload(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         request: VersionRequest,
         parts: Vec<ImagePart>,
         timing: &Timing<'_>,
         cleanup_failed: &mut bool,
     ) -> Answer {
-        let id = share_id(id)?;
         let text = check_version(&request)?;
         let shares = self.flares.shares();
-        shares.may_publish(who, &id).await.map_err(share_error)?;
+        shares.may_publish(who, id).await.map_err(share_error)?;
         let payload = Payload::Images(prepare(text.as_str(), parts).await?);
         let content = ShareContent::Document(text);
-        self.publish_share(who, &id, content, &payload, timing, cleanup_failed)
+        self.publish_share(who, id, content, &payload, timing, cleanup_failed)
             .await
     }
 }

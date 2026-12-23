@@ -484,6 +484,11 @@
           "type": "string"
         },
         {
+          "const": "flare::grants::through_team",
+          "description": "This flare reaches you through a team or an everyone grant, so you hold no grant of your own to leave.",
+          "type": "string"
+        },
+        {
           "const": "flare::recipients::not_an_address",
           "description": "Each --with names an email address on this deployment.",
           "type": "string"

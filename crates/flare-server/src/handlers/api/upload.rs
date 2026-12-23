@@ -9,7 +9,7 @@ use super::ApiRoute;
 use super::multipart::{self, Part};
 use crate::metrics::Event;
 use crate::problem::{Code, Problem};
-use crate::sharing::{Answer, Api, ImagePart, Refusal, Upload};
+use crate::sharing::{Answer, Api, ImagePart, Refusal, Upload, share_id};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
@@ -97,15 +97,21 @@ pub(super) fn upload_of(route: ApiRoute, name: &str, parts: Vec<Part>) -> Result
                 "a form holds an html part or image parts, not both",
             ));
         }
+        // The share part is read before the id, so a form that is not one
+        // this server reads is refused as it was before ids were parsed here.
         return match route {
             ApiRoute::PublishVersion => {
-                Ok(Upload::PublishHtml(name.to_owned(), json_of(&share)?, file))
+                let request = json_of(&share)?;
+                Ok(Upload::PublishHtml(share_id(name)?, request, file))
             }
             _ => Ok(Upload::CreateHtml(json_of(&share)?, file)),
         };
     }
     match route {
-        ApiRoute::PublishVersion => Ok(Upload::Publish(name.to_owned(), json_of(&share)?, images)),
+        ApiRoute::PublishVersion => {
+            let request = json_of(&share)?;
+            Ok(Upload::Publish(share_id(name)?, request, images))
+        }
         _ => Ok(Upload::Create(json_of(&share)?, images)),
     }
 }

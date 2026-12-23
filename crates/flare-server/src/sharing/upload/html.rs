@@ -7,13 +7,12 @@
 
 use super::{Payload, Sharing, Timing, new_share_id, unavailable};
 use crate::sharing::convert::{flare_error, share_error};
-use crate::sharing::run::share_id;
 use crate::sharing::tokens::random_id;
 use crate::sharing::{Answer, check_html_share, check_html_version};
 use flare_contract::{ShareRequest, VersionRequest};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileId, FileStore, GrantStore, Principal, RecipientStore,
-    Recipients, ResponseStore, ShareContent, ShareStore, Teams, TokenStore,
+    Recipients, ResponseStore, ShareContent, ShareId, ShareStore, Teams, TokenStore,
 };
 use hyper::body::Bytes;
 
@@ -57,20 +56,19 @@ where
     pub(super) async fn publish_html(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         request: VersionRequest,
         bytes: Bytes,
         timing: &Timing<'_>,
         cleanup_failed: &mut bool,
     ) -> Answer {
-        let id = share_id(id)?;
         let html = check_html_version(&request, bytes)?;
         let shares = self.flares.shares();
-        shares.may_publish(who, &id).await.map_err(share_error)?;
+        shares.may_publish(who, id).await.map_err(share_error)?;
         let file = FileId::from_random(random_id().ok_or_else(unavailable)?);
         let content = ShareContent::Html(html.stored_as(file.clone()));
         let payload = Payload::Html(file, html);
-        self.publish_share(who, &id, content, &payload, timing, cleanup_failed)
+        self.publish_share(who, id, content, &payload, timing, cleanup_failed)
             .await
     }
 }

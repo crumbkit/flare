@@ -47,7 +47,9 @@ mod upload;
 
 pub use access::NoAccessRequests;
 pub(crate) use access::{AskRefusal, Asking};
-pub(crate) use call::Call;
+pub(crate) use call::{
+    Call, activity_cursor, comment_id, cursor_name, response_cursor, share_id, team_name, token_id,
+};
 pub use checks::{
     BodyRefused, CheckedHtml, check_html, check_html_share, check_html_version, check_share,
     check_version,
@@ -61,15 +63,15 @@ pub(crate) use read::{Count, ReadRefusal, Reading};
 pub use read::{GetFlare, NotGetFlare};
 pub(crate) use responses::{FIRST_PAGE, ResponseCount};
 pub(crate) use search::search_call;
-pub(crate) use tokens::{LoginRedirect, bearer_of};
+pub(crate) use tokens::{LoginRedirect, LoginState, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
 
 use crate::clock::Clock;
 use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, StoredFile,
-    Timestamp,
+    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareId,
+    ShareVersion, StoredFile, Timestamp,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -114,14 +116,20 @@ pub struct Sharing<
 }
 
 /// The share service's view of the site's admit rule, which an everyone
-/// grant records as its audience.
+/// grant records as its audience. A rule this match does not know, which
+/// `Admit` being non-exhaustive allows, maps to [`Admission::Anyone`], as
+/// the rule that admits everyone signed in does, so an everyone grant
+/// under it is refused unless the deployment turns on
+/// `everyone_signed_in`.
 fn admission(admit: &Admit) -> Admission {
     match admit {
+        Admit::Anyone => Admission::Anyone,
+        Admit::Domain(rule) => Admission::Domain(MailDomain::from(rule.domain())),
         Admit::Emails(_) => Admission::Listed,
-        Admit::Domain(_) => admit
-            .domain()
-            .and_then(|domain| MailDomain::try_from(domain.as_str()).ok())
-            .map_or(Admission::Anyone, Admission::Domain),
+        // A rule added to `Admit` after this match may admit anyone, so
+        // its everyone grants meet the same refusal as `Admit::Anyone`'s
+        // until the match names it. Listed would record the admitted
+        // audience, which opens to everyone the new rule signs in.
         _ => Admission::Anyone,
     }
 }
@@ -310,8 +318,8 @@ pub(crate) trait Api: Send + Sync {
     fn html<'a>(
         &'a self,
         who: &'a Principal,
-        id: &'a str,
-        version: u32,
+        id: &'a ShareId,
+        version: ShareVersion,
     ) -> Boxed<'a, Result<StoredFile, ReadRefusal>>;
 }
 

@@ -613,3 +613,46 @@ async fn a_store_refusal_mid_change_names_the_members_already_changed() {
     assert_eq!(status, 503, "{refused}");
     assert!(refused.get("changed").is_none(), "{refused}");
 }
+
+#[tokio::test]
+async fn leaving_a_share_held_only_through_a_team_is_refused_as_through_team() {
+    let (api, alice, bob, _) = with_design().await;
+    let flare = api.share(&alice, "Plan", &["team:design"], &[]).await;
+    let path = format!("/api/grants/{flare}");
+    let leave = json!({"with": ["bob@example.com"]});
+    let (status, refused) = api.json("DELETE", &path, Some(&bob), leave.clone()).await;
+    assert_eq!(status, 409, "{refused}");
+    assert_eq!(code(&refused), "flare::grants::through_team");
+    assert!(
+        refused["recovery"]
+            .to_string()
+            .contains("flare teams remove"),
+        "{refused}"
+    );
+    // A repeat gets the same answer: nothing a retry does settles it.
+    let (status, again) = api.json("DELETE", &path, Some(&bob), leave).await;
+    assert_eq!((status, code(&again)), (409, "flare::grants::through_team"));
+    let (status, _) = api
+        .read("GET", &format!("/api/shares/{flare}"), Some(&bob))
+        .await;
+    assert_eq!(status, 200);
+}
+
+#[tokio::test]
+async fn a_direct_reader_leaves_a_share_as_before() {
+    let (api, alice, bob, _) = with_design().await;
+    let flare = api.share(&alice, "Plan", &["bob@example.com"], &[]).await;
+    let (status, left) = api
+        .json(
+            "DELETE",
+            &format!("/api/grants/{flare}"),
+            Some(&bob),
+            json!({"with": ["bob@example.com"]}),
+        )
+        .await;
+    assert_eq!(status, 200, "{left}");
+    let (status, _) = api
+        .read("GET", &format!("/api/shares/{flare}"), Some(&bob))
+        .await;
+    assert_eq!(status, 404);
+}

@@ -266,3 +266,21 @@ fn an_allow_list_refuses_one_person_named_twice() {
     ]);
     assert!(distinct.is_ok());
 }
+
+#[test]
+fn every_workspace_domain_converts_to_the_mail_domain_of_the_same_name() {
+    for text in [
+        "example.com",
+        "EXAMPLE.org",
+        "a-b.c-d.example",
+        "xn--bcher-kva.example",
+    ] {
+        let workspace = WorkspaceDomain::try_from(text).unwrap();
+        let mail = MailDomain::from(&workspace);
+        assert_eq!(mail.as_str(), workspace.as_str());
+        assert_eq!(
+            MailDomain::try_from(text.to_ascii_lowercase().as_str()),
+            Ok(mail)
+        );
+    }
+}

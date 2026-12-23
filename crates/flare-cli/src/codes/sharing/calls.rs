@@ -35,7 +35,10 @@ impl super::Refused {
     /// activity` and `flare shares` in prose for API callers, and the
     /// `flare teams list` call that a missing team recovers with, the
     /// `flare teams add` call that a transfer to a non-member recovers with,
-    /// and the `flare teams delete` call an owner who cannot leave runs. A
+    /// the `flare teams delete` call an owner who cannot leave runs, and the
+    /// `flare teams remove` call that leaves the team through which a reader
+    /// who cannot leave a flare reads it, after the warning that leaving the
+    /// team ends the reader's access to everything else shared with it. A
     /// file the server refuses as too large, too slow to arrive or not UTF-8
     /// makes its repair and then runs the same command again, and a share or
     /// comment thread that is full moves to a new `flare share`, where the
@@ -64,6 +67,13 @@ impl super::Refused {
             )),
             ApiCode::TeamOwnerCannotLeave => Some(Recovery::Run(
                 Call::new(&["teams", "delete"]).arg("name").flag("yes"),
+            )),
+            // Leaving the team ends every other share the team gives, so
+            // the recovery says so first, and the command keeps the
+            // question `flare teams remove` asks without `--yes`.
+            ApiCode::GrantThroughTeam => Some(Recovery::after(
+                "note that leaving the team also ends your access to everything else shared with it",
+                Then::Run(Call::new(&["teams", "remove"]).arg("name").arg("with")),
             )),
             ApiCode::ImageTooLarge => Some(Recovery::after(SMALLER_IMAGE, Then::Retry)),
             ApiCode::TooManyPixels => Some(Recovery::after("scale the image down", Then::Retry)),

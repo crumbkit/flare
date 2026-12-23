@@ -107,8 +107,8 @@ where
     pub(super) async fn html_file(
         &self,
         who: &Principal,
-        id: &str,
-        version: u32,
+        id: &ShareId,
+        number: ShareVersion,
     ) -> Result<StoredFile, ReadRefusal> {
         let admitted = who.person().is_some_and(|person| {
             self.admit
@@ -118,11 +118,9 @@ where
         if !admitted {
             return Err(ReadRefusal::NotFound);
         }
-        let id = ShareId::try_from(id).map_err(|_| ReadRefusal::NotFound)?;
-        let number = ShareVersion::try_from(version).map_err(|_| ReadRefusal::NotFound)?;
         self.flares
             .shares()
-            .html_file(who, &self.files, &id, number)
+            .html_file(who, &self.files, id, number)
             .await
             .map_err(|error| match error {
                 ShareError::Unavailable => ReadRefusal::Unavailable,

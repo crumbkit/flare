@@ -97,6 +97,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     /// Returns [`ShareError::NotFound`], [`ShareError::Forbidden`],
     /// [`ShareError::OwnerCannotBeChanged`] when `grantee` is the owner,
     /// [`ShareError::GrantNotFound`] when `grantee` holds no grant,
+    /// [`ShareError::HeldThroughGroup`] when the caller leaves a share that
+    /// reaches them only through a team or an everyone grant,
     /// [`ShareError::GrantChanged`], [`ShareError::NoPerson`] and
     /// [`ShareError::Unavailable`].
     pub async fn revoke(
@@ -128,15 +130,25 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         Ok(self.grants.revoke(revoke).await?)
     }
 
-    /// Ends the actor's own grant.
+    /// Ends the actor's own grant. An actor whose standing comes only from
+    /// a team or an everyone grant holds no grant of their own, and is
+    /// refused with [`ShareError::HeldThroughGroup`] before any write, so
+    /// no retry is asked of them.
     async fn leave(&self, actor: &Actor<'_>, id: &ShareId) -> Result<(), ShareError> {
         let (_, standing) = self.admit(actor, id, ShareAction::Leave).await?;
-        let expected = match standing {
-            Standing::Admin => Role::Admin,
-            Standing::Reader => Role::Reader,
+        match standing {
+            Standing::Admin | Standing::Reader => {}
             Standing::Owner => return Err(ShareError::OwnerCannotBeChanged),
             Standing::Stranger => return Err(ShareError::NotFound),
-        };
+        }
+        let own = self
+            .grants
+            .get(id, &actor.id)
+            .await
+            .map_err(|_| ShareError::Unavailable)?;
+        let expected = own
+            .map(|grant| grant.role())
+            .ok_or(ShareError::HeldThroughGroup)?;
         let revoke = GrantRevoke::new(id.clone(), actor.id.clone(), expected, Revoker::Grantee);
         Ok(self.grants.revoke(revoke).await?)
     }

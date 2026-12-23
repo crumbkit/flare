@@ -13,11 +13,6 @@ use flare_core::{
     ResponseStore, ShareStore, TeamName, TeamView, Teams, TeamsError, Timestamp, TokenStore,
 };
 
-/// The team that `text` names; a malformed name is a missing team.
-fn team_name(text: &str) -> Result<TeamName, Refusal> {
-    TeamName::try_from(text).map_err(|_| ApiCode::TeamNotFound.into())
-}
-
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
 where
     S: ShareStore,
@@ -69,14 +64,13 @@ where
         json(200, &TeamList { items })
     }
 
-    pub(super) async fn show_team(&self, who: &Principal, name: &str) -> Answer {
+    pub(super) async fn show_team(&self, who: &Principal, name: &TeamName) -> Answer {
         let person = self.caller(who)?;
-        let name = team_name(name)?;
         let (team, members) = self
             .flares
             .shares()
             .teams()
-            .show(person, &name)
+            .show(person, name)
             .await
             .map_err(teams_error)?;
         json(
@@ -90,12 +84,11 @@ where
 
     /// Deletes the team for its owner: removes its grant from every share,
     /// at most 200 a call, then its members, and frees the name.
-    pub(super) async fn delete_team(&self, who: &Principal, name: &str) -> Answer {
+    pub(super) async fn delete_team(&self, who: &Principal, name: &TeamName) -> Answer {
         self.caller(who)?;
-        let name = team_name(name)?;
         let deletion = self
             .flares
-            .delete_team(who, &name)
+            .delete_team(who, name)
             .await
             .map_err(teams_error)?;
         json(
@@ -112,25 +105,24 @@ where
     pub(super) async fn transfer_team(
         &self,
         who: &Principal,
-        name: &str,
+        name: &TeamName,
         request: &TransferRequest,
     ) -> Answer {
         let person = self.caller(who)?;
-        let name = team_name(name)?;
         let teams = self.flares.shares().teams();
         if !teams.manages() {
             return Err(teams_error(TeamsError::ManagedElsewhere).into());
         }
         // The team is read first, so a caller who cannot see it learns
         // nothing about the person named.
-        teams.show(person, &name).await.map_err(teams_error)?;
+        teams.show(person, name).await.map_err(teams_error)?;
         let to = self
             .recipients
             .resolve(&request.to)
             .await
             .map_err(|error| recipient_error(error, &request.to))?;
         let team = teams
-            .transfer(person, &name, &to)
+            .transfer(person, name, &to)
             .await
             .map_err(teams_error)?;
         json(200, &team_summary(&TeamView::from(team), person))
@@ -143,12 +135,11 @@ where
     pub(super) async fn change_members(
         &self,
         who: &Principal,
-        name: &str,
+        name: &TeamName,
         request: &MembersRequest,
         add: bool,
     ) -> Answer {
         let person = self.caller(who)?;
-        let name = team_name(name)?;
         let teams = self.flares.shares().teams();
         if !teams.manages() {
             return Err(teams_error(TeamsError::ManagedElsewhere).into());
@@ -156,7 +147,7 @@ where
         // The team is read first, so a caller who cannot see it learns
         // nothing about the people named, and a member who leaves still
         // gets the team's summary.
-        let (before, _) = teams.show(person, &name).await.map_err(teams_error)?;
+        let (before, _) = teams.show(person, name).await.map_err(teams_error)?;
         // Every identifier resolves before the first write, so a change
         // that names one unknown person writes nothing.
         let mut members = Vec::with_capacity(request.with.len());
@@ -171,9 +162,9 @@ where
         let mut changed = Vec::new();
         for member in &members {
             let done = if add {
-                teams.add(person, &name, member).await
+                teams.add(person, name, member).await
             } else {
-                teams.remove(person, &name, member).await
+                teams.remove(person, name, member).await
             };
             match done {
                 Ok(true) => changed.push(member.as_str().to_owned()),
@@ -187,7 +178,7 @@ where
                 }
             }
         }
-        let count = teams.members(&name).await.map_err(teams_error)?.len();
+        let count = teams.members(name).await.map_err(teams_error)?.len();
         let team = before.with_members(count);
         json(
             200,
