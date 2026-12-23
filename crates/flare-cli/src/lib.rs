@@ -47,8 +47,8 @@ pub use codes::CODES;
 
 use clap::CommandFactory as _;
 use cli::{
-    CommandsVerb, CommentEditArgs, CompletionVerb, FilesVerb, RecipientsVerb, SKILL,
-    SchemasCommand, SelfVerb, TeamsVerb, Verb,
+    CommandsVerb, CommentEditArgs, CompletionVerb, FiguresVerb, FilesVerb, RecipientsVerb,
+    RunsVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb,
 };
 use codes::Failed;
 use env::Snapshot;
@@ -202,13 +202,34 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             let result = crumbkit::schemas::show(&mut run, &TOOL, &args);
             crumbkit::finish(run, crumbkit::schemas::SCHEMAS_SHOW, result)
         }
-        Verb::SelfCommand {
-            command: SelfVerb::Usage(args),
-        } => {
+        Verb::SelfCommand { command } => self_command(run, command),
+        Verb::Skills { command } => crumbkit_skills::run(run, &[SKILL], command),
+    }
+}
+
+/// Runs one of flare's `self` commands, which read flare's usage log
+/// through crumbkit-usage, and returns the process's exit code.
+fn self_command(mut run: crumbkit::Run, command: SelfVerb) -> ExitCode {
+    match command {
+        SelfVerb::Usage(args) => {
             let result = Ok::<_, crumbkit::Error>(crumbkit_usage::findings(&mut run, &TOOL, &args));
             crumbkit::finish(run, crumbkit_usage::SELF_USAGE, result)
         }
-        Verb::Skills { command } => crumbkit_skills::run(run, &[SKILL], command),
+        SelfVerb::Figures {
+            command: FiguresVerb::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::figures(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_FIGURES_LIST, result)
+        }
+        SelfVerb::Runs {
+            command: RunsVerb::List(args),
+        } => {
+            let result = Ok::<_, crumbkit::Error>(crumbkit_usage::runs(&mut run, &TOOL, &args));
+            crumbkit::finish(run, crumbkit_usage::SELF_RUNS_LIST, result)
+        }
+        SelfVerb::Runs {
+            command: RunsVerb::Export(args),
+        } => crumbkit_usage::export(run, &args),
     }
 }
 

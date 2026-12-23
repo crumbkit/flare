@@ -13,19 +13,21 @@ use std::process::{Command, Output};
 /// Each rule that CI judges, with every job that runs one of its checks, in
 /// the order the script prints them. The shared lane's clippy and tests
 /// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
-/// check is the `skill` job, and KIT-1 and KIT-3, which a review in
-/// standards.toml judges instead. The shared lane's clippy, deny and tests
+/// check is the `skill` job, and KIT-1, KIT-3 and KIT-USE-1, which a review
+/// in standards.toml judges instead. The shared lane's clippy, deny and tests
 /// judge the Rust standards' rules too, and the `ui` job's Biome lint and
 /// tests judge typescript-standards' BASE-7.
-const JOB_RULES: [(&str, &[&str]); 22] = [
+const JOB_RULES: [(&str, &[&str]); 24] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
+    ("crumbkit/KIT-8", &["lane"]),
     ("crumbkit/KIT-DUR-1", &["lane"]),
     ("crumbkit/KIT-DUR-2", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
+    ("crumbkit/KIT-USE-2", &["lane"]),
     ("rust-standards/DUR-1", &["lane"]),
     ("rust-standards/DUR-4", &["lane"]),
     ("rust-standards/SVC-1", &["lane"]),
@@ -59,12 +61,13 @@ const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 /// the cases of the suite `gates` and the `skill` job, which is not required.
 const JOBS: [&str; 6] = ["lane", "flare", "reading", "ui", "hosted", "skill"];
 
-/// Each profile of crumbkit 0.6.12 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.6.18 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
-const PROFILES: [(&str, &str); 4] = [
+const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
     ("crumbkit-process", "KIT-PROC-"),
     ("crumbkit-skills", "KIT-SKILL-"),
+    ("crumbkit-usage", "KIT-USE-"),
     ("crumbkit", "KIT-"),
 ];
 
@@ -133,7 +136,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.12"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.18"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -192,7 +195,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.12");
+    assert_eq!(string(version, "version"), "0.6.18");
     assert_eq!(
         string(version, "commit"),
         string(&table("standards/crumbkit.toml"), "commit"),
@@ -219,8 +222,7 @@ fn crumbkit_standards_toml_binds_each_rule_of_each_adopted_profile_once() {
 /// Returns each crumbkit crate with a profile that a package of the
 /// workspace names as a normal or build dependency: the crates whose
 /// profiles KIT-7 asks flare to adopt. A dev-dependency such as
-/// crumbkit-test, and a crate with no profile such as crumbkit-usage, need
-/// none.
+/// crumbkit-test needs none.
 #[expect(
     clippy::disallowed_methods,
     reason = "the test runs cargo metadata, as KIT-7's check names it"
@@ -373,9 +375,13 @@ fn each_bound_typescript_rule_is_judged_once() {
 
 #[test]
 fn the_lane_job_calls_the_shared_lane_and_the_flare_job_runs_the_serve_tests() {
+    let commit = string(map_standards(&table("rust-standards.toml")), "commit").to_owned();
     assert!(
-        ci_job("lane").contains("uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@"),
-        "the `lane` job calls the shared lane, which runs clippy, deny and the tests"
+        ci_job("lane").contains(&format!(
+            "uses: crumbkit/rust-standards/.github/workflows/rust-lane.yml@{commit}\n"
+        )),
+        "the `lane` job calls the shared lane, which runs clippy, deny and the tests, at the \
+         commit {commit} that rust-standards.toml's standards.commit names (adoption.md)"
     );
     assert!(
         ci_job("flare").contains("-E 'binary_id(flare-cli::serve)'"),
@@ -404,6 +410,18 @@ fn the_skill_job_runs_the_skill_check_that_kit_skill_1_names() {
     assert!(
         ci_job("skill").contains("run: cargo crumbkit tool-skill check --bin flare"),
         "KIT-SKILL-1: the `skill` job of ci.yml runs `cargo crumbkit tool-skill check --bin flare`"
+    );
+}
+
+#[test]
+fn the_skill_job_installs_the_cargo_crumbkit_of_the_crumbkit_release_that_the_map_adopts() {
+    let map = table("crumbkit-standards.toml");
+    let version = string(map_standards(&map), "version");
+    let install = format!("run: cargo install cargo-crumbkit --version {version} --locked");
+    assert!(
+        ci_job("skill").contains(&install),
+        "the `skill` job installs cargo-crumbkit {version}, the release that \
+         crumbkit-standards.toml adopts: no `{install}`"
     );
 }
 

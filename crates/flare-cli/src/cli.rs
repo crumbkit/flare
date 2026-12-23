@@ -36,7 +36,10 @@ use crumbkit::commands::{COMMANDS_LIST, CommandsList};
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::tool::{Exit, Failures};
 use crumbkit::{NoInput, Tool, ViewFlags};
-use crumbkit_usage::{SELF_USAGE, SelfUsage};
+use crumbkit_usage::{
+    SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
+    SelfUsage,
+};
 use std::path::PathBuf;
 
 /// Share files with named people through a flare server, and run that
@@ -188,6 +191,34 @@ pub(crate) enum CommandsVerb {
 pub(crate) enum SelfVerb {
     /// Report the patterns in flare's usage log where callers waste effort
     Usage(SelfUsage),
+    /// Work with the figures of each command in flare's usage log
+    Figures {
+        /// What to do with the figures.
+        #[command(subcommand)]
+        command: FiguresVerb,
+    },
+    /// Work with each run in flare's usage log
+    Runs {
+        /// What to do with the runs.
+        #[command(subcommand)]
+        command: RunsVerb,
+    },
+}
+
+/// The commands for the figures in flare's usage log.
+#[derive(Debug, Subcommand)]
+pub(crate) enum FiguresVerb {
+    /// List the figures of each command in flare's usage log
+    List(SelfFigures),
+}
+
+/// The commands for the runs in flare's usage log.
+#[derive(Debug, Subcommand)]
+pub(crate) enum RunsVerb {
+    /// List each run in flare's usage log, grouped by session
+    List(SelfRuns),
+    /// Print the records of flare's usage log after a run, oldest first
+    Export(SelfRunsExport),
 }
 
 /// The arguments of `flare serve`.
@@ -304,14 +335,38 @@ pub const TOOL: Tool = Tool::new()
                 schemas::LIST_LEAF,
                 schemas::SHOW_LEAF,
                 completion::PRINT_LEAF,
-                Leaf::new(&["self", "usage"])
-                    // The report names the first day of the 7, so its output changes
-                    // each day and no golden file can hold it.
+                // The help of `self usage` names the log's file and the
+                // variable that turns the log off. The reports of `self
+                // usage`, `self figures list` and `self runs list` name the
+                // first day of the 7, so their output changes each day and no
+                // golden file can hold it.
+                crumbkit_usage::self_usage_leaf!(&["self", "usage"], "flare", "FLARE_USAGE_LOG")
                     .examples(&[
                         Example::new(&[], "Report the findings of the last 7 days").needs(&["date"])
-                    ])
+                    ]),
+                Leaf::new(&["self", "figures", "list"])
+                    .examples(&[Example::new(
+                        &[],
+                        "Print the figures of each command over the last 7 days",
+                    )
+                    .needs(&["date"])])
                     .effects(Effects::read_only())
-                    .document(SELF_USAGE),
+                    .document(SELF_FIGURES_LIST),
+                Leaf::new(&["self", "runs", "list"])
+                    .examples(&[Example::new(
+                        &[],
+                        "Print each run of the last 7 days, grouped by session",
+                    )
+                    .needs(&["date"])])
+                    .effects(Effects::read_only())
+                    .document(SELF_RUNS_LIST),
+                Leaf::new(&["self", "runs", "export"])
+                    .examples(&[Example::new(
+                        &["--json"],
+                        "Print every line of the usage log as JSON",
+                    )])
+                    .effects(Effects::read_only())
+                    .stream(SELF_RUNS_EXPORT),
                 FlareSkills::install_leaf(&["skills", "install"]),
                 FlareSkills::check_leaf(&["skills", "check"]),
                 FlareSkills::print_leaf(&["skills", "print"]),

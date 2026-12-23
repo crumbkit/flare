@@ -1,0 +1,12 @@
+Work with the figures of each command in flare's usage log
+
+Usage: flare self figures [OPTIONS] <COMMAND>
+
+Commands:
+  list  List the figures of each command in flare's usage log
+
+Options:
+  -h, --help  Print help (see more with '--help')
+
+Global flags: --json, --fields <FIELD>, --long, --full, --no-input. `flare self figures --help` describes them.
+Next: flare self figures <COMMAND> -h

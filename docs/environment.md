@@ -20,6 +20,10 @@ SDK, which reads its own variables, such as `AWS_ACCESS_KEY_ID`,
 from the config's `hosted.stores`. The AWS SDK's documentation describes
 those variables.
 
+The usage log also reads `FLARE_USAGE_LOG`, which turns it off, and
+`FLARE_PROGRAM`, which names the program that ran flare. The README's
+section on the usage log describes both.
+
 A token command, which [sign-in.md](sign-in.md) describes, runs with the
 same variables as flare, and with `FLARE_SERVER` set to the server that it
 gives a token for. The keychain program runs with no variables.

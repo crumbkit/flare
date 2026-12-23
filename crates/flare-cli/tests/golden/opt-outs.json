@@ -302,6 +302,21 @@
       "declaration": "example-precondition",
       "applies_to": "flare self usage",
       "declares": "The example runs only in a test run that provides date."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare self figures list",
+      "declares": "The example runs only in a test run that provides date."
+    },
+    {
+      "declaration": "example-precondition",
+      "applies_to": "flare self runs list",
+      "declares": "The example runs only in a test run that provides date."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "flare self runs export",
+      "declares": "The text prints each row as the line <RUN>  <COMMAND>  <EXIT>  [after a gap] in place of a table row."
     }
   ]
 }
