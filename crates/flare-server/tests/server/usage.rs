@@ -263,7 +263,10 @@ async fn a_bad_expired_or_revoked_cli_token_gets_the_401_the_api_routes_give() {
     let issued = api.issued("alice", "studio").await;
     let revoked = issued["token"].as_str().unwrap().to_owned();
     assert_eq!(usage_with_token(&api, &revoked, true).await.status, 200);
-    let forged = format!("{}{}", &revoked[..revoked.len() - 2], "AA");
+    // The last two characters change, so the forged token never equals
+    // the real one, whose random part can end in "AA".
+    let suffix = if revoked.ends_with("AA") { "BB" } else { "AA" };
+    let forged = format!("{}{suffix}", &revoked[..revoked.len() - 2]);
     let id = issued["id"].as_str().unwrap();
     let (status, _) = api
         .read("DELETE", &format!("/api/tokens/{id}"), Some(&revoked))

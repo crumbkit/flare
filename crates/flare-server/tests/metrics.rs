@@ -226,7 +226,10 @@ async fn usage_json_counts_a_refused_token_as_the_api_routes_do(log: &Captured) 
         .advance(Duration::from_secs(91 * 24 * 60 * 60));
     let carol = usage.token_for("carol").await;
     let bob = usage.token_for("bob").await;
-    let forged = format!("{}{}", &carol[..carol.len() - 2], "AA");
+    // The last two characters change, so the forged token never equals
+    // the real one, whose random part can end in "AA".
+    let suffix = if carol.ends_with("AA") { "BB" } else { "AA" };
+    let forged = format!("{}{suffix}", &carol[..carol.len() - 2]);
     for (bad, kind) in [
         (forged.as_str(), "a bad token"),
         (expiring.as_str(), "an expired token"),

@@ -117,7 +117,10 @@ async fn an_unknown_revoked_or_expired_token_gets_401_with_flare_login_as_its_re
     let token = issued["token"].as_str().unwrap().to_owned();
     let path = "/api/shares?scope=mine";
     assert_eq!(api.read("GET", path, Some(&token)).await.0, 200);
-    let forged = format!("{}{}", &token[..token.len() - 2], "AA");
+    // The last two characters change, so the forged token never equals
+    // the real one, whose random part can end in "AA".
+    let suffix = if token.ends_with("AA") { "BB" } else { "AA" };
+    let forged = format!("{}{suffix}", &token[..token.len() - 2]);
     for bad in [forged.as_str(), "flare_nonsense", "something-else"] {
         let (status, body) = api.read("GET", path, Some(bad)).await;
         assert_eq!(
