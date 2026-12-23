@@ -19,8 +19,11 @@ use aws_lc_rs::hkdf::{HKDF_SHA256, Salt};
 use aws_lc_rs::rand;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, SealingKey};
-use serde_json::{Value, json};
+use flare_core::{
+    Email, MailDomain, Person, Principal, PrincipalId, SealingKey, ShareId, ShareVersion,
+};
+use serde::Deserialize;
+use serde_json::json;
 
 /// How long a token works, in seconds.
 pub(crate) const LIFETIME: u64 = 10 * 60;
@@ -34,8 +37,8 @@ const LABEL: &[u8] = b"flare-view-v1";
 /// What a token says: a viewer may read one version of one share.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Claims {
-    pub(crate) share: String,
-    pub(crate) version: u32,
+    pub(crate) share: ShareId,
+    pub(crate) version: ShareVersion,
     pub(crate) viewer: Principal,
 }
 
@@ -66,8 +69,8 @@ fn derived(key: &SealingKey, label: &[u8]) -> Option<LessSafeKey> {
 fn plain(claims: &Claims, issued: u64) -> Vec<u8> {
     let viewer = &claims.viewer;
     json!({
-        "s": claims.share,
-        "v": claims.version,
+        "s": claims.share.as_str(),
+        "v": claims.version.get(),
         "p": viewer.id().as_str(),
         "w": viewer.person().map(Person::as_str),
         "m": viewer.email().map(Email::as_str),
@@ -124,41 +127,67 @@ pub(crate) fn split(token: &str) -> Option<(u32, &str)> {
     Some((id.parse().ok()?, body))
 }
 
+/// The plain text a token seals, as [`plain`] writes it. A field that is
+/// `null` or absent is `None`; any other field of the wrong JSON type
+/// refuses the token.
+#[derive(Deserialize)]
+struct Sealed {
+    /// The share id.
+    s: String,
+    /// The version number.
+    v: u32,
+    /// The viewer's principal id.
+    p: String,
+    /// The viewer's person, if the viewer has one.
+    w: Option<String>,
+    /// The viewer's verified address, if the viewer has one.
+    m: Option<String>,
+    /// The domain whose `domain` rule admitted the viewer, if one did.
+    d: Option<String>,
+    /// The issue time, in seconds since 1970.
+    i: u64,
+    /// The expiry time, in seconds since 1970.
+    x: u64,
+}
+
+/// Parses `text` with `parse`, refusing the token when it fails.
+fn parsed<'a, T, E>(
+    text: &'a str,
+    parse: impl FnOnce(&'a str) -> Result<T, E>,
+) -> Result<T, Refused> {
+    parse(text).map_err(|_| Refused::Invalid)
+}
+
 /// Opens the text after the key id under `key`, at `now` seconds since 1970.
+/// Every value the token names must parse, or the token is refused.
 pub(crate) fn open(key: &SealingKey, body: &str, now: u64) -> Result<Claims, Refused> {
     let plain = open_with(key, LABEL, body).ok_or(Refused::Invalid)?;
-    let value: Value = serde_json::from_slice(&plain).map_err(|_| Refused::Invalid)?;
-    let number = |name: &str| value.get(name).and_then(Value::as_u64);
-    let text = |name: &str| value.get(name).and_then(Value::as_str);
-    let (issued, expires) = number("i").zip(number("x")).ok_or(Refused::Invalid)?;
-    if issued > now.saturating_add(AHEAD) {
+    let sealed: Sealed = serde_json::from_slice(&plain).map_err(|_| Refused::Invalid)?;
+    if sealed.i > now.saturating_add(AHEAD) {
         return Err(Refused::Invalid);
     }
-    if now >= expires {
+    if now >= sealed.x {
         return Err(Refused::Expired);
     }
-    let id = text("p")
-        .and_then(|id| PrincipalId::try_from(id).ok())
-        .ok_or(Refused::Invalid)?;
-    let email = text("m").and_then(|text| Email::try_from(text).ok());
-    let admit_domain = match value.get("d") {
-        None | Some(Value::Null) => None,
-        Some(Value::String(domain)) => {
-            Some(MailDomain::try_from(domain.as_str()).map_err(|_| Refused::Invalid)?)
-        }
-        Some(_) => return Err(Refused::Invalid),
-    };
-    let viewer = match text("w").map(Person::try_from) {
-        Some(Ok(person)) => Principal::with_person(id, person, email),
-        Some(Err(_)) => return Err(Refused::Invalid),
+    let id = parsed(&sealed.p, PrincipalId::try_from)?;
+    let email = sealed
+        .m
+        .as_deref()
+        .map(|text| parsed(text, Email::try_from))
+        .transpose()?;
+    let admit_domain = sealed
+        .d
+        .as_deref()
+        .map(|text| parsed(text, MailDomain::try_from))
+        .transpose()?;
+    let viewer = match sealed.w.as_deref() {
+        Some(text) => Principal::with_person(id, parsed(text, Person::try_from)?, email),
         None => Principal::new(id),
     }
     .with_admit_domain(admit_domain);
     Ok(Claims {
-        share: text("s").ok_or(Refused::Invalid)?.to_owned(),
-        version: number("v")
-            .and_then(|number| u32::try_from(number).ok())
-            .ok_or(Refused::Invalid)?,
+        share: parsed(&sealed.s, ShareId::try_from)?,
+        version: ShareVersion::try_from(sealed.v).map_err(|_| Refused::Invalid)?,
         viewer,
     })
 }

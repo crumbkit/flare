@@ -1,15 +1,16 @@
 //! The share API's grant calls: resolving `--with` identifiers into people
 //! and groups, granting, listing and revoking.
 
+use super::call::share_id;
 use super::convert::{flare_error, grant_entry, recipient_error, share_error};
-use super::run::{json, share_id, shared};
+use super::run::{json, shared};
 use super::{Answer, Refusal, Sharing, admission};
 use flare_contract::{
     ApiCode, EveryoneChoice, GrantList, GrantRequest, RevokeRequest, Revoked, Role as WireRole,
 };
 use flare_core::{
     CommentStore, Creators, CursorStore, GrantStore, Group, Person, Principal, RecipientStore,
-    Recipients, ResponseStore, ShareStore, Standing, Teams, Timestamp, TokenStore,
+    Recipients, ResponseStore, ShareId, ShareStore, Standing, Teams, Timestamp, TokenStore,
 };
 
 /// The refusal of a request that names nobody to revoke.
@@ -84,11 +85,10 @@ where
     pub(super) async fn grant(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         request: GrantRequest,
         now: Timestamp,
     ) -> Answer {
-        let id = share_id(id)?;
         let (with, groups) = self.named(&request.with).await?;
         let re = request
             .re
@@ -97,7 +97,7 @@ where
             .collect::<Result<Vec<_>, _>>()?;
         let flared = self
             .flares
-            .grant_all(who, &id, &with, &groups, &re, now)
+            .grant_all(who, id, &with, &groups, &re, now)
             .await
             .map_err(flare_error)?;
         super::recipients::log_unrecorded(&flared);
@@ -112,11 +112,10 @@ where
 
     /// The share's grants, and, for its owner alone, whether everyone
     /// signed in can be chosen and the audience it would record.
-    pub(super) async fn list_grants(&self, who: &Principal, id: &str) -> Answer {
-        let id = share_id(id)?;
+    pub(super) async fn list_grants(&self, who: &Principal, id: &ShareId) -> Answer {
         let shares = self.flares.shares();
         let (listed, standing) = shares
-            .grants_and_standing(who, &id)
+            .grants_and_standing(who, id)
             .await
             .map_err(share_error)?;
         let everyone = (standing == Standing::Owner).then(|| {
@@ -142,17 +141,16 @@ where
     pub(super) async fn revoke_grants(
         &self,
         who: &Principal,
-        id: &str,
+        id: &ShareId,
         request: RevokeRequest,
     ) -> Answer {
         if request.with.is_empty() {
             return Err(nobody());
         }
-        let id = share_id(id)?;
         let (with, groups) = self.named(&request.with).await?;
         let revoked = self
             .flares
-            .revoke(who, &id, &with, &groups)
+            .revoke(who, id, &with, &groups)
             .await
             .map_err(flare_error)?;
         json(

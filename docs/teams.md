@@ -188,6 +188,12 @@ says.
   `flare::teams::owner_cannot_leave` (409). The owner transfers the team
   to another member first, or deletes the team. The CLI's recovery is
   `flare teams delete <name> --yes`.
+- A reader who revokes their own address on a flare that reaches them
+  only through a team or an everyone grant holds no grant of their own to
+  end, and gets `flare::grants::through_team` (409). Nothing changes, and a
+  repeat gets the same answer. The reader leaves the team with
+  `flare teams remove <name> --with <their address>`, or asks the flare's
+  owner to revoke the team or everyone grant.
 
 ## Limits
 

@@ -1,6 +1,7 @@
 //! The comment and cursor routes of [`Sharing`], and the contract's form
 //! of a comment.
 
+use super::call::comment_id;
 use super::convert::flare_error;
 use super::tokens::random_id;
 use super::{Answer, Count, Refusal, Sharing};
@@ -60,14 +61,6 @@ fn wire_anchor(anchor: &Anchor) -> WireAnchor {
         suffix: anchor.suffix().as_str().to_owned(),
         version: anchor.version().get(),
     }
-}
-
-fn comment_id(text: &str) -> Result<CommentId, Refusal> {
-    CommentId::try_from(text).map_err(|_| ApiCode::CommentNotFound.into())
-}
-
-fn cursor_name(text: &str) -> Result<CursorName, Refusal> {
-    CursorName::try_from(text).map_err(|_| ApiCode::BadQuery.into())
 }
 
 fn body_text(comment: &Comment) -> Option<String> {
@@ -196,14 +189,13 @@ where
     P: RecipientStore,
 {
     /// `GET /api/comments?flare=`.
-    pub(super) async fn thread(&self, who: &Principal, flare: &str) -> Answer {
-        let flare = ShareId::try_from(flare).map_err(|_| ApiCode::ShareNotFound)?;
+    pub(super) async fn thread(&self, who: &Principal, flare: &ShareId) -> Answer {
         let threads = self
             .flares
-            .comments(who, &flare)
+            .comments(who, flare)
             .await
             .map_err(flare_error)?;
-        json(200, &thread(&flare, &threads))
+        json(200, &thread(flare, &threads))
     }
 
     /// `POST /api/comments`.
@@ -246,35 +238,32 @@ where
     pub(super) async fn edit(
         &self,
         who: &Principal,
-        id: &str,
+        id: &CommentId,
         request: CommentEdit,
         now: Timestamp,
     ) -> Answer {
-        let id = comment_id(id)?;
         let body = CommentBody::try_from(request.body.as_str()).map_err(invalid)?;
         let edited = self
             .flares
-            .edit_comment(who, &id, body, now)
+            .edit_comment(who, id, body, now)
             .await
             .map_err(flare_error)?;
         json(200, &one(&edited))
     }
 
     /// `DELETE /api/comments/{id}`.
-    pub(super) async fn delete(&self, who: &Principal, id: &str, now: Timestamp) -> Answer {
-        let id = comment_id(id)?;
+    pub(super) async fn delete(&self, who: &Principal, id: &CommentId, now: Timestamp) -> Answer {
         let deleted = self
             .flares
-            .delete_comment(who, &id, now)
+            .delete_comment(who, id, now)
             .await
             .map_err(flare_error)?;
         json(200, &one(&deleted))
     }
 
     /// `GET /api/cursors/{name}`.
-    pub(super) async fn cursor(&self, who: &Principal, name: &str) -> Answer {
-        let name = cursor_name(name)?;
-        let position = self.flares.cursor(who, &name).await.map_err(flare_error)?;
+    pub(super) async fn cursor(&self, who: &Principal, name: &CursorName) -> Answer {
+        let position = self.flares.cursor(who, name).await.map_err(flare_error)?;
         json(200, &named(position))
     }
 
@@ -282,14 +271,13 @@ where
     pub(super) async fn save_cursor(
         &self,
         who: &Principal,
-        name: &str,
+        name: &CursorName,
         request: NamedCursor,
     ) -> Answer {
-        let name = cursor_name(name)?;
         let to = Cursor::try_from(request.cursor.as_str()).map_err(|_| ApiCode::BadCursor)?;
         let kept = self
             .flares
-            .advance_cursor(who, &name, Position::new(to.position()))
+            .advance_cursor(who, name, Position::new(to.position()))
             .await
             .map_err(flare_error)?;
         json(200, &named(kept))
@@ -300,10 +288,9 @@ where
     pub(super) async fn saved_position(
         &self,
         who: &Principal,
-        name: &str,
+        name: &CursorName,
     ) -> Result<Option<u64>, Refusal> {
-        let name = cursor_name(name)?;
-        match self.flares.cursor(who, &name).await {
+        match self.flares.cursor(who, name).await {
             Ok(position) => Ok(Some(position.get())),
             Err(FlareError::CursorNotFound) => Ok(None),
             Err(error) => Err(flare_error(error)),

@@ -3,7 +3,7 @@
 //! of comments its own page shows.
 
 use super::convert::{flare_error, response_row};
-use super::run::{json, share_id};
+use super::run::json;
 use super::{Answer, Sharing};
 use flare_contract::{ApiCode, ResponseCursor, ResponseList};
 use flare_core::{
@@ -26,10 +26,9 @@ pub(crate) struct ResponseCount {
     pub(crate) more: bool,
 }
 
-/// The position that `text`, a cursor of the responses to `flare`, names.
-/// A cursor of another flare is refused as one that is malformed.
-fn below(flare: &ShareId, text: &str) -> Result<Position, ApiCode> {
-    let cursor = ResponseCursor::try_from(text).map_err(|_| ApiCode::ResponsesBadCursor)?;
+/// The position that `cursor`, a cursor of the responses to `flare`,
+/// names. A cursor of another flare is refused as one that is malformed.
+fn below(flare: &ShareId, cursor: &ResponseCursor) -> Result<Position, ApiCode> {
     if cursor.flare_hex() == flare.as_str() {
         Ok(Position::new(cursor.position()))
     } else {
@@ -53,15 +52,14 @@ where
     pub(super) async fn responses(
         &self,
         who: &Principal,
-        flare: &str,
-        before: Option<&str>,
+        id: &ShareId,
+        before: Option<&ResponseCursor>,
         limit: usize,
     ) -> Answer {
-        let id = share_id(flare)?;
-        let before = before.map(|text| below(&id, text)).transpose()?;
+        let before = before.map(|cursor| below(id, cursor)).transpose()?;
         let page = self
             .flares
-            .responses_to(who, &id, before, limit)
+            .responses_to(who, id, before, limit)
             .await
             .map_err(flare_error)?;
         let mut rows = Vec::with_capacity(page.items.len());

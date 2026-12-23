@@ -175,8 +175,9 @@ impl<
     /// Returns [`FlareError::Share`] with the share service's refusal of
     /// the first revoke that failed: [`ShareError::NotFound`],
     /// [`ShareError::Forbidden`], [`ShareError::OwnerCannotBeChanged`],
-    /// [`ShareError::TeamNotFound`], [`ShareError::GrantChanged`],
-    /// [`ShareError::NoPerson`] or [`ShareError::Unavailable`], and
+    /// [`ShareError::TeamNotFound`], [`ShareError::HeldThroughGroup`],
+    /// [`ShareError::GrantChanged`], [`ShareError::NoPerson`] or
+    /// [`ShareError::Unavailable`], and
     /// [`FlareError::ResponsesUnavailable`] when a grant ended and its
     /// entries could not be removed.
     pub async fn revoke(

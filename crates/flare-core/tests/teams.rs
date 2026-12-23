@@ -633,3 +633,46 @@ fn a_share_admin_outside_a_team_sees_its_grant_hidden_and_a_member_admin_sees_th
     .unwrap();
     assert_eq!(hidden(&carol()), vec![false]);
 }
+
+#[test]
+fn leaving_a_share_held_only_through_a_team_is_refused_as_through_team() {
+    let flares = with_design();
+    block_on(flares.share(&alice(), flare(1, &[], vec![design()]), at(2))).unwrap();
+    let bob_address = email("bob@example.com");
+    let left = block_on(flares.shares().revoke(&bob(), &id(1), &bob_address));
+    assert_eq!(left, Err(ShareError::HeldThroughGroup));
+    // The refusal wrote nothing: the team still opens the share for bob.
+    assert_eq!(opens(&flares, &bob(), 1), Ok(Standing::Reader));
+}
+
+#[test]
+fn leaving_a_share_held_only_through_everyone_is_refused_as_through_team() {
+    let flares = memory();
+    block_on(flares.share(&alice(), flare(1, &[], vec![Group::Everyone]), at(2))).unwrap();
+    let bob_address = email("bob@example.com");
+    let left = block_on(flares.shares().revoke(&bob(), &id(1), &bob_address));
+    assert_eq!(left, Err(ShareError::HeldThroughGroup));
+    assert_eq!(opens(&flares, &bob(), 1), Ok(Standing::Reader));
+}
+
+#[test]
+fn a_direct_reader_who_is_also_in_the_team_leaves_their_own_grant_as_before() {
+    let flares = with_design();
+    block_on(flares.share(
+        &alice(),
+        flare(1, &["bob@example.com"], vec![design()]),
+        at(2),
+    ))
+    .unwrap();
+    let bob_address = email("bob@example.com");
+    assert_eq!(
+        block_on(flares.shares().revoke(&bob(), &id(1), &bob_address)),
+        Ok(())
+    );
+    // The team still opens it, and a second leave has no grant to end.
+    assert_eq!(opens(&flares, &bob(), 1), Ok(Standing::Reader));
+    assert_eq!(
+        block_on(flares.shares().revoke(&bob(), &id(1), &bob_address)),
+        Err(ShareError::HeldThroughGroup)
+    );
+}

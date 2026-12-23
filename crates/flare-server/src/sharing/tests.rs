@@ -3,8 +3,8 @@
 //! get flare address a reading page links to.
 
 use super::tokens::{digest, new_secret, token_text};
-use super::{Api, Call, GetFlare, OwnedRefusal, ReadRefusal, Sharing, TokenCheck};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList};
+use super::{Api, Call, GetFlare, OwnedRefusal, ReadRefusal, Sharing, TokenCheck, admission};
+use flare_auth_oidc::{Admit, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
 use flare_contract::{ApiCode, ExchangeRequest, Format, VersionRequest};
 use flare_core::memory::MemoryTeamStore;
 use flare_core::memory::{
@@ -12,10 +12,10 @@ use flare_core::memory::{
     MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _, FlareTeams,
-    Flares, Group, HtmlFile, IdentityKind, MailDomain, MediaType, NewFile, NewFlare, NewToken,
-    Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName, Timestamp,
-    TokenId, TokenLabel, TokenStore as _,
+    Admission, AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _,
+    FlareTeams, Flares, Group, HtmlFile, IdentityKind, MailDomain, MediaType, NewFile, NewFlare,
+    NewToken, Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName,
+    Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 
@@ -202,7 +202,7 @@ async fn an_admin_is_refused_a_new_version_and_the_owner_publishes_it() {
     );
     let post = || {
         Call::Publish(
-            id.as_str().to_owned(),
+            id.clone(),
             VersionRequest {
                 format: Format::Markdown,
                 content: "# Plan 2\n".to_owned(),
@@ -319,7 +319,7 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
             .map(|entry| entry["grantee"].as_str().unwrap().to_owned())
             .collect()
     };
-    let call = || Call::ListGrants(id.as_str().to_owned());
+    let call = || Call::ListGrants(id.clone());
     let (_, by_admin) = api.run(&bob, call(), NOW).await.unwrap();
     let everyone = |answer: &Option<String>| -> serde_json::Value {
         let list: serde_json::Value = serde_json::from_str(answer.as_deref().unwrap()).unwrap();
@@ -742,12 +742,12 @@ async fn the_content_host_reads_an_html_file_for_a_reader_the_admit_rule_names_a
     )
     .with_files(files);
     assert_eq!(
-        api.html(&ana, id.as_str(), 1).await.unwrap_err(),
+        api.html(&ana, &id, first()).await.unwrap_err(),
         ReadRefusal::NotFound
     );
     // The admitted twin: bob, a reader on the list, gets the file.
     let read = api
-        .html(&person("bob@example.org"), id.as_str(), 1)
+        .html(&person("bob@example.org"), &id, first())
         .await
         .unwrap();
     assert_eq!(read.bytes().as_bytes(), b"<p>x</p>");
@@ -816,4 +816,29 @@ async fn the_admit_rule_refuses_a_principal_with_no_person_and_admits_a_listed_o
         api.admits(&Principal::with_email(ana.principal_id(), ana))
             .is_ok()
     );
+}
+
+#[test]
+fn every_admit_rule_maps_to_an_admission_and_none_falls_back_to_anyone() {
+    let domain = WorkspaceDomain::try_from("example.com").unwrap();
+    let cases = [
+        (listing(&["ana@example.com"]), Admission::Listed),
+        (
+            Admit::Domain(DomainRule::new(domain)),
+            Admission::Domain(MailDomain::try_from("example.com").unwrap()),
+        ),
+    ];
+    for (admit, expected) in cases {
+        assert_eq!(admission(&admit), expected, "{admit:?}");
+    }
+}
+
+#[test]
+fn the_rule_that_admits_everyone_signed_in_maps_to_anyone() {
+    assert_eq!(admission(&Admit::Anyone), Admission::Anyone);
+}
+
+/// The first version's number.
+fn first() -> flare_core::ShareVersion {
+    flare_core::ShareVersion::try_from(1).unwrap()
 }

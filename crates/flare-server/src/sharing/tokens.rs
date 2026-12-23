@@ -77,30 +77,76 @@ pub(crate) fn bearer_of(credential: &Credential) -> Option<&SecretString> {
     }
 }
 
+/// The shortest and longest state that `flare login` sends.
+const STATE_CHARS: std::ops::RangeInclusive<usize> = 16..=128;
+
+/// The state that `flare login` sends and its loopback listener checks:
+/// 16 to 128 ASCII letters, digits, `-` and `_`. None of them needs
+/// escaping in a URL's query, so the redirect writes it as it is. Its
+/// `Debug` output gives only its length.
+#[derive(Clone, PartialEq, Eq)]
+pub(crate) struct LoginState(String);
+
+/// Why a text is not a [`LoginState`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct NotALoginState;
+
+impl TryFrom<&str> for LoginState {
+    type Error = NotALoginState;
+
+    fn try_from(text: &str) -> Result<Self, NotALoginState> {
+        let admitted = STATE_CHARS.contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_');
+        if admitted {
+            Ok(Self(text.to_owned()))
+        } else {
+            Err(NotALoginState)
+        }
+    }
+}
+
+impl LoginState {
+    /// The state's text.
+    pub(crate) fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+impl std::fmt::Debug for LoginState {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "LoginState(<{} characters>)", self.0.len())
+    }
+}
+
 /// The redirect from `/cli/login` to the CLI's loopback listener, which
 /// carries the login code and the CLI's state.
 #[derive(Debug)]
 pub(crate) struct LoginRedirect {
     port: u16,
-    state: String,
+    state: LoginState,
     code: SecretString,
 }
 
 impl LoginRedirect {
     /// The redirect to the CLI on `port` with `state` and `code`.
-    pub(crate) fn new(port: u16, state: String, code: SecretString) -> Self {
+    pub(crate) fn new(port: u16, state: LoginState, code: SecretString) -> Self {
         Self { port, state, code }
     }
 
     /// The URL, `http://127.0.0.1:<port>/callback?code=<code>&state=<state>`.
-    /// The state's characters need no escaping, because the handler admits
-    /// only letters, digits, `-` and `_`, and the code is base64url.
+    /// Neither value needs escaping: a [`LoginState`] holds only letters,
+    /// digits, `-` and `_`, and the code is base64url.
     pub(crate) fn location(&self) -> String {
         format!(
             "http://127.0.0.1:{}/callback?code={}&state={}",
             self.port,
             self.code.expose_secret(),
-            self.state
+            self.state.as_str()
         )
     }
 }
+
+#[cfg(test)]
+mod tests;

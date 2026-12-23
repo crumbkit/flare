@@ -274,3 +274,23 @@ fn an_image_over_the_upload_limit_asks_for_a_smaller_image_then_retries() {
         )
     );
 }
+
+#[test]
+fn a_reader_who_cannot_leave_a_flare_through_a_team_is_given_flare_teams_remove() {
+    let refused = Refused::new(ApiCode::GrantThroughTeam, None, SERVER);
+    assert_eq!(
+        refused.recovery(),
+        Recovery::Run(
+            Call::new(&["teams", "remove"])
+                .arg("name")
+                .arg("with")
+                .flag("yes")
+        )
+    );
+    assert_eq!(
+        refused.alternatives(),
+        vec![Recovery::hint(
+            "if an everyone grant gives you the flare, ask the flare's owner to revoke it"
+        )]
+    );
+}

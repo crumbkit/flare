@@ -17,7 +17,7 @@ fn page() -> LoginPage {
     LoginPage {
         session: SESSION,
         port: 52_100,
-        state: "s".repeat(32),
+        state: crate::sharing::LoginState::try_from("s".repeat(32).as_str()).unwrap(),
         code: "KPWD7RQM".to_owned(),
     }
 }
@@ -131,11 +131,11 @@ async fn a_token_sealed_for_another_purpose_does_not_open() {
     .unwrap()
     .unwrap();
     // Sealed under the view tokens' label: the seal fails.
-    let plain = json!({"t": "cli-login-page", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "s", "c": "K", "i": NOW});
+    let plain = json!({"t": "cli-login-page", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "ssssssssssssssss", "c": "K", "i": NOW});
     let view = seal_with(&key, b"flare-view-v1", plain.to_string().into_bytes()).unwrap();
     assert_eq!(pages.open(&view, NOW).await, Err(PageFailure::Spent));
     // Sealed under the page label with another purpose: the purpose fails.
-    let other = json!({"t": "view", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "s", "c": "K", "i": NOW});
+    let other = json!({"t": "view", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "ssssssssssssssss", "c": "K", "i": NOW});
     let named = seal_with(
         &key,
         b"flare-cli-login-page-v1",
@@ -187,7 +187,7 @@ async fn a_page_under_a_key_the_store_no_longer_reads_gets_the_expired_answer() 
     .await
     .unwrap();
     let now = KEY_ROTATE_AFTER + KEY_GRACE;
-    let plain = json!({"t": "cli-login-page", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "s", "c": "K", "i": now});
+    let plain = json!({"t": "cli-login-page", "s": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc", "p": 52100, "a": "ssssssssssssssss", "c": "K", "i": now});
     let text = seal_with(
         &old,
         b"flare-cli-login-page-v1",

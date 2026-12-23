@@ -48,8 +48,19 @@ fn a_publish_form_names_its_share() {
     )
     .unwrap();
     assert!(
-        matches!(upload, Upload::Publish(id, _, images) if id == "0123456789abcdef0123456789abcdef" && images.is_empty())
+        matches!(upload, Upload::Publish(id, _, images) if id.as_str() == "0123456789abcdef0123456789abcdef" && images.is_empty())
     );
+}
+
+#[test]
+fn a_publish_form_on_a_malformed_share_id_is_refused_as_a_missing_share() {
+    let refusal = upload_of(
+        ApiRoute::PublishVersion,
+        "not-hex",
+        vec![part("share", None, VERSION)],
+    )
+    .unwrap_err();
+    assert_eq!(refusal.code, ApiCode::ShareNotFound);
 }
 
 #[test]

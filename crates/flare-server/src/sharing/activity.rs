@@ -2,12 +2,12 @@
 //! flares after a position, from the larger of `since` and a saved cursor.
 
 use super::convert::{flare_error, item};
-use super::run::{json, share_id};
+use super::run::json;
 use super::{Answer, Sharing};
-use flare_contract::{ActivityPage, ApiCode, Cursor};
+use flare_contract::{ActivityPage, Cursor};
 use flare_core::{
-    CommentStore, Creators, CursorStore, GrantStore, Position, Principal, RecipientStore,
-    Recipients, ResponseStore, ShareStore, Teams, TokenStore,
+    CommentStore, Creators, CursorName, CursorStore, GrantStore, Position, Principal,
+    RecipientStore, Recipients, ResponseStore, ShareId, ShareStore, Teams, TokenStore,
 };
 
 impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F, E, P, A>
@@ -26,31 +26,19 @@ where
     pub(super) async fn activity(
         &self,
         who: &Principal,
-        flares: &[String],
-        (since, since_last): (Option<&str>, Option<&str>),
+        flares: &[ShareId],
+        (since, since_last): (Option<Cursor>, Option<&CursorName>),
         limit: usize,
     ) -> Answer {
-        let given = match since {
-            Some(text) => Cursor::try_from(text)
-                .map_err(|_| ApiCode::BadCursor)?
-                .position(),
-            None => 0,
-        };
+        let given = since.map_or(0, |cursor| cursor.position());
         let saved = match since_last {
             Some(name) => self.saved_position(who, name).await?.unwrap_or(0),
             None => 0,
         };
         let after = given.max(saved);
-        let ids = flares
-            .iter()
-            .map(|text| share_id(text))
-            .collect::<Result<Vec<_>, _>>();
-        if flares.len() > flare_core::MAX_FLARES {
-            return Err(ApiCode::TooManyFlares.into());
-        }
         let page = self
             .flares
-            .activity(who, &ids?, Position::new(after), limit)
+            .activity(who, flares, Position::new(after), limit)
             .await
             .map_err(flare_error)?;
         json(

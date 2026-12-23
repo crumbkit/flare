@@ -117,6 +117,7 @@ pub(super) fn share_error(error: ShareError) -> ApiCode {
         }
         ShareError::Forbidden | ShareError::OwnerCannotBeChanged => ApiCode::ShareForbidden,
         ShareError::GrantChanged => ApiCode::GrantChanged,
+        ShareError::HeldThroughGroup => ApiCode::GrantThroughTeam,
         ShareError::TooManyGrants => ApiCode::TooManyGrants,
         ShareError::TooManyShares => ApiCode::TooManyShares,
         ShareError::TooManyVersions => ApiCode::TooManyVersions,

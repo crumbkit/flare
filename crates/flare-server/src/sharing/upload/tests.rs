@@ -130,7 +130,7 @@ fn publish(id: &ShareId, paths: &[&str]) -> Upload {
         format: Format::Markdown,
         content: showing(paths),
     };
-    Upload::Publish(id.as_str().to_owned(), request, parts(paths))
+    Upload::Publish(id.clone(), request, parts(paths))
 }
 
 const FIVE: [&str; 5] = ["img/a.png", "b.png", "c.png", "d.png", "e.png"];
@@ -781,7 +781,7 @@ async fn an_html_version_whose_publishs_answer_is_lost_before_throttles_keeps_it
             content: String::new(),
         };
         let file = Bytes::from_static(b"<!doctype html><p>Hello again</p>");
-        Upload::PublishHtml(id.as_str().to_owned(), request, file)
+        Upload::PublishHtml(id.clone(), request, file)
     })
     .await;
 }

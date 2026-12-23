@@ -3,7 +3,8 @@ use super::{ContentHost, ViewFailure};
 use crate::site::PublicOrigin;
 use flare_core::memory::MemorySealingKeys;
 use flare_core::{
-    Email, KeyBytes, KeyId, MailDomain, Person, Principal, PrincipalId, SealingKey, Timestamp,
+    Email, KeyBytes, KeyId, MailDomain, Person, Principal, PrincipalId, SealingKey, ShareId,
+    ShareVersion, Timestamp,
 };
 
 fn key(id: u32, byte: u8) -> SealingKey {
@@ -26,8 +27,8 @@ fn viewer() -> Principal {
 
 fn claims() -> Claims {
     Claims {
-        share: "0123456789abcdef0123456789abcdef".to_owned(),
-        version: 2,
+        share: ShareId::try_from("0123456789abcdef0123456789abcdef").unwrap(),
+        version: ShareVersion::try_from(2).unwrap(),
         viewer: viewer(),
     }
 }

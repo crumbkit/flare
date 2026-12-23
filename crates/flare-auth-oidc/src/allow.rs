@@ -157,6 +157,14 @@ impl WorkspaceDomain {
     }
 }
 
+impl From<&WorkspaceDomain> for MailDomain {
+    /// The mail domain of the same name. Every workspace domain is one,
+    /// because it holds the mail domain it was checked as.
+    fn from(domain: &WorkspaceDomain) -> Self {
+        domain.0.clone()
+    }
+}
+
 impl fmt::Debug for WorkspaceDomain {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str("WorkspaceDomain(<hidden>)")
@@ -176,6 +184,12 @@ impl DomainRule {
     #[must_use]
     pub fn new(domain: WorkspaceDomain) -> Self {
         Self { domain }
+    }
+
+    /// The domain whose accounts the rule admits.
+    #[must_use]
+    pub fn domain(&self) -> &WorkspaceDomain {
+        &self.domain
     }
 
     /// The principal of a verified `email` whose ID token carries the `hd`

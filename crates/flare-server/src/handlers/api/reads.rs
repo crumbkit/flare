@@ -5,7 +5,10 @@
 use super::super::Ctx;
 use super::query::{every, flag, number};
 use super::{DEFAULT_LIST, MAX_LIST};
-use crate::sharing::{Call, FIRST_PAGE, Refusal, Scope, list_after};
+use crate::sharing::{
+    Call, FIRST_PAGE, Refusal, Scope, activity_cursor, cursor_name, list_after, response_cursor,
+    share_id,
+};
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
@@ -37,7 +40,10 @@ where
 }
 
 /// The call of `GET /api/activity`: one or more `flare` values, at most
-/// one `since` and one `since_last`, and a `limit`.
+/// one `since` and one `since_last`, and a `limit`. A malformed `since` is
+/// a bad cursor, a malformed `since_last` a bad query, more than
+/// [`flare_core::MAX_FLARES`] flares too many, and a malformed flare a
+/// missing one, checked in that order.
 pub(super) fn activity<K, H>(ctx: &Ctx<'_, K, H>) -> Result<Call, Refusal>
 where
     K: OidcClock,
@@ -47,19 +53,34 @@ where
     let since = every(ctx.uri, "since");
     let since_last = every(ctx.uri, "since_last");
     if flares.is_empty() || since.len() > 1 || since_last.len() > 1 {
-        Err(ApiCode::BadQuery.into())
-    } else {
-        number(ctx, flare_core::MAX_PAGE, DEFAULT_LIST).map(|limit| Call::Activity {
-            flares,
-            since: since.into_iter().next(),
-            since_last: since_last.into_iter().next(),
-            limit,
-        })
+        return Err(ApiCode::BadQuery.into());
     }
+    let limit = number(ctx, flare_core::MAX_PAGE, DEFAULT_LIST)?;
+    let since = since
+        .first()
+        .map(|text| activity_cursor(text))
+        .transpose()?;
+    let since_last = since_last
+        .first()
+        .map(|text| cursor_name(text))
+        .transpose()?;
+    if flares.len() > flare_core::MAX_FLARES {
+        return Err(ApiCode::TooManyFlares.into());
+    }
+    let flares = flares
+        .iter()
+        .map(|text| share_id(text))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(Call::Activity {
+        flares,
+        since,
+        since_last,
+        limit,
+    })
 }
 
 /// The call of `GET /api/shares/{id}/responses` for the flare `name`: at
-/// most one `before` and a `limit`.
+/// most one `before` and a `limit`, then the flare's id, then the cursor.
 pub(super) fn responses<K, H>(ctx: &Ctx<'_, K, H>, name: &str) -> Result<Call, Refusal>
 where
     K: OidcClock,
@@ -67,14 +88,19 @@ where
 {
     let before = every(ctx.uri, "before");
     if before.len() > 1 {
-        Err(ApiCode::BadQuery.into())
-    } else {
-        number(ctx, flare_core::MAX_PAGE, FIRST_PAGE).map(|limit| Call::Responses {
-            flare: name.to_owned(),
-            before: before.into_iter().next(),
-            limit,
-        })
+        return Err(ApiCode::BadQuery.into());
     }
+    let limit = number(ctx, flare_core::MAX_PAGE, FIRST_PAGE)?;
+    let flare = share_id(name)?;
+    let before = before
+        .first()
+        .map(|text| response_cursor(text))
+        .transpose()?;
+    Ok(Call::Responses {
+        flare,
+        before,
+        limit,
+    })
 }
 
 /// The call of `GET /api/recipients`: at most one `q` of at most

@@ -107,6 +107,8 @@ mod images;
 mod inbox;
 #[path = "server/limits.rs"]
 mod limits;
+#[path = "server/malformed_ids.rs"]
+mod malformed_ids;
 #[path = "server/mine.rs"]
 mod mine;
 #[path = "server/process.rs"]

@@ -26,6 +26,7 @@ use crate::sharing::{ReadRefusal, Reading};
 use crate::sign_in::HostedSignIn;
 use crate::tasks;
 use flare_auth_oidc::Clock as OidcClock;
+use flare_core::{ShareId, ShareVersion};
 use http::StatusCode;
 use std::time::UNIX_EPOCH;
 
@@ -115,9 +116,11 @@ where
     H: HostedSignIn<K>,
 {
     let host = ctx.shared.content.as_ref().ok_or(Code::ShareNotFound)?;
+    // The reading holds the id and the number that the share store gave,
+    // so both parse; a value that did not would name no share.
     let claims = Claims {
-        share: reading.id.clone(),
-        version: reading.version,
+        share: ShareId::try_from(reading.id.as_str()).map_err(|_| Code::ShareNotFound)?,
+        version: ShareVersion::try_from(reading.version).map_err(|_| Code::ShareNotFound)?,
         viewer: admitted.principal.clone(),
     };
     let now = ctx

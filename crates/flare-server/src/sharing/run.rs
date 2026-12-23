@@ -5,7 +5,7 @@ use super::convert::{share_error, standing, summary};
 use super::upload::{Timing, Upload, Uploaded};
 use super::{
     Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Refusal, Sharing, TokenCheck, Versions,
+    Sharing, TokenCheck, Versions,
 };
 use crate::clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
@@ -23,11 +23,6 @@ pub(super) fn json(status: u16, body: &impl Serialize) -> Answer {
     serde_json::to_string(body)
         .map(|text| (status, Some(text)))
         .map_err(|_| ApiCode::SharesUnavailable.into())
-}
-
-/// The share id that `text` names; a malformed id is a missing share.
-pub(super) fn share_id(text: &str) -> Result<ShareId, Refusal> {
-    ShareId::try_from(text).map_err(|_| ApiCode::ShareNotFound.into())
 }
 
 /// The token store's failure as a code.
@@ -71,11 +66,10 @@ where
         json(201, &share)
     }
 
-    async fn revoke(&self, who: &Principal, id: &str, now: Timestamp) -> Answer {
-        let id = TokenId::try_from(id).map_err(|_| ApiCode::TokenNotFound)?;
+    async fn revoke(&self, who: &Principal, id: &TokenId, now: Timestamp) -> Answer {
         let owner = self.caller(who)?;
         self.tokens
-            .revoke(&id, owner, now)
+            .revoke(id, owner, now)
             .await
             .map_err(token_error)?;
         Ok((204, None))
@@ -162,19 +156,14 @@ where
                     since_last,
                     limit,
                 } => {
-                    self.activity(
-                        who,
-                        &flares,
-                        (since.as_deref(), since_last.as_deref()),
-                        limit,
-                    )
-                    .await
+                    self.activity(who, &flares, (since, since_last.as_ref()), limit)
+                        .await
                 }
                 Call::Responses {
                     flare,
                     before,
                     limit,
-                } => self.responses(who, &flare, before.as_deref(), limit).await,
+                } => self.responses(who, &flare, before.as_ref(), limit).await,
                 Call::Comments(flare) => self.thread(who, &flare).await,
                 Call::Post(request) => self.post(who, request, now).await,
                 Call::Edit(id, request) => self.edit(who, &id, request, now).await,
@@ -257,8 +246,8 @@ where
     fn html<'a>(
         &'a self,
         who: &'a Principal,
-        id: &'a str,
-        version: u32,
+        id: &'a ShareId,
+        version: ShareVersion,
     ) -> Boxed<'a, Result<StoredFile, ReadRefusal>> {
         Box::pin(self.html_file(who, id, version))
     }

@@ -25,6 +25,7 @@
 use crate::content::ViewKeys;
 use crate::content::token::{open_with, seal_with, split};
 use crate::secret::{self, Digest};
+use crate::sharing::LoginState;
 use aws_lc_rs::rand;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -61,7 +62,7 @@ pub(crate) struct LoginPage {
     /// The command's loopback port.
     pub(crate) port: u16,
     /// The command's state.
-    pub(crate) state: String,
+    pub(crate) state: LoginState,
     /// The code the command printed and the page showed.
     pub(crate) code: String,
 }
@@ -133,7 +134,7 @@ impl LoginPages {
             "t": PURPOSE,
             "s": URL_SAFE_NO_PAD.encode(page.session),
             "p": page.port,
-            "a": page.state,
+            "a": page.state.as_str(),
             "c": page.code,
             "i": now,
         });
@@ -222,7 +223,7 @@ fn parse(plain: &[u8]) -> Option<(LoginPage, u64)> {
     let page = LoginPage {
         session,
         port,
-        state: text("a")?.to_owned(),
+        state: LoginState::try_from(text("a")?).ok()?,
         code: text("c")?.to_owned(),
     };
     Some((page, value.get("i").and_then(Value::as_u64)?))

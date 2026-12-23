@@ -46,6 +46,7 @@
 //! | Admin | grant Reader, expecting Admin | Reader, time of first grant kept | the owner |
 //! | Reader or Admin | revoke, expecting that role | none | the owner, or an admin for Reader |
 //! | Reader or Admin | the person leaves, expecting their role | none | the grantee |
+//! | none | the person leaves a share that only a team or an everyone grant opens to them | unchanged, `HeldThroughGroup` | the person leaves the team, or the owner revokes the group's grant |
 //! | any | a write whose expected role or grant item is not what the store read | unchanged, `GrantChanged` | the caller reads again |
 //! | any | a write under an admin whose Admin grant has ended | unchanged, `Forbidden` | none |
 //! | none | a grant that would be the share's 257th | unchanged, `TooManyGrants` | none |

@@ -8,6 +8,20 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A reader who leaves a flare that reaches them only through a team or an
+  everyone grant gets 409 `flare::grants::through_team`, and nothing
+  changes. Its recovery is `flare teams remove <team> --with <address>`,
+  or asking the flare's owner to revoke an everyone grant. Before, the
+  answer was 409 `flare::grants::changed` with a retry that failed every
+  time, so a script that retried on that code now meets the new code.
+- The content host refuses a view token whose sealed address, share id or
+  version does not parse, as it refuses one whose person does not parse.
+  Before, a malformed address was dropped and the token opened. A token
+  sealed by the earlier release still opens.
+- An everyone grant under an admit rule that the share service does not
+  recognise records the audience of listed people. Before, such a rule
+  recorded everyone signed in. Every admit rule flare has today is
+  recognised, so no grant changes.
 - A share with images or an HTML file logs the people that the granter's
   list of past recipients could not record, as a share sent as JSON does.
   Every share and version takes one create and one publish step in the

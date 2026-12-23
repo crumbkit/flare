@@ -180,8 +180,10 @@ impl Failure for Refused {
 
     /// A bad cursor can also be replaced by the cursor that the last `flare
     /// activity` or `flare shares` printed, a flare that is not found can
-    /// be shared with the caller by its owner, and a missing team can be
-    /// solved by asking the team's owner to add the caller.
+    /// be shared with the caller by its owner, a missing team can be
+    /// solved by asking the team's owner to add the caller, and a flare
+    /// that an everyone grant gives the caller is left by asking its owner
+    /// to revoke that grant.
     fn alternatives(&self) -> Vec<Recovery> {
         match self.code {
             ApiCode::BadCursor => vec![Recovery::after(
@@ -196,6 +198,9 @@ impl Failure for Refused {
                 Then::Run(shares_call(self.with_me).arg("cursor")),
             )],
             ApiCode::TeamNotFound => vec![Recovery::hint("ask the team's owner to add you")],
+            ApiCode::GrantThroughTeam => vec![Recovery::hint(
+                "if an everyone grant gives you the flare, ask the flare's owner to revoke it",
+            )],
             _ => Vec::new(),
         }
     }
