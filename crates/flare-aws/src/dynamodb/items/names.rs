@@ -18,9 +18,9 @@ pub(crate) mod attr {
     pub(crate) const COUNT: &str = "n";
     pub(crate) const PORT: &str = "port";
     pub(crate) const EXPIRES: &str = "expires";
-    /// The attribute that the table's TTL reads, which login codes,
-    /// sessions with their links and guards, old sealing keys and access
-    /// requests carry.
+    /// The attribute that the table's TTL reads, which login codes, CLI
+    /// tokens and their label slots, sessions with their links and guards,
+    /// old sealing keys and access requests carry.
     pub(crate) const TTL: &str = "expires_at";
     pub(crate) const USED_BY: &str = "used_by";
     pub(crate) const DIGEST: &str = "digest";

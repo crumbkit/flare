@@ -8,6 +8,16 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A CLI token's item and the label slot that names it carry the token's
+  expiry, 90 days after its creation, in `expires_at`, so the table's
+  time-to-live deletes both some time after the token ends, usually within
+  a few days. A revoke or `flare logout` does not move that time. After the
+  deletion the table keeps no record of the token or its owner's address;
+  export the table for a longer record. The template is unchanged, because
+  its time-to-live already reads `expires_at`. Token items and label slots
+  written before the upgrade stay until the operator runs the commands in
+  docs/hosting.md under "The table's time-to-live", which add `expires_at`
+  only where it is absent and are safe to run twice.
 - The released Linux binaries need glibc 2.34 or later, down from 2.39, so
   they start on Amazon Linux 2023. The release fails when a Linux binary
   needs a newer glibc, and it starts each Linux program in Amazon Linux 2023

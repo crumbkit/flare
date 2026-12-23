@@ -726,9 +726,77 @@ requests:
   sign-ins, and a restart or a deploy signs nobody out.
 - Shares, login codes and CLI tokens live in the table and the bucket, so
   a restart keeps them.
-- The table's TTL deletes expired sessions and old keys. Every read
-  compares the expiry with the clock first, so a late deletion changes no
-  answer.
+- The table's TTL deletes expired login codes, CLI tokens with their label
+  slots, sessions and old keys. Every read compares the expiry with the
+  clock first, so a late deletion changes no answer.
+
+## The table's time-to-live
+
+DynamoDB deletes an item some time after the time in its `expires_at`
+attribute, often a few days later, when the table's time-to-live setting
+reads that attribute. Login codes, CLI tokens, the label slots that name
+each person's latest token, sessions, superseded sealing keys and access
+requests carry it. A CLI token and its label slot carry the token's expiry,
+90 days after `flare login` made it, and a revoke or `flare logout` does
+not move it. Once DynamoDB deletes them, the table keeps no record that
+the token existed or whose it was. An operator who wants a longer record
+of who signed in exports the table before then.
+
+- The time-to-live setting on `expires_at` is required. The template turns
+  it on. A table made by hand without it deletes nothing, so the person's
+  address in each token item stays in the table. Turn it on with:
+
+  ```sh
+  aws dynamodb update-time-to-live --table-name <table> \
+    --time-to-live-specification Enabled=true,AttributeName=expires_at
+  ```
+
+- A token item or a label slot that an earlier build wrote has no
+  `expires_at`, so it stays until it is given one. flare does not add it by
+  itself. These commands add it once: each token item gets its own
+  `expires`, and each label slot gets the run time plus 90 days, which is
+  never earlier than the end of the token it names. Each update writes only
+  where `expires_at` is absent, so running the commands twice changes
+  nothing, and a slot that a login moves meanwhile keeps the expiry that
+  the login wrote. They need `dynamodb:Scan` and `dynamodb:UpdateItem` on
+  the table, which the flare policy does not grant, so run them with an
+  operator's credentials.
+
+  ```sh
+  table=<table>
+  names='{"#t": "expires_at", "#e": "expires"}'
+  aws dynamodb scan --table-name "$table" --output json \
+    --projection-expression 'pk, sk' \
+    --filter-expression 'sk = :sk AND attribute_exists(#e) AND attribute_not_exists(#t)' \
+    --expression-attribute-names "$names" \
+    --expression-attribute-values '{":sk": {"S": "TOKEN"}}' |
+    jq -c '.Items[]' |
+    while read -r key; do
+      aws dynamodb update-item --table-name "$table" --key "$key" \
+        --update-expression 'SET #t = #e' \
+        --condition-expression 'attribute_exists(#e) AND attribute_not_exists(#t)' \
+        --expression-attribute-names "$names"
+    done
+  ends=$(( $(date +%s) + 90 * 24 * 60 * 60 ))
+  aws dynamodb scan --table-name "$table" --output json \
+    --projection-expression 'pk, sk' \
+    --filter-expression 'begins_with(pk, :pk) AND attribute_not_exists(#t)' \
+    --expression-attribute-names '{"#t": "expires_at"}' \
+    --expression-attribute-values '{":pk": {"S": "LABELS#"}}' |
+    jq -c '.Items[]' |
+    while read -r key; do
+      aws dynamodb update-item --table-name "$table" --key "$key" \
+        --update-expression 'SET #t = :ends' \
+        --condition-expression 'attribute_exists(pk) AND attribute_not_exists(#t)' \
+        --expression-attribute-names '{"#t": "expires_at"}' \
+        --expression-attribute-values "{\":ends\": {\"N\": \"$ends\"}}"
+    done
+  ```
+
+  The AWS CLI reads every page of a scan before it prints, so each loop
+  sees every item. An update that prints `ConditionalCheckFailedException`
+  found `expires_at` already written, and the loop goes on to the next
+  item.
 
 ## Sessions and revocation
 

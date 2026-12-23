@@ -3,7 +3,8 @@
 //! `DynamoTokenStore`, `DynamoResponseStore` and `DynamoTeamStore` on the DynamoDB stand-in, as
 //! flare's AGENTS.md asks of each new store, and checks what only a
 //! durable table shows: a second store on the same table sees every write,
-//! and a login code carries the expiry that the table's TTL reads.
+//! and a login code, a token and its label slot carry the expiry that the
+//! table's TTL reads.
 #![cfg(test)]
 
 #[path = "support/stand_in.rs"]
@@ -25,7 +26,7 @@ use flare_core::contract::token_store::{self, TokenFixture};
 use flare_core::{
     CODE_LIFE, Digest, DocumentText, Email, GrantStore, LoginCode, NewLink, NewToken, Person,
     Position, Principal, ResponseStore, Role, ShareContent, ShareId, ShareStore, ShareTitle,
-    ShareVersion, Shares, Timestamp, TokenId, TokenLabel, TokenStore,
+    ShareVersion, Shares, TOKEN_LIFE, Timestamp, TokenId, TokenLabel, TokenStore,
 };
 use stand_in::{Joined, dynamodb_client, endpoints, fresh, fresh_config};
 
@@ -403,4 +404,78 @@ async fn a_login_code_item_carries_its_expiry_in_the_tables_ttl_attribute() {
         .map(|value| value.as_n().unwrap().clone())
         .collect();
     assert_eq!(expiries, vec![(1_000 + CODE_LIFE).to_string()]);
+}
+
+/// Each item of the table by its `pk` and `sk`, with its TTL attribute.
+async fn ttl_by_key(table: &str) -> Vec<(String, String, Option<String>)> {
+    let scanned = dynamodb_client()
+        .scan()
+        .table_name(table)
+        .send()
+        .await
+        .unwrap();
+    let text = |item: &std::collections::HashMap<_, aws_sdk_dynamodb::types::AttributeValue>,
+                name: &str| item.get(name).unwrap().as_s().unwrap().clone();
+    let mut items: Vec<_> = scanned
+        .items()
+        .iter()
+        .map(|item| {
+            (
+                text(item, "pk"),
+                text(item, "sk"),
+                item.get(stand_in::TTL_ATTRIBUTE)
+                    .map(|value| value.as_n().unwrap().clone()),
+            )
+        })
+        .collect();
+    items.sort();
+    items
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_token_and_its_label_slot_carry_the_tokens_expiry_in_the_tables_ttl_attribute() {
+    let config = fresh_config().await;
+    let stores = Stores::connect_at(&config, &endpoints());
+    let (_, owner) = person("owner@x.com");
+    let label = TokenLabel::try_from("laptop").unwrap();
+    let first = TokenId::from_random([11; 16]);
+    let second = TokenId::from_random([12; 16]);
+    let login = |id: &TokenId, at: u64| {
+        NewToken::new(
+            id.clone(),
+            Digest::from_bytes([at.to_le_bytes()[0]; 32]),
+            owner.clone(),
+            label.clone(),
+            Timestamp::from_secs(at),
+        )
+    };
+    let expiry = |at: u64| Some((at + TOKEN_LIFE).to_string());
+    let token_key = |id: &TokenId| (format!("TOKEN#{}", id.as_str()), "TOKEN".to_owned());
+    let slot = (format!("LABELS#{}", owner.as_str()), "L#laptop".to_owned());
+
+    stores.tokens.create(login(&first, 10)).await.unwrap();
+    assert_eq!(
+        ttl_by_key(config.table().as_str()).await,
+        vec![
+            (slot.0.clone(), slot.1.clone(), expiry(10)),
+            (token_key(&first).0, token_key(&first).1, expiry(10)),
+        ]
+    );
+
+    let replaced = stores.tokens.create(login(&second, 50)).await.unwrap();
+    assert_eq!(replaced, Some(first.clone()));
+    let mut moved = vec![
+        (slot.0.clone(), slot.1.clone(), expiry(50)),
+        (token_key(&first).0, token_key(&first).1, expiry(10)),
+        (token_key(&second).0, token_key(&second).1, expiry(50)),
+    ];
+    moved.sort();
+    assert_eq!(ttl_by_key(config.table().as_str()).await, moved);
+
+    stores
+        .tokens
+        .revoke(&second, &owner, Timestamp::from_secs(60))
+        .await
+        .unwrap();
+    assert_eq!(ttl_by_key(config.table().as_str()).await, moved);
 }

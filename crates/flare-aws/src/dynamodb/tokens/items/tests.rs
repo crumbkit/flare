@@ -1,10 +1,12 @@
 //! Unit tests of the `admit_domain` attribute of the login code and token
-//! items.
+//! items, and of the TTL attribute of token items and label slots.
 
-use super::{code_from, code_item, token_from, token_item};
+use super::{SlotRead, code_from, code_item, create, token_from, token_item};
 use crate::dynamodb::items::{ItemKind, Malformed, attr, number, text};
+use crate::dynamodb::transact::ItemRole;
 use flare_core::{
-    Digest, Email, LoginCode, MailDomain, NewToken, Person, Timestamp, TokenId, TokenLabel,
+    Digest, Email, LoginCode, MailDomain, NewToken, Person, StoredToken, TOKEN_LIFE, Timestamp,
+    TokenId, TokenLabel,
 };
 
 fn owner() -> Person {
@@ -112,4 +114,52 @@ fn a_code_spent_by_a_use_reads_the_mark_that_use_wrote() {
     let mut item = code_item(&code(None));
     item.insert(attr::USED_BY.to_owned(), text(mark.as_str()));
     assert_eq!(code_from(&item).map(|held| held.used_by), Ok(Some(mark)));
+}
+
+#[test]
+fn a_token_item_carries_its_expiry_in_the_tables_ttl_attribute_active_or_revoked() {
+    let active = token(None).stored();
+    let expiry = number(10 + TOKEN_LIFE);
+    assert_eq!(active.expires(), Timestamp::from_secs(10 + TOKEN_LIFE));
+    assert_eq!(token_item(&active).get(attr::TTL), Some(&expiry));
+    let revoked = StoredToken::new(
+        token(None),
+        active.expires(),
+        Some(Timestamp::from_secs(20)),
+    );
+    assert_eq!(token_item(&revoked).get(attr::TTL), Some(&expiry));
+}
+
+#[test]
+fn a_token_item_stored_without_a_ttl_attribute_still_reads() {
+    let stored = token(Some(domain())).stored();
+    let mut item = token_item(&stored);
+    item.remove(attr::TTL);
+    assert_eq!(token_from(&item, &id()), Ok(stored));
+}
+
+#[test]
+fn a_create_puts_its_token_and_its_label_slot_with_the_new_tokens_expiry_in_the_ttl_attribute() {
+    let made = token(None);
+    let expiry = number(10 + TOKEN_LIFE);
+    let older = TokenId::from_random([4; 16]);
+    for slot in [SlotRead::Absent, SlotRead::Names(older.clone())] {
+        let transaction = create("flare", &made, &slot, Some(&older)).unwrap();
+        for role in [ItemRole::TokenItem, ItemRole::LabelSlot] {
+            let index = transaction.roles.iter().position(|r| *r == role).unwrap();
+            let put = transaction.items[index].put().unwrap();
+            assert_eq!(
+                put.item().get(attr::TTL),
+                Some(&expiry),
+                "{role:?} {slot:?}"
+            );
+        }
+        let revoke = transaction
+            .roles
+            .iter()
+            .position(|r| *r == ItemRole::OldToken)
+            .unwrap();
+        let update = transaction.items[revoke].update().unwrap();
+        assert_eq!(update.update_expression(), "SET #r = :at", "{slot:?}");
+    }
 }

@@ -1197,6 +1197,26 @@ fn logout_revokes_the_token_and_forgets_it() {
 }
 
 #[test]
+fn logout_of_a_token_the_server_no_longer_knows_counts_as_revoked_and_forgets_the_login() {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    // The table's TTL deleted the token after its expiry, so the server
+    // answers its revoke as it answers any token it does not know.
+    api.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        401,
+        &problem("flare::tokens::sign_in_needed", 401, &api.origin),
+    );
+    let ran = home.sharing(&["logout", "--yes", "--json"]);
+    ran.assert_ok();
+    let printed: Value = serde_json::from_str(ran.stdout.trim()).unwrap();
+    assert_eq!(printed["data"]["revoked"], json!(true), "{printed}");
+    assert_eq!(home.keychain_item(), None);
+    assert!(!home.state().join("flare").join("login.json").exists());
+}
+
+#[test]
 fn logout_after_a_login_that_stopped_after_the_keychain_save_revokes_the_keychains_token() {
     let api = FakeApi::start();
     let home = logged_in(&api);

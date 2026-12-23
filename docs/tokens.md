@@ -157,13 +157,22 @@ repairs it:
 
 | State | Entered when | Leaves to | Stored |
 | --- | --- | --- | --- |
-| active | A code exchange succeeds | revoked, expired | SHA-256 hash, owner address, label, created time, expiry 90 days after creation, and under a `domain` rule that rule's domain |
-| revoked | `flare logout`, `DELETE /api/tokens/{id}` by its owner, or a new token for the same owner with the same label | none | Revoked time; the hash stays so a revoked token answers 401 |
-| expired | The expiry passes | none | Nothing changes; every check compares the expiry with the clock |
+| active | A code exchange succeeds | revoked, expired | SHA-256 hash, owner address, label, created time, expiry 90 days after creation, the expiry again in `expires_at`, and under a `domain` rule that rule's domain |
+| revoked | `flare logout`, `DELETE /api/tokens/{id}` by its owner, or a new token for the same owner with the same label | expired | Revoked time; the hash stays so a revoked token answers 401, and `expires_at` does not change |
+| expired | The expiry passes | none | Treated as unusable on read; DynamoDB's time-to-live deletes the item and its label slot |
 
 - A request with an expired, revoked or unknown token answers 401
   `flare::tokens::sign_in_needed`. The command prints `flare login <server>`
   as the next step.
+- A token item and the label slot that names it carry the token's expiry in
+  `expires_at`, and a revoke leaves it as it is. A new login with the same
+  label moves the slot to the new token's expiry, and the old token keeps
+  its own. DynamoDB deletes both some time after the expiry, usually within
+  a few days, and then the server keeps no record that the token existed: a
+  request with it answers the same 401 as an unknown token, and an operator
+  cannot look it up. Export the table for a longer record of who signed in.
+  Items that an earlier build wrote have no `expires_at`, and
+  [hosting.md](hosting.md) gives the commands that add it.
 - An active token authenticates only while the server's `oidc.admit` rule
   admits its owner's address, and the server checks this on every request.
   Under an `emails` rule, once the server runs with the owner's address
