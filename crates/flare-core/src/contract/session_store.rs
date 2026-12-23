@@ -3,7 +3,7 @@
 
 use super::{Clause, People, Violation, ensure, fixture, unexpected};
 use crate::{
-    Digest, MailDomain, NewSession, Principal, SESSION_CAP, SESSION_IDLE, SessionRule,
+    Digest, MailDomain, NewSession, Principal, PrincipalId, SESSION_CAP, SESSION_IDLE, SessionRule,
     SessionStore, Timestamp,
 };
 
@@ -278,23 +278,13 @@ pub async fn removing_ends_sessions<S: SessionStore>(
     unexpected(store.remove(&digest(55)).await)?;
     let one = unexpected(store.principal(&digest(1), &rule(), now).await)?;
     let two = unexpected(store.principal(&digest(2), &rule(), now).await)?;
-    let ended = unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
+    unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
     let gone = unexpected(store.principal(&digest(2), &rule(), now).await)?;
     let kept = unexpected(store.principal(&digest(100), &rule(), now).await)?;
-    let again = unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
     ensure(
-        one.is_none()
-            && two.is_some()
-            && gone.is_none()
-            && kept.is_some()
-            && ended == 2
-            && again == 0,
+        one.is_none() && two.is_some() && gone.is_none() && kept.is_some(),
         Clause::RemovingEndsSessions,
-        || {
-            format!(
-                "one {one:?}, two {two:?}, gone {gone:?}, kept {kept:?}, ended {ended}, again {again}"
-            )
-        },
+        || format!("one {one:?}, two {two:?}, gone {gone:?}, kept {kept:?}"),
     )
 }
 
@@ -332,5 +322,54 @@ pub async fn holds_follows_live_sessions<S: SessionStore>(
                 "before {before:?}, live {live:?}, other {other:?}, expired {expired:?}, removed {removed:?}"
             )
         },
+    )
+}
+
+/// The sessions of a person are each session whose address or person is
+/// theirs, live or expired, under any principal id, and no other person's.
+///
+/// # Errors
+///
+/// Returns [`Clause::TheSessionsOfAPersonAreFound`] otherwise.
+pub async fn the_sessions_of_a_person_are_found<S: SessionStore>(
+    store: &S,
+    contract_fixture: &SessionFixture,
+) -> Result<(), Violation> {
+    let held = &contract_fixture.person;
+    let person = unexpected(held.person().cloned().ok_or("the fixture names no person"))?;
+    let elsewhere = Principal::with_person(
+        fixture(PrincipalId::try_from("an-older-entry"))?,
+        person.clone(),
+        held.email().cloned(),
+    );
+    let sessions = [
+        NewSession::new(digest(60), held.clone()),
+        NewSession::new(digest(61), elsewhere),
+        NewSession::new(digest(63), contract_fixture.other.clone()),
+    ];
+    let late = at(START + 2 * SESSION_CAP);
+    for session in sessions {
+        unexpected(store.create(session, None, &rule(), late).await)?;
+    }
+    // A session created long before the others has expired, and it is
+    // created last, so that no later sign-in sweeps it away first.
+    let early = at(START);
+    unexpected(
+        store
+            .create(
+                NewSession::new(digest(62), held.clone()),
+                None,
+                &rule(),
+                early,
+            )
+            .await,
+    )?;
+    let mut found = unexpected(store.sessions_of(&person).await)?;
+    found.sort();
+    let wanted = vec![digest(60), digest(61), digest(62)];
+    ensure(
+        found == wanted,
+        Clause::TheSessionsOfAPersonAreFound,
+        || format!("found {found:?}, wanted {wanted:?}"),
     )
 }

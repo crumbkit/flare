@@ -15,15 +15,17 @@ mod items;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
+use crate::dynamodb::items::attr;
 use crate::dynamodb::items::{ItemKind, Rev};
 use crate::dynamodb::keys::{Key, live_links, session_partition};
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
+use crate::dynamodb::scan::partitions_holding;
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use end_all::RemoveAllOp;
 use flare_core::{
-    Digest, MAX_SESSIONS_PER_PERSON, NewSession, Principal, PrincipalId, SessionRule, SessionStore,
-    SessionStoreError, Timestamp,
+    Digest, MAX_SESSIONS_PER_PERSON, NewSession, Person, Principal, PrincipalId, SessionRule,
+    SessionStore, SessionStoreError, Timestamp,
 };
 use items::{Creation, Ended, GuardRead, HeldSession, guard_rev, links_of, session_from};
 
@@ -31,6 +33,10 @@ use items::{Creation, Ended, GuardRead, HeldSession, guard_rev, links_of, sessio
 /// most [`MAX_SESSIONS_PER_PERSON`] live sessions, plus those of sign-ins in
 /// flight.
 pub(super) const LINK_READ: usize = 4 * MAX_SESSIONS_PER_PERSON;
+
+/// How the partition key of a session item starts: `SESS#`, then the
+/// digest of the session's secret in hexadecimal.
+const SESSION_PARTITION_PREFIX: &str = "SESS#";
 
 /// Keeps browser sessions in the table, by the digest of their secret.
 #[derive(Debug, Clone)]
@@ -330,21 +336,40 @@ impl SessionStore for DynamoSessionStore {
             .result(SessionStoreError::Unavailable)
     }
 
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
         let op = RemoveAllOp {
             table: &self.table,
             person,
         };
-        let mut ended = 0;
         for _ in 0..END_ALL_PASSES {
-            let pass = run(self.table.policy(), &op)
+            if run(self.table.policy(), &op)
                 .await
-                .result(SessionStoreError::Unavailable)?;
-            if pass == 0 {
-                return Ok(ended);
+                .result(SessionStoreError::Unavailable)?
+                == 0
+            {
+                return Ok(());
             }
-            ended += pass;
         }
         Err(SessionStoreError::Unavailable)
+    }
+
+    async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {
+        let partitions = partitions_holding(
+            &self.table,
+            SESSION_PARTITION_PREFIX,
+            &[attr::EMAIL, attr::PERSON],
+            person.as_str(),
+            ItemKind::Session,
+        )
+        .await
+        .map_err(|()| SessionStoreError::Unavailable)?;
+        partitions
+            .iter()
+            .map(|pk| {
+                pk.strip_prefix(SESSION_PARTITION_PREFIX)
+                    .and_then(Digest::from_hex)
+                    .ok_or(SessionStoreError::Unavailable)
+            })
+            .collect()
     }
 }

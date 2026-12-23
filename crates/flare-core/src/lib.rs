@@ -116,7 +116,8 @@ pub use teams::{
 };
 pub use time::Timestamp;
 pub use token::{
-    CODE_LIFE, Digest, LoginCode, NewToken, StoredToken, TOKEN_LIFE, TokenId, TokenLabel, UsedCode,
+    CODE_LIFE, Digest, LoginCode, NewToken, SpendMark, SpentCode, StoredToken, TOKEN_LIFE, TokenId,
+    TokenLabel, UsedCode,
 };
 pub use usage::{
     Budget, MAX_USAGE_ITEMS, Tally, USAGE_WEEKS, Usage, UsageCounts, UsageError, WeekCount, Weeks,

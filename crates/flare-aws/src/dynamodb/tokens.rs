@@ -4,23 +4,27 @@
 //! whose answer is lost is settled by a consistent read of the item it
 //! wrote: an issue by the code's owner, port and expiry, a use by its
 //! `used_by` mark, a create by the token's digest, and a revoke by the
-//! token's revoked time. The active tokens of an owner are read from the
-//! owner's label slots, each of which names the latest token of one label.
+//! token's revoked time. The unrevoked tokens of an owner are read from
+//! the owner's label slots, each of which names the latest token of one
+//! label, and the codes of an owner by a scan of the whole table.
 
+mod codes;
+mod fences;
 mod items;
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
-use crate::dynamodb::items::{ItemKind, Rev};
+use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, LABEL_SLOT_PREFIX, label_partition};
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
+use codes::{IssueOp, RemoveCodeOp, UseOp, codes_of};
 use flare_core::{
-    Digest, LoginCode, NewToken, Person, StoredToken, Timestamp, TokenId, TokenStore,
+    Digest, LoginCode, NewToken, Person, SpentCode, StoredToken, Timestamp, TokenId, TokenStore,
     TokenStoreError, UsedCode,
 };
-use items::{HeldCode, SlotRead, code_from, slot_token, token_from};
+use items::{SlotRead, slot_token, token_from};
 
 /// Keeps login codes and CLI tokens in the table, by digest.
 ///
@@ -42,10 +46,12 @@ impl DynamoTokenStore {
     }
 }
 
-/// What a failed issue of a code means: a taken digest.
+/// What a failed issue of a code means: a taken digest, or a session that
+/// has ended.
 pub(super) fn issue_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
     classified.sent(|role, _| match role {
         ItemRole::CodeItem => Sent::Refused(TokenStoreError::Taken),
+        ItemRole::SessionFence => Sent::Refused(TokenStoreError::SessionEnded),
         _ => Sent::Unavailable,
     })
 }
@@ -59,11 +65,13 @@ pub(super) fn use_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> 
     })
 }
 
-/// What a failed token create means. A taken digest is refused, and a slot
-/// or an old token that changed since the read is read again.
+/// What a failed token create means. A taken digest is refused, a code
+/// that is gone or holds another use's mark is refused, and a slot or an
+/// old token that changed since the read is read again.
 pub(super) fn create_failed<T>(classified: Classified) -> Sent<T, TokenStoreError> {
     classified.sent(|role, _| match role {
         ItemRole::TokenItem => Sent::Refused(TokenStoreError::Taken),
+        ItemRole::CodeFence => Sent::Refused(TokenStoreError::CodeRefused),
         ItemRole::LabelSlot | ItemRole::OldToken => Sent::Again,
         _ => Sent::Unavailable,
     })
@@ -78,16 +86,6 @@ pub(super) fn revoke_failed<T>(classified: Classified) -> Sent<T, TokenStoreErro
     })
 }
 
-async fn read_code(table: &Table, digest: &Digest) -> Result<Option<HeldCode>, ()> {
-    let item = table
-        .get(&Key::code(digest), ItemKind::Code)
-        .await
-        .map_err(|_| ())?;
-    item.map(|item| code_from(&item))
-        .transpose()
-        .map_err(malformed)
-}
-
 async fn read_token(table: &Table, id: &TokenId) -> Result<Option<StoredToken>, ()> {
     let item = table
         .get(&Key::token(id), ItemKind::Token)
@@ -98,105 +96,12 @@ async fn read_token(table: &Table, id: &TokenId) -> Result<Option<StoredToken>, 
         .map_err(malformed)
 }
 
-/// An issue of one login code.
-struct IssueOp<'a> {
-    table: &'a Table,
-    code: &'a LoginCode,
-}
-
-impl Attempt for IssueOp<'_> {
-    type Built = Transaction;
-    type Done = ();
-    type Refused = TokenStoreError;
-
-    async fn build(&self) -> Result<Transaction, Sent<(), TokenStoreError>> {
-        items::issue(self.table.name(), self.code).ok_or(Sent::Unavailable)
-    }
-
-    async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), TokenStoreError> {
-        match self.table.transact(built, token, "issue code").await {
-            Ok(()) => Sent::Done(()),
-            Err(classified) => issue_failed(classified),
-        }
-    }
-
-    async fn settle(&self, _built: &Transaction) -> Settled<()> {
-        match read_code(self.table, self.code.digest()).await {
-            Ok(Some(held))
-                if &held.owner == self.code.owner()
-                    && held.port == self.code.port()
-                    && held.expires == self.code.expires() =>
-            {
-                Settled::Matches(())
-            }
-            Ok(_) => Settled::Differs,
-            Err(()) => Settled::Unavailable,
-        }
-    }
-}
-
-/// A use of one login code, marked with a random value of its own.
-struct UseOp<'a> {
-    table: &'a Table,
-    digest: &'a Digest,
-    now: Timestamp,
-}
-
-/// A built use: the transaction, its mark and the code it spends.
-struct BuiltUse {
-    transaction: Transaction,
-    mark: Rev,
-    code: HeldCode,
-}
-
-impl Attempt for UseOp<'_> {
-    type Built = BuiltUse;
-    type Done = UsedCode;
-    type Refused = TokenStoreError;
-
-    async fn build(&self) -> Result<BuiltUse, Sent<UsedCode, TokenStoreError>> {
-        let code = match read_code(self.table, self.digest).await {
-            Ok(Some(code)) if code.usable(self.now) => code,
-            Ok(_) => return Err(Sent::Refused(TokenStoreError::CodeRefused)),
-            Err(()) => return Err(Sent::Unavailable),
-        };
-        let mark = Rev::fresh().ok_or(Sent::Unavailable)?;
-        let transaction = items::spend(self.table.name(), self.digest, &mark, self.now)
-            .ok_or(Sent::Unavailable)?;
-        Ok(BuiltUse {
-            transaction,
-            mark,
-            code,
-        })
-    }
-
-    async fn send(&self, built: &BuiltUse, token: &Token) -> Sent<UsedCode, TokenStoreError> {
-        match self
-            .table
-            .transact(&built.transaction, token, "use code")
-            .await
-        {
-            Ok(()) => Sent::Done(built.code.used()),
-            Err(classified) => use_failed(classified),
-        }
-    }
-
-    async fn settle(&self, built: &BuiltUse) -> Settled<UsedCode> {
-        match read_code(self.table, self.digest).await {
-            Ok(Some(held)) if held.used_by.as_ref() == Some(&built.mark) => {
-                Settled::Matches(held.used())
-            }
-            Ok(_) => Settled::Differs,
-            Err(()) => Settled::Unavailable,
-        }
-    }
-}
-
 /// A create of one token, which revokes the owner's active token with the
 /// same label.
 struct CreateOp<'a> {
     table: &'a Table,
     token: &'a NewToken,
+    spent: &'a SpentCode,
 }
 
 /// A built create: the transaction and the token it revokes.
@@ -231,8 +136,14 @@ impl Attempt for CreateOp<'_> {
                 Err(()) => return Err(Sent::Unavailable),
             },
         };
-        let transaction = items::create(self.table.name(), self.token, &slot, previous.as_ref())
-            .ok_or(Sent::Unavailable)?;
+        let transaction = items::create(
+            self.table.name(),
+            self.token,
+            self.spent,
+            &slot,
+            previous.as_ref(),
+        )
+        .ok_or(Sent::Unavailable)?;
         Ok(BuiltCreate {
             transaction,
             previous,
@@ -307,16 +218,16 @@ impl Attempt for RevokeOp<'_> {
     }
 }
 
-/// The most label slots one read of an owner's active tokens follows: a
+/// The most label slots one read of an owner's unrevoked tokens follows: a
 /// million. An owner gets a new label only by a `flare login`, so no owner
 /// comes near it, and each slot is a small item, so a thousand of them fit
 /// in one page.
 const ALL_SLOTS: usize = 1_000_000;
 
-/// The ids of the active tokens of `owner` at `now`, read from the owner's
-/// label slots. A token older than its slot's latest was revoked when the
-/// slot moved on, so the slots name every active token.
-async fn active_of(table: &Table, owner: &Person, now: Timestamp) -> Result<Vec<TokenId>, ()> {
+/// The ids of the unrevoked tokens of `owner`, whatever their expiry, read
+/// from the owner's label slots. A token older than its slot's latest was
+/// revoked when the slot moved on, so the slots name every unrevoked token.
+async fn active_of(table: &Table, owner: &Person) -> Result<Vec<TokenId>, ()> {
     let slots = table
         .query(
             &label_partition(owner),
@@ -332,7 +243,7 @@ async fn active_of(table: &Table, owner: &Person, now: Timestamp) -> Result<Vec<
         let id = slot_token(slot).map_err(malformed)?;
         if let Some(token) = read_token(table, &id).await?
             && token.owner() == owner
-            && token.is_active(now)
+            && token.revoked().is_none()
         {
             active.push(id);
         }
@@ -341,17 +252,26 @@ async fn active_of(table: &Table, owner: &Person, now: Timestamp) -> Result<Vec<
 }
 
 impl TokenStore for DynamoTokenStore {
-    async fn issue_code(&self, code: LoginCode) -> Result<(), TokenStoreError> {
+    async fn issue_code(
+        &self,
+        code: LoginCode,
+        session: Option<Digest>,
+    ) -> Result<(), TokenStoreError> {
         let op = IssueOp {
             table: &self.table,
             code: &code,
+            session: session.as_ref(),
         };
         run(self.table.policy(), &op)
             .await
             .result(TokenStoreError::Unavailable)
     }
 
-    async fn use_code(&self, digest: &Digest, now: Timestamp) -> Result<UsedCode, TokenStoreError> {
+    async fn use_code(
+        &self,
+        digest: &Digest,
+        now: Timestamp,
+    ) -> Result<(UsedCode, SpentCode), TokenStoreError> {
         let op = UseOp {
             table: &self.table,
             digest,
@@ -362,10 +282,15 @@ impl TokenStore for DynamoTokenStore {
             .result(TokenStoreError::Unavailable)
     }
 
-    async fn create(&self, token: NewToken) -> Result<Option<TokenId>, TokenStoreError> {
+    async fn create(
+        &self,
+        token: NewToken,
+        spent: &SpentCode,
+    ) -> Result<Option<TokenId>, TokenStoreError> {
         let op = CreateOp {
             table: &self.table,
             token: &token,
+            spent,
         };
         run(self.table.policy(), &op)
             .await
@@ -396,13 +321,25 @@ impl TokenStore for DynamoTokenStore {
             .result(TokenStoreError::Unavailable)
     }
 
-    async fn active_of(
-        &self,
-        owner: &Person,
-        now: Timestamp,
-    ) -> Result<Vec<TokenId>, TokenStoreError> {
-        active_of(&self.table, owner, now)
+    async fn active_of(&self, owner: &Person) -> Result<Vec<TokenId>, TokenStoreError> {
+        active_of(&self.table, owner)
             .await
             .map_err(|()| TokenStoreError::Unavailable)
+    }
+
+    async fn codes_of(&self, owner: &Person) -> Result<Vec<Digest>, TokenStoreError> {
+        codes_of(&self.table, owner)
+            .await
+            .map_err(|()| TokenStoreError::Unavailable)
+    }
+
+    async fn remove_code(&self, digest: &Digest) -> Result<(), TokenStoreError> {
+        let op = RemoveCodeOp {
+            table: &self.table,
+            digest,
+        };
+        run(self.table.policy(), &op)
+            .await
+            .result(TokenStoreError::Unavailable)
     }
 }

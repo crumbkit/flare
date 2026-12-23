@@ -12,13 +12,15 @@ pub(crate) enum PeopleVerb {
     /// End every session and revoke every token of one person on the hosted site
     ///
     /// The person's next page asks them to sign in, and their next flare
-    /// command fails with flare::tokens::sign_in_needed. Between ending the
-    /// sessions and revoking the tokens the command waits 61 seconds, so
-    /// that a login code issued from a session just before it ended has
-    /// expired and buys no token. A person whose account the site's admit
+    /// command fails with flare::tokens::sign_in_needed. The command ends
+    /// the person's sessions, waits 61 seconds, ends any session they
+    /// opened meanwhile, deletes their login codes and revokes their
+    /// tokens. A session it has ended issues no login code, and a code it
+    /// has deleted buys no token. A person whose account the site's admit
     /// rule still admits can sign in again, so suspend or remove the
-    /// account first. It acts on the table that --config names, and a
-    /// second run finishes the work of one that stopped.
+    /// account first; the command warns when it finds a session after the
+    /// wait. It acts on the table that --config names, and a second run
+    /// finishes the work of one that stopped.
     SignOut(SignOutArgs),
 }
 
@@ -39,8 +41,8 @@ pub(crate) struct SignOutArgs {
 /// The help of `flare people sign-out`.
 pub(super) const SIGN_OUT_LEAF: Leaf = Leaf::new(&["people", "sign-out"])
     .examples(&[Example::new(
-        &["ana@example.com", "--config", "/etc/flare/config.json", "--yes"],
-        "End every session and revoke every token of ana@example.com on the site that /etc/flare/config.json describes",
+        &["ana@content.example", "--config", "/etc/flare/config.json", "--yes"],
+        "End every session and revoke every token of ana@content.example on the site that /etc/flare/config.json describes",
     )
     .needs(&["stores"])])
     .effects(Effects::destructive().idempotent().open_world())

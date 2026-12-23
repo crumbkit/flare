@@ -118,12 +118,14 @@ table:
 
 | State | Event | Next state | Owner of the event |
 | --- | --- | --- | --- |
-| no code | `issue_code` | the code item exists, unused | the server, for a signed-in browser |
+| no code | `issue_code` | the code item exists, unused; under flare's own sign-in, only while the browser's session item exists, checked in the same transaction, otherwise `SessionEnded` | the server, for a signed-in browser |
 | unused, before its expiry | `use_code` | `used_by` holds a random mark, set only while absent and before the expiry; two uses together give one success | the exchange |
 | used or expired | `use_code` | nothing written, `CodeRefused` | the exchange |
-| a slot naming token A, or none | `create` of token B | B's item exists, the slot names B, and A, when still unrevoked, has B's creation time as its revoked time, all in one transaction | the exchange |
+| a slot naming token A, or none | `create` of token B | B's item exists, the slot names B, and A, when still unrevoked, has B's creation time as its revoked time, all in one transaction, which writes only while the code item still holds this exchange's `used_by` mark, otherwise `CodeRefused` | the exchange |
 | active | `revoke` by its owner | the revoked time is set, only while absent, so a later revoke keeps the first time | the owner |
-| any tokens of an owner | `active_of` | nothing written; a query of the owner's label slots and a read of the token each names answers the unrevoked, unexpired ones | the operator's `flare people sign-out` |
+| any tokens of an owner | `active_of` | nothing written; a query of the owner's label slots and a read of the token each names answers every unrevoked one, expired or not | the operator's `flare people sign-out` |
+| any codes of an owner | `codes_of` | nothing written; a consistent scan of the code items answers the digest of each code the owner holds, used or not | the operator's `flare people sign-out` |
+| a code exists | `remove_code` | the code item is deleted; an absent code is no error | the operator's `flare people sign-out` |
 | head `n` | `link` of a new pair | the counter is `n + 1` and both link items exist together; a link that meets another link's counter move reads again | the share or grant |
 | a pair exists | `link` of the same pair | nothing written; the first link is answered | the share or grant |
 
@@ -139,7 +141,8 @@ first link a repeat answers anyway.
 | no session | `create` | the session and its link exist, the person's guard has a new `rev`, and the old session and the person's earliest-expiring sessions beyond 8 are gone, in one transaction; a guard, link or session that changed since the read reads again | the sign-in |
 | live, 10 minutes of its idle life used | `principal` | one transaction moves the expiry, the TTL attribute and the link; a transaction that fails for another reason is ignored and the call still answers the principal, and one whose condition fails reads the session again and answers none when it is gone | the browser's request |
 | live | `remove` | the session and its link are deleted | the sign-out |
-| any sessions of a person | `remove_all_of` | every link and session it names, and the person's guard, is deleted, expired or not, up to 32 sessions per transaction, and the call answers how many sessions it deleted | the operator's `flare people sign-out` |
+| any sessions of a person | `remove_all_of` | every link and session it names, and the person's guard, is deleted, expired or not, up to 32 sessions per transaction | the sign-out of every session |
+| any sessions of a person | `sessions_of` | nothing written; a consistent scan of the session items answers each one whose email or person attribute names the person, whatever the person's guard lists | the operator's `flare people sign-out`, which then removes each |
 | no key | `current` or `rotate` | key 1 exists, written only if absent; the loser of a race reads the winner's | any process |
 | the newest key is 30 days old | `rotate` | key `n + 1` exists, written only if absent, and key `n` has its grace end in its TTL | any process |
 | a key that is not the newest | `get` | readable until an hour after the next key's creation time | the sign-in |

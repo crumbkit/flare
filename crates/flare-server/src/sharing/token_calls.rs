@@ -7,7 +7,8 @@ use super::upload::DRAWS;
 use super::{Answer, Refusal, Sharing, TokenCheck, log_domain_refusal};
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued, utc};
 use flare_core::{
-    LoginCode, NewToken, Principal, Timestamp, TokenId, TokenLabel, TokenStore, TokenStoreError,
+    Digest, LoginCode, NewToken, Principal, Timestamp, TokenId, TokenLabel, TokenStore,
+    TokenStoreError,
 };
 use secrecy::SecretString;
 
@@ -44,6 +45,7 @@ where
         &self,
         who: &Principal,
         port: u16,
+        session: Option<Digest>,
         now: Timestamp,
     ) -> Result<SecretString, ApiCode> {
         let owner = self.caller(who)?;
@@ -52,7 +54,7 @@ where
             let login = LoginCode::new(digest(&code), owner.clone(), port, now)
                 .with_email(who.email().cloned())
                 .with_admit_domain(who.admit_domain().cloned());
-            match self.tokens.issue_code(login).await {
+            match self.tokens.issue_code(login, session).await {
                 Ok(()) => return Ok(code),
                 Err(TokenStoreError::Taken) => {}
                 Err(error) => return Err(token_error(error)),
@@ -70,7 +72,7 @@ where
             changed: Vec::new(),
         })?;
         let code = code_digest(&request.code).ok_or(ApiCode::CodeRefused)?;
-        let used = self
+        let (used, spent) = self
             .tokens
             .use_code(&code, now)
             .await
@@ -96,7 +98,7 @@ where
             .with_email(used.email.clone())
             .with_admit_domain(used.admit_domain.clone());
             let expires = token.clone().stored().expires();
-            match self.tokens.create(token).await {
+            match self.tokens.create(token, &spent).await {
                 Ok(_) => {
                     let issued = TokenIssued {
                         id: id.as_str().to_owned(),

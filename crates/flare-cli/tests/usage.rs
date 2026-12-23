@@ -387,3 +387,45 @@ fn no_file_path_that_the_caller_typed_reaches_the_log() {
     ];
     assert_no_planted_value_reaches_the_log(&runs);
 }
+
+/// The person that a sign-out names, whose address holds `PLANTED`.
+const PLANTED_PERSON: &str = "PLANTED@content.example";
+
+#[test]
+fn the_person_that_people_sign_out_names_and_its_confirmation_never_reach_the_log() {
+    let home = Home::new();
+    let secret = home.path().join("client_secret");
+    run::write(&secret, "secret");
+    let config = home.write_config(&format!(
+        r#"{{"hosted":{{"origin":"https://flare.content.example","listen":"127.0.0.1:8080","stores":{{"region":"us-east-1","table":"flare-unread","bucket":"flare-unread"}}}},"oidc":{{"issuer":"https://issuer.content.example","client_id":"flare","client_secret_file":"{secret}","admit":{{"domain":"content.example"}}}}}}"#,
+        secret = secret.display(),
+    ));
+    let config = config.to_str().unwrap();
+    // Without --yes and with no terminal, the command reads the site and
+    // the person, builds the confirmation that names them, and stops
+    // because no person can answer it.
+    let asked = home.run(&["people", "sign-out", PLANTED_PERSON, "--config", config]);
+    asked.assert_failed("flare::confirmation::needs_yes");
+    // With --yes it goes on to the stores, which do not answer here.
+    let silent = [
+        ("AWS_ENDPOINT_URL_DYNAMODB", "http://127.0.0.1:9"),
+        ("AWS_ENDPOINT_URL_S3", "http://127.0.0.1:9"),
+        ("AWS_ACCESS_KEY_ID", "PLANTEDKEY"),
+        ("AWS_SECRET_ACCESS_KEY", "PLANTEDSECRET"),
+        ("AWS_MAX_ATTEMPTS", "1"),
+    ];
+    let args = [
+        "people",
+        "sign-out",
+        PLANTED_PERSON,
+        "--config",
+        config,
+        "--yes",
+    ];
+    run_in(&home, home.path(), &silent, &args).assert_failed("flare::stores::unavailable");
+    let log = std::fs::read_to_string(log(&home)).unwrap();
+    assert_eq!(log.lines().count(), 2, "{log}");
+    for held in [PLANTED, "content.example", "End every session"] {
+        assert!(!log.contains(held), "the usage log holds {held}:\n{log}");
+    }
+}

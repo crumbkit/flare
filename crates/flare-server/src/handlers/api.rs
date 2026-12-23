@@ -230,11 +230,14 @@ where
                 .unwrap_or_else(|refusal| refused(refusal, origin)));
         }
         ApiRoute::CliAnswer => {
-            return cli_answer(ctx, api, credential.as_ref(), body, now).await;
+            return cli_answer(ctx, api, credential.as_ref(), body).await;
         }
         ApiRoute::Exchange => {
             match body_of::<ExchangeRequest, _, _>(ctx, body, Senders::Anyone).await? {
-                Ok(request) => api.exchange(request, now).await,
+                // The time is read once the body has arrived, so a code is
+                // judged by when its exchange can act, however slowly the
+                // body came.
+                Ok(request) => api.exchange(request, timestamp(ctx)).await,
                 Err(refusal) => Err(refusal),
             }
         }

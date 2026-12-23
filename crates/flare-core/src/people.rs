@@ -1,16 +1,24 @@
 //! An operator's sign-out of one person: [`sign_out`] ends every browser
-//! session of the person and revokes every active CLI token they hold.
+//! session of the person, deletes their login codes and revokes every
+//! token they hold.
 //!
-//! A live session can ask for a login code, and a login code buys a token
-//! for [`CODE_LIFE`] seconds. So the sign-out ends the sessions first,
-//! waits [`SIGN_OUT_WAIT`] seconds, by which time every code that a
-//! session issued before it ended has expired, and only then reads and
-//! revokes the tokens. No token can be bought after that read.
+//! The steps run in this order:
 //!
-//! The person can sign in again while the site's admit rule admits their
-//! account, so the operator suspends the account first.
+//! 1. It ends every session whose address or person is the person,
+//!    whatever principal id the session is kept under.
+//! 2. It waits [`SIGN_OUT_WAIT`] seconds, so that a sign-in or a request
+//!    that the site admitted before the account was suspended lands first.
+//! 3. It ends the person's sessions again, and reports a session it finds
+//!    then, because the account still passes sign-in.
+//! 4. It deletes every login code of the person, spent or not.
+//! 5. It revokes every unrevoked token of the person, whatever its expiry.
+//!
+//! A store issues a code only while the browser's session still exists,
+//! and writes a token only while the code that bought it still exists, in
+//! the same step. So once step 1 has ended a session it issues no code,
+//! and once step 4 has deleted a code it buys no token. Step 5 then sees
+//! every token that was written before.
 
-use crate::name::PrincipalId;
 use crate::person::Person;
 use crate::session::SessionStore;
 use crate::store::{TokenStore, TokenStoreError};
@@ -18,13 +26,13 @@ use crate::time::Timestamp;
 use crate::token::CODE_LIFE;
 use std::future::Future;
 
-/// How long a sign-out waits between ending the sessions and revoking the
-/// tokens: one second past a login code's life of [`CODE_LIFE`] seconds.
+/// How long a sign-out waits between ending the sessions and ending them
+/// again: one second past a login code's life of [`CODE_LIFE`] seconds.
 pub const SIGN_OUT_WAIT: u64 = CODE_LIFE + 1;
 
 /// The time and the wait of a sign-out, which a test replaces.
 pub trait SignOutClock: Send + Sync {
-    /// The wall-clock time now.
+    /// The wall-clock time now, which a revoke records.
     fn now(&self) -> Timestamp;
 
     /// Waits `seconds` seconds.
@@ -35,17 +43,26 @@ pub trait SignOutClock: Send + Sync {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SignedOut {
     sessions_ended: usize,
+    signed_in_during: bool,
     tokens_revoked: usize,
 }
 
 impl SignedOut {
-    /// How many sessions it deleted, live or expired.
+    /// How many sessions it deleted, live or expired, before and after the
+    /// wait.
     #[must_use]
     pub fn sessions_ended(&self) -> usize {
         self.sessions_ended
     }
 
-    /// How many active tokens it revoked.
+    /// Whether it found a session of the person after the wait, which
+    /// means that the person's account still passes sign-in.
+    #[must_use]
+    pub fn signed_in_during(&self) -> bool {
+        self.signed_in_during
+    }
+
+    /// How many unrevoked tokens it revoked.
     #[must_use]
     pub fn tokens_revoked(&self) -> usize {
         self.tokens_revoked
@@ -65,13 +82,10 @@ pub enum SignOutError {
     Tokens,
 }
 
-/// Ends every session kept under `session_id` and then, after
-/// [`SIGN_OUT_WAIT`] seconds, revokes every active token of `person` at the
-/// time `clock` reads then.
-///
-/// `session_id` is the id the person's sessions are kept under, which the
-/// site's admit rule gives; `None` ends no session, for a person whose id
-/// the rule cannot give.
+/// Ends every session of `person` and, after [`SIGN_OUT_WAIT`] seconds,
+/// ends any session found again, deletes every login code of `person` and
+/// revokes every unrevoked token of `person`, at the time `clock` reads
+/// then.
 ///
 /// # Errors
 ///
@@ -81,7 +95,6 @@ pub async fn sign_out<S, T, C>(
     sessions: &S,
     tokens: &T,
     person: &Person,
-    session_id: Option<&PrincipalId>,
     clock: &C,
 ) -> Result<SignedOut, SignOutError>
 where
@@ -89,21 +102,26 @@ where
     T: TokenStore,
     C: SignOutClock,
 {
-    let sessions_ended = match session_id {
-        Some(id) => sessions
-            .remove_all_of(id)
-            .await
-            .map_err(|_| SignOutError::Sessions)?,
-        None => 0,
-    };
+    let before = end_sessions(sessions, person).await?;
     clock.wait(SIGN_OUT_WAIT).await;
-    let now = clock.now();
-    let active = tokens
-        .active_of(person, now)
+    let after = end_sessions(sessions, person).await?;
+    let codes = tokens
+        .codes_of(person)
         .await
         .map_err(|_| SignOutError::Tokens)?;
+    for digest in &codes {
+        tokens
+            .remove_code(digest)
+            .await
+            .map_err(|_| SignOutError::Tokens)?;
+    }
+    let unrevoked = tokens
+        .active_of(person)
+        .await
+        .map_err(|_| SignOutError::Tokens)?;
+    let now = clock.now();
     let mut tokens_revoked = 0;
-    for id in &active {
+    for id in &unrevoked {
         match tokens.revoke(id, person, now).await {
             Ok(()) => tokens_revoked += 1,
             // The token was deleted after the read, so nothing is left to
@@ -113,9 +131,28 @@ where
         }
     }
     Ok(SignedOut {
-        sessions_ended,
+        sessions_ended: before + after,
+        signed_in_during: after > 0,
         tokens_revoked,
     })
+}
+
+/// Ends every session of `person` and answers how many it found.
+async fn end_sessions<S: SessionStore>(
+    sessions: &S,
+    person: &Person,
+) -> Result<usize, SignOutError> {
+    let found = sessions
+        .sessions_of(person)
+        .await
+        .map_err(|_| SignOutError::Sessions)?;
+    for digest in &found {
+        sessions
+            .remove(digest)
+            .await
+            .map_err(|_| SignOutError::Sessions)?;
+    }
+    Ok(found.len())
 }
 
 #[cfg(test)]

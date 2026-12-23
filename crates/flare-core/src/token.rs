@@ -17,7 +17,7 @@ use std::fmt;
 mod code;
 mod digest;
 
-pub use code::{LoginCode, UsedCode};
+pub use code::{LoginCode, SpendMark, SpentCode, UsedCode};
 pub use digest::Digest;
 
 /// How long a token lives after it is created: 90 days, in seconds.

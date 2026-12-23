@@ -175,11 +175,17 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         Verb::People {
             command: PeopleVerb::SignOut(args),
         } => {
-            let question = "End every session and revoke every token of this person?";
-            if let Err(refused) = run.confirm(args.yes, question) {
+            // The person and the site are read first, so that the question
+            // can name them and a person of the wrong kind is refused before
+            // anything is asked.
+            let target = match people::target(&args, &env) {
+                Ok(target) => target,
+                Err(failed) => return crumbkit::finish(run, people::PEOPLE_SIGN_OUT, Err(failed)),
+            };
+            if let Err(refused) = run.confirm(args.yes, &target.question()) {
                 return crumbkit::finish(run, people::PEOPLE_SIGN_OUT, Err(refused));
             }
-            let result = block_on(false, people::sign_out(&args, &env));
+            let result = block_on(false, people::sign_out(target));
             crumbkit::finish(run, people::PEOPLE_SIGN_OUT, result)
         }
         Verb::Search(args) => {

@@ -18,6 +18,7 @@
 pub mod stand_in;
 
 use flare_aws::{Fault, HostedConfig, Stores};
+use flare_core::contract::token_store::spent_code;
 use flare_core::{
     Digest, DocumentText, Email, FileBytes, FileId, FileStore, FileStoreError, GrantStore,
     LoginCode, MediaType, NewFile, NewLink, NewToken, Person, Position, Principal, ResponseStore,
@@ -335,18 +336,23 @@ async fn token_and_link_writes_whose_answers_are_lost_answer_success() {
     let (_, healthy, faulty) = pair(Fault::LoseEveryAnswer).await;
     let (_, owner) = person("owner@x.com");
     let code = login_code(&owner, 1);
-    assert_eq!(faulty.tokens.issue_code(code.clone()).await, Ok(()));
-    let used = faulty
+    assert_eq!(faulty.tokens.issue_code(code.clone(), None).await, Ok(()));
+    let (used, spent) = faulty
         .tokens
         .use_code(code.digest(), Timestamp::from_secs(110))
-        .await;
-    assert_eq!(used, Ok(UsedCode::new(owner.clone(), 4000)));
+        .await
+        .unwrap();
+    assert_eq!(used, UsedCode::new(owner.clone(), 4000));
 
+    // The settled use answers its own mark, which buys the first token.
     let first = new_token(&owner, 2, 10);
-    assert_eq!(faulty.tokens.create(first.clone()).await, Ok(None));
+    assert_eq!(faulty.tokens.create(first.clone(), &spent).await, Ok(None));
     let second = new_token(&owner, 3, 20);
+    let again = spent_code(&healthy.tokens, &owner, Digest::from_bytes([0xB3; 32]), 20)
+        .await
+        .unwrap();
     assert_eq!(
-        faulty.tokens.create(second.clone()).await,
+        faulty.tokens.create(second.clone(), &again).await,
         Ok(Some(first.id().clone()))
     );
     assert_eq!(
@@ -370,7 +376,7 @@ async fn token_and_link_writes_that_never_arrive_answer_unavailable_and_write_no
     let (_, owner) = person("owner@x.com");
     let code = login_code(&owner, 1);
     assert_eq!(
-        faulty.tokens.issue_code(code.clone()).await,
+        faulty.tokens.issue_code(code.clone(), None).await,
         Err(TokenStoreError::Unavailable)
     );
     assert_eq!(
@@ -381,8 +387,11 @@ async fn token_and_link_writes_that_never_arrive_answer_unavailable_and_write_no
         Err(TokenStoreError::CodeRefused)
     );
     let token = new_token(&owner, 2, 10);
+    let spent = spent_code(&healthy.tokens, &owner, Digest::from_bytes([0xB2; 32]), 10)
+        .await
+        .unwrap();
     assert_eq!(
-        faulty.tokens.create(token.clone()).await,
+        faulty.tokens.create(token.clone(), &spent).await,
         Err(TokenStoreError::Unavailable)
     );
     assert_eq!(

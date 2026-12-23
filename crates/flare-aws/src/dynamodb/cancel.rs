@@ -86,11 +86,12 @@ const TRANSACTION_CONFLICT: &str = "TransactionConflict";
 const THROTTLED: [&str; 2] = ["ThrottlingError", "ProvisionedThroughputExceeded"];
 
 /// The rank of a failed condition: a lower rank is reported first. A failed
-/// admin check is stale authority, which comes before a changed grant, and
-/// a changed grant or a taken share id comes before a limit.
+/// admin check, a session that has ended and a code that is gone are stale
+/// authority, which comes before a changed grant, and a changed grant or a
+/// taken share id comes before a limit.
 fn rank(role: ItemRole) -> u8 {
     match role {
-        ItemRole::AdminCheck => 0,
+        ItemRole::AdminCheck | ItemRole::SessionFence | ItemRole::CodeFence => 0,
         ItemRole::GrantItem
         | ItemRole::ShareItem
         | ItemRole::CodeItem

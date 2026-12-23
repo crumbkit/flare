@@ -70,7 +70,7 @@ use crate::clock::Clock;
 use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareId,
+    Admission, AllAdmitted, Digest, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareId,
     ShareVersion, StoredFile, Timestamp,
 };
 use secrecy::SecretString;
@@ -240,11 +240,13 @@ pub(crate) trait Api: Send + Sync {
     fn admits(&self, who: &Principal) -> Result<(), AdmitRefusal>;
 
     /// Issues a login code for the person `who` signed in as, and the CLI
-    /// on `port`.
+    /// on `port`. When `session` names the browser session that asks, the
+    /// code is issued only while that session exists.
     fn issue_code<'a>(
         &'a self,
         who: &'a Principal,
         port: u16,
+        session: Option<Digest>,
         now: Timestamp,
     ) -> Boxed<'a, Result<SecretString, ApiCode>>;
 

@@ -11,7 +11,7 @@ Options:
   -h, --help           Print help (see more with '--help')
 
 Examples:
-  flare people sign-out ana@example.com --config /etc/flare/config.json --yes
+  flare people sign-out ana@content.example --config /etc/flare/config.json --yes
 
 Effects: destructive, idempotent, open-world.
 Global flags: --json, --fields <FIELD>, --full, --no-input. `flare people sign-out --help` describes them.

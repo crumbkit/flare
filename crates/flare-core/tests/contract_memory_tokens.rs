@@ -5,7 +5,8 @@
 use flare_core::contract::response_store::{self, ResponseFixture, index as response_index};
 use flare_core::contract::token_store::{self, TokenFixture};
 use flare_core::contract::{People, Threads, block_on};
-use flare_core::memory::{MemoryResponseStore, MemoryTokenStore};
+use flare_core::memory::{MemoryResponseStore, MemorySessionStore, MemoryTokenStore};
+use std::sync::Arc;
 
 macro_rules! suite {
     ($module:ident, $store:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
@@ -63,8 +64,23 @@ mod tokens {
         a_revoke_keeps_its_first_time,
         a_revoke_by_another_owner_is_not_found,
         a_new_token_with_the_same_label_revokes_the_old,
-        the_active_tokens_of_an_owner_are_named,
+        the_unrevoked_tokens_of_an_owner_are_named,
+        the_codes_of_an_owner_are_found_and_removed,
+        a_token_needs_the_mark_of_its_code,
     );
+
+    #[test]
+    fn a_fenced_code_needs_its_session() {
+        for people in People::ALL {
+            let fixture = TokenFixture::of(people).unwrap();
+            let sessions = Arc::new(MemorySessionStore::new());
+            let tokens = MemoryTokenStore::fenced_by(Arc::clone(&sessions));
+            block_on(token_store::a_fenced_code_needs_its_session(
+                &tokens, &*sessions, &fixture,
+            ))
+            .unwrap();
+        }
+    }
 
     people_concurrent_suite!(token_store, MemoryTokenStore, TokenFixture;
         concurrent_uses_of_one_code_give_one_success,

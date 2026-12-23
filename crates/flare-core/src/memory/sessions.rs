@@ -2,7 +2,7 @@
 
 use super::locked;
 use crate::session::{MAX_SESSIONS_PER_PERSON, NewSession, SessionRule};
-use crate::{Digest, Principal, PrincipalId, SessionStore, SessionStoreError, Timestamp};
+use crate::{Digest, Person, Principal, PrincipalId, SessionStore, SessionStoreError, Timestamp};
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
@@ -12,7 +12,7 @@ use std::sync::Mutex;
 pub const MAX_MEMORY_SESSIONS: usize = 1024;
 
 #[derive(Debug, Clone)]
-struct Live {
+pub(super) struct Live {
     principal: Principal,
     created: Timestamp,
     expires: Timestamp,
@@ -22,7 +22,7 @@ struct Live {
 /// one step under one lock, and a session lasts as long as the process.
 #[derive(Default)]
 pub struct MemorySessionStore {
-    sessions: Mutex<BTreeMap<Digest, Live>>,
+    pub(super) sessions: Mutex<BTreeMap<Digest, Live>>,
 }
 
 impl std::fmt::Debug for MemorySessionStore {
@@ -129,10 +129,24 @@ impl SessionStore for MemorySessionStore {
         Ok(())
     }
 
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
         let mut table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
-        let before = table.len();
         table.retain(|_, live| live.principal.id() != person);
-        Ok(before - table.len())
+        Ok(())
+    }
+
+    async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {
+        let table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
+        Ok(table
+            .iter()
+            .filter(|(_, live)| {
+                live.principal.person() == Some(person)
+                    || live
+                        .principal
+                        .email()
+                        .is_some_and(|email| email.as_str() == person.as_str())
+            })
+            .map(|(digest, _)| *digest)
+            .collect())
     }
 }

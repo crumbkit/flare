@@ -138,9 +138,10 @@ repairs it:
 
 | State | Entered when | Leaves to | Stored |
 | --- | --- | --- | --- |
-| issued | A signed-in browser finishes the `flare login` redirect | used, expired | SHA-256 hash, owner address, CLI loopback port, expiry 60 seconds after issue |
-| used | The CLI exchanges the code at `POST /api/tokens/exchange` | none | The used mark, kept until the expiry passes, then deleted |
-| expired | 60 seconds pass with no exchange | none | Treated as absent on read; DynamoDB's time-to-live deletes the item |
+| issued | A signed-in browser finishes the `flare login` redirect | used, expired, deleted | SHA-256 hash, owner address, CLI loopback port, expiry 60 seconds after issue |
+| used | The CLI exchanges the code at `POST /api/tokens/exchange` | deleted | The used mark, kept until the expiry passes, then deleted |
+| expired | 60 seconds pass with no exchange | deleted | Treated as absent on read; DynamoDB's time-to-live deletes the item |
+| deleted | An operator's `flare people sign-out` of the owner, or the time-to-live | none | Nothing |
 
 - The server checks its `admit` rule both before issuing a code and when
   exchanging it. Under an `emails` rule, a person the list does not name
@@ -148,6 +149,16 @@ repairs it:
   the `flare` command cannot sign in as their account and that Ctrl-C stops
   it; exchanging their code
   returns 403 `flare::tokens::code_refused`.
+- Under flare's own sign-in, the server writes a code only while the
+  browser's session item exists, in the same transaction, so a session
+  that an operator's `flare people sign-out` ended issues no code. Behind
+  a sign-in proxy, flare keeps no session item and writes the code
+  without that check.
+- An exchange judges the code's expiry by the time at which its request
+  body has arrived. It writes the token only while the code item still
+  holds the used mark of this exchange, in the same transaction as the
+  token, so a code that `flare people sign-out` deleted buys no token and
+  the exchange answers 403 `flare::tokens::code_refused`.
 - A code item carries `expires_at`, the attribute the table's time-to-live
   setting reads. DynamoDB deletes an expired item some time after its
   expiry, usually within a few days. Every read compares the expiry with the

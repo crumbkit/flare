@@ -37,6 +37,7 @@ people_suite!(session_store, MemorySessionStore, SessionFixture;
     a_sign_in_replaces_the_old_session,
     removing_ends_sessions,
     holds_follows_live_sessions,
+    the_sessions_of_a_person_are_found,
 );
 
 suite!(sealing_keys, MemorySealingKeys, KeyFixture;

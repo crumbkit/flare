@@ -25,12 +25,13 @@ use crate::dynamodb::items::{
     read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
+use crate::dynamodb::tokens::fences::{push_code_fence, push_session_fence};
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
 use aws_sdk_dynamodb::primitives::Blob;
 use aws_sdk_dynamodb::types::{AttributeValue, TransactWriteItem, Update};
 use flare_core::{
-    Digest, Email, LoginCode, MailDomain, NewToken, Person, StoredToken, Timestamp, TokenId,
-    TokenLabel, UsedCode,
+    Digest, Email, LoginCode, MailDomain, NewToken, Person, SpentCode, StoredToken, Timestamp,
+    TokenId, TokenLabel, UsedCode,
 };
 
 /// A login code as the table holds it.
@@ -217,13 +218,22 @@ fn update(
     Some(TransactWriteItem::builder().update(update).build())
 }
 
-/// The transaction of an issue: the code's item, only if absent.
-pub(crate) fn issue(table: &str, code: &LoginCode) -> Option<Transaction> {
+/// The transaction of an issue: the code's item, only if absent, and,
+/// when `session` names the browser session it is issued from, only while
+/// that session's item exists.
+pub(crate) fn issue(
+    table: &str,
+    code: &LoginCode,
+    session: Option<&Digest>,
+) -> Option<Transaction> {
     let mut transaction = Transaction::default();
     transaction.push(
         ItemRole::CodeItem,
         put(table, code_item(code), Some(ABSENT))?,
     );
+    if let Some(session) = session {
+        push_session_fence(&mut transaction, table, session)?;
+    }
     Some(transaction)
 }
 
@@ -260,14 +270,15 @@ pub(crate) enum SlotRead {
     Names(TokenId),
 }
 
-/// The transaction of a create: the token's item, only if absent; the
-/// label slot, moved to the new token and its expiry only from what was
-/// read; and, when `previous` names the owner's active token with the
-/// label, its revoke at the new token's creation time, only while it is
-/// unrevoked.
+/// The transaction of a create: the token's item, only if absent and only
+/// while the code `spent` still holds its mark; the label slot, moved to
+/// the new token and its expiry only from what was read; and, when
+/// `previous` names the owner's active token with the label, its revoke at
+/// the new token's creation time, only while it is unrevoked.
 pub(crate) fn create(
     table: &str,
     token: &NewToken,
+    spent: &SpentCode,
     slot: &SlotRead,
     previous: Option<&TokenId>,
 ) -> Option<Transaction> {
@@ -296,6 +307,7 @@ pub(crate) fn create(
         }
     };
     transaction.push(ItemRole::LabelSlot, slot_put);
+    push_code_fence(&mut transaction, table, spent)?;
     if let Some(previous) = previous {
         transaction.push(
             ItemRole::OldToken,

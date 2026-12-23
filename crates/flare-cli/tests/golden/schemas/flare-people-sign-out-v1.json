@@ -32,7 +32,7 @@
           "minimum": 0
         },
         "tokens_revoked": {
-          "description": "The active tokens of the person that it revoked.",
+          "description": "The unrevoked tokens of the person that it revoked.",
           "type": "integer",
           "format": "uint",
           "minimum": 0

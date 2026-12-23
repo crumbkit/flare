@@ -12,6 +12,7 @@
 
 use crate::auth::Principal;
 use crate::name::PrincipalId;
+use crate::person::Person;
 use crate::time::Timestamp;
 use crate::token::Digest;
 use std::future::Future;
@@ -220,8 +221,7 @@ pub trait SessionStore: Send + Sync {
     -> impl Future<Output = Result<(), SessionStoreError>> + Send;
 
     /// Ends every session of `person`, which is how an operator signs one
-    /// person out, and answers how many sessions it deleted, live or
-    /// expired. A second call answers 0. Sessions are kept under the id their principal carries,
+    /// person out. Sessions are kept under the id their principal carries,
     /// which is the id the sign-in named (an allow-list entry's own id under
     /// an emails rule), so `person` is that id and not one derived from the
     /// address.
@@ -233,7 +233,22 @@ pub trait SessionStore: Send + Sync {
     fn remove_all_of(
         &self,
         person: &PrincipalId,
-    ) -> impl Future<Output = Result<usize, SessionStoreError>> + Send;
+    ) -> impl Future<Output = Result<(), SessionStoreError>> + Send;
+    /// The digest of every session, live or expired, whose verified
+    /// address or whose person is `person`, whatever principal id it is
+    /// kept under, in no set order. An operator's sign-out ends each with
+    /// [`SessionStore::remove`]. On a site that names people by address
+    /// the session's address is the person; on one that names them by
+    /// username the session holds the username beside the address.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`SessionStoreError::Unavailable`] when the store cannot
+    /// answer.
+    fn sessions_of(
+        &self,
+        person: &Person,
+    ) -> impl Future<Output = Result<Vec<Digest>, SessionStoreError>> + Send;
 }
 
 #[cfg(test)]

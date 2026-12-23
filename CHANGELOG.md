@@ -543,17 +543,43 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
-- `flare people sign-out <person> --config <path> --yes` ends every
-  browser session of one person on a hosted site and revokes every active
-  CLI token they hold. It waits 61 seconds between the two, so that a
-  login code issued just before cannot buy a new token, and prints only
-  how many sessions it ended and how many tokens it revoked. The hosting
-  guide's offboarding steps run it after the account is suspended, in
-  place of deleting items from the table by hand.
-- flare-core's `TokenStore` has a new required method, `active_of`, which
-  names the active tokens of one owner, and `SessionStore::remove_all_of`
-  answers how many sessions it deleted. A store written outside flare
-  adds the method and the count.
+- `flare people sign-out <person> --config <path>` ends every browser
+  session of one person on a hosted site, deletes every login code they
+  hold and revokes every unrevoked CLI token they hold, expired or not.
+  It finds the person's sessions by the email or person each session
+  names. It ends their sessions, waits 61 seconds, ends any session
+  created during the wait, then deletes the codes and revokes the tokens.
+  Before it changes anything it asks "End every session and revoke every
+  token of `<person>` on `<origin>`?", and `--yes` answers that question
+  in a script. It prints how many sessions it ended and how many tokens it
+  revoked. The usage log records neither the person nor the question. The
+  hosting guide's offboarding steps run it after the account is
+  suspended.
+- The server issues a login code only while the browser's session exists,
+  and the exchange writes a token only while the code still holds the
+  mark of that exchange's use. A code that `flare people sign-out`
+  deleted buys no token, and the exchange answers 403
+  `flare::tokens::code_refused`. The exchange judges a code's expiry at
+  the time its request body has arrived.
+- flare-core's public store traits change. A store written outside flare
+  makes these changes:
+  - `TokenStore::issue_code` takes the session that the code must
+    outlive, as `Option<Digest>`, and answers the new
+    `TokenStoreError::SessionEnded` when that session is gone.
+  - `TokenStore::use_code` answers a `SpentCode` beside the `UsedCode`.
+    A `SpentCode` holds the code's digest and the `SpendMark` this use
+    wrote.
+  - `TokenStore::create` takes the `&SpentCode` and writes the token only
+    while the code still holds that mark, otherwise `CodeRefused`.
+  - `TokenStore::active_of(owner)` is new and answers every unrevoked
+    token of the owner, expired or not.
+  - `TokenStore::codes_of(owner)` and `TokenStore::remove_code(digest)`
+    are new and find and delete the owner's login codes, used or not.
+  - `SessionStore::sessions_of(person)` is new and answers the digest of
+    every session whose email or person names the person.
+  - `MemoryTokenStore::fenced_by(sessions)` is new and builds a memory
+    token store that checks a code's session in a `MemorySessionStore`.
+    A store from `MemoryTokenStore::new()` checks no session.
 - `flare self figures list`, `flare self runs list` and `flare self runs
   export` read the flare command's usage log back, beside `flare self
   usage`. The help of `flare self usage` names the log's file and the

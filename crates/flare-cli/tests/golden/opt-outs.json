@@ -300,7 +300,7 @@
     },
     {
       "declaration": "example-precondition",
-      "applies_to": "flare people sign-out ana@example.com --config /etc/flare/config.json --yes",
+      "applies_to": "flare people sign-out ana@content.example --config /etc/flare/config.json --yes",
       "declares": "The example runs only in a test run that provides stores."
     },
     {

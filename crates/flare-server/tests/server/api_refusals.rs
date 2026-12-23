@@ -11,9 +11,7 @@ use flare_contract::{ApiCode, ProblemDocument};
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySealingKeys,
 };
-use flare_core::{
-    CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel, TokenStore as _,
-};
+use flare_core::{CreatorList, Digest, Email, Flares, NewToken, Timestamp, TokenId, TokenLabel};
 use flare_server::{Limits, Sharing};
 use std::time::{Duration, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
@@ -150,7 +148,9 @@ async fn start(limits: Limits, stuck: Stuck) -> Hosted {
         Timestamp::from_secs(now),
     )
     .with_email(Some(alice.clone()));
-    tokens.inner.create(kept).await.unwrap();
+    flare_core::contract::token_store::minted(&*tokens.inner, kept)
+        .await
+        .unwrap();
     let flares = Flares::new(
         FaultyShares::default(),
         MemoryGrantStore::new(),

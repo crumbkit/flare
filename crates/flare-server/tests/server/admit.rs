@@ -6,23 +6,26 @@
 use crate::api::{Api, CLI_PORT, STATE, cli_query, code_at, code_in, confirm, page_form};
 use crate::fake_provider::{Fake, config_with, secret};
 use crate::fake_proxy::{EMAIL, Sign};
-use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
+use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens, Hold};
 use crate::harness::{Call, Reply};
 use crate::hosted::Hosted;
 use crate::proxied::Proxied;
 use aws_lc_rs::digest::{SHA256, digest};
-use flare_auth_oidc::{Admit, AllowEntry, AllowList, OidcAuthenticator, TestClock};
+use flare_auth_oidc::{
+    Admit, AllowEntry, AllowList, Identity, IdentityClaim, OidcAuthenticator, TestClock,
+};
+use flare_core::contract::token_store::minted;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
     MemorySealingKeys, MemorySessionStore, MemoryTokenStore,
 };
 use flare_core::{
     AllAdmitted, Digest, Email, FileCursor, FileId, FilePage, FileStore, FileStoreError, Flares,
-    KeyBytes, KeyId, LoginCode, NewFile, NewSession, NewToken, Principal, PrincipalId, SealingKey,
-    SealingKeys, SealingKeysError, SessionRule, SessionStore, SessionStoreError, ShareId,
-    StoredFile, Timestamp, TokenId, TokenLabel, TokenStore as _,
+    KeyBytes, KeyId, LoginCode, NewFile, NewSession, NewToken, Person, Principal, PrincipalId,
+    SealingKey, SealingKeys, SealingKeysError, SessionRule, SessionStore, SessionStoreError,
+    ShareId, StoredFile, Timestamp, TokenId, TokenLabel, TokenStore as _,
 };
-use flare_server::{ContentHost, PublicOrigin, Sharing};
+use flare_server::{ContentHost, Limits, PublicOrigin, Sharing};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::time::UNIX_EPOCH;
@@ -95,7 +98,7 @@ pub(crate) struct Held {
 async fn held(tokens: &MemoryTokenStore, owner: Email, cookie: String, mark: char) -> Held {
     let secret = mark.to_string().repeat(43);
     let code = LoginCode::new(digest_of(&secret), owner.clone().into(), CLI_PORT, now());
-    tokens.issue_code(code).await.unwrap();
+    tokens.issue_code(code, None).await.unwrap();
     let id = mark.to_string().repeat(32);
     let token = NewToken::new(
         TokenId::try_from(id.as_str()).unwrap(),
@@ -104,7 +107,7 @@ async fn held(tokens: &MemoryTokenStore, owner: Email, cookie: String, mark: cha
         TokenLabel::try_from("test").unwrap(),
         now(),
     );
-    tokens.create(token).await.unwrap();
+    minted(tokens, token).await.unwrap();
     Held {
         cookie,
         token: format!("flare_{id}_{secret}"),
@@ -323,8 +326,11 @@ impl SessionStore for KeptSessions {
     async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {
         self.0.remove(digest).await
     }
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<usize, SessionStoreError> {
+    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
         self.0.remove_all_of(person).await
+    }
+    async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {
+        self.0.sessions_of(person).await
     }
 }
 
@@ -386,19 +392,32 @@ pub(crate) struct Kept {
     files: Arc<MemoryFileStore>,
     shares: FaultyShares,
     grants: MemoryGrantStore,
+    /// The hold on the share API's token creates.
+    pub(crate) hold: Arc<Hold>,
+}
+
+/// How a server on [`Kept`]'s stores differs from the plain one.
+#[derive(Debug, Default)]
+pub(crate) struct Serving {
+    /// Whether the site names people by the `preferred_username` claim.
+    pub(crate) usernames: bool,
+    /// The server's limits, or the defaults.
+    pub(crate) limits: Option<Limits>,
 }
 
 impl Kept {
     pub(crate) async fn new() -> Self {
+        let sessions = Arc::new(MemorySessionStore::new());
         Self {
             fake: Fake::start().await,
             clock: TestClock::new(),
-            sessions: Arc::new(MemorySessionStore::new()),
             keys: Arc::new(MemorySealingKeys::new()),
-            tokens: Arc::new(MemoryTokenStore::default()),
+            tokens: Arc::new(MemoryTokenStore::fenced_by(Arc::clone(&sessions))),
+            sessions,
             files: Arc::new(MemoryFileStore::new()),
             shares: FaultyShares::default(),
             grants: MemoryGrantStore::new(),
+            hold: Arc::default(),
         }
     }
 
@@ -411,19 +430,30 @@ impl Kept {
     /// A server on these stores, whose sign-in and share API both have the
     /// admit rule `admit`.
     pub(crate) async fn serve_under(&self, admit: Admit) -> Hosted {
-        self.serve_on(admit, false).await
+        self.serve_on(admit, false, Serving::default()).await
+    }
+
+    /// A server on these stores whose sign-in and share API both have the
+    /// admit rule `admit`, served as `serving` says.
+    pub(crate) async fn serve_as(&self, admit: Admit, serving: Serving) -> Hosted {
+        self.serve_on(admit, false, serving).await
     }
 
     /// The server of [`Kept::serve_under`], which also keeps HTML shares'
     /// files on these stores and serves them on a content host named
     /// `content.localhost` on its port, under these sealing keys.
     pub(crate) async fn serve_html(&self, admit: Admit) -> Hosted {
-        self.serve_on(admit, true).await
+        self.serve_on(admit, true, Serving::default()).await
     }
 
-    async fn serve_on(&self, admit: Admit, html: bool) -> Hosted {
+    async fn serve_on(&self, admit: Admit, html: bool, serving: Serving) -> Hosted {
+        let mut config = config_with(&self.fake, admit.clone());
+        if serving.usernames {
+            let claim = IdentityClaim::try_from("preferred_username").unwrap();
+            config = config.with_identity(Identity::Username(claim));
+        }
         let oidc = OidcAuthenticator::connect_with_stores(
-            config_with(&self.fake, admit.clone()),
+            config,
             &secret(),
             self.clock.clone(),
             KeptSessions(Arc::clone(&self.sessions)),
@@ -439,8 +469,14 @@ impl Kept {
             MemoryCursorStore::new(),
             AllAdmitted,
         );
+        let flares = if serving.usernames {
+            flares.with_identity(flare_core::IdentityKind::Username)
+        } else {
+            flares
+        };
         let tokens = FaultyTokens {
             inner: Arc::clone(&self.tokens),
+            hold: Arc::clone(&self.hold),
             ..FaultyTokens::default()
         };
         let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), admit)
@@ -449,7 +485,7 @@ impl Kept {
         let keys = KeptKeys(Arc::clone(&self.keys));
         let content = KeptKeys(Arc::clone(&self.keys));
         let files = KeptFiles(Arc::clone(&self.files));
-        Hosted::serve(oidc, fake, clock, None, move |app, port| {
+        Hosted::serve(oidc, fake, clock, serving.limits, move |app, port| {
             if !html {
                 return app.with_sharing(sharing).with_sealing_keys(keys);
             }

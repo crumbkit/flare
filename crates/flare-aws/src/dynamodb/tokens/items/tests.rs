@@ -1,12 +1,12 @@
 //! Unit tests of the `admit_domain` attribute of the login code and token
 //! items, and of the TTL attribute of token items and label slots.
 
-use super::{SlotRead, code_from, code_item, create, token_from, token_item};
+use super::{SlotRead, code_from, code_item, create, issue, token_from, token_item};
 use crate::dynamodb::items::{ItemKind, Malformed, attr, number, text};
 use crate::dynamodb::transact::ItemRole;
 use flare_core::{
-    Digest, Email, LoginCode, MailDomain, NewToken, Person, StoredToken, TOKEN_LIFE, Timestamp,
-    TokenId, TokenLabel,
+    Digest, Email, LoginCode, MailDomain, NewToken, Person, SpendMark, SpentCode, StoredToken,
+    TOKEN_LIFE, Timestamp, TokenId, TokenLabel,
 };
 
 fn owner() -> Person {
@@ -144,7 +144,7 @@ fn a_create_puts_its_token_and_its_label_slot_with_the_new_tokens_expiry_in_the_
     let expiry = number(10 + TOKEN_LIFE);
     let older = TokenId::from_random([4; 16]);
     for slot in [SlotRead::Absent, SlotRead::Names(older.clone())] {
-        let transaction = create("flare", &made, &slot, Some(&older)).unwrap();
+        let transaction = create("flare", &made, &spent(), &slot, Some(&older)).unwrap();
         for role in [ItemRole::TokenItem, ItemRole::LabelSlot] {
             let index = transaction.roles.iter().position(|r| *r == role).unwrap();
             let put = transaction.items[index].put().unwrap();
@@ -162,4 +162,52 @@ fn a_create_puts_its_token_and_its_label_slot_with_the_new_tokens_expiry_in_the_
         let update = transaction.items[revoke].update().unwrap();
         assert_eq!(update.update_expression(), "SET #r = :at", "{slot:?}");
     }
+}
+
+fn spent() -> SpentCode {
+    SpentCode::new(Digest::from_bytes([6; 32]), SpendMark::new("mark"))
+}
+
+#[test]
+fn a_create_checks_that_its_code_still_holds_the_mark_of_its_use() {
+    let transaction = create("flare", &token(None), &spent(), &SlotRead::Absent, None).unwrap();
+    let index = transaction
+        .roles
+        .iter()
+        .position(|role| *role == ItemRole::CodeFence)
+        .unwrap();
+    let check = transaction.items[index].condition_check().unwrap();
+    assert_eq!(check.condition_expression(), "#u = :mark");
+    assert_eq!(
+        check.key().get(attr::PK),
+        Some(&text(&format!(
+            "CODE#{}",
+            Digest::from_bytes([6; 32]).to_hex()
+        )))
+    );
+    assert_eq!(
+        check
+            .expression_attribute_values()
+            .and_then(|values| values.get(":mark")),
+        Some(&text("mark"))
+    );
+}
+
+#[test]
+fn an_issue_from_a_session_checks_that_the_session_exists_and_one_without_checks_nothing() {
+    let session = Digest::from_bytes([7; 32]);
+    let fenced = issue("flare", &code(None), Some(&session)).unwrap();
+    let index = fenced
+        .roles
+        .iter()
+        .position(|role| *role == ItemRole::SessionFence)
+        .unwrap();
+    let check = fenced.items[index].condition_check().unwrap();
+    assert_eq!(check.condition_expression(), "attribute_exists(pk)");
+    assert_eq!(
+        check.key().get(attr::PK),
+        Some(&text(&format!("SESS#{}", session.to_hex())))
+    );
+    let open = issue("flare", &code(None), None).unwrap();
+    assert_eq!(open.roles, vec![ItemRole::CodeItem]);
 }

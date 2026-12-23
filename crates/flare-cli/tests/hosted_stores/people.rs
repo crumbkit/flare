@@ -1,6 +1,6 @@
 //! `flare people sign-out`: it reads the stores from the same config as
 //! `flare serve`, refuses a person of the other identity kind before it
-//! reads a store, stops with a retry when a store does not answer, and
+//! asks or reads a store, stops with a retry when a store does not answer, and
 //! prints only two counts. What it ends and revokes is flare-core's
 //! `sign_out`, whose own tests and flare-server's `sign_out` tests run it
 //! on the stores a site serves from.
@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 use tokio::runtime::Runtime;
 
 /// An address that no test signs in.
-const ANA: &str = "ana@example.com";
+const ANA: &str = "ana@content.example";
 
 /// A home whose config names `table` and `bucket` as the hosted stores, on
 /// a site that names people by address.
@@ -23,7 +23,7 @@ fn hosted(table: &str, bucket: &str) -> Home {
     let secret = home.path().join("client_secret");
     write(&secret, "secret");
     home.write_config(&format!(
-        r#"{{"hosted":{{"origin":"https://flare.example.org","listen":"127.0.0.1:8080","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}}},"oidc":{{"issuer":"https://issuer.example.org","client_id":"flare","client_secret_file":"{secret}","admit":{{"domain":"example.com"}}}}}}"#,
+        r#"{{"hosted":{{"origin":"https://flare.content.example","listen":"127.0.0.1:8080","stores":{{"region":"us-east-1","table":"{table}","bucket":"{bucket}"}}}},"oidc":{{"issuer":"https://issuer.content.example","client_id":"flare","client_secret_file":"{secret}","admit":{{"domain":"content.example"}}}}}}"#,
         secret = secret.display(),
     ));
     home
@@ -86,7 +86,7 @@ fn flare_people_sign_out_refuses_a_config_that_names_no_hosted_stores() {
 }
 
 #[test]
-fn flare_people_sign_out_waits_a_login_codes_life_and_prints_only_its_two_counts() {
+fn flare_people_sign_out_waits_61_seconds_and_prints_only_its_two_counts() {
     let runtime = Runtime::new().unwrap();
     let (table, bucket) = (random_name("flare-signout"), random_name("flare-signout"));
     runtime.block_on(async {

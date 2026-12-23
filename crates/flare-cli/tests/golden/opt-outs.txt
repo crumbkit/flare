@@ -167,7 +167,7 @@ example-precondition: flare search budget --everyone
 example-precondition: flare files sweep --config /etc/flare/config.json --yes
   Declares: The example runs only in a test run that provides stores.
 
-example-precondition: flare people sign-out ana@example.com --config /etc/flare/config.json --yes
+example-precondition: flare people sign-out ana@content.example --config /etc/flare/config.json --yes
   Declares: The example runs only in a test run that provides stores.
 
 example-precondition: flare self usage
