@@ -76,7 +76,7 @@ fn two_origins_are_on_separate_domains_unless_one_host_is_the_other_or_under_it(
         assert!(!site.is_separate_domain_from(&content), "{same}");
     }
     for separate in [
-        "https://flareusercontent.com",
+        "https://content.example",
         "https://contentflare.example.com",
         "https://[::1]:8443",
     ] {

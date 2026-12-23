@@ -8,6 +8,14 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- The released Linux binaries need glibc 2.34 or later, down from 2.39, so
+  they start on Amazon Linux 2023. The release fails when a Linux binary
+  needs a newer glibc, and it starts each Linux program in Amazon Linux 2023
+  before it publishes. docs/hosting.md says that a hosted function sets
+  `FLARE_USAGE_LOG=off`.
+- A release publishes only when its draft holds exactly the archives and
+  SHA256SUMS that its run built, and only one run releases a tag at a time.
+- The hosting example now uses a placeholder domain for the content host.
 - flare-auth-oidc's `Clock` trait has a second required method,
   `instant`, which returns the monotonic time; `SystemClock` reads it from
   the system and `TestClock` moves it with `advance`. A clock written

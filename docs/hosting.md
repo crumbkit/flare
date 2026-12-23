@@ -7,6 +7,20 @@ proxy in front of the site. They can read only the shares that are granted
 to them. This page says what the operator sets up around it, and
 [sign-in.md](sign-in.md) describes the proxy sign-in.
 
+## The host
+
+The released Linux binaries need glibc 2.34 or later. Amazon Linux 2023 has
+glibc 2.34, and so do the Lambda runtimes built on it. A host with an older
+glibc cannot start the binary. [releasing.md](releasing.md) says how the
+binaries are built and checked.
+
+A hosted function, such as a Lambda function, sets `FLARE_USAGE_LOG=off`.
+Each run of `flare`, `flare serve` included, writes a usage log line to the
+state directory under `$XDG_STATE_HOME` or `$HOME`, which the README's usage
+log section describes. A function's home folder is often unset or read-only,
+and its files do not outlive the instance. With `FLARE_USAGE_LOG=off`, flare
+writes no line and creates no folder.
+
 ## What the hosted site serves
 
 - `/up`, for health checks. It answers 200 with no sign-in.
@@ -262,7 +276,7 @@ section must have `stores`.
   port, a name under that host (`content.flare.example.com` beside
   `flare.example.com`) or a name that host is under (`example.com`). The
   deployment should give it a registrable domain other than the site's,
-  such as `flareusercontent.com`, because the browser then keeps the
+  such as `content.example`, because the browser then keeps the
   uploaded page's storage and cookies apart from the site's even if a
   sandbox is ever misapplied. flare cannot refuse two sibling names under
   one registrable domain, such as `content.example.com` beside

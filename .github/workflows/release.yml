@@ -1,10 +1,11 @@
 # The binary release of the `flare` command. It runs the advisory check,
 # builds the browser scripts and then `flare` for macOS on Apple silicon and
 # for Linux on aarch64 and x86_64, checks that each binary prints the
-# release's version and holds the browser scripts, opens the pages of the
-# Linux programs in a browser, checks that the tap's own formula script
-# accepts the archives, and attaches the archives to a GitHub release with
-# SHA256SUMS. The `release` lane of the
+# release's version and holds the browser scripts, checks that each Linux
+# binary needs glibc 2.34 at most and starts in Amazon Linux 2023, opens the
+# pages of the Linux programs in a browser, checks that the tap's own formula
+# script accepts the archives, and attaches the archives to a GitHub release
+# with SHA256SUMS. The `release` lane of the
 # `lanes` decision in rust-standards.toml records this workflow (BASE-25).
 #
 # A push of the tag `v<version>` releases that tag, where <version> is the
@@ -34,7 +35,7 @@ on:
   push:
     tags: ["v*"]
   pull_request:
-    paths: [.github/workflows/release.yml]
+    paths: [.github/workflows/release.yml, scripts/glibc-floor.sh]
   workflow_dispatch:
     inputs:
       tag:
@@ -225,6 +226,10 @@ jobs:
     env:
       TARGET: ${{ matrix.target }}
       VERSION: ${{ needs.version.outputs.version }}
+      # Amazon Linux 2023 has glibc 2.34, the floor that docs/releasing.md
+      # names. The digest is the image index, which holds the arm64 and the
+      # x86_64 image.
+      AMAZON_LINUX: public.ecr.aws/amazonlinux/amazonlinux:2023@sha256:9e9af0f7601231ecd771b27e649d6a6e857f3b527d269950c648cc5eaf4cfa1f
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -256,9 +261,40 @@ jobs:
       # BASE-30: the binary records the dependency versions it contains.
       # With FLARE_REQUIRE_UI=1 a browser script that is missing or empty
       # fails the build (crates/flare-server/build.rs).
-      - run: cargo auditable build --release --locked --package flare-cli --target "$TARGET"
+      - name: build on macOS
+        if: runner.os == 'macOS'
+        run: cargo auditable build --release --locked --package flare-cli --target "$TARGET"
         env:
           FLARE_REQUIRE_UI: "1"
+      # The Linux binaries are built in Amazon Linux 2023, so they link
+      # against its glibc 2.34 and start on any host with glibc 2.34 or later.
+      # The container runs the host's rustup and cargo, so the toolchain is
+      # the one rust-toolchain.toml pins, and links with the container's gcc.
+      # dnf installs the C compiler that ring and aws-lc-sys build with, and
+      # cmake, which aws-lc-sys falls back to. The build runs as root, so it
+      # gives target back to the runner's user afterwards.
+      - name: build in Amazon Linux 2023
+        if: runner.os == 'Linux'
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" -w /src \
+            -v "${RUSTUP_HOME:-$HOME/.rustup}:/opt/rustup" \
+            -v "${CARGO_HOME:-$HOME/.cargo}:/opt/cargo" \
+            -e RUSTUP_HOME=/opt/rustup -e CARGO_HOME=/opt/cargo \
+            -e PATH=/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin \
+            -e FLARE_REQUIRE_UI=1 -e CARGO_TERM_COLOR -e TARGET \
+            -e OWNER="$(id -u):$(id -g)" \
+            "$AMAZON_LINUX" sh -euc '
+              dnf install -y --setopt=install_weak_deps=False gcc cmake make > /dev/null
+              ldd --version | head -n 1
+              cargo auditable build --release --locked --package flare-cli --target "$TARGET"
+              chown -R "$OWNER" target /opt/cargo
+            '
+      # A Linux binary needs glibc 2.34 at most, the version of Amazon
+      # Linux 2023, which docs/releasing.md names as the floor.
+      - name: glibc floor
+        if: runner.os == 'Linux'
+        run: sh scripts/glibc-floor.sh "target/$TARGET/release/flare" 2.34
       - name: version
         run: |
           printed=$("target/$TARGET/release/flare" --version)
@@ -285,6 +321,20 @@ jobs:
               sys.exit(f"the archived program lacks {', '.join(missing)}")
           print(f"the archived program holds all {len(scripts)} browser scripts")
           EOF
+      # The archived Linux program starts and prints its version in Amazon
+      # Linux 2023, on the runner's own architecture. The usage log is off,
+      # as on a hosted function.
+      - name: start in Amazon Linux 2023
+        if: runner.os == 'Linux'
+        run: |
+          printed=$(docker run --rm -e FLARE_USAGE_LOG=off \
+            -v "$RUNNER_TEMP/packed/flare:/usr/local/bin/flare:ro" \
+            "$AMAZON_LINUX" flare --version)
+          if [ "$printed" != "flare $VERSION" ]; then
+            echo "the archived program printed '$printed' in Amazon Linux 2023, and the release is $VERSION" >&2
+            exit 1
+          fi
+          echo "the archived program printed '$printed' in Amazon Linux 2023"
       - id: sum
         working-directory: dist
         run: echo "$TARGET=$(shasum -a 256 "flare-$VERSION-$TARGET.tar.gz")" >> "$GITHUB_OUTPUT"
@@ -459,12 +509,20 @@ jobs:
             fi
           done
 
-  # The release gets the archives and SHA256SUMS. gh release create makes a
-  # draft, uploads the files and then publishes it, and deletes the draft
-  # when an upload fails. A job stopped during its upload, by its timeout or
-  # a cancel, leaves the draft behind. A run again finds that draft, replaces
-  # its files and publishes it, because the tap reads only published
-  # releases. The job replaces files only on a draft. When the tag's release
+  # The release gets the archives and SHA256SUMS. The job creates a draft
+  # with the files, or fills the draft that an earlier run left, then
+  # downloads the draft's files and publishes it only when their names are
+  # exactly this run's files and every archive matches this run's
+  # SHA256SUMS. A job stopped before it publishes, by its timeout or a
+  # cancel, leaves the draft behind, which the tap ignores, because it reads
+  # only published releases. A run again finds that draft, replaces its
+  # files, checks them and publishes it.
+  #
+  # The concurrency group lets one `release` job run at a time for a tag, so
+  # two runs never write one draft at once. It never cancels a running job.
+  # GitHub keeps one waiting job per group, so a third run for the tag
+  # cancels the waiting job before it starts, and that run publishes
+  # nothing. The job replaces files only on a draft. When the tag's release
   # is already published, the job fails before any upload and leaves the
   # release unchanged, because the tap and anyone who installed the version
   # rely on its archives and SHA256SUMS staying the same. Only a read that
@@ -477,6 +535,9 @@ jobs:
     needs: [version, advisories, build, browser, formula]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    concurrency:
+      group: release-${{ needs.version.outputs.tag }}
+      cancel-in-progress: false
     permissions:
       contents: write # gh creates the release and uploads its files.
     env:
@@ -518,17 +579,36 @@ jobs:
           case "$draft" in
             true)
               gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber dist/*
-              gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
               ;;
             false)
               echo "the release $TAG is already published, and a published release keeps its archives; raise the version in Cargo.toml and tag the new version" >&2
               exit 1
               ;;
             absent)
-              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --title "$TAG" --generate-notes dist/*
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --generate-notes dist/*
               ;;
             *)
               echo "gh release view answered '$draft' for $TAG" >&2
               exit 1
               ;;
           esac
+      # The draft must hold exactly this run's files, and each archive must
+      # match this run's SHA256SUMS, before it is published.
+      - name: check the draft
+        run: |
+          mkdir "$RUNNER_TEMP/draft"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/draft"
+          if ! diff <(cd dist && ls -1 | LC_ALL=C sort) <(cd "$RUNNER_TEMP/draft" && ls -1 | LC_ALL=C sort); then
+            echo "the draft of $TAG holds other files than this run built, so it stays a draft" >&2
+            exit 1
+          fi
+          if ! cmp -s dist/SHA256SUMS "$RUNNER_TEMP/draft/SHA256SUMS"; then
+            echo "the draft's SHA256SUMS differs from this run's, so it stays a draft" >&2
+            exit 1
+          fi
+          if ! (cd "$RUNNER_TEMP/draft" && sha256sum --check --strict SHA256SUMS); then
+            echo "an archive of the draft does not match this run's SHA256SUMS, so it stays a draft" >&2
+            exit 1
+          fi
+      - name: publish
+        run: gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false
