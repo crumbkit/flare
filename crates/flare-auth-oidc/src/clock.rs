@@ -47,8 +47,8 @@ mod manual {
     use std::time::{Duration, Instant, SystemTime};
 
     /// A clock that starts at the system time and moves only when a test
-    /// calls [`TestClock::advance`] or [`TestClock::step_back`]. Clones
-    /// share one time.
+    /// calls [`TestClock::advance`], [`TestClock::step_back`] or
+    /// [`TestClock::suspend`]. Clones share one time.
     #[derive(Debug, Clone)]
     pub struct TestClock(Arc<Mutex<Times>>);
 
@@ -86,6 +86,14 @@ mod manual {
         pub fn step_back(&self, by: Duration) {
             let mut times = flare_core::lock::recovered(&self.0);
             times.wall -= by;
+        }
+
+        /// Moves the wall-clock time forward by `by` and leaves the
+        /// monotonic time, as when the host is suspended for `by`: on Linux
+        /// and macOS the monotonic clock does not count suspended time.
+        pub fn suspend(&self, by: Duration) {
+            let mut times = flare_core::lock::recovered(&self.0);
+            times.wall += by;
         }
     }
 

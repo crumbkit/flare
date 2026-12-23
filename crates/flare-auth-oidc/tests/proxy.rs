@@ -227,6 +227,28 @@ async fn a_held_key_refused_a_day_after_the_last_fetch_stays_refused_after_the_c
 }
 
 #[tokio::test]
+async fn after_the_host_is_suspended_the_set_is_fetched_and_a_held_key_refused_on_wall_time() {
+    let fake = FakeProxy::start().await;
+    let (proxy, clock) = fake.connect().await;
+    let before = fake.fetches();
+    // The twin: after 59 minutes asleep the set is under an hour old, so
+    // the key answers without a fetch.
+    clock.suspend(Duration::from_secs(59 * 60));
+    assert!(check(&proxy, &token_at(&fake, &clock)).await.is_ok());
+    assert_eq!(fake.fetches(), before);
+    // Two more minutes asleep make the set over an hour old by the wall
+    // clock, although the monotonic clock did not move, so it is fetched.
+    clock.suspend(Duration::from_secs(2 * 60));
+    assert!(check(&proxy, &token_at(&fake, &clock)).await.is_ok());
+    assert_eq!(fake.fetches(), before + 1);
+    // A day asleep with the address down: the held key is refused.
+    fake.keys_reply(KeysReply::Down);
+    clock.suspend(Duration::from_secs(25 * 60 * 60));
+    let refused = check(&proxy, &token_at(&fake, &clock)).await;
+    assert_eq!(refused, Err(ProxyRefusal::KeysUnavailable));
+}
+
+#[tokio::test]
 async fn a_header_algorithm_of_another_family_than_its_key_is_refused_and_a_matching_one_accepted()
 {
     let fake = FakeProxy::start().await;
