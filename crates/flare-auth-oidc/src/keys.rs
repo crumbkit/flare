@@ -3,13 +3,17 @@
 //! RS256; the proxy sign-in also keeps P-256 keys for ES256, as its
 //! [`KeyRule`] says.
 
-use crate::clock::has_passed;
+use crate::clock::Moment;
 use crate::provider::{Provider, ReplyError};
 use jsonwebtoken::DecodingKey;
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::sync::Mutex;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
+
+// Every age below is the larger of the monotonic time and the wall-clock
+// time elapsed, as `Moment::since` says, so a clock set back neither
+// shortens nor extends it, and a suspended host counts its sleep.
 
 /// How long a fetched key set is used before it is fetched again.
 const KEY_SET_LIFETIME: Duration = Duration::from_secs(60 * 60);
@@ -136,12 +140,13 @@ pub(crate) enum KeyError {
 
 struct Cached {
     keys: KeySet,
-    fetched: SystemTime,
+    /// When the held set was last fetched successfully, on both clocks.
+    fetched: Moment,
     /// When a sign-in's fetch of the set last completed, whether it
-    /// succeeded or failed. The fetch at `connect` does not count, so the
-    /// first unknown key id always causes a fetch. A fetch whose sign-in is
-    /// dropped before it completes does not set it.
-    last_attempt: Option<SystemTime>,
+    /// succeeded or failed, on both clocks. The fetch at `connect`
+    /// does not count, so the first unknown key id always causes a fetch. A
+    /// fetch whose sign-in is dropped before it completes does not set it.
+    last_attempt: Option<Moment>,
     /// How many sign-in fetches have completed. A sign-in that waited for
     /// another one's fetch compares it with the count it saw before waiting.
     completed: u64,
@@ -155,7 +160,7 @@ impl Cached {
     /// up to a day after the last successful fetch, so an outage of the key
     /// set address keeps the keys flare has. Otherwise a failed fetch
     /// answers its failure, and a successful one an unknown key.
-    fn outcome(&self, kid: &str, rule: KeyRule, now: SystemTime) -> Result<DecodingKey, KeyError> {
+    fn outcome(&self, kid: &str, rule: KeyRule, now: Moment) -> Result<DecodingKey, KeyError> {
         match (self.keys.0.get(kid), self.failure) {
             (Some(key), None) => Ok(key.clone()),
             (Some(key), Some(_)) if self.holds(rule, now) => Ok(key.clone()),
@@ -166,19 +171,15 @@ impl Cached {
 
     /// Whether the held keys still answer at `now` while fetches fail: under
     /// a rule that keeps them, until a day after the last successful fetch.
-    fn holds(&self, rule: KeyRule, now: SystemTime) -> bool {
+    fn holds(&self, rule: KeyRule, now: Moment) -> bool {
         rule.keeps_held_keys && !has_passed(self.fetched, HELD_KEYS_LIFETIME, now)
     }
+}
 
-    /// Moves the fetch times back to `now` when the system clock has moved
-    /// back past them. Without this, a set fetched while the clock ran
-    /// ahead would count as fetched in the future, so it would not go stale
-    /// or stop holding until the clock caught up. The hour, the day and the
-    /// minute between fetches count from the clock's new time instead.
-    fn follow_clock_back(&mut self, now: SystemTime) {
-        self.fetched = self.fetched.min(now);
-        self.last_attempt = self.last_attempt.map(|last| last.min(now));
-    }
+/// Whether `since` lies at least `age` before `now`, as [`Moment::since`]
+/// measures it.
+fn has_passed(since: Moment, age: Duration, now: Moment) -> bool {
+    now.since(since) >= age
 }
 
 /// The last checked key set. A fetched set replaces it only once it is
@@ -215,13 +216,13 @@ enum Lookup {
 impl KeyCache {
     /// A cache holding `keys`, fetched at `now`, that keeps the keys of a
     /// later fetch under [`KeyRule::OIDC`].
-    pub(crate) fn new(keys: KeySet, now: SystemTime) -> Self {
+    pub(crate) fn new(keys: KeySet, now: Moment) -> Self {
         Self::under(keys, now, KeyRule::OIDC)
     }
 
     /// A cache holding `keys`, fetched at `now`, that keeps the keys of a
     /// later fetch under `rule`.
-    pub(crate) fn under(keys: KeySet, now: SystemTime, rule: KeyRule) -> Self {
+    pub(crate) fn under(keys: KeySet, now: Moment, rule: KeyRule) -> Self {
         Self {
             cached: Mutex::new(Cached {
                 keys,
@@ -241,9 +242,8 @@ impl KeyCache {
         flare_core::lock::recovered(&self.cached)
     }
 
-    fn look_up(&self, kid: &str, now: SystemTime) -> Lookup {
-        let mut cached = self.cached();
-        cached.follow_clock_back(now);
+    fn look_up(&self, kid: &str, now: Moment) -> Lookup {
+        let cached = self.cached();
         let stale = has_passed(cached.fetched, KEY_SET_LIFETIME, now);
         let may_fetch = cached
             .last_attempt
@@ -273,7 +273,7 @@ impl KeyCache {
         &self,
         kid: &str,
         provider: &Provider,
-        now: SystemTime,
+        now: Moment,
     ) -> Result<DecodingKey, KeyError> {
         self.key_with(kid, now, || provider.fetch_keys()).await
     }
@@ -283,7 +283,7 @@ impl KeyCache {
     pub(crate) async fn key_with<F>(
         &self,
         kid: &str,
-        now: SystemTime,
+        now: Moment,
         fetch: impl FnOnce() -> F,
     ) -> Result<DecodingKey, KeyError>
     where

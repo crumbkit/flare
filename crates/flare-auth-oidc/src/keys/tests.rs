@@ -1,6 +1,8 @@
 //! Unit tests of the key cache's fetches: a sign-in that waits for another
-//! sign-in's fetch, a held key looked up during a fetch, a sign-in dropped
-//! during its own fetch, and a system clock that moves back.
+//! sign-in's fetch, a held key looked up during a fetch, and a sign-in
+//! dropped during its own fetch. tests/proxy.rs sets the system clock back
+//! and suspends the host through the crate's clock, and the clock's own
+//! tests cover how an age is measured on both clocks.
 //!
 //! Each test polls the sign-ins by hand, so the second sign-in is waiting on
 //! the cache before the first one's fetch answers.
@@ -13,8 +15,9 @@ use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde_json::json;
 use std::cell::Cell;
 use std::pin::{Pin, pin};
+use std::sync::LazyLock;
 use std::task::{Context, Poll, Waker};
-use std::time::UNIX_EPOCH;
+use std::time::{Instant, UNIX_EPOCH};
 use tokio::sync::watch;
 
 /// The reply that a held fetch gives once a test sets it.
@@ -74,8 +77,13 @@ fn key_set(kids: &[&str]) -> Vec<u8> {
     json!({ "keys": keys }).to_string().into_bytes()
 }
 
-fn start() -> SystemTime {
-    UNIX_EPOCH + Duration::from_secs(1_800_000_000)
+/// The time the cache's first set was fetched, the same at every call.
+fn start() -> Moment {
+    static START: LazyLock<Instant> = LazyLock::new(flare_core::clock::instant);
+    Moment {
+        instant: *START,
+        wall: UNIX_EPOCH + Duration::from_secs(1_800_000_000),
+    }
 }
 
 /// A cache that holds the key `old`, fetched at [`start`], and keeps its
@@ -107,7 +115,7 @@ fn waits<F: Future>(sign_in: Pin<&mut F>) -> bool {
 /// endpoint received.
 async fn two_sign_ins(
     kid: &str,
-    now: SystemTime,
+    now: Moment,
     answer: Answer,
 ) -> (Option<KeyError>, Option<KeyError>, usize) {
     let cache = oidc_cache();
@@ -256,7 +264,7 @@ async fn under_the_oidc_rule_a_stale_set_whose_fetch_fails_refuses_held_and_new_
 async fn held_keys_stop_answering_a_day_after_the_last_successful_fetch() {
     let cache = cache();
     let down = Endpoint::answering(Err(ReplyError::Unreachable));
-    let before = start() + HELD_KEYS_LIFETIME - REFRESH_INTERVAL;
+    let before = start() + (HELD_KEYS_LIFETIME - REFRESH_INTERVAL);
     let found = cache.key_with("old", before, || down.fetch()).await;
     assert_eq!(found.err(), None, "the held key answers within the day");
     let after = start() + HELD_KEYS_LIFETIME;
@@ -301,7 +309,7 @@ async fn a_held_key_answers_at_once_while_another_lookup_fetches_the_stale_set()
 async fn a_lookup_during_a_fetch(
     cache: &KeyCache,
     kid: &str,
-    now: SystemTime,
+    now: Moment,
     answer: Answer,
 ) -> (bool, Option<KeyError>, Option<KeyError>, usize) {
     let endpoint = Endpoint::held();
@@ -337,7 +345,7 @@ async fn a_held_key_a_day_past_the_last_fetch_waits_for_a_fetch_in_progress_and_
     );
     // The admitted twin: one second earlier the held key answers at once,
     // and the fetch's failure leaves it answering.
-    let before = after - Duration::from_secs(1);
+    let before = start() + (HELD_KEYS_LIFETIME - Duration::from_secs(1));
     assert_eq!(
         a_lookup_during_a_fetch(&cache(), "old", before, down()).await,
         (false, None, None, 1),
@@ -363,48 +371,4 @@ async fn under_the_oidc_rule_a_held_key_waits_for_a_fetch_in_progress_and_gets_i
         a_lookup_during_a_fetch(&cache(), "old", stale, down()).await,
         (false, None, None, 1),
     );
-}
-
-#[tokio::test]
-async fn after_the_clock_moves_back_the_set_goes_stale_an_hour_later_and_held_keys_a_day_later() {
-    let cache = cache();
-    let back = start() - Duration::from_secs(7 * 24 * 60 * 60);
-    let down = Endpoint::answering(Err(ReplyError::Unreachable));
-    // The admitted twin: within the hour after the clock moved back, the
-    // set answers without a fetch.
-    let found = cache.key_with("old", back, || down.fetch()).await;
-    assert_eq!(found.err(), None);
-    assert_eq!(down.fetches.get(), 0);
-    // An hour later the set is stale, so the lookup fetches, and the held
-    // key answers while that fetch fails.
-    let stale = back + KEY_SET_LIFETIME;
-    let held = cache.key_with("old", stale, || down.fetch()).await;
-    assert_eq!(held.err(), None);
-    assert_eq!(down.fetches.get(), 1);
-    // A day after the clock moved back, the held key is refused.
-    let expired = cache
-        .key_with("old", back + HELD_KEYS_LIFETIME, || down.fetch())
-        .await;
-    assert_eq!(expired.err(), Some(KeyError::Unavailable));
-    assert_eq!(down.fetches.get(), 2);
-}
-
-#[tokio::test]
-async fn after_the_clock_moves_back_an_unknown_key_id_fetches_again_a_minute_later() {
-    let cache = cache();
-    let first = Endpoint::answering(Ok(key_set(&["old"])));
-    let unknown = cache.key_with("new", start(), || first.fetch()).await;
-    assert_eq!(unknown.err(), Some(KeyError::Unknown));
-    let back = start() - Duration::from_secs(7 * 24 * 60 * 60);
-    let endpoint = Endpoint::answering(Ok(key_set(&["old", "new"])));
-    // The twin: right after the clock moved back, the last fetch is under a
-    // minute old, so the unknown key id stays unknown without a fetch.
-    let still = cache.key_with("new", back, || endpoint.fetch()).await;
-    assert_eq!(still.err(), Some(KeyError::Unknown));
-    assert_eq!(endpoint.fetches.get(), 0);
-    let found = cache
-        .key_with("new", back + REFRESH_INTERVAL, || endpoint.fetch())
-        .await;
-    assert_eq!(found.err(), None);
-    assert_eq!(endpoint.fetches.get(), 1);
 }

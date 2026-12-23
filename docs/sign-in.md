@@ -115,7 +115,13 @@ flare accepts a token only when every check passes, in this order:
   the set holds no RS256 or ES256 key, or when it holds more than 20 keys,
   usable or not, it exits with `flare::proxy::keys_unavailable`, which
   names `proxy.jwks_url`.
-- flare fetches the set again after one hour, and at most once a minute.
+- flare fetches the set again one hour after the last successful fetch,
+  and at most once a minute after the last fetch attempt, successful or
+  not. The 24 hours below also count from the last successful fetch.
+  flare counts each of these as the larger of the time it has been running
+  and the time the system clock moved forward, so a clock set back does
+  not make a key last longer, and a host that wakes from a suspend
+  fetches on its first request when the hour has passed.
 - A token whose `kid` is not in the held set makes flare fetch the set
   again. A key that is still missing gets 401 `auth::proxy_refused`.
 - When a fetch fails, or returns a set that flare would refuse at start,

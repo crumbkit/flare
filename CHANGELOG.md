@@ -8,6 +8,13 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare-auth-oidc's `Clock` trait has a second required method,
+  `instant`, which returns the monotonic time; `SystemClock` reads it from
+  the system and `TestClock` moves it with `advance`. A clock written
+  outside flare adds that method. `TestClock::step_back` moves only the
+  wall-clock time back, as when the system clock is set back, and
+  `TestClock::suspend` moves only the wall-clock time forward, as when the
+  host is suspended.
 - flare refuses a `hosted.origin` or `hosted.content_origin` whose host
   ends with a dot, such as `https://usercontent.example.org.`, and its
   message names the dot. A browser treats that host and the host without
@@ -1217,12 +1224,14 @@ This file records the notable changes to flare. The format follows
   no code calls. docs/hosting.md says how an existing stack takes the new
   policy.
 
-- When the system clock moves back past the time flare last fetched the
-  key set, the key cache counts from the clock's new time. The set is
-  fetched again one hour later, held keys stop answering a day later, and
-  an unknown key id is fetched again a minute later. Before this fix the
-  cache waited for the clock to catch up, so a clock that ran a week fast
-  kept a rotated-out key working for that week.
+- The key cache measures each age (the hour before a fetch, the minute
+  between fetches and the 24 hours that held keys answer while fetches
+  fail) as the larger of the monotonic time and the wall-clock time
+  elapsed, where a clock set back counts as no time. A clock set back no
+  longer extends or revives a held key, and a host woken from a suspend
+  still counts the time it slept. Before this fix, a clock that ran a week
+  fast kept a rotated-out key working for that week, and a clock set back
+  revived a held key the cache had refused, for up to a day.
 - `flare teams create` on a server whose teams come from another directory
   answers `flare::teams::managed_elsewhere` without removing any grant.
   Before this fix it first removed every grant other owners had made to a
