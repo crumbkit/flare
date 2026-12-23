@@ -16,8 +16,8 @@ use fake_proxy::{
     AUDIENCE, DOMAIN, EMAIL, FakeProxy, KeysReply, PRINCIPAL, Sign, allow_list, domain_rule,
 };
 use flare_auth_oidc::{
-    Admit, Identity, IdentityClaim, ProxyAlgorithm, ProxyAlgorithms, ProxyAuthenticator,
-    Clock as _, ProxyConnectError, ProxyRefusal, TestClock,
+    Admit, Clock as _, Identity, IdentityClaim, ProxyAlgorithm, ProxyAlgorithms,
+    ProxyAuthenticator, ProxyConnectError, ProxyRefusal, TestClock,
 };
 use flare_core::{AuthError, Authenticator as _, Credential, Person, Principal};
 use serde_json::{Value, json};

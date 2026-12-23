@@ -8,6 +8,11 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare-auth-oidc's `Clock` trait has a second required method,
+  `instant`, which returns the monotonic time; `SystemClock` reads it from
+  the system and `TestClock` moves it with `advance`. A clock written
+  outside flare adds that method. `TestClock::step_back` moves only the
+  wall-clock time, as when the system clock is set back.
 - `FLARE_USAGE_LOG=off` now turns the flare command's usage log off, with
   the same values as before. `CRUMBKIT_USAGE_LOG` no longer turns it off,
   so a person who set `CRUMBKIT_USAGE_LOG=off` sets `FLARE_USAGE_LOG=off`
@@ -1203,12 +1208,12 @@ This file records the notable changes to flare. The format follows
   no code calls. docs/hosting.md says how an existing stack takes the new
   policy.
 
-- When the system clock moves back past the time flare last fetched the
-  key set, the key cache counts from the clock's new time. The set is
-  fetched again one hour later, held keys stop answering a day later, and
-  an unknown key id is fetched again a minute later. Before this fix the
-  cache waited for the clock to catch up, so a clock that ran a week fast
-  kept a rotated-out key working for that week.
+- The key cache measures the age of the held key set on the monotonic
+  clock, so a change of the system clock neither shortens nor extends the
+  hour before a fetch, the minute between fetches or the 24 hours that
+  held keys answer while fetches fail. Before this fix, a clock that ran
+  a week fast kept a rotated-out key working for that week, and a clock
+  set back revived a held key the cache had refused, for up to a day.
 - `flare teams create` on a server whose teams come from another directory
   answers `flare::teams::managed_elsewhere` without removing any grant.
   Before this fix it first removed every grant other owners had made to a

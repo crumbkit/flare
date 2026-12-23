@@ -61,7 +61,7 @@ impl<C: Clock> ProxyAuthenticator<C> {
         let rule = config.algorithms.key_rule();
         let keys = KeySet::parse_under(&body, rule).ok_or(ProxyConnectError::Unusable)?;
         Ok(Self {
-            keys: KeyCache::under(keys, clock.now(), rule),
+            keys: KeyCache::under(keys, clock.instant(), rule),
             config,
             client,
             clock,
@@ -94,7 +94,9 @@ impl<C: Clock> ProxyAuthenticator<C> {
         let url = self.config.jwks_url.url();
         let key = self
             .keys
-            .key_with(&kid, now, || provider::fetch(&self.client, url.clone()))
+            .key_with(&kid, self.clock.instant(), || {
+                provider::fetch(&self.client, url.clone())
+            })
             .await
             .map_err(|error| match error {
                 KeyError::Unknown => ProxyRefusal::UnknownKey,
