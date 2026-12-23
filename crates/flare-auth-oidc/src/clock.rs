@@ -62,6 +62,15 @@ mod manual {
             let mut now = flare_core::lock::recovered(&self.0);
             *now += by;
         }
+
+        /// Moves the wall clock back by `by`, as when the system clock is
+        /// set back.
+        pub fn step_back(&self, by: Duration) {
+            // One subtraction from the time, so a poisoned lock holds a
+            // whole time.
+            let mut now = flare_core::lock::recovered(&self.0);
+            *now -= by;
+        }
     }
 
     impl Default for TestClock {

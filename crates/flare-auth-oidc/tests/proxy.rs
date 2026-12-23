@@ -17,11 +17,11 @@ use fake_proxy::{
 };
 use flare_auth_oidc::{
     Admit, Identity, IdentityClaim, ProxyAlgorithm, ProxyAlgorithms, ProxyAuthenticator,
-    ProxyConnectError, ProxyRefusal,
+    Clock as _, ProxyConnectError, ProxyRefusal, TestClock,
 };
 use flare_core::{AuthError, Authenticator as _, Credential, Person, Principal};
 use serde_json::{Value, json};
-use std::time::Duration;
+use std::time::{Duration, UNIX_EPOCH};
 
 async fn check(
     authenticator: &ProxyAuthenticator<flare_auth_oidc::TestClock>,
@@ -188,6 +188,42 @@ async fn a_key_set_over_an_hour_old_keeps_its_keys_while_its_address_is_down_and
     clock.advance(Duration::from_secs(61));
     let token = token_ahead(&fake, Sign::Rs256, hour + 122);
     assert_eq!(check(&proxy, &token).await, Err(ProxyRefusal::UnknownKey));
+}
+
+/// A token that every check accepts at the time `clock` reads.
+fn token_at(fake: &FakeProxy, clock: &TestClock) -> String {
+    let now = clock
+        .now()
+        .duration_since(UNIX_EPOCH)
+        .expect("a time after 1970")
+        .as_secs();
+    fake.token_with(Sign::Rs256, |claims| {
+        claims.insert("iat".into(), serde_json::json!(now));
+        claims.insert("exp".into(), serde_json::json!(now + 300));
+    })
+}
+
+#[tokio::test]
+async fn a_held_key_refused_a_day_after_the_last_fetch_stays_refused_after_the_clock_steps_back() {
+    let fake = FakeProxy::start().await;
+    let (proxy, clock) = fake.connect().await;
+    fake.keys_reply(KeysReply::Down);
+    // The admitted twin: within the day after the last successful fetch,
+    // the held key answers while the key set address is down.
+    clock.advance(Duration::from_secs(23 * 60 * 60));
+    assert!(check(&proxy, &token_at(&fake, &clock)).await.is_ok());
+    clock.advance(Duration::from_secs(2 * 60 * 60));
+    let refused = check(&proxy, &token_at(&fake, &clock)).await;
+    assert_eq!(refused, Err(ProxyRefusal::KeysUnavailable));
+    // The system clock is set back a week. No time has passed for the
+    // cache, so the key it refused stays refused, now and after the next
+    // failed fetch.
+    clock.step_back(Duration::from_secs(7 * 24 * 60 * 60));
+    let after_the_step = check(&proxy, &token_at(&fake, &clock)).await;
+    assert_eq!(after_the_step, Err(ProxyRefusal::KeysUnavailable));
+    clock.advance(Duration::from_secs(61));
+    let a_minute_later = check(&proxy, &token_at(&fake, &clock)).await;
+    assert_eq!(a_minute_later, Err(ProxyRefusal::KeysUnavailable));
 }
 
 #[tokio::test]
