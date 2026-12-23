@@ -120,7 +120,7 @@ fn an_admit_rule_of_anyone_false_with_readers_signed_in_is_refused_naming_the_ad
         (admitting(not_anyone, &extra), format!("oidc.{rule}")),
         (
             proxy_with(&extra).replace(domain, not_anyone),
-            format!("proxy.admit: proxy.{rule}"),
+            format!("proxy.{rule}"),
         ),
     ] {
         let message = match parse(&config) {

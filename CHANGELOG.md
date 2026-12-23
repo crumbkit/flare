@@ -23,6 +23,33 @@ This file records the notable changes to flare. The format follows
   wall-clock time back, as when the system clock is set back, and
   `TestClock::suspend` moves only the wall-clock time forward, as when the
   host is suspended.
+- A proxy site under `hosted.identity`'s `username_claim` lists the people
+  its admit rule admits under `proxy.admit.usernames`, each as
+  `{"username", "principal"}`, where it used `proxy.admit.emails` with the
+  username in an `email` key. Such a site stops `flare serve` after the
+  upgrade with `flare::config::invalid`, which names the new list. Its
+  operator renames `emails` to `usernames` and each entry's `email` key to
+  `username`:
+
+  ```json
+  "admit": { "emails": [ { "email": "ana", "principal": "ana" } ] }
+  ```
+
+  becomes
+
+  ```json
+  "admit": { "usernames": [ { "username": "ana", "principal": "ana" } ] }
+  ```
+
+  Every other site keeps its config: a site that names people by address,
+  and every `oidc` section, keeps `emails`, and `oidc.admit.usernames` is
+  refused because flare's own sign-in admits people by their verified
+  address. Who can sign in, and the audience an everyone grant stores, do
+  not change.
+- A refused admit rule names its key once, such as
+  `proxy.admit.anyone must be true`, where a `proxy` section's refusal
+  named `proxy.admit` twice. A refused list entry, such as a repeated
+  person, now also names its list, such as `oidc.admit.emails`.
 - flare refuses a `hosted.origin` or `hosted.content_origin` whose host
   ends with a dot, such as `https://usercontent.example.org.`, and its
   message names the dot. A browser treats that host and the host without

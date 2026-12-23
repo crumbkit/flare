@@ -79,13 +79,27 @@ writes no line and creates no folder.
   the two keys.
 - `oidc.client_secret_file` is required with a `hosted` section. It is an
   absolute path.
-- `admit` is `{ "emails": [...] }`, `{ "domain": "example.com" }` or
-  `{ "anyone": true }`. The `anyone` rule admits every Google account with
+- `admit` is `{ "emails": [...] }`, `{ "usernames": [...] }`,
+  `{ "domain": "example.com" }` or `{ "anyone": true }`. `emails` lists
+  addresses, each as `{ "email": "...", "principal": "..." }`, and
+  `usernames` lists usernames, each as
+  `{ "username": "...", "principal": "..." }`. Which list a site takes
+  depends on its sign-in and on `hosted.identity`; the other list is
+  refused with `flare::config::invalid`, which names the list to use:
+
+  | Section | `hosted.identity` | `emails` | `usernames` |
+  | --- | --- | --- | --- |
+  | `oidc` | `"email"` or `username_claim` | accepted: addresses | refused |
+  | `proxy` | `"email"`, the default | accepted: addresses | refused |
+  | `proxy` | `username_claim` | refused | accepted: usernames |
+
+  The `anyone` rule admits every Google account with
   a verified address and needs `hosted.creators`. A rule that holds any
   other key, such as the `reach` key of older configs, is refused with
   `flare::config::invalid`, which names the key. Delete the key.
-- An `emails` admit rule with an empty list is refused, because no one
-  could sign in. List at least one address, or use a `domain` rule.
+- An `emails` or `usernames` admit rule with an empty list is refused,
+  because no one could sign in. List at least one person, or use a
+  `domain` rule.
 - An `emails` admit rule admits any Google account that says a listed
   address is verified, whatever Workspace domain the account belongs to.
   A personal Google account can be created on an address at any domain and
