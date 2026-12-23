@@ -3,7 +3,9 @@ Review flare's own use
 Usage: flare self [OPTIONS] <COMMAND>
 
 Commands:
-  usage  Report the patterns in flare's usage log where callers waste effort
+  usage    Report the patterns in flare's usage log where callers waste effort
+  figures  Work with the figures of each command in flare's usage log
+  runs     Work with each run in flare's usage log
 
 Options:
       --json

@@ -53,8 +53,8 @@ const BUDGETS: Budgets = Budgets::new().root(
 );
 
 /// Everything the checks read, which `conventions!` expands to one test for
-/// each check. `usage`, `install`, `check` and `print` are the verbs that
-/// `self usage`, `skills` and `completion` add under a resource, and `create`, `add`,
+/// each check. `usage`, `export`, `install`, `check` and `print` are the verbs that
+/// `self usage`, `self runs export`, `skills` and `completion` add under a resource, and `create`, `add`,
 /// `remove`, `transfer` and `delete` are the ones `teams` adds. `sweep` is
 /// the verb that `files` adds, and `forget` the one `recipients` adds.
 const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
@@ -62,7 +62,7 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .verbs(&[
         "serve", "login", "logout", "share", "grant", "shares",
         "activity", "comments", "comment", "reply", "comment-edit", "comment-delete", "search",
-        "metrics", "usage", "install", "check", "print", "revoke", "grants", "requests", "create", "add",
+        "metrics", "usage", "export", "install", "check", "print", "revoke", "grants", "requests", "create", "add",
         "remove", "transfer", "delete", "sweep", "forget",
     ])
     .examples(EXAMPLES)

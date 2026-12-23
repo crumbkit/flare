@@ -8,6 +8,14 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `FLARE_USAGE_LOG=off` now turns the flare command's usage log off, with
+  the same values as before. `CRUMBKIT_USAGE_LOG` no longer turns it off,
+  so a person who set `CRUMBKIT_USAGE_LOG=off` sets `FLARE_USAGE_LOG=off`
+  instead.
+- The crumbkit crates move to 0.6.18. flare's adoption map and index name
+  crumbkit 0.6.18 and adopt its usage-log rules, KIT-8, KIT-USE-1 and
+  KIT-USE-2, and the Rust standards map and index name the commit that
+  withdrew CLI-7.
 - A reader who leaves a flare that reaches them only through a team or an
   everyone grant gets 409 `flare::grants::through_team`, and nothing
   changes. Its recovery is `flare teams remove <team> --with <address>`,
@@ -469,6 +477,12 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- `flare self figures list`, `flare self runs list` and `flare self runs
+  export` read the flare command's usage log back, beside `flare self
+  usage`. The help of `flare self usage` names the log's file and the
+  variable that turns the log off.
+- The README says what a line of the flare command's usage log holds,
+  where the file is, and how to turn the log off.
 - `flare completion print` prints the script that registers flare's
   completion in bash, elvish, fish, PowerShell or zsh: the shell that
   `--shell` names, or the one that `SHELL` names. It writes no file; load

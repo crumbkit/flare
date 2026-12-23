@@ -9,8 +9,8 @@
 # The shared lane's clippy, deny and tests, in the `lane` job, judge the
 # rules in `lane_rules`, and the `skill` job's skill check judges the rule in
 # `skill_rules`, so each rule takes its job's result.
-# KIT-1 and KIT-3 have no lane check in full, so a review in standards.toml
-# judges them. Each job in `gates` is also the case `gates/<job>` of
+# KIT-1, KIT-3 and KIT-USE-1 have no lane check in full, so a review in
+# standards.toml judges them. Each job in `gates` is also the case `gates/<job>` of
 # standards.toml's suite `gates`, printed after the rules.
 # `success` is `pass`, `failure` is `fail`, and `cancelled` and `skipped`
 # are `not_run` with the code `flare::lanes::<result>`.
@@ -32,7 +32,8 @@ jobs="$gates skill"
 # tests in crates/flare-cli/tests/standards.rs, and the owner and line
 # tests of BASE-5, BASE-21 and BASE-50 there.
 lane_rules="crumbkit/KIT-2 crumbkit/KIT-4 crumbkit/KIT-5 crumbkit/KIT-6
-  crumbkit/KIT-7 crumbkit/KIT-DUR-1 crumbkit/KIT-DUR-2 crumbkit/KIT-PROC-1
+  crumbkit/KIT-7 crumbkit/KIT-8 crumbkit/KIT-DUR-1 crumbkit/KIT-DUR-2
+  crumbkit/KIT-PROC-1 crumbkit/KIT-USE-2
   rust-standards/DUR-1 rust-standards/DUR-4 rust-standards/SVC-1
   rust-standards/SVC-12 rust-standards/PROC-1 rust-standards/BASE-24
   rust-standards/BASE-5 rust-standards/BASE-21 rust-standards/BASE-50

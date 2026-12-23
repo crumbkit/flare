@@ -33,6 +33,10 @@ Examples:
   flare self usage
           Report the findings of the last 7 days
 
+Notes:
+  The usage log is usage.jsonl in flare's folder of the state directory, such as ~/.local/state/flare/usage.jsonl
+  FLARE_USAGE_LOG=off turns flare's usage log off, and so does any value other than 1, on, true or yes
+
 Columns:
   finding     What the pattern is.
   runs        The runs that show the pattern.

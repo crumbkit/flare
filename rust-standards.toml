@@ -1,10 +1,12 @@
 # flare's adoption map of the Rust standards (adoption.md of
 # https://github.com/crumbkit/rust-standards). The standards have no released
 # version yet, so the map names the draft and the commit it was reviewed
-# against.
+# against: the commit that withdrew CLI-7, whose usage-log rule crumbkit's
+# KIT-8, KIT-USE-1 and KIT-USE-2 now hold, and that asks CLI-16's adopters
+# for crumbkit 0.6.16 or later.
 
 schema = "rust-standards/adoption/v1"
-standards = { version = "draft", commit = "117f4a8ad1a66ff7bceb15f9b3ebcb405507588b" }
+standards = { version = "draft", commit = "d7213853f146f375c77d75fd4e7116414db745e3" }
 
 # flare-core, flare-auth-oidc and flare-render are libraries that other
 # flare crates depend on. flare-server is an HTTP service, so

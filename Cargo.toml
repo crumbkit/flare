@@ -29,8 +29,8 @@ aws-lc-rs = "1.19.0"
 # (PROC-2). Evaluated in /evals/flare-board-dependencies.
 # Replaces the flare command's saved login atomically: a new file beside it,
 # synced, renamed, with the directory synced (DUR-1).
-crumbkit-durable = "=0.6.12"
-crumbkit-process = { version = "=0.6.12", default-features = false }
+crumbkit-durable = "=0.6.18"
+crumbkit-process = { version = "=0.6.18", default-features = false }
 # base64url for the state, nonce, PKCE verifier and session secrets.
 base64 = "0.23.1"
 # flare-aws keeps shares and grants in DynamoDB and files in S3 through the
@@ -98,13 +98,16 @@ flare-server = { path = "crates/flare-server", version = "0.1.0" }
 clap = { version = "=4.6.10", default-features = false, features = ["derive", "error-context", "help", "std", "suggestions", "usage"] }
 # The complete feature answers the completion requests of the script that
 # `flare completion print` prints; it brings in clap_complete.
-crumbkit = { version = "=0.6.12", features = ["derive", "complete"] }
-crumbkit-usage = "=0.6.12"
+crumbkit = { version = "=0.6.18", features = ["derive", "complete"] }
+# crumbkit-usage keeps the flare command's local usage log and adds `self
+# usage`, `self figures list`, `self runs list` and `self runs export`
+# (crumbkit's KIT-8, KIT-USE-1 and KIT-USE-2).
+crumbkit-usage = "=0.6.18"
 # Installs, checks and prints flare's agent skill (`flare skills`).
 # Evaluated in /evals/hangar-skills-dependencies.
-crumbkit-skills = "=0.6.12"
+crumbkit-skills = "=0.6.18"
 # Test-only: the cli profile's convention checks.
-crumbkit-test = "=0.6.12"
+crumbkit-test = "=0.6.18"
 # Test-only: flare-cli's tests/terminal.rs runs flare at a pseudo-terminal
 # (CLI-11, CLI-14). Its openpty is safe Rust, which unsafe_code = "forbid"
 # needs; libc's openpty is unsafe. process-wrap already brings it in at

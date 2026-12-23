@@ -6,19 +6,19 @@
 # the index together, as crates/flare-cli/tests/standards.rs checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.12", commit = "44b25ab9a47f0693d457d7d1dab6cd379a291eac" }
+standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
-# crumbkit-process and crumbkit-skills.
+# crumbkit-process, crumbkit-skills and crumbkit-usage.
 # crates/flare-cli/Cargo.toml names crumbkit-test as a dev-dependency,
-# which the crumbkit profile covers. crumbkit-usage has no profile (KIT-7).
-profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills"]
+# which the crumbkit profile covers (KIT-7).
+profiles = ["crumbkit", "crumbkit-durable", "crumbkit-process", "crumbkit-skills", "crumbkit-usage"]
 
 # One binding for each rule of the adopted profiles, so `trew report` lists
 # each rule with where flare meets it. CI's `lane` job judges every rule but
-# KIT-1, KIT-3 and KIT-SKILL-1, and its `skill` job judges KIT-SKILL-1,
-# through scripts/compliance-results.sh. A review in standards.toml judges
-# KIT-1 and KIT-3.
+# KIT-1, KIT-3, KIT-SKILL-1 and KIT-USE-1, and its `skill` job judges
+# KIT-SKILL-1, through scripts/compliance-results.sh. A review in
+# standards.toml judges KIT-1, KIT-3 and KIT-USE-1.
 
 [[binding]]
 rule = "KIT-1"
@@ -74,7 +74,13 @@ owners = [
   "crates/flare-cli/Cargo.toml",
 ]
 checks = ["crates/flare-cli/tests/standards.rs compares `profiles` with the crumbkit crates with a profile that `cargo metadata --format-version 1 --no-deps` lists as normal or build dependencies, and requires a binding for each rule of the adopted profiles"]
-note = "profiles names crumbkit, crumbkit-durable, crumbkit-process and crumbkit-skills, the crumbkit crates with a profile that flare's packages name."
+note = "profiles names crumbkit, crumbkit-durable, crumbkit-process, crumbkit-skills and crumbkit-usage, the crumbkit crates with a profile that flare's packages name."
+
+[[binding]]
+rule = "KIT-8"
+owners = ["crates/flare-cli/src/main.rs"]
+checks = ["one_run_appends_exactly_one_line in crates/flare-cli/tests/usage.rs runs the built `flare` once with XDG_STATE_HOME set to a temporary folder and reads exactly one line from <folder>/flare/usage.jsonl, and the PLANTED tests and flare_usage_log_off_writes_no_line_and_creates_no_directory there check what the lines hold and the off switch"]
+note = "flare is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLARE_USAGE_LOG=off turns the log off. flare serve's hosted site writes nothing to this log."
 
 [[binding]]
 rule = "KIT-DUR-1"
@@ -100,6 +106,18 @@ owners = [
 ]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside the process modules"]
 note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
+
+[[binding]]
+rule = "KIT-USE-1"
+owners = ["crates/flare-cli/src/main.rs"]
+checks = ["the review that standards.toml names, and a_command_line_that_parsing_refuses_still_appends_its_line in crates/flare-cli/tests/usage.rs, which finds the line of a run that parsing refuses with exit code 2"]
+note = "main.rs starts the log with crumbkit_usage::start_under before flare_cli::run parses, because flare's own code ends `flare serve` on SIGINT and SIGTERM: after SIGINT it writes the line marked as interrupted through the function that start_under hands over, and after SIGTERM it returns, so the guard writes the line. Only a shell's completion request, which crumbkit::complete answers, ends the run before the log starts, so a Tab press writes no line."
+
+[[binding]]
+rule = "KIT-USE-2"
+owners = ["crates/flare-cli/src/cli.rs", "crates/flare-cli/src/lib.rs"]
+checks = ["check_mounts, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs and in crates/flare-cli/tests/usage.rs, and each_self_command_that_reads_the_log_exits_with_0 there, which runs `flare self usage`, `flare self figures list`, `flare self runs list` and `flare self runs export`, each with `--json --no-input`"]
+note = "cli.rs mounts the four commands with crumbkit-usage's argument types and documents, and takes the help leaf of `self usage` from crumbkit_usage::self_usage_leaf!, so its help names the log's file and FLARE_USAGE_LOG. lib.rs runs each through crumbkit-usage's findings, figures, runs and export."
 
 [[binding]]
 rule = "KIT-SKILL-1"
