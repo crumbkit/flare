@@ -90,3 +90,37 @@ fn two_origins_are_on_separate_domains_unless_one_host_is_the_other_or_under_it(
             .is_separate_domain_from(&v6)
     );
 }
+
+#[test]
+fn an_origin_whose_host_ends_with_a_dot_is_refused_with_words_that_name_the_dot() {
+    for text in [
+        "https://flare.example.com.",
+        "https://FLARE.Example.com.",
+        "https://flare.example.com.:8443",
+        "https://usercontent.example.org.",
+    ] {
+        let refused = origin(text).unwrap_err();
+        assert_eq!(refused, OriginError::NotAnOrigin, "{text}");
+        let words = refused.to_string();
+        assert!(words.contains("not even a trailing slash"), "{words}");
+        assert!(words.contains("a dot"), "{words}");
+    }
+}
+
+#[test]
+fn the_same_origins_without_the_dot_are_admitted() {
+    for (text, admitted) in [
+        ("https://flare.example.com", "https://flare.example.com"),
+        ("https://FLARE.Example.com", "https://flare.example.com"),
+        (
+            "https://flare.example.com:8443",
+            "https://flare.example.com:8443",
+        ),
+        (
+            "https://usercontent.example.org",
+            "https://usercontent.example.org",
+        ),
+    ] {
+        assert_eq!(origin(text).unwrap().as_str(), admitted, "{text}");
+    }
+}

@@ -569,6 +569,58 @@ fn a_content_origin_whose_host_only_ends_with_the_site_host_text_is_read() {
     );
 }
 
+#[test]
+fn a_content_origin_with_a_trailing_dot_is_refused() {
+    for address in [
+        "https://flare.example.com.",
+        "https://content.example.net.",
+        "https://content.example.net.:8443",
+    ] {
+        let message = content_refusal(address);
+        assert!(
+            message.contains("hosted.content_origin"),
+            "{address}: {message}"
+        );
+        assert!(message.contains("a dot"), "{address}: {message}");
+        assert!(!message.contains(address), "{address}: {message}");
+    }
+}
+
+#[test]
+fn a_content_origin_without_the_dot_is_read() {
+    for address in [
+        "https://content.example.net",
+        "https://content.example.net:8443",
+    ] {
+        let text = hosted_with(&format!(r#""content_origin":"{address}""#));
+        let Some(hosted) = parse(&text).unwrap().site else {
+            panic!("a hosted config");
+        };
+        let origin = hosted.sharing.content_origin;
+        assert_eq!(origin.as_ref().map(PublicOrigin::as_str), Some(address));
+    }
+}
+
+#[test]
+fn a_site_origin_with_a_trailing_dot_is_refused() {
+    let text = hosted_with("").replace(
+        r#""https://Flare.Example.com""#,
+        r#""https://Flare.Example.com.""#,
+    );
+    assert!(text.contains("https://Flare.Example.com."), "{text}");
+    let message = invalid(&text);
+    assert!(message.contains("hosted.origin"), "{message}");
+    assert!(message.contains("a dot"), "{message}");
+}
+
+#[test]
+fn a_site_origin_without_the_dot_is_read() {
+    let Some(hosted) = parse(&hosted_with("")).unwrap().site else {
+        panic!("a hosted config");
+    };
+    assert_eq!(hosted.origin.as_str(), "https://flare.example.com");
+}
+
 /// The teams source of the hosted config with `extra` beside its stores.
 fn teams_of(extra: &str) -> TeamsSource {
     let text = hosted_with(extra.trim_start_matches(','));
