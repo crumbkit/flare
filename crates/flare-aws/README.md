@@ -47,8 +47,8 @@ no index.
 | `OWN#<owner>` | `E#<20-digit inverted time>#<id>` | The owner's entry for one share, newest first. |
 | `TO#<grantee>` | `E#<20-digit inverted time>#<id>` | The grantee's entry for one shared share, with the role and the granter. |
 | `CODE#<64-hex digest>` | `CODE` | One login code, by the SHA-256 of its text: owner, CLI port, expiry, the expiry again in `expires_at`, and `used_by` once used. |
-| `TOKEN#<id>` | `TOKEN` | One CLI token: the SHA-256 of its secret as 32 bytes, owner, label, creation time, expiry and, once revoked, the revoked time. |
-| `LABELS#<owner>` | `L#<label>` | The id of the owner's latest token with that label. |
+| `TOKEN#<id>` | `TOKEN` | One CLI token: the SHA-256 of its secret as 32 bytes, owner, label, creation time, expiry, the expiry again in `expires_at` and, once revoked, the revoked time. |
+| `LABELS#<owner>` | `L#<label>` | The id of the owner's latest token with that label, and that token's expiry in `expires_at`. |
 | `SESS#<64-hex digest>` | `SESS` | One browser session, by the SHA-256 of its secret: person, verified address, creation time, expiry and the expiry again in `expires_at`. |
 | `SESSOF#<person>` | `S#<20-digit expiry>#<64-hex digest>` | A link from a person to one of their sessions, in expiry order, with `expires_at`. |
 | `SESSOF#<person>` | `GUARD` | A random `rev` that every sign-in of the person replaces from the value it read, so two sign-ins together cannot both stay under 8 sessions, and an `expires_at` of the session cap after the latest sign-in. |
@@ -59,11 +59,16 @@ no index.
 | `ASK#<flare>` | `R#<requester>` | One person's request for access to the flare: owner, requester, request time and `expires_at`, 30 days later. |
 | `ASKOF#<owner>` | `A#<20-digit inverted time>#<flare>#<requester>` | The same request under the flare's owner, newest first, with the same `expires_at`. |
 
-The table's TTL reads `expires_at`, which login codes, sessions, session
-links, superseded sealing keys and access requests carry, so DynamoDB
-deletes each some time after it expires. A read treats an expired code,
-session, key or request as gone before that. Tokens stay after they expire or are
-revoked, so a check of one answers that it no longer signs in. The table
+The table's TTL reads `expires_at`, which login codes, CLI tokens, label
+slots, sessions, session links, superseded sealing keys and access requests
+carry, so DynamoDB deletes each some time after it expires. A read treats an
+expired code, token, session, key or request as gone before that. A token
+and its label slot carry the token's expiry, 90 days after its creation,
+and a revoke leaves it as it is, so a revoked token stays until then and a
+check of it answers that it no longer signs in. After the deletion the
+table keeps no record of the token or its owner; export the table for a
+longer record. A token item or a slot that an earlier build wrote has no
+`expires_at` until an operator adds it, as docs/hosting.md says. The table
 never holds a raw code or token.
 
 Each file is the object `files/<share>/<file>` in the bucket, with its media
@@ -278,7 +283,7 @@ FLARE_TEST_DYNAMODB=http://127.0.0.1:8000 FLARE_TEST_S3=http://127.0.0.1:8333 \
 
 | Tests | What they check |
 | --- | --- |
-| `tests/contract_dynamodb.rs`, `tests/contract_s3.rs` | Every function of the seven contract suites, a second store on the same table, a code's TTL attribute, and objects that flare did not write. |
+| `tests/contract_dynamodb.rs`, `tests/contract_s3.rs` | Every function of the seven contract suites, a second store on the same table, the TTL attribute of a code, a token and its label slot, and objects that flare did not write. |
 | `tests/sessions_dynamodb.rs` | A second store sees a session and its removal, the TTL attribute follows the expiry, an end of a person's sessions leaves no session, link or guard, extensions that run together, twelve sign-ins together leave eight sessions, a lost answer or dropped request, a failed extension that still answers, and a rotation's TTL on the old key. |
 | `src/dynamodb/grants/tests.rs` | An admin's grant or revoke built before the admin is revoked is refused when sent, because the admin's check and the write are one transaction. |
 | `src/dynamodb/transact/tests.rs` | Each grant and revoke transaction holds the admin's condition beside the write. |

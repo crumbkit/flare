@@ -25,8 +25,11 @@ use items::{HeldCode, SlotRead, code_from, slot_token, token_from};
 ///
 /// A login code expires 60 seconds after it is issued and the table's TTL
 /// deletes it later; until then a read treats it as expired by its time. A
-/// token stays after it expires or is revoked, so a check of it answers
-/// that it no longer signs in.
+/// token and its label slot carry the token's expiry, 90 days after its
+/// creation, in the same TTL attribute, and a revoke does not change it. A
+/// token stays after a revoke until that expiry, and DynamoDB deletes it
+/// some time after; until then a check of it answers that it no longer
+/// signs in, and after it the check finds no token and answers the same.
 #[derive(Debug, Clone)]
 pub struct DynamoTokenStore {
     table: Table,

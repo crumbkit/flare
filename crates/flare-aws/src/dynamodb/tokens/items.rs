@@ -6,14 +6,19 @@
 //! the item some time after it expires. A use writes `used_by`, a random
 //! value, so a settling read can tell its own use from another. A token
 //! item holds the digest of the token's secret as 32 bytes, its owner,
-//! label, creation time, expiry and, once revoked, its revoked time. An
-//! owner named by username has the address its sign-in verified, when there
-//! was one, in `email` beside it; an owner named by address has no `email`
-//! attribute, so its items are what they were before usernames. A
-//! label slot names the latest token of one owner and label, so a new
-//! token with that label finds the one to revoke. A code item and a token
-//! item made under a `domain` rule hold that rule's domain in
-//! `admit_domain`, and a token takes it from its code.
+//! label, creation time, expiry, the expiry again in the TTL attribute and,
+//! once revoked, its revoked time. A revoke leaves the TTL attribute as it
+//! is. An owner named by username has the address its sign-in verified,
+//! when there was one, in `email` beside it; an owner named by address has
+//! no `email` attribute, so its items are what they were before usernames.
+//! A label slot names the latest token of one owner and label, so a new
+//! token with that label finds the one to revoke, and it carries that
+//! token's expiry in the TTL attribute: once DynamoDB deletes the slot, the
+//! token it named has expired and has nothing left to revoke. A code item
+//! and a token item made under a `domain` rule hold that rule's domain in
+//! `admit_domain`, and a token takes it from its code. A token item or a
+//! slot written before tokens carried the TTL attribute reads the same and
+//! stays until an operator adds the attribute.
 
 use crate::dynamodb::items::{
     Item, ItemKind, Malformed, Rev, admit_domain, attr, keyed, number, read_admit_domain,
@@ -123,8 +128,9 @@ pub(crate) fn code_from(item: &Item) -> Result<HeldCode, Malformed> {
     })
 }
 
-/// A token's item, revoked or not.
+/// A token's item, revoked or not, with its expiry in the TTL attribute.
 pub(crate) fn token_item(token: &StoredToken) -> Item {
+    let expires = number(token.expires().as_secs());
     let mut item = keyed(
         &Key::token(token.id()),
         [
@@ -135,7 +141,8 @@ pub(crate) fn token_item(token: &StoredToken) -> Item {
             (attr::OWNER, text(token.owner().as_str())),
             (attr::LABEL, text(token.label().as_str())),
             (attr::CREATED, number(token.created().as_secs())),
-            (attr::EXPIRES, number(token.expires().as_secs())),
+            (attr::EXPIRES, expires.clone()),
+            (attr::TTL, expires),
         ],
     );
     if let Some(revoked) = token.revoked() {
@@ -254,23 +261,26 @@ pub(crate) enum SlotRead {
 }
 
 /// The transaction of a create: the token's item, only if absent; the
-/// label slot, moved to the new token only from what was read; and, when
-/// `previous` names the owner's active token with the label, its revoke at
-/// the new token's creation time, only while it is unrevoked.
+/// label slot, moved to the new token and its expiry only from what was
+/// read; and, when `previous` names the owner's active token with the
+/// label, its revoke at the new token's creation time, only while it is
+/// unrevoked.
 pub(crate) fn create(
     table: &str,
     token: &NewToken,
     slot: &SlotRead,
     previous: Option<&TokenId>,
 ) -> Option<Transaction> {
+    let stored = token.clone().stored();
     let mut transaction = Transaction::default();
     transaction.push(
         ItemRole::TokenItem,
-        put(table, token_item(&token.clone().stored()), Some(ABSENT))?,
+        put(table, token_item(&stored), Some(ABSENT))?,
     );
     let slot_key = Key::label_slot(token.owner(), token.label());
     let mut slot_item = key_map(&slot_key);
     slot_item.insert(attr::TOKEN.to_owned(), text(token.id().as_str()));
+    slot_item.insert(attr::TTL.to_owned(), number(stored.expires().as_secs()));
     let slot_put = match slot {
         SlotRead::Absent => put(table, slot_item, Some(ABSENT))?,
         SlotRead::Names(read) => {
