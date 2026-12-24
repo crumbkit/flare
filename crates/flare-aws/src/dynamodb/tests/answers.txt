@@ -183,6 +183,7 @@ teams_kind::failed
   Unavailable <- every other input
 tokens::issue_failed
   Refused(Taken) <- Conflict(CodeItem)
+  Refused(SessionEnded) <- Conflict(SessionFence)
   Busy(Conflict) <- Busy(Conflict)
   Busy(Throttled) <- Busy(Throttled)
   Unknown(Soon) <- Unknown(Soon)
@@ -196,6 +197,7 @@ tokens::use_failed
   Unknown(AfterGap) <- Unknown(AfterGap)
   Unavailable <- every other input
 tokens::create_failed
+  Refused(CodeRefused) <- Conflict(CodeFence)
   Refused(Taken) <- Conflict(TokenItem)
   Again <- Conflict(LabelSlot), Conflict(OldToken)
   Busy(Conflict) <- Busy(Conflict)

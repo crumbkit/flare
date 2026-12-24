@@ -12,7 +12,8 @@
 //! `login` keeps in the Keychain; `share --dry-run` calls no server.
 //! `metrics` totals the metric lines of a server's log. `files sweep`
 //! deletes the image files that no version lists from a hosted site's
-//! bucket. `serve` is the only long-running command; the
+//! bucket. `people sign-out` ends one person's sessions and tokens on a
+//! hosted site. `serve` is the only long-running command; the
 //! others run to their end on a runtime of their own.
 
 mod activity;
@@ -33,6 +34,7 @@ mod metrics;
 mod nonce;
 mod opener;
 mod origin;
+mod people;
 mod recipients;
 mod requests;
 mod search;
@@ -47,8 +49,8 @@ pub use codes::CODES;
 
 use clap::CommandFactory as _;
 use cli::{
-    CommandsVerb, CommentEditArgs, CompletionVerb, FiguresVerb, FilesVerb, RecipientsVerb,
-    RunsVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb,
+    CommandsVerb, CommentEditArgs, CompletionVerb, FiguresVerb, FilesVerb, PeopleVerb,
+    RecipientsVerb, RunsVerb, SKILL, SchemasCommand, SelfVerb, TeamsVerb, Verb,
 };
 use codes::Failed;
 use env::Snapshot;
@@ -169,6 +171,22 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             }
             let result = block_on(false, files::sweep(&args, &env));
             crumbkit::finish(run, files::FILES_SWEEP, result)
+        }
+        Verb::People {
+            command: PeopleVerb::SignOut(args),
+        } => {
+            // The person and the site are read first, so that the question
+            // can name them and a person of the wrong kind is refused before
+            // anything is asked.
+            let target = match people::target(&args, &env) {
+                Ok(target) => target,
+                Err(failed) => return crumbkit::finish(run, people::PEOPLE_SIGN_OUT, Err(failed)),
+            };
+            if let Err(refused) = run.confirm(args.yes, &target.question()) {
+                return crumbkit::finish(run, people::PEOPLE_SIGN_OUT, Err(refused));
+            }
+            let result = block_on(false, people::sign_out(target));
+            crumbkit::finish(run, people::PEOPLE_SIGN_OUT, result)
         }
         Verb::Search(args) => {
             let result = block_on(false, search::search(&args, &env));

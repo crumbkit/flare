@@ -24,7 +24,7 @@ const API_SIGN_IN: (u16, Option<&str>) = (401, Some("flare::tokens::sign_in_need
 const CODE_REFUSED: (u16, Option<&str>) = (403, Some("flare::tokens::code_refused"));
 
 /// The rule that admits every account of `domain`.
-fn domain(domain: &str) -> Admit {
+pub(crate) fn domain(domain: &str) -> Admit {
     Admit::Domain(DomainRule::new(WorkspaceDomain::try_from(domain).unwrap()))
 }
 
@@ -60,7 +60,7 @@ async fn exchanged(
 /// Signs `name` in on `site`, which signs Google accounts in with the `hd`
 /// claim `hd`, and returns their session, a login code that is not yet
 /// used, and a token.
-async fn signed_in(kept: &Kept, site: &Hosted, name: &str, hd: Option<&str>) -> Held {
+pub(crate) async fn signed_in(kept: &Kept, site: &Hosted, name: &str, hd: Option<&str>) -> Held {
     kept.fake.set_hd(hd.map(|hd| json!(hd)));
     let cookie = site.sign_in_as(name).await;
     let first = code_for(site, &cookie).await;

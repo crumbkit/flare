@@ -15,7 +15,7 @@ use flare_core::{
     Admission, AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _,
     FlareTeams, Flares, Group, HtmlFile, IdentityKind, MailDomain, MediaType, NewFile, NewFlare,
     NewToken, Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName,
-    Timestamp, TokenId, TokenLabel, TokenStore as _,
+    Timestamp, TokenId, TokenLabel,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 
@@ -86,7 +86,9 @@ async fn sharing(
             NOW,
         )
         .with_admit_domain(minted.domain.clone());
-        store.create(token).await.unwrap();
+        flare_core::contract::token_store::minted(&store, token)
+            .await
+            .unwrap();
     }
     let flares = Flares::new(
         MemoryShareStore::new(),
@@ -789,14 +791,14 @@ async fn a_login_code_of_a_username_buys_a_token_when_the_list_names_its_email_a
     };
     // The list names ana only by the email kept beside her username.
     let ana = api
-        .issue_code(&username("ana", "ana@example.org"), 49_152, NOW)
+        .issue_code(&username("ana", "ana@example.org"), 49_152, None, NOW)
         .await
         .unwrap();
     let (status, _) = exchanged(ana).await.unwrap();
     assert_eq!(status, 201);
     // The refused twin: rita's email is not on the list.
     let rita = api
-        .issue_code(&username("rita", "rita@example.org"), 49_152, NOW)
+        .issue_code(&username("rita", "rita@example.org"), 49_152, None, NOW)
         .await
         .unwrap();
     let refused = exchanged(rita).await.unwrap_err();

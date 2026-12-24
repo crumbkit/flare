@@ -167,3 +167,52 @@ impl UsedCode {
         self
     }
 }
+
+/// The mark that one use of a login code wrote on it: a value that the
+/// store chose, which no other use of the code writes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpendMark(String);
+
+impl SpendMark {
+    /// The mark that a store spells as `text`.
+    #[must_use]
+    pub fn new(text: impl Into<String>) -> Self {
+        Self(text.into())
+    }
+
+    /// The mark as the store spells it.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
+    }
+}
+
+/// A login code that one use spent: the code's digest and the mark that
+/// use wrote. [`TokenStore::create`](crate::TokenStore::create) writes a
+/// token only while the code item still holds this mark, so a code that an
+/// operator's sign-out deleted buys no token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SpentCode {
+    digest: Digest,
+    mark: SpendMark,
+}
+
+impl SpentCode {
+    /// The code with `digest`, spent by the use that wrote `mark`.
+    #[must_use]
+    pub fn new(digest: Digest, mark: SpendMark) -> Self {
+        Self { digest, mark }
+    }
+
+    /// The digest of the code.
+    #[must_use]
+    pub fn digest(&self) -> &Digest {
+        &self.digest
+    }
+
+    /// The mark that the use wrote.
+    #[must_use]
+    pub fn mark(&self) -> &SpendMark {
+        &self.mark
+    }
+}

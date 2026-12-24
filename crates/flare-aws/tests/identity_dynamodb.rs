@@ -13,6 +13,7 @@ pub mod stand_in;
 
 use aws_sdk_dynamodb::types::AttributeValue;
 use flare_aws::{IdentityError, Stores};
+use flare_core::contract::token_store::minted;
 use flare_core::{
     Digest, Email, IdentityKind, LoginCode, NewSession, NewToken, Person, Principal, PrincipalId,
     SESSION_IDLE, SessionRule, SessionStore, Team, TeamName, TeamState, TeamStore, Timestamp,
@@ -187,14 +188,14 @@ async fn under_the_email_kind_a_token_code_and_session_write_no_new_attribute() 
         TokenLabel::try_from("laptop").unwrap(),
         Timestamp::from_secs(10),
     );
-    stores.tokens.create(token).await.unwrap();
+    minted(&stores.tokens, token).await.unwrap();
     let code = LoginCode::new(
         Digest::from_bytes([5; 32]),
         Person::Email(ana.clone()),
         4000,
         Timestamp::from_secs(10),
     );
-    stores.tokens.issue_code(code).await.unwrap();
+    stores.tokens.issue_code(code, None).await.unwrap();
     let principal = Principal::with_email(ana.principal_id(), ana);
     let session = NewSession::new(Digest::from_bytes([6; 32]), principal);
     let rule = SessionRule::new(SESSION_IDLE);
@@ -227,7 +228,7 @@ async fn a_username_token_code_and_session_keep_the_verified_email_beside_the_us
         Timestamp::from_secs(10),
     )
     .with_email(Some(email.clone()));
-    stores.tokens.create(token.clone()).await.unwrap();
+    minted(&stores.tokens, token.clone()).await.unwrap();
     assert_eq!(stores.tokens.get(&id).await, Ok(token.stored()));
     let code = LoginCode::new(
         Digest::from_bytes([8; 32]),
@@ -236,8 +237,8 @@ async fn a_username_token_code_and_session_keep_the_verified_email_beside_the_us
         Timestamp::from_secs(10),
     )
     .with_email(Some(email.clone()));
-    stores.tokens.issue_code(code.clone()).await.unwrap();
-    let used = stores
+    stores.tokens.issue_code(code.clone(), None).await.unwrap();
+    let (used, _) = stores
         .tokens
         .use_code(code.digest(), Timestamp::from_secs(11))
         .await

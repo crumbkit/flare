@@ -22,7 +22,7 @@ use flare_core::contract::sealing_keys::{self, KeyFixture};
 use flare_core::contract::session_store::{self, SessionFixture};
 use flare_core::contract::share_store::{self, ShareFixture};
 use flare_core::contract::team_store::{self, TeamFixture};
-use flare_core::contract::token_store::{self, TokenFixture};
+use flare_core::contract::token_store::{self, TokenFixture, minted};
 use flare_core::{
     CODE_LIFE, Digest, DocumentText, Email, GrantStore, LoginCode, NewLink, NewToken, Person,
     Position, Principal, ResponseStore, Role, ShareContent, ShareId, ShareStore, ShareTitle,
@@ -167,7 +167,25 @@ mod tokens {
         a_revoke_keeps_its_first_time,
         a_revoke_by_another_owner_is_not_found,
         a_new_token_with_the_same_label_revokes_the_old,
+        the_unrevoked_tokens_of_an_owner_are_named,
+        the_codes_of_an_owner_are_found_and_removed,
+        a_token_needs_the_mark_of_its_code,
     );
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_fenced_code_needs_its_session() {
+        for people in People::ALL {
+            let fixture = TokenFixture::of(people).unwrap();
+            let stores = fresh().await;
+            token_store::a_fenced_code_needs_its_session(
+                &stores.tokens,
+                &stores.sessions,
+                &fixture,
+            )
+            .await
+            .unwrap();
+        }
+    }
 
     people_concurrent_suite!(token_store, tokens, TokenFixture;
         concurrent_uses_of_one_code_give_one_success,
@@ -206,6 +224,7 @@ mod sessions {
         a_sign_in_replaces_the_old_session,
         removing_ends_sessions,
         holds_follows_live_sessions,
+        the_sessions_of_a_person_are_found,
     );
 }
 
@@ -354,7 +373,7 @@ async fn a_second_store_on_the_same_table_sees_a_token_its_revoke_and_a_response
         TokenLabel::try_from("laptop").unwrap(),
         Timestamp::from_secs(10),
     );
-    first.tokens.create(token.clone()).await.unwrap();
+    minted(&first.tokens, token.clone()).await.unwrap();
     assert_eq!(second.tokens.get(&id).await, Ok(token.stored()));
     first
         .tokens
@@ -389,7 +408,7 @@ async fn a_login_code_item_carries_its_expiry_in_the_tables_ttl_attribute() {
     let (_, owner) = person("owner@x.com");
     let issued = Timestamp::from_secs(1_000);
     let code = LoginCode::new(Digest::from_bytes([7; 32]), owner, 4000, issued);
-    stores.tokens.issue_code(code).await.unwrap();
+    stores.tokens.issue_code(code, None).await.unwrap();
 
     let scanned = dynamodb_client()
         .scan()
@@ -406,7 +425,8 @@ async fn a_login_code_item_carries_its_expiry_in_the_tables_ttl_attribute() {
     assert_eq!(expiries, vec![(1_000 + CODE_LIFE).to_string()]);
 }
 
-/// Each item of the table by its `pk` and `sk`, with its TTL attribute.
+/// Each item of the table by its `pk` and `sk`, with its TTL attribute,
+/// leaving out the login codes that bought the tokens.
 async fn ttl_by_key(table: &str) -> Vec<(String, String, Option<String>)> {
     let scanned = dynamodb_client()
         .scan()
@@ -427,6 +447,7 @@ async fn ttl_by_key(table: &str) -> Vec<(String, String, Option<String>)> {
                     .map(|value| value.as_n().unwrap().clone()),
             )
         })
+        .filter(|(pk, _, _)| !pk.starts_with("CODE#"))
         .collect();
     items.sort();
     items
@@ -453,7 +474,7 @@ async fn a_token_and_its_label_slot_carry_the_tokens_expiry_in_the_tables_ttl_at
     let token_key = |id: &TokenId| (format!("TOKEN#{}", id.as_str()), "TOKEN".to_owned());
     let slot = (format!("LABELS#{}", owner.as_str()), "L#laptop".to_owned());
 
-    stores.tokens.create(login(&first, 10)).await.unwrap();
+    minted(&stores.tokens, login(&first, 10)).await.unwrap();
     assert_eq!(
         ttl_by_key(config.table().as_str()).await,
         vec![
@@ -462,7 +483,7 @@ async fn a_token_and_its_label_slot_carry_the_tokens_expiry_in_the_tables_ttl_at
         ]
     );
 
-    let replaced = stores.tokens.create(login(&second, 50)).await.unwrap();
+    let replaced = minted(&stores.tokens, login(&second, 50)).await.unwrap();
     assert_eq!(replaced, Some(first.clone()));
     let mut moved = vec![
         (slot.0.clone(), slot.1.clone(), expiry(50)),

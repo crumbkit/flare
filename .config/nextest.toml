@@ -17,3 +17,9 @@ slow-timeout = { period = "30s", terminate-after = 2 }
 # and a full local run, pass --ignore-default-filter; hosted_stores runs on
 # its own, without --all-features.
 default-filter = "not (package(flare-aws) | binary_id(flare-cli::serve) | binary(hosted_stores))"
+
+# `flare people sign-out` waits 61 seconds, so its one full run in
+# hosted_stores gets two minutes.
+[[profile.default.overrides]]
+filter = "binary(hosted_stores) & test(=people::flare_people_sign_out_waits_61_seconds_and_prints_only_its_two_counts)"
+slow-timeout = { period = "60s", terminate-after = 2 }

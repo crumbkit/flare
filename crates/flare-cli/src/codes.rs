@@ -23,8 +23,8 @@ pub use sign_in::SignInAgain;
 pub use spelled::{
     CONFIG_IDENTITY_CHANGED, CONFIG_INVALID, CONFIG_TEAMS_CHANGED, CONFIG_UNREADABLE,
     METRICS_UNREADABLE, OIDC_PROVIDER_UNAVAILABLE, OIDC_SECRET_UNAVAILABLE, OPENER_FAILED,
-    PAGES_INVALID, PROXY_KEYS_UNAVAILABLE, SERVER_PORT_IN_USE, STATE_BUSY, STATE_UNUSABLE,
-    STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
+    PAGES_INVALID, PEOPLE_INVALID_PERSON, PROXY_KEYS_UNAVAILABLE, SERVER_PORT_IN_USE, STATE_BUSY,
+    STATE_UNUSABLE, STORES_UNAVAILABLE, SYSTEM_UNAVAILABLE, TEAMS_DOCUMENT_REFUSED,
 };
 pub use state::StateRepair;
 pub use teams::TeamsFailed;
@@ -194,6 +194,28 @@ pub enum Failed {
     )]
     StoresUnavailable {
         /// What the check found, as flare-aws says it.
+        problem: String,
+    },
+    /// The share API's table or bucket stopped answering, or did not
+    /// answer, during a command that a second run finishes.
+    #[error("the share API's stores did not answer: {problem}")]
+    #[failure(code = STORES_UNAVAILABLE, recovery = Recovery::Retry)]
+    StoresStopped {
+        /// What did not answer, as the command says it.
+        problem: String,
+    },
+    /// `flare people sign-out` names a person of the other kind than the
+    /// one the site names people by. The message does not repeat the
+    /// value.
+    #[error("the person is not {wanted}: {problem}")]
+    #[failure(
+        code = PEOPLE_INVALID_PERSON,
+        hint = "name the person as hosted.identity names people: by address, or by username under username_claim"
+    )]
+    InvalidPerson {
+        /// What the site names people by, such as "an address".
+        wanted: &'static str,
+        /// Which rule the value broke.
         problem: String,
     },
     /// The share API's table names people by another kind than

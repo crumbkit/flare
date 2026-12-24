@@ -258,7 +258,6 @@ pub(super) async fn cli_answer<K, H>(
     api: &dyn Api,
     credential: Option<&Credential>,
     body: Incoming,
-    now: Timestamp,
 ) -> Result<Reply, Problem>
 where
     K: OidcClock,
@@ -270,6 +269,9 @@ where
         Browser::Unsigned => return Err(ctx.sign_in_needed()),
     };
     let bytes = read_body(ctx, body, Senders::SignedIn).await?;
+    // The time is read once the body has arrived, so the code lives its
+    // whole life from when it is issued.
+    let now = super::timestamp(ctx);
     let (token, answer) = posted(&bytes)?;
     let pages = ctx
         .shared
@@ -294,9 +296,20 @@ where
     };
     match answer {
         Answer::Allow => {
+            // Under flare's own sign-in the code is issued only while the
+            // browser's session exists, so a session that an operator
+            // ended issues none. A proxy's sign-in keeps no session here.
+            let fence = ctx
+                .shared
+                .site
+                .oidc()
+                .map(|_| flare_core::Digest::from_bytes(session));
             // A store that cannot issue the code answers the problem
             // document that this route has always answered.
-            let code = match api.issue_code(&admitted.principal, page.port, now).await {
+            let code = match api
+                .issue_code(&admitted.principal, page.port, fence, now)
+                .await
+            {
                 Ok(code) => code,
                 Err(code) => {
                     let origin = ctx.shared.site.origin().as_str();

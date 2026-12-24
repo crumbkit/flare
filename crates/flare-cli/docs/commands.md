@@ -28,6 +28,7 @@ Share files with named people through a flare server, and run that server behind
 - [`flare comment-delete`](#flare-comment-delete): Delete a comment or reply you wrote
 - [`flare search`](#flare-search): Search the shares you can open, newest first
 - [`flare files`](#flare-files): Manage a hosted site's image files
+- [`flare people`](#flare-people): Sign one person out of a hosted site
 - [`flare metrics`](#flare-metrics): Count the metric lines in a flare server's log, by day
 - [`flare completion`](#flare-completion): Print flare's shell completion script
 - [`flare commands`](#flare-commands): Explore flare's commands
@@ -954,6 +955,41 @@ flare files sweep --config /etc/flare/config.json --yes
 - `deleted`: The files it deleted, which no version listed.
 - `undecided`: The files it left because the table or the bucket did not answer; the next run examines them again.
 - `stopped_early`: Whether it stopped at 10,000 files before it examined every file; the next run starts at another random share.
+
+Effects: destructive, idempotent, open-world.
+
+## `flare people`
+
+Sign one person out of a hosted site
+
+### Commands
+
+- [`flare people sign-out`](#flare-people-sign-out): End every session and revoke every token of one person on the hosted site
+
+## `flare people sign-out`
+
+End every session and revoke every token of one person on the hosted site
+
+The person's next page asks them to sign in, and their next flare command fails with flare::tokens::sign\_in\_needed. The command ends the person's sessions, waits 61 seconds, ends any session they opened meanwhile, deletes their login codes and revokes their tokens. A session it has ended issues no login code, and a code it has deleted buys no token. A person whose account the site's admit rule still admits can sign in again, so suspend or remove the account first; the command warns when it finds a session after the wait. It acts on the table that --config names, and a second run finishes the work of one that stopped.
+
+### Arguments
+
+- `<PERSON>`: The person: an address, or a username on a site under hosted.identity's username\_claim. Required.
+- `--config <PATH>`: The config file whose hosted.stores names the table; without it, $XDG\_CONFIG\_HOME/flare/config.json or \~/.config/flare/config.json
+- `--yes`: Proceed without asking for confirmation
+
+### Examples
+
+End every session and revoke every token of ana@content.example on the site that /etc/flare/config.json describes.
+
+```sh
+flare people sign-out ana@content.example --config /etc/flare/config.json --yes
+```
+
+### Columns
+
+- `sessions_ended`: The sessions of the person that it deleted, live or expired.
+- `tokens_revoked`: The unrevoked tokens of the person that it revoked.
 
 Effects: destructive, idempotent, open-world.
 

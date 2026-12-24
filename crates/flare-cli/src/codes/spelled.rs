@@ -33,6 +33,10 @@ pub const OPENER_FAILED: Code<'static> = Code::from_spelling("flare::opener::fai
 pub const STATE_BUSY: Code<'static> = Code::from_spelling("flare::state::busy");
 /// A file or directory in flare's state directory cannot be used.
 pub const STATE_UNUSABLE: Code<'static> = Code::from_spelling("flare::state::unusable");
+/// The person that `flare people sign-out` names is not of the kind the
+/// site names people by.
+pub const PEOPLE_INVALID_PERSON: Code<'static> =
+    Code::from_spelling("flare::people::invalid_person");
 /// The share API's table or bucket is missing or cannot be read.
 pub const STORES_UNAVAILABLE: Code<'static> = Code::from_spelling("flare::stores::unavailable");
 /// The teams document that `hosted.teams` names could not be read or was

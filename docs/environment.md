@@ -13,8 +13,8 @@ value counts as unset.
 | `XDG_CONFIG_HOME` | The folder that holds `flare/config.json`, when no `--config` is given | An absolute path | flare reads `~/.config/flare/config.json` | A relative path counts as unset |
 | `XDG_STATE_HOME` | The folder that holds flare's state, such as the saved login | An absolute path | flare keeps its state in `~/.local/state` | A relative path counts as unset. With neither this nor `HOME` usable, the command fails with `flare::state::unusable` |
 
-`flare serve` and `flare files sweep` on a hosted site also run the AWS
-SDK, which reads its own variables, such as `AWS_ACCESS_KEY_ID`,
+`flare serve`, `flare files sweep` and `flare people sign-out` on a
+hosted site also run the AWS SDK, which reads its own variables, such as `AWS_ACCESS_KEY_ID`,
 `AWS_SECRET_ACCESS_KEY`, `AWS_SESSION_TOKEN`, `AWS_PROFILE` and
 `AWS_WEB_IDENTITY_TOKEN_FILE`, to find its credentials. The region comes
 from the config's `hosted.stores`. The AWS SDK's documentation describes

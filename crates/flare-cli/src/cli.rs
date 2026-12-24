@@ -3,6 +3,7 @@
 pub(crate) mod comments;
 mod completion;
 mod files;
+mod people;
 mod recipients;
 mod requests;
 mod schemas;
@@ -17,6 +18,7 @@ pub(crate) use comments::{
 };
 pub(crate) use completion::CompletionVerb;
 pub(crate) use files::{FilesVerb, SweepArgs};
+pub(crate) use people::{PeopleVerb, SignOutArgs};
 pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
 pub(crate) use requests::RequestsArgs;
 pub(crate) use schemas::SchemasCommand;
@@ -139,6 +141,12 @@ pub(crate) enum Verb {
         /// What to do with the files.
         #[command(subcommand)]
         command: FilesVerb,
+    },
+    /// Sign one person out of a hosted site
+    People {
+        /// What to do with the person.
+        #[command(subcommand)]
+        command: PeopleVerb,
     },
     /// Count the metric lines in a flare server's log, by day
     ///
@@ -325,6 +333,7 @@ pub const TOOL: Tool = Tool::new()
         .effects(Effects::read_only())
         .document(METRICS),
     files::SWEEP_LEAF,
+    people::SIGN_OUT_LEAF,
                 Leaf::new(&["commands", "list"])
                     .examples(&[
                         Example::new(&[], "List every command"),

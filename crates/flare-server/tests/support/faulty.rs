@@ -10,10 +10,11 @@ use flare_core::{
     Principal, PrincipalId, Reader, RecipientError, RecipientStore, RecipientStoreError,
     Recipients, ResponseLink, ResponseStore, ResponseStoreError, SeenMark, SeenStore,
     SeenStoreError, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
-    StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
+    SpentCode, StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use tokio::sync::Notify;
 
 /// The switches of the four wrappers.
 #[derive(Debug, Clone, Default)]
@@ -119,6 +120,45 @@ pub struct FaultyTokens {
     pub fail: Arc<AtomicBool>,
     /// What each call does in place of an answer.
     pub stuck: Stuck,
+    /// Holds a token create until the test lets it go.
+    pub hold: Arc<Hold>,
+    /// Holds a login code's issue until the test lets it go.
+    pub issue_hold: Arc<Hold>,
+}
+
+/// A hold on one kind of store call: while it is on, each such call says
+/// it has arrived and waits until the test lets it go.
+#[derive(Debug, Default)]
+pub struct Hold {
+    on: AtomicBool,
+    arrived: Notify,
+    released: Notify,
+}
+
+impl Hold {
+    /// Holds every later call.
+    pub fn arm(&self) {
+        self.on.store(true, Ordering::SeqCst);
+    }
+
+    /// Waits until a held call has arrived.
+    pub async fn arrived(&self) {
+        self.arrived.notified().await;
+    }
+
+    /// Lets the held call go on and holds no later one.
+    pub fn release(&self) {
+        self.on.store(false, Ordering::SeqCst);
+        self.released.notify_one();
+    }
+
+    async fn pass(&self) {
+        if self.on.load(Ordering::SeqCst) {
+            let released = self.released.notified();
+            self.arrived.notify_one();
+            released.await;
+        }
+    }
 }
 
 impl FaultyTokens {
@@ -137,17 +177,31 @@ impl FaultyTokens {
 }
 
 impl TokenStore for FaultyTokens {
-    async fn issue_code(&self, code: LoginCode) -> Result<(), TokenStoreError> {
+    async fn issue_code(
+        &self,
+        code: LoginCode,
+        session: Option<Digest>,
+    ) -> Result<(), TokenStoreError> {
         self.check().await?;
-        self.inner.issue_code(code).await
+        self.issue_hold.pass().await;
+        self.inner.issue_code(code, session).await
     }
-    async fn use_code(&self, digest: &Digest, now: Timestamp) -> Result<UsedCode, TokenStoreError> {
+    async fn use_code(
+        &self,
+        digest: &Digest,
+        now: Timestamp,
+    ) -> Result<(UsedCode, SpentCode), TokenStoreError> {
         self.check().await?;
         self.inner.use_code(digest, now).await
     }
-    async fn create(&self, token: NewToken) -> Result<Option<TokenId>, TokenStoreError> {
+    async fn create(
+        &self,
+        token: NewToken,
+        spent: &SpentCode,
+    ) -> Result<Option<TokenId>, TokenStoreError> {
         self.check().await?;
-        self.inner.create(token).await
+        self.hold.pass().await;
+        self.inner.create(token, spent).await
     }
     async fn get(&self, id: &TokenId) -> Result<StoredToken, TokenStoreError> {
         self.check().await?;
@@ -161,6 +215,18 @@ impl TokenStore for FaultyTokens {
     ) -> Result<(), TokenStoreError> {
         self.check().await?;
         self.inner.revoke(id, owner, at).await
+    }
+    async fn active_of(&self, owner: &Person) -> Result<Vec<TokenId>, TokenStoreError> {
+        self.check().await?;
+        self.inner.active_of(owner).await
+    }
+    async fn codes_of(&self, owner: &Person) -> Result<Vec<Digest>, TokenStoreError> {
+        self.check().await?;
+        self.inner.codes_of(owner).await
+    }
+    async fn remove_code(&self, digest: &Digest) -> Result<(), TokenStoreError> {
+        self.check().await?;
+        self.inner.remove_code(digest).await
     }
 }
 

@@ -1,0 +1,41 @@
+End every session and revoke every token of one person on the hosted site
+
+The person's next page asks them to sign in, and their next flare command fails with flare::tokens::sign_in_needed. The command ends the person's sessions, waits 61 seconds, ends any session they opened meanwhile, deletes their login codes and revokes their tokens. A session it has ended issues no login code, and a code it has deleted buys no token. A person whose account the site's admit rule still admits can sign in again, so suspend or remove the account first; the command warns when it finds a session after the wait. It acts on the table that --config names, and a second run finishes the work of one that stopped.
+
+Usage: flare people sign-out [OPTIONS] <PERSON>
+
+Arguments:
+  <PERSON>
+          The person: an address, or a username on a site under hosted.identity's username_claim
+
+Options:
+      --config <PATH>
+          The config file whose hosted.stores names the table; without it, $XDG_CONFIG_HOME/flare/config.json or ~/.config/flare/config.json
+
+      --yes
+          Proceed without asking for confirmation
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare people sign-out ana@content.example --config /etc/flare/config.json --yes
+          End every session and revoke every token of ana@content.example on the site that /etc/flare/config.json describes
+
+Columns:
+  sessions_ended  The sessions of the person that it deleted, live or expired.
+  tokens_revoked  The unrevoked tokens of the person that it revoked.
+
+Effects: destructive, idempotent, open-world.

@@ -34,6 +34,7 @@ pub mod lock;
 pub mod memory;
 mod name;
 mod page;
+mod people;
 mod person;
 mod ready;
 mod recipients;
@@ -75,6 +76,7 @@ pub use flares::{Found, MAX_HITS, SearchError, SearchHit};
 pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Role};
 pub use name::{FieldName, PageName, PrincipalId, SlotName};
 pub use page::{ContentFormat, Fills, Misfit, Page, PageContent, Sample, Slot, Slots};
+pub use people::{SIGN_OUT_WAIT, SignOutClock, SignOutError, SignedOut, sign_out};
 pub use person::{IdentityKind, Person, Username};
 pub use ready::Readiness;
 pub use recipients::{
@@ -114,7 +116,8 @@ pub use teams::{
 };
 pub use time::Timestamp;
 pub use token::{
-    CODE_LIFE, Digest, LoginCode, NewToken, StoredToken, TOKEN_LIFE, TokenId, TokenLabel, UsedCode,
+    CODE_LIFE, Digest, LoginCode, NewToken, SpendMark, SpentCode, StoredToken, TOKEN_LIFE, TokenId,
+    TokenLabel, UsedCode,
 };
 pub use usage::{
     Budget, MAX_USAGE_ITEMS, Tally, USAGE_WEEKS, Usage, UsageCounts, UsageError, WeekCount, Weeks,

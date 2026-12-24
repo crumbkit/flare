@@ -17,6 +17,7 @@ mod read;
 mod recipients;
 mod responses;
 pub(crate) mod retry;
+mod scan;
 mod sealing;
 mod seen;
 mod sessions;

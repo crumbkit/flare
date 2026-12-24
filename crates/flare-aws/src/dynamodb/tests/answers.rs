@@ -14,11 +14,13 @@ use flare_core::Role;
 use std::fmt::{Debug, Write};
 
 /// Every role an item of a transaction can have.
-const ROLES: [ItemRole; 39] = [
+const ROLES: [ItemRole; 41] = [
     ItemRole::AdminCheck,
     ItemRole::GrantItem,
     ItemRole::ShareItem,
     ItemRole::CodeItem,
+    ItemRole::CodeFence,
+    ItemRole::SessionFence,
     ItemRole::TokenItem,
     ItemRole::PairItem,
     ItemRole::TeamItem,

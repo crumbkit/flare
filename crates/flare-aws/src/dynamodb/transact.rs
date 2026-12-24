@@ -34,6 +34,8 @@ pub(crate) enum ItemRole {
     GranteeEntry,
     GrantCount,
     CodeItem,
+    CodeFence,
+    SessionFence,
     TokenItem,
     LabelSlot,
     OldToken,

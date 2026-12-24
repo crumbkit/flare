@@ -11,7 +11,7 @@ use crate::clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, FileStore, GrantStore, Principal,
+    AccessRequests, CommentStore, Creators, CursorStore, Digest, FileStore, GrantStore, Principal,
     RecipientStore, Recipients, ResponseStore, SeenStore, ShareId, ShareStore, ShareVersion,
     StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
 };
@@ -30,6 +30,7 @@ pub(super) fn token_error(error: TokenStoreError) -> ApiCode {
     match error {
         TokenStoreError::CodeRefused => ApiCode::CodeRefused,
         TokenStoreError::NotFound => ApiCode::TokenNotFound,
+        TokenStoreError::SessionEnded => ApiCode::SignInNeeded,
         _ => ApiCode::TokensUnavailable,
     }
 }
@@ -109,9 +110,10 @@ where
         &'a self,
         who: &'a Principal,
         port: u16,
+        session: Option<Digest>,
         now: Timestamp,
     ) -> Boxed<'a, Result<SecretString, ApiCode>> {
-        Box::pin(self.code(who, port, now))
+        Box::pin(self.code(who, port, session, now))
     }
 
     fn exchange(&self, request: ExchangeRequest, now: Timestamp) -> Boxed<'_, Answer> {
