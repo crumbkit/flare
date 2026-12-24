@@ -308,7 +308,7 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `grantee`: The person's address, `team:<name>`, `everyone`, or `team:*` for a team that you, as an Admin of the share, do not belong to.
 - `kind`: Who the grant is to: `person`, `team` or `everyone`.
 - `role`: The grant's role: `admin` or `reader`.
-- `state`: `active`, or `dormant` for a grant to a team that is being deleted, which opens nothing until the delete removes it.
+- `state`: `active`, or `dormant` for a team grant that opens nothing: its team is being deleted, and the delete removes the grant; or its directory team is missing from the teams document, is listed there under another id, or was granted before grants recorded ids, and nothing removes the grant, so the owner grants the team again or revokes it.
 
 ### Columns that `--long` adds
 

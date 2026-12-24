@@ -16,8 +16,8 @@ use aws_sdk_dynamodb::types::{
     ConditionCheck, Delete, Put, ReturnValuesOnConditionCheckFailure, TransactWriteItem, Update,
 };
 use flare_core::{
-    Audience, Grant, Granter, MAX_GRANTS, MAX_SHARES_PER_OWNER, MAX_VERSIONS, PrincipalId, Revoker,
-    Role, Share, ShareId, SharedVersion, Timestamp,
+    Audience, DirectoryTeamId, Grant, Granter, MAX_GRANTS, MAX_SHARES_PER_OWNER, MAX_VERSIONS,
+    PrincipalId, Revoker, Role, Share, ShareId, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -100,6 +100,8 @@ pub(crate) struct GrantPlan<'a> {
     pub(crate) rev: &'a Rev,
     /// The audience an everyone grant records.
     pub(crate) audience: Option<&'a Audience>,
+    /// The directory id a grant to a directory team records.
+    pub(crate) team_id: Option<&'a DirectoryTeamId>,
 }
 
 /// A grant to end, read from a `GrantRevoke` and the grant the store read.
@@ -278,7 +280,8 @@ pub(crate) fn grant(table: &str, plan: &GrantPlan<'_>) -> Option<Transaction> {
         plan.by.principal().clone(),
         plan.created,
     )
-    .with_audience(plan.audience.cloned());
+    .with_audience(plan.audience.cloned())
+    .with_team_id(plan.team_id.cloned());
     let (condition, condition_names, condition_values) = grant_condition(plan.read, folded);
     let item = Put::builder()
         .table_name(table)

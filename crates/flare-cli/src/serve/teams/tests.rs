@@ -21,7 +21,10 @@ fn write(path: &Path, bytes: &[u8]) {
 #[tokio::test]
 async fn a_teams_file_gives_the_teams_it_lists() {
     let path = scratch("lists");
-    write(&path, br#"{"teams": {"design": ["ana@example.com"]}}"#);
+    write(
+        &path,
+        br#"{"teams": {"design": {"id": "g-design", "members": ["ana@example.com"]}}}"#,
+    );
     let teams = file_teams(&path, IdentityKind::Email).await.unwrap();
     let ana = Person::try_from("ana@example.com").unwrap();
     assert_eq!(
@@ -45,7 +48,10 @@ async fn a_missing_teams_file_stops_the_start_naming_hosted_teams_and_the_path()
 #[tokio::test]
 async fn a_refused_teams_file_stops_the_start_with_the_reason_and_no_member() {
     let path = scratch("refused");
-    write(&path, br#"{"teams": {"design": ["ana"]}}"#);
+    write(
+        &path,
+        br#"{"teams": {"design": {"id": "g-design", "members": ["ana"]}}}"#,
+    );
     let failed = file_teams(&path, IdentityKind::Email).await.unwrap_err();
     let Failed::Teams(TeamsFailed::DocumentRefused { problem }) = &failed else {
         panic!("{failed:?}");
@@ -89,7 +95,10 @@ async fn a_read_that_does_not_finish_in_time_is_refused_as_unreadable() {
 #[tokio::test]
 async fn a_read_that_finishes_in_time_gives_the_document() {
     let path = scratch("timed");
-    write(&path, br#"{"teams": {"design": ["ana@example.com"]}}"#);
+    write(
+        &path,
+        br#"{"teams": {"design": {"id": "g-design", "members": ["ana@example.com"]}}}"#,
+    );
     let timed = Timed::new(FileDocument(path), READ_TIMEOUT);
     let bytes = timed.read().await.unwrap();
     assert!(bytes.starts_with(b"{\"teams\""));

@@ -15,8 +15,9 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
-    Audience, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Granter, ListKey,
-    Listing, MAX_GRANTS, MAX_LISTED, PrincipalId, Revoker, Role, ShareId, Timestamp,
+    Audience, DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite,
+    Granter, ListKey, Listing, MAX_GRANTS, MAX_LISTED, PrincipalId, Revoker, Role, ShareId,
+    Timestamp,
 };
 
 /// Keeps the grants of shares in the table.
@@ -121,6 +122,7 @@ pub(crate) struct GrantOp<'a> {
     pub(crate) by: Granter,
     pub(crate) created: Timestamp,
     pub(crate) audience: Option<Audience>,
+    pub(crate) team_id: Option<DirectoryTeamId>,
 }
 
 /// A built grant: the transaction, the grant it writes and its new `rev`.
@@ -163,6 +165,7 @@ impl Attempt for GrantOp<'_> {
             read: held.as_ref().map(|held| &held.rev),
             rev: &rev,
             audience: self.audience.as_ref(),
+            team_id: self.team_id.as_ref(),
         };
         let transaction = transact::grant(self.table.name(), &plan).ok_or(Sent::Unavailable)?;
         let grant = Grant::new(
@@ -172,7 +175,8 @@ impl Attempt for GrantOp<'_> {
             self.by.principal().clone(),
             created,
         )
-        .with_audience(self.audience.clone());
+        .with_audience(self.audience.clone())
+        .with_team_id(self.team_id.clone());
         Ok(BuiltGrant {
             transaction,
             grant,
@@ -268,6 +272,7 @@ impl GrantStore for DynamoGrantStore {
             by: write.by().clone(),
             created: write.created(),
             audience: write.audience().cloned(),
+            team_id: write.team_id().cloned(),
         };
         run(self.table.policy(), &op)
             .await

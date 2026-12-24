@@ -7,7 +7,7 @@ flare/share/v1              output  document  The share, its latest version, the
 flare/show/v1               output  document  One version of a share the caller can open: its title, owner, the caller's role, its number, its format and its Markdown.
 flare/grant/v1              output  document  The share, the people this grant added and the flares it now responds to.
 flare/revoke/v1             output  document  The share and the grants this command ended.
-flare/grants/v1             output  document  The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.
+flare/grants/v1             output  document  The grants of a share to people, teams and everyone, dormant team grants first.
 flare/requests/v1           output  document  The live requests for access to the flares the caller owns, newest first, at most 100, each with the flare grant command that answers it.
 flare/teams-create/v1       output  document  The team that was created, with you as its owner and first member.
 flare/teams-add/v1          output  document  The team, its member count and the people this command added.

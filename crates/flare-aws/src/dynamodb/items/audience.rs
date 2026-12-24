@@ -1,25 +1,38 @@
-//! The audience of an everyone grant, which its grant item and its listing
-//! entry both hold.
+//! What a group grant records, which its grant item and its listing entry
+//! both hold: the audience of an everyone grant, and the directory id of a
+//! grant to a directory team.
 
 use super::{Item, ItemKind, Malformed, attr, text};
 use aws_sdk_dynamodb::types::AttributeValue;
-use flare_core::{Audience, Grant};
+use flare_core::{Audience, DirectoryTeamId, Grant};
 
-/// Adds an everyone grant's audience to its item or its entry.
-pub(super) fn with_audience(mut item: Item, grant: &Grant) -> Item {
+/// Adds a group grant's audience and directory id to its item or its
+/// entry.
+pub(super) fn with_recorded(mut item: Item, grant: &Grant) -> Item {
     if let Some(audience) = grant.audience() {
         item.insert(attr::AUDIENCE.to_owned(), text(audience.as_str()));
+    }
+    if let Some(team_id) = grant.team_id() {
+        item.insert(attr::TEAM_ID.to_owned(), text(team_id.as_str()));
     }
     item
 }
 
-/// The audience an item holds, or `None` when it holds none.
-pub(super) fn read_audience(item: &Item, kind: ItemKind) -> Result<Option<Audience>, Malformed> {
-    match item.get(attr::AUDIENCE) {
-        None => Ok(None),
-        Some(AttributeValue::S(audience)) => Audience::try_from(audience.as_str())
-            .map(Some)
-            .map_err(|_| Malformed(kind)),
-        Some(_) => Err(Malformed(kind)),
-    }
+/// `grant` with the audience and the directory id that `item` holds.
+pub(super) fn read_recorded(grant: Grant, item: &Item, kind: ItemKind) -> Result<Grant, Malformed> {
+    let audience = match item.get(attr::AUDIENCE) {
+        None => None,
+        Some(AttributeValue::S(audience)) => {
+            Some(Audience::try_from(audience.as_str()).map_err(|_| Malformed(kind))?)
+        }
+        Some(_) => return Err(Malformed(kind)),
+    };
+    let team_id = match item.get(attr::TEAM_ID) {
+        None => None,
+        Some(AttributeValue::S(id)) => {
+            Some(DirectoryTeamId::try_from(id.as_str()).map_err(|_| Malformed(kind))?)
+        }
+        Some(_) => return Err(Malformed(kind)),
+    };
+    Ok(grant.with_audience(audience).with_team_id(team_id))
 }

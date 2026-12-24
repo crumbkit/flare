@@ -1,7 +1,8 @@
 //! The team routes and team grants on a hosted site whose teams come from
 //! the deployment's own teams document: what a member sees, what every
 //! change answers, and how a share to a team follows the document as it is
-//! read again.
+//! read again, opening only while the team keeps the directory id it had
+//! when the share was granted.
 
 use crate::api::Api;
 use flare_core::{
@@ -41,12 +42,44 @@ impl Clock {
     }
 }
 
+/// A document in which design, whose directory id is `g-design`, has
+/// `members`.
 fn design_with(members: &[&str]) -> Value {
+    design_as("g-design", members)
+}
+
+/// A document in which design has the directory id `id` and `members`.
+fn design_as(id: &str, members: &[&str]) -> Value {
     let members: Vec<String> = members
         .iter()
         .map(|name| format!("{name}@example.com"))
         .collect();
-    json!({"teams": {"design": members}})
+    json!({"teams": {"design": {"id": id, "members": members}}})
+}
+
+/// The state of the team grant in a grants listing.
+fn team_state(listed: &Value) -> Value {
+    listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|grant| grant["kind"] == "team")
+        .map(|grant| grant["state"].clone())
+        .unwrap_or(Value::Null)
+}
+
+/// The ids of the shares listed to the caller as shared with them.
+async fn shared_with(api: &Api, token: &str) -> Vec<String> {
+    let (status, listed) = api
+        .read("GET", "/api/shares?scope=with-me", Some(token))
+        .await;
+    assert_eq!(status, 200, "{listed}");
+    listed["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|item| item["id"].as_str().unwrap().to_owned())
+        .collect()
 }
 
 /// A site whose document puts alice and bob in design. Answers the site,
@@ -141,29 +174,65 @@ async fn a_share_with_a_directory_team_opens_to_listed_members_until_a_reread_dr
 }
 
 #[tokio::test]
-async fn a_team_that_leaves_the_document_has_dormant_grants_that_open_again_when_it_returns() {
+async fn a_team_that_leaves_the_document_and_returns_with_its_id_opens_its_grants_again() {
     let (api, sync, clock, [alice, bob, _carol]) = directory_site().await;
     let id = api.share(&alice, "Plan", &["team:design"], &[]).await;
     let grants = format!("/api/grants/{id}");
-    let state = |listed: &Value| -> Value {
-        listed["items"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|grant| grant["kind"] == "team")
-            .map(|grant| grant["state"].clone())
-            .unwrap_or(Value::Null)
-    };
     sync.write(json!({"teams": {}}));
     clock.pass_max_age();
     let (status, listed) = api.read("GET", &grants, Some(&alice)).await;
     assert_eq!(status, 200, "{listed}");
-    assert_eq!(state(&listed), "dormant", "{listed}");
+    assert_eq!(team_state(&listed), "dormant", "{listed}");
     let path = format!("/api/shares/{id}");
     assert_eq!(api.read("GET", &path, Some(&bob)).await.0, 404);
     sync.write(design_with(&["alice", "bob"]));
     clock.pass_max_age();
     let (_, listed) = api.read("GET", &grants, Some(&alice)).await;
-    assert_eq!(state(&listed), "active", "{listed}");
+    assert_eq!(team_state(&listed), "active", "{listed}");
     assert_eq!(api.read("GET", &path, Some(&bob)).await.0, 200);
+    assert_eq!(shared_with(&api, &bob).await, vec![id]);
+}
+
+#[tokio::test]
+async fn a_name_that_returns_with_another_id_opens_none_of_the_old_grants_until_granted_again() {
+    let (api, sync, clock, [alice, bob, carol]) = directory_site().await;
+    let id = api.share(&alice, "Plan", &["team:design"], &[]).await;
+    let grants = format!("/api/grants/{id}");
+    let path = format!("/api/shares/{id}");
+    sync.write(json!({"teams": {}}));
+    clock.pass_max_age();
+    sync.write(design_as("g-other", &["alice", "bob", "carol"]));
+    clock.pass_max_age();
+    let (status, listed) = api.read("GET", &grants, Some(&alice)).await;
+    assert_eq!(status, 200, "{listed}");
+    assert_eq!(team_state(&listed), "dormant", "{listed}");
+    for token in [&bob, &carol] {
+        assert_eq!(api.read("GET", &path, Some(token)).await.0, 404);
+        assert_eq!(shared_with(&api, token).await, Vec::<String>::new());
+    }
+    let body = json!({"with": ["team:design"]});
+    let (status, granted) = api.json("POST", &grants, Some(&alice), body).await;
+    assert_eq!(status, 200, "{granted}");
+    let (_, listed) = api.read("GET", &grants, Some(&alice)).await;
+    assert_eq!(team_state(&listed), "active", "{listed}");
+    for token in [&bob, &carol] {
+        assert_eq!(api.read("GET", &path, Some(token)).await.0, 200);
+        assert_eq!(shared_with(&api, token).await, vec![id.clone()]);
+    }
+}
+
+#[tokio::test]
+async fn a_team_listed_with_another_id_without_leaving_opens_none_of_the_old_grants() {
+    let (api, sync, clock, [alice, bob, _carol]) = directory_site().await;
+    let id = api.share(&alice, "Plan", &["team:design"], &[]).await;
+    let path = format!("/api/shares/{id}");
+    assert_eq!(api.read("GET", &path, Some(&bob)).await.0, 200);
+    sync.write(design_as("g-other", &["alice", "bob"]));
+    clock.pass_max_age();
+    assert_eq!(api.read("GET", &path, Some(&bob)).await.0, 404);
+    let (_, listed) = api
+        .read("GET", &format!("/api/grants/{id}"), Some(&alice))
+        .await;
+    assert_eq!(team_state(&listed), "dormant", "{listed}");
+    assert_eq!(shared_with(&api, &bob).await, Vec::<String>::new());
 }

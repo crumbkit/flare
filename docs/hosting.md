@@ -252,7 +252,9 @@ section must have `stores`.
   that file, and `{"object": "teams/<name>"}` reads it from that object in
   the stores bucket, which the template's managed policy lets flare read
   and nothing else under `teams/`. The deployment's own sync job writes the
-  document, such as an export of its directory, and flare only reads it:
+  document, such as an export of its directory, giving each team its
+  directory id and members as [teams.md](teams.md) shows, and flare only
+  reads it:
   every team change then answers 403 `flare::teams::managed_elsewhere`.
   `flare serve` reads the document before it listens and exits with
   `flare::teams::document_refused` when it cannot read or use it. A bad

@@ -14,14 +14,26 @@ says.
   `{"object": "teams/<name>"}` ([hosting.md](hosting.md#the-share-api)),
   flare reads its teams from a teams document that the deployment's own
   sync job writes, such as an export of its directory. The document maps
-  each team's name to its members, each a person of the deployment's
-  identifier kind: an address, or a username under a username claim.
+  each team's name to an entry with two keys: `id`, the id that the
+  directory gives the group, and `members`, the list of its members, each
+  a person of the deployment's identifier kind: an address, or a username
+  under a username claim.
 
 ```json
-{"teams": {"design": ["ana@example.com", "bo@example.com"]}}
+{"teams": {"design": {"id": "03x8tuzt3hqdv5p", "members": ["ana@example.com", "bo@example.com"]}}}
 ```
 
-- A document that names one team twice is refused.
+- `id` is 1 to 128 visible ASCII characters. It must stay the same while
+  the group keeps existing, through a rename or a change of members, and a
+  new group must get a new one. Each common directory has such an id: a
+  Google Workspace group's `id`, a Microsoft Entra group's object id
+  (`id` in Microsoft Graph), an Okta group's `id`, and an LDAP group's
+  `entryUUID` (`objectGUID` in Active Directory). A group's email address
+  or display name does not qualify, because a new group can take it.
+- A document is refused when it names one team twice, gives two teams one
+  `id`, or has a team whose entry is a bare list of members, lacks `id` or
+  `members`, gives either twice, or has another key. The refusal names the team and what is
+  wrong with its entry.
 
 - flare reads the document when `flare serve` starts, and again on the
   first request that finds the copy in memory 60 seconds old. No background
@@ -45,10 +57,21 @@ says.
   requests, and fix the document or the sync job when it appears.
 - A directory team is active exactly while the document lists it. The team
   table under [Team](#team) applies to teams that flare keeps.
+- A grant to a directory team records the team's `id` when it is made,
+  and opens only while the document lists the team's name with that `id`.
 - A team that leaves the document opens nothing, and its grants show as
-  `dormant` in `flare grants`. When the name returns, its grants open again
-  to the members the document then lists. A share's owner revokes
-  `team:<name>` to end such a grant.
+  `dormant` in `flare grants`. When the name returns with the same `id`,
+  such as after one export that left the group out by mistake, its grants
+  open again to the members the document then lists. Until then, granting
+  the team again answers `flare::teams::not_found`.
+- When the name returns with another `id`, or the document lists the name
+  with another `id` without it leaving, as when the directory deletes a
+  group and creates a new one of the same name, the old grants stay
+  `dormant` and open to no one. The share's owner grants `team:<name>`
+  again with `flare grant`, which records the new `id`, or revokes it
+  with `flare revoke`.
+- A grant made before grants recorded an `id` records none, so it opens
+  nothing and shows as `dormant` until the owner grants the team again.
 
 | Command | Answer when the teams come from the directory |
 | --- | --- |

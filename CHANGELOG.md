@@ -15,6 +15,42 @@ This file records the notable changes to flare. The format follows
   the person is listed again. The token gets 401
   `flare::tokens::sign_in_needed` on every other route and on a revoke of
   any other token.
+- A teams document gives each team an entry with its directory id and its
+  members, `{"teams": {"design": {"id": "03x8tuzt3hqdv5p", "members": [...]}}}`,
+  in place of a bare list of members. A grant to a directory team records
+  the team's id and opens only while the document lists the team's name
+  with that id, so a new group that takes an old group's name opens none
+  of the old group's shares. A team that leaves the document and returns
+  with the same id opens its grants again. `flare grants`
+  shows a grant whose team has another id as `dormant`, and granting the
+  team again records the new id. A document in the old form, or with a
+  team that lacks `id` or `members`, has another key or repeats another
+  team's id, is refused with `flare::teams::document_refused`, naming the
+  team. A hosted table stores the id on each team grant item and its
+  listing entry, in `team_id`.
+- Upgrading a deployment with directory teams: change the sync job to
+  write each group's id from the directory, as docs/teams.md says, before
+  the upgrade; `flare serve` refuses to start with a document in the old
+  form. Every grant to a directory team made before the upgrade records
+  no id, shows as `dormant` and opens nothing until the share's owner
+  runs `flare grant <id> --with team:<name>` again. Stored teams and
+  their grants record no id and need no new grant.
+- Granting a team again while its grant is `dormant` because the teams
+  document does not list the team answers `flare::teams::not_found`
+  (404), or `flare::shares::partly_shared` when the same request named
+  people, who are granted first, and the dormant grant is kept. Before,
+  such a request skipped the held grant and succeeded.
+- A teams document is also refused when one team's entry gives `id` or
+  `members` twice. The refusal names the team and holds no other text of
+  the document.
+- flare-core: `DirectoryTeamId`, `EntryProblem`, `DocumentRefused::Entry`,
+  `Teams::directory_id` (default `None`), `Teams::joined` and
+  `Teams::listing`, which answer a person's teams with their ids, and one
+  team's state with its id, from one read (`DocumentTeams` answers each
+  from one copy of the document), `JoinedTeam`, `TeamListing`,
+  `EntryProblem::RepeatedKey`, `Grant::team_id`,
+  `Grant::with_team_id` and `GrantWrite::team_id` are new, and the grant
+  store contract suite gains `a_team_grant_keeps_its_directory_id`.
 
 - One person writes at most 200 comments and replies on one flare, and
   their deleted ones still count. The 201st write fails with the new code

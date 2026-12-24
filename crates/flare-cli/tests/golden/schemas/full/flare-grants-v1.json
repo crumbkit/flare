@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "flare/grants/v1",
-  "description": "The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.",
+  "description": "The grants of a share to people, teams and everyone, dormant team grants first.",
   "type": "object",
   "properties": {
     "cut": {
@@ -139,7 +139,7 @@
           "type": "string"
         },
         "state": {
-          "description": "`active`, or `dormant` for a grant to a team that is being deleted, which opens nothing until the delete removes it.",
+          "description": "`active`, or `dormant` for a team grant that opens nothing: its team is being deleted, and the delete removes the grant; or its directory team is missing from the teams document, is listed there under another id, or was granted before grants recorded ids, and nothing removes the grant, so the owner grants the team again or revokes it.",
           "type": "string"
         }
       },

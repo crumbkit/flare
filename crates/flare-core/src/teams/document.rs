@@ -10,15 +10,21 @@
 //! and the hook that [`DocumentTeams::on_refused`] sets is told why; the
 //! next read is tried once the kept copy is that old again.
 //!
-//! A team is active exactly while the document lists it. A team that
-//! leaves the document opens nothing, and its grants are dormant; when the
-//! name returns, its grants open again to the members the document then
-//! lists.
+//! A team is active exactly while the document lists it, and the document
+//! gives each team the id its directory knows it by. A team that leaves
+//! the document opens nothing, and its grants are dormant. A grant records
+//! the team's id when it is written and opens only while the document
+//! lists the name with that id: when the name returns with the same id,
+//! its grants open again to the members the document then lists, and when
+//! it returns with another id, as a new group of the same name does, they
+//! stay dormant.
 
 use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
-use super::names::TeamName;
+use super::listing::{JoinedTeam, TeamListing};
+use super::names::{DirectoryTeamId, TeamName};
 use super::{Teams, TeamsError};
 use crate::person::{IdentityKind, Person};
+use crate::time::Timestamp;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
@@ -203,6 +209,32 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> Teams for DocumentTeams
 
     async fn exists(&self, team: &TeamName) -> Result<bool, TeamsError> {
         Ok(self.current().await?.exists(team))
+    }
+
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
+        Ok(self.current().await?.directory_id(team).cloned())
+    }
+
+    async fn joined(&self, person: &Person) -> Result<Vec<JoinedTeam>, TeamsError> {
+        let copy = self.current().await?;
+        Ok(copy
+            .teams_of(person)
+            .into_iter()
+            .map(|name| {
+                let id = copy.directory_id(&name).cloned();
+                JoinedTeam::new(name, id)
+            })
+            .collect())
+    }
+
+    async fn listing(&self, team: &TeamName) -> Result<Option<TeamListing>, TeamsError> {
+        // A document team has no creation time; one fixed time stands for
+        // it, as the default of `active` gives.
+        Ok(self
+            .current()
+            .await?
+            .directory_id(team)
+            .map(|id| TeamListing::new(Timestamp::from_secs(0), Some(id.clone()))))
     }
 
     async fn members(&self, team: &TeamName) -> Result<Vec<Person>, TeamsError> {

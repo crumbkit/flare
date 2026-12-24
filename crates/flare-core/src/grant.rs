@@ -5,9 +5,13 @@
 
 use crate::name::PrincipalId;
 use crate::share::{HiddenPrincipal, ShareId};
-use crate::teams::Audience;
+use crate::teams::{Audience, DirectoryTeamId};
 use crate::time::Timestamp;
 use std::fmt;
+
+mod authority;
+
+pub use authority::{Granter, Revoker};
 
 /// The most grants one share has. A grant to a new person on a share that
 /// has this many answers [`GrantStoreError::TooMany`](crate::GrantStoreError)
@@ -35,6 +39,7 @@ pub struct Grant {
     granted_by: PrincipalId,
     created: Timestamp,
     audience: Option<Audience>,
+    team_id: Option<DirectoryTeamId>,
 }
 
 impl Grant {
@@ -54,6 +59,7 @@ impl Grant {
             granted_by,
             created,
             audience: None,
+            team_id: None,
         }
     }
 
@@ -68,6 +74,21 @@ impl Grant {
     #[must_use]
     pub fn audience(&self) -> Option<&Audience> {
         self.audience.as_ref()
+    }
+
+    /// The same grant with the directory id that a team grant recorded.
+    #[must_use]
+    pub fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
+        self.team_id = team_id;
+        self
+    }
+
+    /// The directory id of the team when a grant to a directory team was
+    /// written, or `None` for any other grant. The grant opens only while
+    /// the team still has this id.
+    #[must_use]
+    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+        self.team_id.as_ref()
     }
 
     /// The share.
@@ -111,91 +132,8 @@ impl fmt::Debug for Grant {
             .field("granted_by", &HiddenPrincipal)
             .field("created", &self.created)
             .field("audience", &self.audience)
+            .field("team_id", &self.team_id)
             .finish()
-    }
-}
-
-/// The authority a grant acts under.
-#[derive(Clone, PartialEq, Eq)]
-pub enum Granter {
-    /// The share's owner.
-    Owner(PrincipalId),
-    /// A person who holds an Admin grant on the share. A store applies the
-    /// write only while that person still holds it.
-    Admin(PrincipalId),
-}
-
-impl Granter {
-    /// The person the write acts for.
-    #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
-        match self {
-            Self::Owner(principal) | Self::Admin(principal) => principal,
-        }
-    }
-
-    /// The admin whose Admin grant a store checks at write time, if any.
-    #[must_use]
-    pub fn admin(&self) -> Option<&PrincipalId> {
-        match self {
-            Self::Owner(_) => None,
-            Self::Admin(principal) => Some(principal),
-        }
-    }
-}
-
-impl fmt::Debug for Granter {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Owner(_) => formatter
-                .debug_tuple("Owner")
-                .field(&HiddenPrincipal)
-                .finish(),
-            Self::Admin(_) => formatter
-                .debug_tuple("Admin")
-                .field(&HiddenPrincipal)
-                .finish(),
-        }
-    }
-}
-
-/// The authority a revoke acts under.
-#[derive(Clone, PartialEq, Eq)]
-pub enum Revoker {
-    /// The share's owner.
-    Owner(PrincipalId),
-    /// A person who holds an Admin grant on the share. A store applies the
-    /// revoke only while that person still holds it.
-    Admin(PrincipalId),
-    /// The grantee, ending their own grant. A store applies it under the
-    /// expected role alone.
-    Grantee,
-}
-
-impl Revoker {
-    /// The admin whose Admin grant a store checks at write time, if any.
-    #[must_use]
-    pub fn admin(&self) -> Option<&PrincipalId> {
-        match self {
-            Self::Owner(_) | Self::Grantee => None,
-            Self::Admin(principal) => Some(principal),
-        }
-    }
-}
-
-impl fmt::Debug for Revoker {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Owner(_) => formatter
-                .debug_tuple("Owner")
-                .field(&HiddenPrincipal)
-                .finish(),
-            Self::Admin(_) => formatter
-                .debug_tuple("Admin")
-                .field(&HiddenPrincipal)
-                .finish(),
-            Self::Grantee => formatter.write_str("Grantee"),
-        }
     }
 }
 
@@ -210,6 +148,7 @@ pub struct GrantWrite {
     by: Granter,
     created: Timestamp,
     audience: Option<Audience>,
+    team_id: Option<DirectoryTeamId>,
 }
 
 impl GrantWrite {
@@ -229,6 +168,7 @@ impl GrantWrite {
             by,
             created,
             audience: None,
+            team_id: None,
         }
     }
 
@@ -243,6 +183,19 @@ impl GrantWrite {
     #[must_use]
     pub fn audience(&self) -> Option<&Audience> {
         self.audience.as_ref()
+    }
+
+    /// The same write, recording the directory id of a team grant's team.
+    #[must_use]
+    pub(crate) fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
+        self.team_id = team_id;
+        self
+    }
+
+    /// The directory id the write records, for a grant to a directory team.
+    #[must_use]
+    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+        self.team_id.as_ref()
     }
 
     /// The share.
@@ -293,6 +246,7 @@ impl GrantWrite {
             kept.map_or(self.created, Grant::created),
         )
         .with_audience(self.audience.clone())
+        .with_team_id(self.team_id.clone())
     }
 }
 
@@ -307,6 +261,7 @@ impl fmt::Debug for GrantWrite {
             .field("by", &self.by)
             .field("created", &self.created)
             .field("audience", &self.audience)
+            .field("team_id", &self.team_id)
             .finish()
     }
 }

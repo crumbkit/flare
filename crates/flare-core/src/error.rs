@@ -62,6 +62,8 @@ pub enum Subject {
     TokenLabel,
     /// A [`TeamName`](crate::TeamName).
     TeamName,
+    /// A [`DirectoryTeamId`](crate::DirectoryTeamId).
+    DirectoryTeamId,
     /// A [`MailDomain`](crate::MailDomain).
     MailDomain,
     /// An [`Audience`](crate::Audience).
@@ -113,6 +115,7 @@ impl fmt::Display for Subject {
             Self::TokenId => "token id",
             Self::TokenLabel => "token label",
             Self::TeamName => "team name",
+            Self::DirectoryTeamId => "directory team id",
             Self::MailDomain => "mail domain",
             Self::Audience => "audience",
             Self::CommentId => "comment id",

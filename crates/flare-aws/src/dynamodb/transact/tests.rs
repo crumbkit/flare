@@ -126,6 +126,7 @@ fn grant_plan<'a>(
         read,
         rev: new,
         audience: None,
+        team_id: None,
     }
 }
 

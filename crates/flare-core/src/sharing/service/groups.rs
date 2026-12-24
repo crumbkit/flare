@@ -1,6 +1,12 @@
 //! The [`Shares`] methods that read group grants: whether a person opens a
 //! share through a team or an everyone grant, and the grants of a share
 //! with their state.
+//!
+//! A team grant opens while its team is active and has the directory id
+//! that the grant recorded. A team flare keeps has no directory id, and
+//! neither do its grants, so the two always agree. A directory team that
+//! returns under another id, and a grant written before grants recorded
+//! one, open nothing and show as dormant.
 
 use super::{Actor, ListedGrant, Shares};
 use crate::auth::Principal;
@@ -10,7 +16,7 @@ use crate::share::{Share, ShareId};
 use crate::sharing::error::ShareError;
 use crate::sharing::{ShareAction, Standing};
 use crate::store::{GrantStore, ShareStore};
-use crate::teams::{Group, TeamName, Teams};
+use crate::teams::{Group, JoinedTeam, TeamName, Teams};
 
 /// The rank of a role, so the higher of two grants of one share wins.
 pub(super) fn rank(role: Role) -> u8 {
@@ -20,13 +26,21 @@ pub(super) fn rank(role: Role) -> u8 {
     }
 }
 
+/// Whether `grant`, a grant to the team `name`, opens through one of
+/// `teams`: the team is among them and has the id the grant recorded.
+pub(super) fn team_opens(teams: &[JoinedTeam], name: &TeamName, grant: &Grant) -> bool {
+    teams
+        .iter()
+        .any(|team| team.name() == name && team.id() == grant.team_id())
+}
+
 /// The active teams of one caller, read once by [`Shares::caller_teams`]
 /// so that the many access checks of one call, such as an Inbox call's,
 /// read the caller's teams once in place of once per check. A check that
 /// takes them sees a team the caller left after they were read as still
 /// joined, so a call reads them after the list it checks again.
 #[derive(Debug, Clone)]
-pub(crate) struct CallerTeams(Vec<TeamName>);
+pub(crate) struct CallerTeams(Vec<JoinedTeam>);
 
 impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     /// The caller's active teams, for the checks of one call.
@@ -67,25 +81,35 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         })
     }
 
-    /// The active teams that `person` belongs to.
-    pub(super) async fn active_teams(&self, person: &Person) -> Result<Vec<TeamName>, ShareError> {
-        let mut active = Vec::new();
-        let names = self
+    /// The active teams that `person` belongs to, each with its directory
+    /// id, from one read of the teams, so that no team's members and id
+    /// come from two copies of a teams document.
+    pub(super) async fn active_teams(
+        &self,
+        person: &Person,
+    ) -> Result<Vec<JoinedTeam>, ShareError> {
+        self.teams
+            .joined(person)
+            .await
+            .map_err(|_| ShareError::Unavailable)
+    }
+
+    /// Whether `grant` records the directory id its team has now. A grant
+    /// to a person or to everyone records none and always agrees.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShareError::Unavailable`].
+    pub(crate) async fn records_current_id(&self, grant: &Grant) -> Result<bool, ShareError> {
+        let Some(Group::Team(name)) = Group::of_grantee(grant.grantee()) else {
+            return Ok(true);
+        };
+        let id = self
             .teams
-            .teams_of(person)
+            .directory_id(&name)
             .await
             .map_err(|_| ShareError::Unavailable)?;
-        for name in names {
-            if self
-                .teams
-                .exists(&name)
-                .await
-                .map_err(|_| ShareError::Unavailable)?
-            {
-                active.push(name);
-            }
-        }
-        Ok(active)
+        Ok(id.as_ref() == grant.team_id())
     }
 
     /// Whether `grant`, an everyone grant, opens its share to `who`.
@@ -110,7 +134,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .of_share(id)
             .await
             .map_err(|_| ShareError::Unavailable)?;
-        let mut read: Option<Vec<TeamName>> = None;
+        let mut read: Option<Vec<JoinedTeam>> = None;
         for grant in &grants {
             match Group::of_grantee(grant.grantee()) {
                 Some(Group::Everyone) if self.everyone_opens(grant, actor.who) => {
@@ -121,7 +145,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
                         read = Some(self.active_teams(actor.person).await?);
                     }
                     let teams = known.map_or(read.as_deref(), |known| Some(known.0.as_slice()));
-                    if teams.is_some_and(|teams| teams.contains(&name)) {
+                    if teams.is_some_and(|teams| team_opens(teams, &name, grant)) {
                         return Ok(true);
                     }
                 }
@@ -132,7 +156,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     }
 
     /// The groups through which `who` reads `id`: each team grant on it
-    /// of an active team the caller's person belongs to, and its everyone
+    /// that opens through an active team the caller's person belongs to,
+    /// and its everyone
     /// grant when the grant's audience covers them. The teams are read only
     /// when the share has a team grant.
     ///
@@ -150,7 +175,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .of_share(id)
             .await
             .map_err(|_| ShareError::Unavailable)?;
-        let mut teams: Option<Vec<TeamName>> = None;
+        let mut teams: Option<Vec<JoinedTeam>> = None;
         let mut groups = Vec::new();
         for grant in &grants {
             match Group::of_grantee(grant.grantee()) {
@@ -161,7 +186,10 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
                     if teams.is_none() {
                         teams = Some(self.active_teams(person).await?);
                     }
-                    if teams.as_ref().is_some_and(|teams| teams.contains(&name)) {
+                    if teams
+                        .as_ref()
+                        .is_some_and(|teams| team_opens(teams, &name, grant))
+                    {
                         groups.push(Group::Team(name));
                     }
                 }
@@ -172,7 +200,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     }
 
     /// The grants of a share, for its owner and its admins, each marked
-    /// dormant when it is a grant to a team that is not active. For an admin, a grant
+    /// dormant when it is a grant to a team that is not active or no longer
+    /// has the directory id the grant recorded. For an admin, a grant
     /// to a team the admin does not belong to is marked hidden, so no one
     /// outside a team learns its name.
     ///
@@ -218,12 +247,17 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         for grant in grants {
             let (dormant, hidden) = match Group::of_grantee(grant.grantee()) {
                 Some(Group::Team(name)) => {
-                    let dormant = !self
+                    // Whether the team is active and its id come from one
+                    // read, so the mark never joins two copies.
+                    let listing = self
                         .teams
-                        .exists(&name)
+                        .listing(&name)
                         .await
                         .map_err(|_| ShareError::Unavailable)?;
-                    let hidden = mine.as_ref().is_some_and(|mine| !mine.contains(&name));
+                    let dormant = listing.is_none_or(|listing| listing.id() != grant.team_id());
+                    let hidden = mine
+                        .as_ref()
+                        .is_some_and(|mine| !mine.iter().any(|team| team.name() == &name));
                     (dormant, hidden)
                 }
                 _ => (false, false),
