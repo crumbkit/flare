@@ -25,7 +25,10 @@ impl Site {
     fn new() -> Self {
         let rig = Rig::new(Made::Both);
         let document = rig.home.path().join("teams.json");
-        write(&document, r#"{"teams": {"design": ["ana@example.com"]}}"#);
+        write(
+            &document,
+            r#"{"teams": {"design": {"id": "g-design", "members": ["ana@example.com"]}}}"#,
+        );
         Self { rig, document }
     }
 
