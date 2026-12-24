@@ -8,7 +8,7 @@ use super::{refused, timestamp};
 use crate::metrics::Event;
 use crate::problem::{Code, Problem};
 use crate::reply::Reply;
-use crate::sharing::{Api, Refusal, TokenCheck, bearer_of};
+use crate::sharing::{Answer, Api, Refusal, TokenCheck, bearer_of, token_id};
 use crate::sign_in::{HostedRefusal, HostedSignIn};
 use flare_auth_oidc::Clock as OidcClock;
 use flare_contract::ApiCode;
@@ -41,6 +41,21 @@ where
         TokenCheck::Refused(code) => Err(code.into()),
         TokenCheck::NotOurs => signed_in(ctx, credential).await,
     }
+}
+
+/// The answer to a revoke of the token `name` when the request's bearer is
+/// that same flare token, or `None` for any other request, which the
+/// route then checks as every route checks its caller. The admit rule is
+/// not asked: the only thing the request can do is end the token it holds.
+pub(super) async fn own_revoke(
+    api: &dyn Api,
+    credential: Option<&Credential>,
+    name: &str,
+    now: Timestamp,
+) -> Option<Answer> {
+    let token = credential.and_then(bearer_of)?;
+    let id = token_id(name).ok()?;
+    api.revoke_own(token, &id, now).await
 }
 
 /// The person that the site's sign-in and its admit rule both accept for

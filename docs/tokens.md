@@ -190,7 +190,13 @@ repairs it:
   taken off the list, every token of that owner answers 401
   `flare::tokens::sign_in_needed`, and the stored token does not change.
   If the address goes back on the list before the token expires, the token
-  works again. Under `hosted.identity`'s `username_claim`, the rule admits
+  works again.
+- One request needs no admission: `DELETE /api/tokens/{id}` whose bearer
+  is the token with that same id revokes it and answers 204, whether or
+  not the rule admits the owner. So `flare logout` ends the token on the
+  server after its owner leaves the rule, and the token stays refused if
+  the owner is listed again. That token gets 401 on every other route and
+  on a revoke of any other token. Under `hosted.identity`'s `username_claim`, the rule admits
   the owner when it lists the username or the verified email kept beside
   it.
 - Under a `domain` rule a token made under another rule answers 401

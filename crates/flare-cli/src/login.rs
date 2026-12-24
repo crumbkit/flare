@@ -385,10 +385,10 @@ async fn revoke(env: &Snapshot, saved: &Saved) -> Result<bool, Failed> {
     Ok(revoked)
 }
 
-/// Revokes on its server the token that the Keychain holds for `saved`, and
-/// leaves the Keychain as it is. Returns false when the Keychain holds no
-/// token for that server, and true when the server revoked the token or no
-/// longer knows it.
+/// Revokes on its server the Keychain's token for `saved`, and leaves the
+/// Keychain as it is. Answers false when the Keychain holds none, and true
+/// when the server revoked it or answered `sign_in_needed`, which a token's
+/// revoke of itself gets only when it is unknown, expired or revoked.
 ///
 /// # Errors
 ///

@@ -92,6 +92,9 @@ pub mod tls_provider;
 mod access;
 #[path = "hosted_stores/files.rs"]
 mod files;
+#[cfg(target_os = "linux")]
+#[path = "hosted_stores/logout.rs"]
+mod logout;
 #[path = "hosted_stores/people.rs"]
 mod people;
 #[cfg(unix)]

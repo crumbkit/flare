@@ -10,6 +10,10 @@
 //! cannot make a browser act through them. A token that is not a flare
 //! token goes to the deployment's authenticator, which may accept bearer
 //! tokens of its own.
+//! A flare token whose owner the admit rule does not list is refused on
+//! every route but one: `DELETE /api/tokens/<id>` with that same token's
+//! id revokes it, so a person who leaves the rule can still end the
+//! credential they hold. It reaches nothing else.
 //! Every refusal of an `/api/` path is an RFC 9457 problem document whose
 //! code is an [`ApiCode`], the refusals that `app.rs` and `handlers.rs`
 //! answer before or around a route included.
@@ -20,7 +24,7 @@ use crate::metrics::{Event, Limit};
 use crate::problem::{Code, Problem, document_reply};
 use crate::reply::Reply;
 use crate::sharing::{
-    Api, Call, Refusal, comment_id, cursor_name, search_call, share_id, team_name, token_id,
+    Answer, Api, Call, Refusal, comment_id, cursor_name, search_call, share_id, team_name, token_id,
 };
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
@@ -39,8 +43,8 @@ mod query;
 mod reads;
 mod upload;
 
-use caller::caller;
 pub(super) use caller::token_holder;
+use caller::{caller, own_revoke};
 pub(crate) use login::CLI_LOGIN_CSS;
 use login::{cli_answer, cli_login};
 use query::{every, flag, number, version};
@@ -223,6 +227,11 @@ where
 {
     let origin = ctx.shared.site.origin().as_str();
     let now = timestamp(ctx);
+    if route == ApiRoute::RevokeToken
+        && let Some(own) = own_revoke(api, credential.as_ref(), name, now).await
+    {
+        return Ok(reply_of(own, origin));
+    }
     let answer = match route {
         ApiRoute::CliLogin => {
             return Ok(cli_login(ctx, credential.as_ref(), now)
@@ -274,7 +283,12 @@ where
             }
         },
     };
-    Ok(match answer {
+    Ok(reply_of(answer, origin))
+}
+
+/// The reply that carries `answer`.
+fn reply_of(answer: Answer, origin: &str) -> Reply {
+    match answer {
         Ok((status, body)) => {
             let status = StatusCode::from_u16(status).unwrap_or(StatusCode::OK);
             match body {
@@ -283,7 +297,7 @@ where
             }
         }
         Err(refusal) => refused(refusal, origin),
-    })
+    }
 }
 
 /// Parses an authenticated route's request. The ids in the path and the
