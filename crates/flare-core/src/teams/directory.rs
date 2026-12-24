@@ -2,16 +2,19 @@
 //! checked, and [`DocumentRefused`], why a document was refused.
 //!
 //! A document is a JSON object whose one key, `teams`, maps each team's
-//! name to the list of its members, such as
-//! `{"teams": {"design": ["ana@example.com"]}}`. Each member is a person of
-//! the deployment's identifier kind: an address, or a username. A document
-//! that names one team twice is refused.
+//! name to an entry with the team's directory id and the list of its
+//! members, such as
+//! `{"teams": {"design": {"id": "03x8tuzt3hqdv5p", "members": ["ana@example.com"]}}}`.
+//! Each member is a person of the deployment's identifier kind: an
+//! address, or a username. A document that names one team twice, or gives
+//! two teams one id, is refused.
 
 use super::MAX_TEAMS_JOINED;
-use super::names::TeamName;
+use super::names::{DirectoryTeamId, TeamName};
 use crate::person::{IdentityKind, Person};
 use serde::Deserialize;
 use serde::de::{Deserializer, MapAccess, Visitor};
+use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
 
@@ -64,9 +67,9 @@ pub enum DocumentRefused {
     #[error("the teams document is longer than {MAX_DOCUMENT_BYTES} bytes")]
     TooLarge,
     /// The document is not JSON, or not an object whose one key `teams`
-    /// maps each team's name, once, to a list of members.
+    /// maps each team's name, once, to its entry.
     #[error(
-        "the teams document is not an object whose one key, teams, maps each team's name, once, to a list of its members (line {line}, column {column})"
+        "the teams document is not an object whose one key, teams, maps each team's name, once, to its entry (line {line}, column {column})"
     )]
     Malformed {
         /// The line where reading stopped.
@@ -93,6 +96,15 @@ pub enum DocumentRefused {
         /// The member's position in the team's list, from 1.
         position: usize,
     },
+    /// A team's entry is not an object whose keys are `id` and `members`,
+    /// or holds an id or members that cannot be read.
+    #[error("the team {team} in the teams document {problem}")]
+    Entry {
+        /// The team.
+        team: TeamName,
+        /// What is wrong with its entry.
+        problem: EntryProblem,
+    },
     /// The document lists more than [`MAX_DIRECTORY_TEAMS`] teams.
     #[error("the teams document lists more than {MAX_DIRECTORY_TEAMS} teams")]
     TooManyTeams,
@@ -115,32 +127,60 @@ pub enum DocumentRefused {
     },
 }
 
+/// What is wrong with one team's entry in a teams document. No variant
+/// holds text from the document.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+#[non_exhaustive]
+pub enum EntryProblem {
+    /// The entry is not an object, such as a bare list of members.
+    #[error("is not an object with the keys id and members")]
+    NotAnObject,
+    /// The entry has no `id`.
+    #[error("has no id")]
+    NoId,
+    /// The entry has no `members`.
+    #[error("has no members")]
+    NoMembers,
+    /// The entry has a key other than `id` and `members`.
+    #[error("has a key other than id and members")]
+    OtherKey,
+    /// The `id` is not text of 1 to 128 visible ASCII characters.
+    #[error("has an id that is not 1 to 128 visible ASCII characters")]
+    BadId,
+    /// An earlier team, in name order, has the same `id`.
+    #[error("has the same id as another team")]
+    RepeatedId,
+    /// `members` is not a list of text.
+    #[error("has members that are not a list of text")]
+    MembersNotText,
+}
+
 /// A teams document as JSON reads it.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Raw {
     #[serde(deserialize_with = "once_each")]
-    teams: BTreeMap<String, Vec<String>>,
+    teams: BTreeMap<String, Value>,
 }
 
 /// The `teams` map, refusing a team named twice, which serde_json's own map
 /// reading would settle by keeping the last list.
 fn once_each<'de, D: Deserializer<'de>>(
     deserializer: D,
-) -> Result<BTreeMap<String, Vec<String>>, D::Error> {
+) -> Result<BTreeMap<String, Value>, D::Error> {
     struct OnceEach;
 
     impl<'de> Visitor<'de> for OnceEach {
-        type Value = BTreeMap<String, Vec<String>>;
+        type Value = BTreeMap<String, serde_json::Value>;
 
         fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            formatter.write_str("a map from each team's name, once, to its members")
+            formatter.write_str("a map from each team's name, once, to its entry")
         }
 
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
             let mut teams = BTreeMap::new();
-            while let Some((name, members)) = map.next_entry::<String, Vec<String>>()? {
-                if teams.insert(name, members).is_some() {
+            while let Some((name, entry)) = map.next_entry::<String, serde_json::Value>()? {
+                if teams.insert(name, entry).is_some() {
                     return Err(serde::de::Error::custom("a team is named twice"));
                 }
             }
@@ -151,11 +191,47 @@ fn once_each<'de, D: Deserializer<'de>>(
     deserializer.deserialize_map(OnceEach)
 }
 
+/// The directory id and the member texts of `team`'s `entry`, which must
+/// be an object whose only keys are `id` and `members`.
+fn entry(team: &TeamName, entry: Value) -> Result<(DirectoryTeamId, Vec<String>), DocumentRefused> {
+    let refuse = |problem| DocumentRefused::Entry {
+        team: team.clone(),
+        problem,
+    };
+    let Value::Object(mut fields) = entry else {
+        return Err(refuse(EntryProblem::NotAnObject));
+    };
+    let id = fields.remove("id").ok_or(refuse(EntryProblem::NoId))?;
+    let members = fields
+        .remove("members")
+        .ok_or(refuse(EntryProblem::NoMembers))?;
+    if !fields.is_empty() {
+        return Err(refuse(EntryProblem::OtherKey));
+    }
+    let id = match &id {
+        Value::String(text) => DirectoryTeamId::try_from(text.as_str()).ok(),
+        _ => None,
+    }
+    .ok_or(refuse(EntryProblem::BadId))?;
+    let Value::Array(listed) = members else {
+        return Err(refuse(EntryProblem::MembersNotText));
+    };
+    let texts = listed
+        .into_iter()
+        .map(|member| match member {
+            Value::String(text) => Ok(text),
+            _ => Err(refuse(EntryProblem::MembersNotText)),
+        })
+        .collect::<Result<_, _>>()?;
+    Ok((id, texts))
+}
+
 /// The teams of one document: each team's members in identifier order,
-/// and each person's teams in name order.
+/// each team's directory id, and each person's teams in name order.
 #[derive(Default)]
 pub(super) struct Directory {
     teams: BTreeMap<TeamName, Vec<Person>>,
+    ids: BTreeMap<TeamName, DirectoryTeamId>,
     joined: HashMap<Person, Vec<TeamName>>,
 }
 
@@ -190,10 +266,18 @@ impl Directory {
             return Err(DocumentRefused::TooManyTeams);
         }
         let mut directory = Self::default();
-        for (index, (name, listed)) in raw.teams.into_iter().enumerate() {
+        let mut seen_ids: HashSet<DirectoryTeamId> = HashSet::with_capacity(raw.teams.len());
+        for (index, (name, value)) in raw.teams.into_iter().enumerate() {
             let position = index.saturating_add(1);
             let team = TeamName::try_from(name.as_str())
                 .map_err(|_| DocumentRefused::TeamName { position })?;
+            let (id, listed) = entry(&team, value)?;
+            if !seen_ids.insert(id.clone()) {
+                return Err(DocumentRefused::Entry {
+                    team,
+                    problem: EntryProblem::RepeatedId,
+                });
+            }
             if listed.len() > MAX_DIRECTORY_MEMBERS {
                 return Err(DocumentRefused::TooManyMembers { team });
             }
@@ -216,6 +300,7 @@ impl Directory {
                 members.push(member);
             }
             members.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+            directory.ids.insert(team.clone(), id);
             directory.teams.insert(team, members);
         }
         Ok(directory)
@@ -229,6 +314,11 @@ impl Directory {
     /// Whether a team has the name.
     pub(super) fn exists(&self, team: &TeamName) -> bool {
         self.teams.contains_key(team)
+    }
+
+    /// The directory id of the team, or `None` when no team has the name.
+    pub(super) fn directory_id(&self, team: &TeamName) -> Option<&DirectoryTeamId> {
+        self.ids.get(team)
     }
 
     /// The members of the team, or `None` when no team has the name.

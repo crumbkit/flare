@@ -16,7 +16,7 @@ mod audience;
 mod images;
 mod names;
 
-use audience::{read_audience, with_audience};
+use audience::{read_recorded, with_recorded};
 use images::{read_images, with_images};
 pub(crate) use names::{ItemKind, attr};
 
@@ -327,7 +327,7 @@ pub(crate) fn grant_item(grant: &Grant, rev: &Rev) -> Item {
             (attr::REV, text(rev.as_str())),
         ],
     );
-    with_audience(item, grant)
+    with_recorded(item, grant)
 }
 
 /// The grant on share `id` that a grant item holds, with its `rev`.
@@ -340,8 +340,8 @@ pub(crate) fn grant_from(item: &Item, id: &ShareId) -> Result<Held, Malformed> {
         read_role(item, kind)?,
         read_principal(item, attr::GRANTED_BY, kind)?,
         read_time(item, kind)?,
-    )
-    .with_audience(read_audience(item, kind)?);
+    );
+    let grant = read_recorded(grant, item, kind)?;
     let rev = Rev(read_text(item, attr::REV, kind)?.to_owned());
     Ok(Held { grant, rev })
 }
@@ -356,21 +356,21 @@ pub(crate) fn grantee_entry_item(grant: &Grant) -> Item {
             (attr::CREATED, number(grant.created().as_secs())),
         ],
     );
-    with_audience(item, grant)
+    with_recorded(item, grant)
 }
 
 /// The grant that an entry in `grantee`'s list holds.
 pub(crate) fn grantee_entry_from(item: &Item, grantee: &PrincipalId) -> Result<Grant, Malformed> {
     let kind = ItemKind::GranteeEntry;
     let (created, id) = entry_of(read_text(item, attr::SK, kind)?).ok_or(Malformed(kind))?;
-    Ok(Grant::new(
+    let grant = Grant::new(
         id,
         grantee.clone(),
         read_role(item, kind)?,
         read_principal(item, attr::GRANTED_BY, kind)?,
         created,
-    )
-    .with_audience(read_audience(item, kind)?))
+    );
+    read_recorded(grant, item, kind)
 }
 
 /// The `rev` in a grant item, or `None` when it has none.

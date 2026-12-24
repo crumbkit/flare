@@ -13,11 +13,13 @@
 //! is on, and is refused with [`ShareError::EveryoneUnbounded`] while it is
 //! off.
 //!
-//! A team grant reads when the team was created before its write and again
-//! after it. When the team was deleted, or deleted and created again, in
-//! between, the grant removes itself and answers
-//! [`ShareError::TeamNotFound`], so a grant never outlives a delete that
-//! swept the team's grants before the grant was written.
+//! A team grant reads when the team was created, and its directory id,
+//! before its write and again after it. The grant records the directory
+//! id, and opens only while the team keeps it. When the team was deleted,
+//! or deleted and created again, or its directory id changed, in between,
+//! the grant removes itself and answers [`ShareError::TeamNotFound`], so a
+//! grant never outlives a delete that swept the team's grants before the
+//! grant was written, and never records an id the team had only briefly.
 
 use super::{Actor, Shares};
 use crate::auth::Principal;
@@ -27,7 +29,7 @@ use crate::share::ShareId;
 use crate::sharing::error::ShareError;
 use crate::sharing::{Authority, ShareAction, Step, decide_actor};
 use crate::store::{GrantStore, GrantStoreError, ListKey, ShareStore};
-use crate::teams::{Audience, Group, Teams};
+use crate::teams::{Audience, DirectoryTeamId, Group, Teams};
 use crate::time::Timestamp;
 
 impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
@@ -116,7 +118,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let audience = self.audience_for(group)?;
         self.member_of(&actor, group).await?;
-        let since = self.team_since(group).await?;
+        let mark = self.team_mark(group).await?;
         let grantee = group.principal_id();
         let current = self
             .grants
@@ -128,10 +130,12 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             Authority::Owner => Granter::Owner(actor.id.clone()),
             Authority::Admin => Granter::Admin(actor.id.clone()),
         };
+        let team_id = mark.as_ref().and_then(|(_, team_id)| team_id.clone());
         let write = GrantWrite::new(id.clone(), grantee.clone(), Role::Reader, current, by, at)
-            .with_audience(audience);
+            .with_audience(audience)
+            .with_team_id(team_id);
         let granted = self.grants.grant(write).await?;
-        if self.team_since(group).await? == since {
+        if self.team_mark(group).await? == mark {
             return Ok(granted);
         }
         let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee);
@@ -142,17 +146,21 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         Err(ShareError::TeamNotFound)
     }
 
-    /// When the team of `group` was created, or `None` for everyone and for
-    /// a team that is not active.
-    async fn team_since(&self, group: &Group) -> Result<Option<Timestamp>, ShareError> {
-        match group {
-            Group::Everyone => Ok(None),
-            Group::Team(name) => self
-                .teams
-                .active(name)
-                .await
-                .map_err(|_| ShareError::Unavailable),
-        }
+    /// When the team of `group` was created and its directory id, or
+    /// `None` for everyone and for a team that is not active.
+    async fn team_mark(
+        &self,
+        group: &Group,
+    ) -> Result<Option<(Timestamp, Option<DirectoryTeamId>)>, ShareError> {
+        let Group::Team(name) = group else {
+            return Ok(None);
+        };
+        let unavailable = |_| ShareError::Unavailable;
+        let Some(since) = self.teams.active(name).await.map_err(unavailable)? else {
+            return Ok(None);
+        };
+        let id = self.teams.directory_id(name).await.map_err(unavailable)?;
+        Ok(Some((since, id)))
     }
 
     /// Ends the grant of `grantee` on `share`, read with `role`, as the

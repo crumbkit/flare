@@ -40,11 +40,11 @@ mod store;
 mod view;
 
 pub use directory::{
-    DocumentRefused, DocumentUnreadable, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS,
+    DocumentRefused, DocumentUnreadable, EntryProblem, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS,
     MAX_DOCUMENT_BYTES,
 };
 pub use document::{DOCUMENT_MAX_AGE, DocumentTeams, TeamsDocument};
-pub use names::{Admission, Audience, Group, MailDomain, TeamName};
+pub use names::{Admission, Audience, DirectoryTeamId, Group, MailDomain, TeamName};
 pub use service::FlareTeams;
 pub use store::{Team, TeamState, TeamStore, TeamStoreError};
 pub use view::{ManagedBy, TeamView};
@@ -182,6 +182,22 @@ pub trait Teams: Send + Sync {
         team: &TeamName,
     ) -> impl Future<Output = Result<Option<Timestamp>, TeamsError>> + Send {
         async move { Ok(self.exists(team).await?.then(|| Timestamp::from_secs(0))) }
+    }
+
+    /// The id that the deployment's directory gives the active team with
+    /// the name, or `None` for a team without one, such as a team flare
+    /// keeps, and when no active team has the name. A team grant records
+    /// it and opens only while the team still answers the same id. The
+    /// default answers `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`TeamsError::Unavailable`].
+    fn directory_id(
+        &self,
+        _team: &TeamName,
+    ) -> impl Future<Output = Result<Option<DirectoryTeamId>, TeamsError>> + Send {
+        async { Ok(None) }
     }
 
     /// The members of an active team.

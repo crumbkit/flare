@@ -115,7 +115,18 @@ impl<
                 }
             }
             for group in once_each(groups.to_vec()) {
-                if held(group.principal_id()) {
+                // A held team grant whose directory id is no longer the
+                // team's is written again, which records the id it has now.
+                let kept = current
+                    .iter()
+                    .find(|grant| grant.grantee() == &group.principal_id());
+                if let Some(grant) = kept
+                    && self
+                        .shares
+                        .records_current_id(grant)
+                        .await
+                        .map_err(FlareError::Share)?
+                {
                     continue;
                 }
                 let written = granted.len() + granted_groups.len();

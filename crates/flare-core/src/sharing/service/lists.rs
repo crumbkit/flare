@@ -1,7 +1,7 @@
 //! The [`Shares`] methods that list the caller's shares and the shares
 //! granted to the caller, whole or one page after a key.
 
-use super::groups::{CallerTeams, rank};
+use super::groups::{CallerTeams, rank, team_opens};
 use super::{Actor, OwnedPage, SharedWithMe, Shares, allowed};
 use crate::auth::Principal;
 use crate::grant::Grant;
@@ -137,6 +137,9 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     ///
     /// The page merges the caller's own grants, the grants of each active
     /// team the caller belongs to and, with `everyone`, the everyone grants.
+    /// A team grant whose recorded directory id differs from the team's id
+    /// now is dropped after the merge, as an everyone grant that does not
+    /// cover the caller is.
     /// Each list is read after `after` and at most `limit` deep, so the
     /// first `limit` grants of the merge are exact, and the next key is the
     /// last of those. Everyone grants whose audience does not cover the
@@ -168,12 +171,12 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             id: actor, person, ..
         } = self.actor(who)?;
         let limit = limit.clamp(1, MAX_LISTED);
+        let teams = self.active_teams(person).await?;
         let mut lists = vec![actor.clone()];
         lists.extend(
-            self.active_teams(person)
-                .await?
-                .into_iter()
-                .map(|team| Group::Team(team).principal_id()),
+            teams
+                .iter()
+                .map(|team| Group::Team(team.name.clone()).principal_id()),
         );
         if everyone {
             lists.push(Group::Everyone.principal_id());
@@ -197,9 +200,10 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let next = more.then(|| grants.last().map(ListKey::of_grant)).flatten();
         let mut order: Vec<ShareId> = Vec::with_capacity(grants.len());
         let mut best: HashMap<ShareId, Reached> = HashMap::new();
-        let opens = |grant: &Grant| {
-            Group::of_grantee(grant.grantee()) != Some(Group::Everyone)
-                || self.everyone_opens(grant, who)
+        let opens = |grant: &Grant| match Group::of_grantee(grant.grantee()) {
+            Some(Group::Everyone) => self.everyone_opens(grant, who),
+            Some(Group::Team(name)) => team_opens(&teams, &name, grant),
+            None => true,
         };
         for grant in grants.into_iter().filter(opens) {
             let group = Group::of_grantee(grant.grantee());

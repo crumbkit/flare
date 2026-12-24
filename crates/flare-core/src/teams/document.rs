@@ -10,13 +10,17 @@
 //! and the hook that [`DocumentTeams::on_refused`] sets is told why; the
 //! next read is tried once the kept copy is that old again.
 //!
-//! A team is active exactly while the document lists it. A team that
-//! leaves the document opens nothing, and its grants are dormant; when the
-//! name returns, its grants open again to the members the document then
-//! lists.
+//! A team is active exactly while the document lists it, and the document
+//! gives each team the id its directory knows it by. A team that leaves
+//! the document opens nothing, and its grants are dormant. A grant records
+//! the team's id when it is written and opens only while the document
+//! lists the name with that id: when the name returns with the same id,
+//! its grants open again to the members the document then lists, and when
+//! it returns with another id, as a new group of the same name does, they
+//! stay dormant.
 
 use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
-use super::names::TeamName;
+use super::names::{DirectoryTeamId, TeamName};
 use super::{Teams, TeamsError};
 use crate::person::{IdentityKind, Person};
 use std::fmt;
@@ -203,6 +207,10 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> Teams for DocumentTeams
 
     async fn exists(&self, team: &TeamName) -> Result<bool, TeamsError> {
         Ok(self.current().await?.exists(team))
+    }
+
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
+        Ok(self.current().await?.directory_id(team).cloned())
     }
 
     async fn members(&self, team: &TeamName) -> Result<Vec<Person>, TeamsError> {

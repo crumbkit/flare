@@ -10,6 +10,9 @@ use std::fmt;
 /// The longest team name, in bytes.
 const MAX_TEAM_NAME: usize = 40;
 
+/// The longest directory team id, in bytes.
+const MAX_DIRECTORY_ID: usize = 128;
+
 /// The longest mail domain, in bytes.
 const MAX_DOMAIN: usize = 253;
 
@@ -117,6 +120,46 @@ impl fmt::Display for Group {
             Self::Team(name) => write!(formatter, "{TEAM_PREFIX}{name}"),
             Self::Everyone => formatter.write_str(EVERYONE),
         }
+    }
+}
+
+/// The id that the deployment's directory gives a team, such as a Google
+/// Workspace group id or an LDAP `entryUUID`: 1 to 128 visible ASCII
+/// characters. It names a group and stays the same while the group keeps
+/// its name or changes its members; a new group of the same name gets a
+/// new id, which is how a grant tells the two apart.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct DirectoryTeamId(String);
+
+impl TryFrom<&str> for DirectoryTeamId {
+    type Error = ParseError;
+
+    fn try_from(text: &str) -> Result<Self, ParseError> {
+        let subject = Subject::DirectoryTeamId;
+        if text.is_empty() {
+            return Err(ParseError::Empty { subject });
+        }
+        if text.len() > MAX_DIRECTORY_ID {
+            return Err(ParseError::TooLong {
+                subject,
+                max: MAX_DIRECTORY_ID,
+            });
+        }
+        if !text.bytes().all(|byte| byte.is_ascii_graphic()) {
+            return Err(ParseError::Malformed {
+                subject,
+                rule: "visible ASCII characters",
+            });
+        }
+        Ok(Self(text.to_owned()))
+    }
+}
+
+impl DirectoryTeamId {
+    /// The id as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        &self.0
     }
 }
 

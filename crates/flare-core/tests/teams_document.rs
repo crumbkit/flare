@@ -6,9 +6,9 @@
 
 use flare_core::contract::block_on;
 use flare_core::{
-    DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable, IdentityKind,
-    MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES, MAX_TEAMS_JOINED, ManagedBy,
-    Person, TeamName, Teams, TeamsDocument, TeamsError, Timestamp,
+    DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable,
+    EntryProblem, IdentityKind, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES,
+    MAX_TEAMS_JOINED, ManagedBy, Person, TeamName, Teams, TeamsDocument, TeamsError, Timestamp,
 };
 use serde_json::{Value, json};
 use std::future::Future as _;
@@ -135,12 +135,26 @@ fn team(name: &str) -> TeamName {
     TeamName::try_from(name).unwrap()
 }
 
+/// One team's entry in a teams document: its directory id and members.
+fn entry(id: &str, members: &[&str]) -> Value {
+    json!({"id": id, "members": members})
+}
+
 fn design() -> Value {
     json!({"teams": {
-        "design": ["bo@example.com", "ana@example.com"],
-        "ops": ["ana@example.com"],
-        "sales": ["cy@example.com"],
+        "design": entry("g-design", &["bo@example.com", "ana@example.com"]),
+        "ops": entry("g-ops", &["ana@example.com"]),
+        "sales": entry("g-sales", &["cy@example.com"]),
     }})
+}
+
+/// A document in which design has ana alone.
+fn design_of_ana() -> Value {
+    json!({"teams": {"design": entry("g-design", &["ana@example.com"])}})
+}
+
+fn directory_id(text: &str) -> DirectoryTeamId {
+    DirectoryTeamId::try_from(text).unwrap()
 }
 
 fn loaded(document: &Value) -> (DocumentTeams<Sync>, Sync) {
@@ -240,14 +254,15 @@ fn every_change_answers_managed_elsewhere_and_the_teams_stay_as_the_document_say
 
 #[test]
 fn a_username_deployment_reads_usernames_and_refuses_an_address() {
-    let sync = Sync::holding(&json!({"teams": {"design": ["ana", "bo"]}}));
+    let sync = Sync::holding(&json!({"teams": {"design": entry("g-design", &["ana", "bo"])}}));
     let teams = block_on(DocumentTeams::load(sync, IdentityKind::Username)).unwrap();
     let ana = IdentityKind::Username.person("ana").unwrap();
     assert_eq!(
         block_on(teams.teams_of(&ana)).unwrap(),
         vec![team("design")]
     );
-    let mixed = Sync::holding(&json!({"teams": {"design": ["ana", "bo@example.com"]}}));
+    let mixed =
+        Sync::holding(&json!({"teams": {"design": entry("g-design", &["ana", "bo@example.com"])}}));
     let refusal = block_on(DocumentTeams::load(mixed, IdentityKind::Username)).unwrap_err();
     assert_eq!(
         refusal,
@@ -266,19 +281,25 @@ fn a_document_that_is_not_the_teams_shape_is_refused_without_repeating_its_text(
         DocumentRefused::Malformed { .. }
     ));
     let wrong = refused(br#"{"teams": {"design": "ana@example.com"}}"#);
-    assert!(matches!(wrong, DocumentRefused::Malformed { .. }));
+    assert_eq!(
+        wrong,
+        DocumentRefused::Entry {
+            team: team("design"),
+            problem: EntryProblem::NotAnObject
+        }
+    );
     assert!(!wrong.to_string().contains("ana@"), "{wrong}");
     let extra = refused(br#"{"teams": {}, "owners": {}}"#);
     assert!(matches!(extra, DocumentRefused::Malformed { .. }));
     assert_eq!(
-        refused(br#"{"teams": {"design": ["not an address"]}}"#),
+        refused(br#"{"teams": {"design": {"id": "g", "members": ["not an address"]}}}"#),
         DocumentRefused::Member {
             team: team("design"),
             position: 1
         }
     );
     assert_eq!(
-        refused(br#"{"teams": {"ana@example.com": []}}"#),
+        refused(br#"{"teams": {"ana@example.com": {"id": "g", "members": []}}}"#),
         DocumentRefused::TeamName { position: 1 }
     );
 }
@@ -301,7 +322,10 @@ fn a_document_with_too_many_teams_is_refused_and_one_at_the_limit_is_read() {
         let teams: serde_json::Map<String, Value> = teams
             .into_iter()
             .enumerate()
-            .map(|(index, (name, _))| (name, json!([format!("p{index}@example.com")])))
+            .map(|(index, (name, _))| {
+                let member = format!("p{index}@example.com");
+                (name, entry(&format!("g{index}"), &[member.as_str()]))
+            })
             .collect();
         json!({ "teams": teams })
     };
@@ -315,10 +339,10 @@ fn a_document_with_too_many_teams_is_refused_and_one_at_the_limit_is_read() {
 fn a_team_with_too_many_members_is_refused_and_one_at_the_limit_is_read() {
     let members =
         |count: usize| -> Vec<String> { (0..count).map(|i| format!("p{i}@example.com")).collect() };
-    let at_limit = Sync::holding(&json!({"teams": {"big": members(MAX_DIRECTORY_MEMBERS)}}));
+    let big = |count: usize| json!({"teams": {"big": {"id": "g-big", "members": members(count)}}});
+    let at_limit = Sync::holding(&big(MAX_DIRECTORY_MEMBERS));
     assert!(block_on(DocumentTeams::load(at_limit, IdentityKind::Email)).is_ok());
-    let over =
-        serde_json::to_vec(&json!({"teams": {"big": members(MAX_DIRECTORY_MEMBERS + 1)}})).unwrap();
+    let over = serde_json::to_vec(&big(MAX_DIRECTORY_MEMBERS + 1)).unwrap();
     assert_eq!(
         refused(&over),
         DocumentRefused::TooManyMembers { team: team("big") }
@@ -332,7 +356,10 @@ fn a_person_in_too_many_teams_is_refused_naming_the_team_and_position_and_never_
             .map(|index| {
                 (
                     format!("t{index:02}"),
-                    json!(["bo@example.com", "ana@example.com"]),
+                    entry(
+                        &format!("g{index:02}"),
+                        &["bo@example.com", "ana@example.com"],
+                    ),
                 )
             })
             .collect();
@@ -370,7 +397,7 @@ fn a_copy_younger_than_the_max_age_is_kept_and_an_older_one_is_read_again() {
     let clock = Clock::new();
     let teams = teams.with_clock(clock.reader());
     let reads = sync.reads();
-    sync.write(&json!({"teams": {"design": ["ana@example.com"]}}));
+    sync.write(&design_of_ana());
     clock.advance(DOCUMENT_MAX_AGE - Duration::from_secs(1));
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 2);
     assert_eq!(sync.reads(), reads);
@@ -403,7 +430,7 @@ fn a_refused_reread_keeps_the_last_good_copy_and_reports_why() {
     clock.advance(DOCUMENT_MAX_AGE);
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 2);
     assert_eq!(flare_core::lock::recovered(&seen).len(), 2);
-    sync.write(&json!({"teams": {"design": ["ana@example.com"]}}));
+    sync.write(&design_of_ana());
     clock.advance(DOCUMENT_MAX_AGE);
     assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 1);
 }
@@ -413,7 +440,7 @@ fn a_team_that_leaves_the_document_stops_existing_and_returns_with_its_name() {
     let (teams, sync) = loaded(&design());
     let clock = Clock::new();
     let teams = teams.with_clock(clock.reader());
-    sync.write(&json!({"teams": {"ops": ["ana@example.com"]}}));
+    sync.write(&json!({"teams": {"ops": entry("g-ops", &["ana@example.com"])}}));
     clock.advance(DOCUMENT_MAX_AGE);
     assert!(!block_on(teams.exists(&team("design"))).unwrap());
     assert_eq!(
@@ -434,8 +461,9 @@ fn the_debug_output_names_no_member() {
 
 #[test]
 fn a_document_that_names_one_team_twice_is_refused_as_malformed() {
-    let twice =
-        refused(br#"{"teams": {"design": ["ana@example.com"], "design": ["bo@example.com"]}}"#);
+    let twice = refused(
+        br#"{"teams": {"design": {"id": "a", "members": ["ana@example.com"]}, "design": {"id": "b", "members": ["bo@example.com"]}}}"#,
+    );
     assert!(
         matches!(twice, DocumentRefused::Malformed { .. }),
         "{twice:?}"
@@ -463,8 +491,7 @@ fn slow() -> (
 fn a_second_stale_call_during_a_slow_read_answers_from_the_old_copy_without_reading() {
     let (teams, slow, clock) = slow();
     let reads = slow.sync.reads();
-    slow.sync
-        .write(&json!({"teams": {"design": ["ana@example.com"]}}));
+    slow.sync.write(&design_of_ana());
     slow.shut();
     clock.advance(DOCUMENT_MAX_AGE);
     let design = team("design");
@@ -488,8 +515,7 @@ fn a_second_stale_call_during_a_slow_read_answers_from_the_old_copy_without_read
 fn a_read_whose_call_is_dropped_clears_the_reading_mark_and_the_next_call_reads() {
     let (teams, slow, clock) = slow();
     let reads = slow.sync.reads();
-    slow.sync
-        .write(&json!({"teams": {"design": ["ana@example.com"]}}));
+    slow.sync.write(&design_of_ana());
     slow.shut();
     clock.advance(DOCUMENT_MAX_AGE);
     let design = team("design");
@@ -500,4 +526,133 @@ fn a_read_whose_call_is_dropped_clears_the_reading_mark_and_the_next_call_reads(
     slow.open();
     assert_eq!(block_on(teams.members(&design)).unwrap().len(), 1);
     assert_eq!(slow.sync.reads(), reads + 2);
+}
+
+#[test]
+fn each_listed_team_answers_its_directory_id_and_a_team_not_listed_answers_none() {
+    let (teams, _) = loaded(&design());
+    assert_eq!(
+        block_on(teams.directory_id(&team("design"))).unwrap(),
+        Some(directory_id("g-design"))
+    );
+    assert_eq!(
+        block_on(teams.directory_id(&team("ops"))).unwrap(),
+        Some(directory_id("g-ops"))
+    );
+    assert_eq!(block_on(teams.directory_id(&team("legal"))).unwrap(), None);
+}
+
+#[test]
+fn a_team_that_returns_under_another_id_answers_the_new_id() {
+    let (teams, sync) = loaded(&design());
+    let clock = Clock::new();
+    let teams = teams.with_clock(clock.reader());
+    sync.write(&json!({"teams": {"design": entry("g-new", &["ana@example.com"])}}));
+    clock.advance(DOCUMENT_MAX_AGE);
+    assert_eq!(
+        block_on(teams.directory_id(&team("design"))).unwrap(),
+        Some(directory_id("g-new"))
+    );
+}
+
+#[test]
+fn a_team_in_the_list_form_or_missing_a_key_or_with_another_key_is_refused_naming_the_team() {
+    let problem = |document: &[u8]| -> (DocumentRefused, String) {
+        let refusal = refused(document);
+        let text = refusal.to_string();
+        (refusal, text)
+    };
+    let cases: [(&[u8], EntryProblem); 5] = [
+        (
+            br#"{"teams": {"design": ["ana@example.com"]}}"#,
+            EntryProblem::NotAnObject,
+        ),
+        (
+            br#"{"teams": {"design": {"members": ["ana@example.com"]}}}"#,
+            EntryProblem::NoId,
+        ),
+        (
+            br#"{"teams": {"design": {"id": "g"}}}"#,
+            EntryProblem::NoMembers,
+        ),
+        (
+            br#"{"teams": {"design": {"id": "g", "members": [], "ana@example.com": 1}}}"#,
+            EntryProblem::OtherKey,
+        ),
+        (
+            br#"{"teams": {"design": {"id": "g", "members": "ana@example.com"}}}"#,
+            EntryProblem::MembersNotText,
+        ),
+    ];
+    for (document, wanted) in cases {
+        let (refusal, text) = problem(document);
+        assert_eq!(
+            refusal,
+            DocumentRefused::Entry {
+                team: team("design"),
+                problem: wanted
+            }
+        );
+        assert!(text.contains("design"), "{text}");
+        assert!(!text.contains("ana@"), "{text}");
+    }
+    let (teams, _) = loaded(&json!({"teams": {"design": entry("g", &[])}}));
+    assert!(block_on(teams.exists(&team("design"))).unwrap());
+}
+
+#[test]
+fn an_id_of_one_to_128_visible_characters_is_read_and_any_other_is_refused() {
+    let longest = "x".repeat(128);
+    let (teams, _) = loaded(&json!({"teams": {"design": entry(&longest, &[])}}));
+    assert_eq!(
+        block_on(teams.directory_id(&team("design"))).unwrap(),
+        Some(directory_id(&longest))
+    );
+    let (teams, _) = loaded(&json!({"teams": {"design": entry("03x8tuzt3hqdv5p", &[])}}));
+    assert!(block_on(teams.exists(&team("design"))).unwrap());
+    for bad in [
+        String::new(),
+        "x".repeat(129),
+        "a b".to_owned(),
+        "é".to_owned(),
+    ] {
+        let document = json!({"teams": {"design": entry(&bad, &[])}});
+        assert_eq!(
+            refused(&serde_json::to_vec(&document).unwrap()),
+            DocumentRefused::Entry {
+                team: team("design"),
+                problem: EntryProblem::BadId
+            },
+            "{bad:?}"
+        );
+    }
+    let numeric = refused(br#"{"teams": {"design": {"id": 7, "members": []}}}"#);
+    assert_eq!(
+        numeric,
+        DocumentRefused::Entry {
+            team: team("design"),
+            problem: EntryProblem::BadId
+        }
+    );
+}
+
+#[test]
+fn two_teams_with_one_id_are_refused_naming_the_second_and_two_ids_are_read() {
+    let repeated = json!({"teams": {
+        "design": entry("g-1", &["ana@example.com"]),
+        "ops": entry("g-1", &["bo@example.com"]),
+    }});
+    assert_eq!(
+        refused(&serde_json::to_vec(&repeated).unwrap()),
+        DocumentRefused::Entry {
+            team: team("ops"),
+            problem: EntryProblem::RepeatedId
+        }
+    );
+    let distinct = json!({"teams": {
+        "design": entry("g-1", &["ana@example.com"]),
+        "ops": entry("g-2", &["bo@example.com"]),
+    }});
+    let (teams, _) = loaded(&distinct);
+    assert!(block_on(teams.exists(&team("ops"))).unwrap());
 }

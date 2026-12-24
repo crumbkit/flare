@@ -38,7 +38,8 @@ fn key(text: &str) -> TeamsObjectKey {
 async fn a_teams_document_in_the_bucket_gives_the_teams_it_lists() {
     let config = fresh_config().await;
     let stores = Stores::connect_at(&config, &endpoints());
-    let body = br#"{"teams": {"design": ["ana@example.com"]}}"#.to_vec();
+    let body =
+        br#"{"teams": {"design": {"id": "g-design", "members": ["ana@example.com"]}}}"#.to_vec();
     put(config.bucket().as_str(), "teams/directory.json", body).await;
     let document = stores.teams_document(key("teams/directory.json"));
     let teams = DocumentTeams::load(document, IdentityKind::Email)

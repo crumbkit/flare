@@ -50,7 +50,11 @@ fn directory(fixture: &TeamsFixture, people: People) -> DocumentTeams<Fixed> {
         .iter()
         .map(|(name, members)| {
             let members: Vec<&str> = members.iter().map(|member| member.as_str()).collect();
-            (name.as_str().to_owned(), json!(members))
+            let id = format!("id-{}", name.as_str());
+            (
+                name.as_str().to_owned(),
+                json!({"id": id, "members": members}),
+            )
         })
         .collect();
     let bytes = serde_json::to_vec(&json!({ "teams": teams })).unwrap();
