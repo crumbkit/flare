@@ -629,3 +629,137 @@ async fn a_cli_login_by_a_person_the_rule_does_not_name_shows_the_refusal_with_t
         "alice's status"
     );
 }
+
+/// The id that the token of [`held`] with `mark` has.
+fn token_id_of(mark: char) -> String {
+    mark.to_string().repeat(32)
+}
+
+/// What `site` answers `method` on `path` with the bearer `token`.
+async fn with_token(site: &Hosted, method: &str, path: &str, token: &str) -> (u16, Option<String>) {
+    let call = site.request(method, path).bearer(token);
+    let call = match method {
+        "GET" | "DELETE" => call,
+        _ => call.body("application/json", b"{}".to_vec()),
+    };
+    let reply = call.send().await;
+    (reply.status, reply.code())
+}
+
+#[tokio::test]
+async fn a_token_whose_owner_leaves_the_admit_rule_revokes_itself_and_stays_ended_when_the_owner_returns()
+ {
+    let kept = Kept::new().await;
+    let held = held(&kept.tokens, email("rita"), String::new(), 'a').await;
+    let own = format!("/api/tokens/{}", token_id_of('a'));
+    let left = kept.serve(&["alice"]).await;
+    assert_eq!(with_token(&left, "DELETE", &own, &held.token).await.0, 204);
+    let back = kept.serve(&["alice", "rita"]).await;
+    let refused = with_token(&back, "GET", "/api/shares?scope=mine", &held.token).await;
+    assert_eq!(
+        refused,
+        (401, Some("flare::tokens::sign_in_needed".to_owned()))
+    );
+}
+
+#[tokio::test]
+async fn a_token_whose_owner_leaves_the_admit_rule_can_do_nothing_but_revoke_itself() {
+    let kept = Kept::new().await;
+    let held = held(&kept.tokens, email("rita"), String::new(), 'a').await;
+    let other = held_second(&kept, 'b').await;
+    let refused = (401, Some("flare::tokens::sign_in_needed".to_owned()));
+    let left = kept.serve(&["alice"]).await;
+    let others = format!("/api/tokens/{}", token_id_of('b'));
+    for (method, path) in [
+        ("GET", "/api/shares?scope=mine"),
+        ("POST", "/api/shares"),
+        ("GET", "/api/teams"),
+        ("DELETE", others.as_str()),
+    ] {
+        let got = with_token(&left, method, path, &held.token).await;
+        assert_eq!(got, refused, "{method} {path}");
+    }
+    let back = kept.serve(&["alice", "rita"]).await;
+    assert_eq!(
+        with_token(&back, "GET", "/api/shares?scope=mine", &other)
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        with_token(&back, "GET", "/api/shares?scope=mine", &held.token)
+            .await
+            .0,
+        200
+    );
+}
+
+/// A second token of rita in `kept`'s token store, with `mark`. Its label
+/// differs from [`held`]'s, because a new token ends the owner's older one
+/// with the same label.
+async fn held_second(kept: &Kept, mark: char) -> String {
+    let secret = mark.to_string().repeat(43);
+    let id = token_id_of(mark);
+    let token = NewToken::new(
+        TokenId::try_from(id.as_str()).unwrap(),
+        digest_of(&secret),
+        email("rita").into(),
+        TokenLabel::try_from("second").unwrap(),
+        now(),
+    );
+    minted(&*kept.tokens, token).await.unwrap();
+    format!("flare_{id}_{secret}")
+}
+
+#[tokio::test]
+async fn a_self_revoke_of_a_token_that_is_not_active_answers_sign_in_needed_and_ends_nothing() {
+    let kept = Kept::new().await;
+    let held = held(&kept.tokens, email("rita"), String::new(), 'a').await;
+    let own = format!("/api/tokens/{}", token_id_of('a'));
+    let refused = (401, Some("flare::tokens::sign_in_needed".to_owned()));
+    let left = kept.serve(&["alice"]).await;
+    let unknown = format!("flare_{}_{}", token_id_of('d'), "d".repeat(43));
+    let unknown_path = format!("/api/tokens/{}", token_id_of('d'));
+    assert_eq!(
+        with_token(&left, "DELETE", &unknown_path, &unknown).await,
+        refused
+    );
+    let wrong_secret = format!("flare_{}_{}", token_id_of('a'), "e".repeat(43));
+    assert_eq!(
+        with_token(&left, "DELETE", &own, &wrong_secret).await,
+        refused
+    );
+    let back = kept.serve(&["alice", "rita"]).await;
+    assert_eq!(
+        with_token(&back, "GET", "/api/shares?scope=mine", &held.token)
+            .await
+            .0,
+        200
+    );
+    let left = kept.serve(&["alice"]).await;
+    assert_eq!(with_token(&left, "DELETE", &own, &held.token).await.0, 204);
+    assert_eq!(
+        with_token(&left, "DELETE", &own, &held.token).await,
+        refused
+    );
+}
+
+#[tokio::test]
+async fn a_self_revoke_of_an_expired_token_answers_sign_in_needed() {
+    let kept = Kept::new().await;
+    let secret = "f".repeat(43);
+    let id = token_id_of('f');
+    let long_ago = Timestamp::from_secs(now().as_secs() - 91 * 24 * 60 * 60);
+    let token = NewToken::new(
+        TokenId::try_from(id.as_str()).unwrap(),
+        digest_of(&secret),
+        email("rita").into(),
+        TokenLabel::try_from("old").unwrap(),
+        long_ago,
+    );
+    minted(&*kept.tokens, token).await.unwrap();
+    let bearer = format!("flare_{id}_{secret}");
+    let left = kept.serve(&["alice"]).await;
+    let got = with_token(&left, "DELETE", &format!("/api/tokens/{id}"), &bearer).await;
+    assert_eq!(got, (401, Some("flare::tokens::sign_in_needed".to_owned())));
+}

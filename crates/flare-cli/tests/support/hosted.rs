@@ -40,7 +40,7 @@ pub const ASKER: &str = "bea@example.com";
 
 /// The `oidc.admit` of every rig but [`Rig::admitting_anyone`]: ada as
 /// `ada` and [`ASKER`] as `bea`.
-const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada"},{"email":"bea@example.com","principal":"bea"}]}"#;
+pub const ALLOW_LIST: &str = r#"{"emails":[{"email":"ada@example.com","principal":"ada"},{"email":"bea@example.com","principal":"bea"}]}"#;
 
 /// How long a step waits for the server or for the CLI.
 const WAIT: Duration = Duration::from_secs(60);
@@ -279,6 +279,13 @@ impl Rig {
         };
         rig.configure(extra);
         rig
+    }
+
+    /// Makes `admit` the config's `oidc.admit` and writes the config with
+    /// a `hosted` object that ends with `extra`.
+    pub fn admit(&mut self, admit: &'static str, extra: &str) {
+        self.admit = admit;
+        self.configure(extra);
     }
 
     /// Writes the config, whose `hosted` object ends with `extra`.

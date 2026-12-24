@@ -7,8 +7,8 @@ use super::upload::DRAWS;
 use super::{Answer, Refusal, Sharing, TokenCheck, log_domain_refusal};
 use flare_contract::{ApiCode, ExchangeRequest, TokenIssued, utc};
 use flare_core::{
-    Digest, LoginCode, NewToken, Principal, Timestamp, TokenId, TokenLabel, TokenStore,
-    TokenStoreError,
+    Digest, LoginCode, NewToken, Principal, StoredToken, Timestamp, TokenId, TokenLabel,
+    TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 
@@ -20,15 +20,11 @@ where
         let Some((id, presented)) = split(token) else {
             return TokenCheck::NotOurs;
         };
-        let stored = match self.tokens.get(&id).await {
+        let stored = match self.active(&id, &presented, now).await {
             Ok(stored) => stored,
-            Err(TokenStoreError::NotFound) => return TokenCheck::Refused(ApiCode::SignInNeeded),
-            Err(_) => return TokenCheck::Refused(ApiCode::TokensUnavailable),
+            Err(code) => return TokenCheck::Refused(code),
         };
         let owner = stored.owner();
-        if !same(stored.digest(), &presented) || !stored.is_active(now) {
-            return TokenCheck::Refused(ApiCode::SignInNeeded);
-        }
         let admitted = self
             .admit
             .admits(owner, stored.email(), stored.admit_domain());
@@ -39,6 +35,50 @@ where
         let email = stored.email().cloned();
         let principal = Principal::with_person(owner.principal_id(), owner.clone(), email);
         TokenCheck::Principal(principal.with_admit_domain(stored.admit_domain().cloned()))
+    }
+
+    /// The stored token `id` when `presented` is its secret and it is
+    /// active at `now`. Both a bearer check and a token's revoke of itself
+    /// read it here.
+    async fn active(
+        &self,
+        id: &TokenId,
+        presented: &Digest,
+        now: Timestamp,
+    ) -> Result<StoredToken, ApiCode> {
+        let stored = match self.tokens.get(id).await {
+            Ok(stored) => stored,
+            Err(TokenStoreError::NotFound) => return Err(ApiCode::SignInNeeded),
+            Err(_) => return Err(ApiCode::TokensUnavailable),
+        };
+        if !same(stored.digest(), presented) || !stored.is_active(now) {
+            return Err(ApiCode::SignInNeeded);
+        }
+        Ok(stored)
+    }
+
+    /// Revokes the token `id` for a request whose bearer `token` is that
+    /// token, whether or not the admit rule lists its owner, or `None` when
+    /// `token` is not a flare token of the id `id`.
+    pub(super) async fn revoked_own(
+        &self,
+        token: &SecretString,
+        id: &TokenId,
+        now: Timestamp,
+    ) -> Option<Answer> {
+        let (own, presented) = split(token)?;
+        if own != *id {
+            return None;
+        }
+        let stored = match self.active(&own, &presented, now).await {
+            Ok(stored) => stored,
+            Err(code) => return Some(Err(code.into())),
+        };
+        let revoked = self.tokens.revoke(&own, stored.owner(), now).await;
+        Some(match revoked {
+            Ok(()) => Ok((204, None)),
+            Err(error) => Err(token_error(error).into()),
+        })
     }
 
     pub(super) async fn code(

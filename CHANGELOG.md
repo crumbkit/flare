@@ -8,6 +8,14 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- A flare token can revoke itself with `DELETE /api/tokens/{id}` whether
+  or not the admit rule still lists its owner. After an operator takes a
+  person off the rule, that person's `flare logout` revokes the token on
+  the server and prints `revoked: true`, and the token stays refused if
+  the person is listed again. The token gets 401
+  `flare::tokens::sign_in_needed` on every other route and on a revoke of
+  any other token.
+
 - One person writes at most 200 comments and replies on one flare, and
   their deleted ones still count. The 201st write fails with the new code
   `flare::comments::too_many_yours`, status 409, and the comment field

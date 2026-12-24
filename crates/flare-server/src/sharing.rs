@@ -71,7 +71,7 @@ use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
     Admission, AllAdmitted, Digest, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareId,
-    ShareVersion, StoredFile, Timestamp,
+    ShareVersion, StoredFile, Timestamp, TokenId,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -233,6 +233,18 @@ pub(crate) trait Api: Send + Sync {
     /// Checks a bearer token at `now`.
     fn authenticate<'a>(&'a self, token: &'a SecretString, now: Timestamp)
     -> Boxed<'a, TokenCheck>;
+
+    /// Revokes the token `id` for a request whose bearer `token` is that
+    /// same flare token, at `now`, without asking the admit rule. Answers
+    /// `None` when `token` is not a flare token or names another id. A
+    /// token that is unknown, has another secret, or is not active
+    /// answers `sign_in_needed`.
+    fn revoke_own<'a>(
+        &'a self,
+        token: &'a SecretString,
+        id: &'a TokenId,
+        now: Timestamp,
+    ) -> Boxed<'a, Option<Answer>>;
 
     /// Whether the site's admit rule still admits `who`, which a session
     /// cookie must pass as a bearer token does, or why it does not. A

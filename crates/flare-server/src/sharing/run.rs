@@ -106,6 +106,15 @@ where
         Box::pin(self.checked(token, now))
     }
 
+    fn revoke_own<'a>(
+        &'a self,
+        token: &'a SecretString,
+        id: &'a TokenId,
+        now: Timestamp,
+    ) -> Boxed<'a, Option<Answer>> {
+        Box::pin(self.revoked_own(token, id, now))
+    }
+
     fn issue_code<'a>(
         &'a self,
         who: &'a Principal,
