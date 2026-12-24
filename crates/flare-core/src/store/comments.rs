@@ -22,6 +22,11 @@ pub enum CommentStoreError {
     /// written.
     #[error("the limit is reached")]
     TooMany,
+    /// The author, who does not own the flare, already wrote the most
+    /// comments and replies one person may write on it. Nothing was
+    /// written.
+    #[error("the author's limit on this flare is reached")]
+    TooManyYours,
     /// The store could not answer. After a write the outcome is unknown.
     #[error("the comment store is unavailable")]
     Unavailable,
@@ -45,15 +50,19 @@ pub enum Added {
 /// visible to a read exactly when its position is at or below the
 /// response store's head. The store holds at most
 /// [`MAX_COMMENTS_PER_FLARE`](crate::MAX_COMMENTS_PER_FLARE) comments and
-/// replies per flare.
+/// replies per flare, and at most
+/// [`MAX_COMMENTS_PER_PERSON`](crate::MAX_COMMENTS_PER_PERSON) by one
+/// author on one flare, unless [`NewComment::by_owner`] says the author
+/// owns it. A deleted comment still counts.
 pub trait CommentStore: Send + Sync {
     /// Writes a comment, once per author, flare and key. A repeat answers
-    /// the first comment as [`Added::Repeated`], before the flare's limit
-    /// is checked.
+    /// the first comment as [`Added::Repeated`], before either limit is
+    /// checked.
     ///
     /// # Errors
     ///
-    /// Returns [`CommentStoreError::TooMany`] and
+    /// Returns [`CommentStoreError::TooMany`],
+    /// [`CommentStoreError::TooManyYours`] and
     /// [`CommentStoreError::Unavailable`].
     fn add(
         &self,

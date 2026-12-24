@@ -16,7 +16,7 @@
 
 use super::Ctx;
 use super::body::{Senders, read_body};
-use crate::metrics::Event;
+use crate::metrics::{Event, Limit};
 use crate::problem::{Code, Problem, document_reply};
 use crate::reply::Reply;
 use crate::sharing::{
@@ -262,6 +262,13 @@ where
                 };
                 if route == ApiRoute::CreateShare && answer.is_ok() {
                     ctx.shared.count(Event::ShareCreated);
+                }
+                if let Err(refusal) = &answer
+                    && refusal.code == ApiCode::TooManyYourComments
+                {
+                    ctx.shared.count(Event::LimitReached {
+                        limit: Limit::Comments,
+                    });
                 }
                 answer
             }

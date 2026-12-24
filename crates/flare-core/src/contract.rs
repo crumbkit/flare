@@ -173,6 +173,7 @@ clauses! {
     AnUnknownCommentIsNotFound => "an unknown comment is not found by a read, an edit or a delete, and nothing is written",
     ConcurrentEditAndDeleteLeaveOneConsistentState => "an edit and a delete that run together leave the comment deleted, and an edit that succeeded left its event",
     TheFlareLimitHolds => "a flare at the comment limit refuses the next comment and writes nothing, still answers a repeat with the first comment, and does not affect another flare",
+    ThePersonLimitHolds => "an author at the person limit on a flare is refused the next comment and nothing is written, a repeat still answers the first comment, a deleted comment still counts, and another author, the flare's owner and another flare are not affected",
     AnAdvanceMakesTheCursor => "a cursor that was never advanced is absent, and an advance makes it and reads back",
     ACursorNeverMovesBack => "an advance to a lower position keeps the higher one and answers it",
     CursorsAreKeptApart => "cursors of two people or of two names do not meet",
@@ -208,6 +209,7 @@ clauses! {
     RequestsAreKeptApart => "requests of two people, on two flares or of two owners do not meet, and each list holds its requests newest first",
     AListHoldsTheNewestHundred => "a list holds at most 100 requests, the newest, and says when more exist",
     ConcurrentAsksStoreOneRequest => "two asks of one person on one flare that run together store one request",
+    TheDailyLimitHolds => "a person's new request past the day's limit answers limit reached and writes nothing, a repeat still answers the first request, another person can ask, the next UTC day accepts again, and two asks that run together at one below the limit store one",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

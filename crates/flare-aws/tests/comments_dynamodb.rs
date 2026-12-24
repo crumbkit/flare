@@ -75,6 +75,16 @@ mod comments {
             .await
             .unwrap();
     }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn the_person_limit_holds() {
+        let fixture = CommentFixture::standard().unwrap();
+        let stores = fresh().await;
+        let store = stores.comments.clone().with_person_limit(3);
+        comment_store::the_person_limit_holds(&store, &fixture, 3)
+            .await
+            .unwrap();
+    }
 }
 
 mod cursors {

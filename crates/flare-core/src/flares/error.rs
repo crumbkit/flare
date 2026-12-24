@@ -62,6 +62,10 @@ pub enum FlareError {
     /// The flare holds the most comments and replies it may.
     #[error("the flare holds the most comments it may")]
     TooManyComments,
+    /// The caller, who does not own the flare, already wrote the most
+    /// comments and replies one person may write on it.
+    #[error("the caller wrote the most comments one person may write on the flare")]
+    TooManyYourComments,
     /// The caller has no cursor of that name.
     #[error("no such cursor")]
     CursorNotFound,

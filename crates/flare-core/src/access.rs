@@ -6,6 +6,11 @@
 //! then on, so the person can ask again. A request grants nothing: access
 //! changes only through a grant. While a request lives, a second request of
 //! the same person on the same flare writes nothing and answers the first.
+//!
+//! One person makes at most [`MAX_NEW_REQUESTS_PER_DAY`] new requests in
+//! one UTC day, across every flare. A further ask that day writes nothing
+//! and answers [`Asked::LimitReached`]. A repeat of a live request is not a
+//! new request, so it does not count.
 
 use crate::name::PrincipalId;
 use crate::share::ShareId;
@@ -17,6 +22,13 @@ pub const ACCESS_REQUEST_LIFE: u64 = 30 * 24 * 60 * 60;
 /// The most requests one list answers. A list of more says that more
 /// exist.
 pub const MAX_LISTED_REQUESTS: usize = 100;
+
+/// The most new requests one person makes in one UTC day, across every
+/// flare.
+pub const MAX_NEW_REQUESTS_PER_DAY: usize = 20;
+
+/// The length of a day, in seconds.
+const DAY: u64 = 24 * 60 * 60;
 
 /// One person's request for access to one flare.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -63,6 +75,18 @@ impl AccessRequest {
     pub fn lives_at(&self, now: Timestamp) -> bool {
         now < self.expires()
     }
+
+    /// The UTC day the request was made on, as days since 1970.
+    #[must_use]
+    pub fn day(&self) -> u64 {
+        self.asked.as_secs() / DAY
+    }
+
+    /// When the UTC day of the request started.
+    #[must_use]
+    pub fn day_start(&self) -> Timestamp {
+        Timestamp::from_secs(self.day().saturating_mul(DAY))
+    }
 }
 
 /// What a request to ask did.
@@ -74,15 +98,19 @@ pub enum Asked {
     /// A live request of the same person on the same flare was held, so
     /// nothing was written. It holds that first request.
     AlreadySent(AccessRequest),
+    /// The person already made [`MAX_NEW_REQUESTS_PER_DAY`] new requests
+    /// on the UTC day of this one, so nothing was written.
+    LimitReached,
 }
 
 impl Asked {
     /// The request the store holds after the ask: the new one or the
-    /// first.
+    /// first, and `None` when the day's limit stopped the ask.
     #[must_use]
-    pub fn request(&self) -> &AccessRequest {
+    pub fn request(&self) -> Option<&AccessRequest> {
         match self {
-            Self::Sent(request) | Self::AlreadySent(request) => request,
+            Self::Sent(request) | Self::AlreadySent(request) => Some(request),
+            Self::LimitReached => None,
         }
     }
 }

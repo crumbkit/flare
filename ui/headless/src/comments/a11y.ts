@@ -121,6 +121,8 @@ export function failureMessage(
       return `You can no longer comment here, because you no longer have access to this page. Copy your text and ask ${owner} for access.`;
     case "full":
       return `Your ${noun(target)} was not sent because this page already holds 2,000 comments and replies, the most a page may hold. Copy your text to keep it.`;
+    case "yours-full":
+      return `Your ${noun(target)} was not sent because you have written 200 comments and replies on this page, the most one person may write here. Copy your text to keep it.`;
     case "signed-out":
       return `Your ${noun(target)} was not sent because your session ended. Copy your text, then reload the page to sign in again.`;
     case "invalid":

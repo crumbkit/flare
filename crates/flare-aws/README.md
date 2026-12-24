@@ -58,10 +58,13 @@ no index.
 | `RE#<flare>` | `P#<20-digit position>` | The same link under the flare, in position order. |
 | `ASK#<flare>` | `R#<requester>` | One person's request for access to the flare: owner, requester, request time and `expires_at`, 30 days later. |
 | `ASKOF#<owner>` | `A#<20-digit inverted time>#<flare>#<requester>` | The same request under the flare's owner, newest first, with the same `expires_at`. |
+| `ASKBY#<requester>` | `D#<yyyymmdd>` | The number of new access requests the person made on that UTC day, at most 20, and `expires_at` two days after the day starts. |
+| `CMTF#<flare>` | `N#<author>` | The number of comments and replies the author wrote on the flare, deleted ones included, at most 200. The flare's owner has none. It has no `expires_at` and stays as long as the flare's comments. |
 
 The table's TTL reads `expires_at`, which login codes, CLI tokens, label
-slots, sessions, session links, superseded sealing keys and access requests
-carry, so DynamoDB deletes each some time after it expires. A read treats an
+slots, sessions, session links, superseded sealing keys, access requests
+and the daily counts of access requests carry, so DynamoDB deletes each
+some time after it expires. A read treats an
 expired code, token, session, key or request as gone before that. A token
 and its label slot carry the token's expiry, 90 days after its creation,
 and a revoke leaves it as it is, so a revoked token stays until then and a

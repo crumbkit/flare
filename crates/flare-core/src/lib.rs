@@ -51,12 +51,15 @@ mod time;
 mod token;
 mod usage;
 
-pub use access::{ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, RequestList};
+pub use access::{
+    ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, MAX_NEW_REQUESTS_PER_DAY,
+    RequestList,
+};
 pub use auth::{AuthError, Authenticator, Credential, Principal};
 pub use comment::{
     Anchor, Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentKey, CursorName,
-    MAX_COMMENT_CHARS, MAX_COMMENTS_PER_FLARE, MAX_CONTEXT_CHARS, MAX_CURSORS_PER_PERSON,
-    MAX_QUOTE_CHARS, MIN_QUOTE_CHARS, NewComment, Quote, QuoteContext,
+    MAX_COMMENT_CHARS, MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_PERSON, MAX_CONTEXT_CHARS,
+    MAX_CURSORS_PER_PERSON, MAX_QUOTE_CHARS, MIN_QUOTE_CHARS, NewComment, Quote, QuoteContext,
 };
 pub use email::Email;
 pub use error::{ParseError, Subject};

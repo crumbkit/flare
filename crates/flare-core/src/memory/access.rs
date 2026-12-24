@@ -1,7 +1,7 @@
 //! The in-memory [`AccessRequests`].
 
 use super::locked;
-use crate::access::{AccessRequest, Asked, RequestList};
+use crate::access::{AccessRequest, Asked, MAX_NEW_REQUESTS_PER_DAY, RequestList};
 use crate::name::PrincipalId;
 use crate::share::ShareId;
 use crate::store::{AccessRequests, AccessRequestsError};
@@ -10,13 +10,24 @@ use std::collections::HashMap;
 use std::sync::Mutex;
 
 /// An [`AccessRequests`] that keeps one request per flare and requester in
-/// memory. An ask is one step under one lock. A request that no longer
+/// memory. An ask is one step under one lock. It counts a person's new
+/// requests of a day from the requests it holds, so it stores nothing
+/// more for the day's limit. A request that no longer
 /// lives stays in the map until an ask replaces it, and every read skips
 /// it, as the table's time-to-live leaves an expired item until it removes
 /// it.
-#[derive(Default)]
 pub struct MemoryAccessRequests {
     requests: Mutex<HashMap<(ShareId, String), AccessRequest>>,
+    day_limit: usize,
+}
+
+impl Default for MemoryAccessRequests {
+    fn default() -> Self {
+        Self {
+            requests: Mutex::default(),
+            day_limit: MAX_NEW_REQUESTS_PER_DAY,
+        }
+    }
 }
 
 impl std::fmt::Debug for MemoryAccessRequests {
@@ -32,6 +43,14 @@ impl MemoryAccessRequests {
     #[must_use]
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The same store with `limit` new requests per person and day, so a
+    /// test reaches the limit with a few requests.
+    #[must_use]
+    pub fn with_day_limit(mut self, limit: usize) -> Self {
+        self.day_limit = limit;
+        self
     }
 
     /// The live requests that `keep` admits at `now`, newest first, at
@@ -64,6 +83,13 @@ impl AccessRequests for MemoryAccessRequests {
             && held.lives_at(request.asked)
         {
             return Ok(Asked::AlreadySent(held.clone()));
+        }
+        let today = requests
+            .values()
+            .filter(|held| held.requester == request.requester && held.day() == request.day())
+            .count();
+        if today >= self.day_limit {
+            return Ok(Asked::LimitReached);
         }
         requests.insert(slot, request.clone());
         Ok(Asked::Sent(request))

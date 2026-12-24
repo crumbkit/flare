@@ -62,6 +62,9 @@ pub(crate) enum Asking {
     Sent,
     /// A live request was held, so nothing was written.
     AlreadySent,
+    /// The caller already made the most new requests one person makes in
+    /// one UTC day, so nothing was written.
+    LimitReached,
 }
 
 /// Why the ask behind the no-access page's button wrote nothing.
@@ -170,7 +173,8 @@ where
 
     /// Stores the caller's request for access to share `id` at `now`. The
     /// caller's standing is read before the write, so a caller who gained
-    /// access meanwhile writes nothing.
+    /// access meanwhile writes nothing. A caller who already made the day's
+    /// most new requests writes nothing and gets [`Asking::LimitReached`].
     pub(super) async fn ask_owner(
         &self,
         who: &Principal,
@@ -186,6 +190,7 @@ where
         let request = AccessRequest::new(id, share.owner().clone(), requester, now);
         match self.access.ask(request).await {
             Ok(Asked::Sent(_)) => Ok(Asking::Sent),
+            Ok(Asked::LimitReached) => Ok(Asking::LimitReached),
             Ok(_) => Ok(Asking::AlreadySent),
             Err(_) => Err(AskRefusal::Unavailable),
         }

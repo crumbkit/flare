@@ -10,8 +10,8 @@
 //! sort in position order.
 
 use flare_core::{
-    CommentId, CommentKey, CursorName, Digest, Group, KeyId, Person, Position, PrincipalId, Reader,
-    ShareId, ShareVersion, Timestamp, TokenId, TokenLabel,
+    Digest, Group, KeyId, Person, Position, PrincipalId, Reader, ShareId, ShareVersion, Timestamp,
+    TokenId, TokenLabel,
 };
 
 /// The sort key prefix of an owner or grantee entry. A list is a query of
@@ -207,49 +207,6 @@ impl Key {
         )
     }
 
-    /// The item that says which flare and position hold a comment.
-    pub(crate) fn comment_pointer(id: &CommentId) -> Self {
-        Self::new(format!("CMT#{}", id.as_str()), "CMT")
-    }
-
-    /// The comment created at `position`, under its flare's comment
-    /// partition.
-    pub(crate) fn comment(flare: &ShareId, position: Position) -> Self {
-        Self::new(comment_partition(flare), comment_sort_key(position))
-    }
-
-    /// The event at `position`, under the flare's comment partition.
-    pub(crate) fn comment_event(flare: &ShareId, position: Position) -> Self {
-        Self::new(comment_partition(flare), event_sort_key(position))
-    }
-
-    /// The slot that names the comment one author sent with one key. The
-    /// key, which holds no `#`, is the sort key's variable last part.
-    pub(crate) fn comment_key(flare: &ShareId, author: &PrincipalId, key: &CommentKey) -> Self {
-        Self::new(
-            comment_partition(flare),
-            format!("K#{}#{}", author.as_str(), key.as_str()),
-        )
-    }
-
-    /// The number of comments and replies of a flare.
-    pub(crate) fn comment_count(flare: &ShareId) -> Self {
-        Self::new(comment_partition(flare), "N")
-    }
-
-    /// A person's cursor.
-    pub(crate) fn cursor(owner: &PrincipalId, name: &CursorName) -> Self {
-        Self::new(
-            cursor_partition(owner),
-            format!("{CURSOR_PREFIX}{}", name.as_str()),
-        )
-    }
-
-    /// The number of a person's cursors.
-    pub(crate) fn cursor_count(owner: &PrincipalId) -> Self {
-        Self::new(cursor_partition(owner), "COUNT")
-    }
-
     /// A past recipient in a granter's list: `RCPT#<granter>` / `R#<recipient>`.
     pub(crate) fn recipient(granter: &PrincipalId, recipient: &PrincipalId) -> Self {
         Self::new(
@@ -391,6 +348,7 @@ pub(crate) fn grantee_of(sort_key: &str) -> Option<PrincipalId> {
     PrincipalId::try_from(sort_key.strip_prefix(GRANT_PREFIX)?).ok()
 }
 
+mod comments;
 mod sessions;
 mod teams;
 

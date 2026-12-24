@@ -73,6 +73,7 @@ and has the value 1 on each line.
 | `TokensRefused` | none | Each exchange that answered 4xx, each other `/api/` request answered 401, whether or not it carried a bearer token, and each request for the usage JSON at `/flare/usage` whose bearer token was refused with 401. |
 | `FilesCleanupFailed` | none | Each refused upload that could not delete an image file it had sent. The warning in the log names the share id and the file ids, and `flare files sweep` deletes the files after 30 minutes. |
 | `AccessRequests` | none | Each press of "Ask the owner for access" that stored a new request. A press that finds a request already waiting is not counted. |
+| `LimitsReached` | `Reason` | Each refusal because one person reached a limit on what one person may write. The line names the limit and no person, flare or title. |
 
 ### Dimensions
 
@@ -82,7 +83,9 @@ and has the value 1 on each line.
   values of `route` in the `served` log line.
 - `StatusClass` is the class of the answer's status: `2xx`, `3xx`, `4xx`
   or `5xx`.
-- `Reason` is why a sign-in was refused, one of:
+- `Reason` is why a sign-in was refused, on `SignInsRefused`, one of the
+  values in the first table below. On `LimitsReached` it is the limit that
+  was reached, one of the values in the second table.
 
 | Reason | What happened |
 | --- | --- |
@@ -104,6 +107,11 @@ and has the value 1 on each line.
 | `no_hosted_domain` | The account belongs to no Google Workspace organisation. |
 | `other_hosted_domain` | The account belongs to another Google Workspace organisation. |
 | `other` | A refusal that a newer flare-auth-oidc added and this list does not name. |
+
+| Limit | What happened |
+| --- | --- |
+| `comment_limit` | A person who does not own the flare already wrote 200 comments and replies on it, deleted ones included, so `POST /api/comments` answered `flare::comments::too_many_yours`. |
+| `access_limit` | A person already made 20 new access requests that UTC day, so `POST /s/<id>/access` answered the ask-tomorrow page with status 429. |
 
 A renamed metric or dimension breaks the dashboards and alarms that name
 it, so a rename is a breaking change and gets a changelog entry.

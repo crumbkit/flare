@@ -69,9 +69,18 @@ describe("copy", () => {
     expect(failureMessage(page, "invalid", "Ana Okafor", "Ring\u0007 twice")).toBe(
       "Your comment was not sent because it holds the control character U+0007 at character 5, which Flare does not store. Remove it and send again.",
     );
-    for (const failure of ["full", "signed-out", "invalid"] as const) {
+    for (const failure of ["full", "yours-full", "signed-out", "invalid"] as const) {
       expect(failureAction(failure)).toBe("Copy text");
     }
+  });
+
+  it("the writer's own limit on a page names 200 and says to copy the text", () => {
+    expect(failureMessage(page, "yours-full", "Ana Okafor", "x")).toBe(
+      "Your comment was not sent because you have written 200 comments and replies on this page, the most one person may write here. Copy your text to keep it.",
+    );
+    expect(failureMessage(toTomas, "yours-full", "Ana Okafor", "x")).toBe(
+      "Your reply was not sent because you have written 200 comments and replies on this page, the most one person may write here. Copy your text to keep it.",
+    );
   });
 
   it("invalid text names its first control character by code point and its position in characters", () => {

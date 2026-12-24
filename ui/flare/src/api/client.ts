@@ -12,12 +12,20 @@ import { z } from "zod";
 z.config({ jitless: true });
 
 /**
- * Why a request failed. A refusal (403 or 404), a full flare (409), an
- * ended session (401) and invalid text (400) are answers the server will
- * repeat, so nothing retries them.
+ * Why a request failed. A refusal (403 or 404), a full flare (409), a
+ * writer who wrote the most one person may on the flare (409 with the code
+ * `flare::comments::too_many_yours`), an ended session (401) and invalid
+ * text (400) are answers the server will repeat, so nothing retries them.
  */
 export type ApiFailure =
-  "no-answer" | "refused" | "full" | "signed-out" | "invalid" | "failed" | "malformed";
+  | "no-answer"
+  | "refused"
+  | "full"
+  | "yours-full"
+  | "signed-out"
+  | "invalid"
+  | "failed"
+  | "malformed";
 
 export class ApiError extends Error {
   readonly kind: ApiFailure;
@@ -47,6 +55,27 @@ function failureOf(status: number): ApiFailure {
   }
 }
 
+/** The problem document's code, which only a 409 needs to tell its two limits apart. */
+const problemCode = z.object({ code: z.string() });
+
+/** The kind of a 409: the writer's own limit when its code says so, and a full flare otherwise. */
+async function conflictOf(response: Response): Promise<ApiFailure> {
+  try {
+    const parsed = problemCode.safeParse(await response.json());
+    return parsed.success && parsed.data.code === "flare::comments::too_many_yours"
+      ? "yours-full"
+      : "full";
+  } catch {
+    return "full";
+  }
+}
+
+/** The failure of an answer that is not ok. */
+async function refusalOf(response: Response): Promise<ApiError> {
+  const kind = response.status === 409 ? await conflictOf(response) : failureOf(response.status);
+  return new ApiError(kind, response.status);
+}
+
 /** Sends `init` to `path` on this origin and parses the answer with `schema`. */
 export async function request<T>(
   path: string,
@@ -59,7 +88,7 @@ export async function request<T>(
   } catch (cause) {
     throw new ApiError("no-answer", undefined, { cause });
   }
-  if (!response.ok) throw new ApiError(failureOf(response.status), response.status);
+  if (!response.ok) throw await refusalOf(response);
   let body: unknown;
   try {
     body = await response.json();

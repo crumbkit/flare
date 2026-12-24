@@ -58,6 +58,15 @@ comment, of its key slot and of a named cursor, and what each crash leaves.
 - A flare holds at most 2,000 comments and replies. The stored count is
   never lowered, so a delete does not make room, and the 2,001st write
   fails with `flare::comments::too_many`.
+- One person writes at most 200 comments and replies on one flare, and
+  their deleted ones still count. The 201st write fails with
+  `flare::comments::too_many_yours`, status 409, and writes nothing, and
+  the comment field says "Your comment was not sent because you have
+  written 200 comments and replies on this page, the most one person may
+  write here. Copy your text to keep it." The flare's owner has no such
+  limit and is held only by the 2,000 of the flare. An edit of an earlier
+  comment still works. A hosted table counts from the upgrade that added
+  the limit, so comments written before it do not count.
 - The share summary that opening a share returns has `comments`, the
   number of comments and replies that are not deleted. It is absent when
   the comment store did not answer.

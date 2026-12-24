@@ -1,4 +1,4 @@
-use super::{Event, METRICS_TARGET, Metric, NAMESPACE, Reason, StatusClass, Totals, line};
+use super::{Event, Limit, METRICS_TARGET, Metric, NAMESPACE, Reason, StatusClass, Totals, line};
 use flare_auth_oidc::SignInRefusal;
 use serde_json::Value;
 use std::collections::BTreeSet;
@@ -22,6 +22,12 @@ fn every_event() -> Vec<Event> {
         },
         Event::TokenExchanged,
         Event::TokenRefused,
+        Event::LimitReached {
+            limit: Limit::Comments,
+        },
+        Event::LimitReached {
+            limit: Limit::AccessRequests,
+        },
     ]
 }
 
@@ -204,6 +210,33 @@ fn the_refusal_reasons_equal_the_list_in_docs_metrics_md() {
         .map(|reason| reason.text().to_owned())
         .collect();
     assert_eq!(listed, code);
+}
+
+#[test]
+fn the_limit_reasons_equal_the_list_in_docs_metrics_md() {
+    let docs = docs();
+    let listed: Vec<String> = table_after(&docs, "| Limit | What happened |")
+        .into_iter()
+        .map(|cells| cells[0].clone())
+        .collect();
+    let code: Vec<String> = Limit::ALL
+        .iter()
+        .map(|limit| limit.text().to_owned())
+        .collect();
+    assert_eq!(listed, code);
+}
+
+#[test]
+fn a_reached_limit_names_only_which_limit_it_was() {
+    let text = line(
+        Event::LimitReached {
+            limit: Limit::AccessRequests,
+        },
+        MORNING,
+    );
+    let value: Value = serde_json::from_str(&text).unwrap();
+    assert_eq!(value["Reason"], "access_limit", "{text}");
+    assert_eq!(value["LimitsReached"], 1, "{text}");
 }
 
 #[test]

@@ -36,6 +36,11 @@ fn a_comment_counts_and_its_pointer_event_and_count_do_not() {
         Counted::Other
     );
     assert_eq!(sorted(&Key::comment_count(&share())), Counted::Other);
+    let author = PrincipalId::try_from("ana@example.org").unwrap();
+    assert_eq!(
+        sorted(&Key::comment_author_count(&share(), &author)),
+        Counted::Other
+    );
     let pointer = Key::comment_pointer(&CommentId::from_random([2; 16]));
     assert_eq!(sorted(&pointer), Counted::Other);
 }

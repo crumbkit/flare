@@ -195,23 +195,41 @@ fn event_item(event: &CommentEvent) -> Option<Item> {
     ))
 }
 
+/// The most comments of a flare, and of one author on it, that an add
+/// allows.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Limits {
+    /// The most comments and replies of the flare.
+    pub(crate) flare: usize,
+    /// The most comments and replies of one author who does not own it.
+    pub(crate) person: usize,
+}
+
 /// The transaction of a new comment at the position after `head`: the
 /// counter moves from `head`; the comment, its pointer, its event and the
-/// author's key slot are put only if absent; and the flare's count rises
-/// only below `limit`.
+/// author's key slot are put only if absent; the flare's count rises only
+/// below the flare's limit; and, unless the author owns the flare, the
+/// author's count on the flare rises only below the person's limit.
 pub(crate) fn add(
     table: &str,
     new: &NewComment,
     comment: &Comment,
     rev: &Rev,
     head: Position,
-    limit: usize,
+    limits: Limits,
 ) -> Option<Transaction> {
     let mut transaction = Transaction::default();
     transaction.push(
         ItemRole::CommentCount,
-        count(table, &Key::comment_count(&comment.flare), 1, limit)?,
+        count(table, &Key::comment_count(&comment.flare), 1, limits.flare)?,
     );
+    if !new.by_owner {
+        let author = Key::comment_author_count(&comment.flare, &new.author);
+        transaction.push(
+            ItemRole::CommentAuthorCount,
+            count(table, &author, 1, limits.person)?,
+        );
+    }
     transaction.push(
         ItemRole::Sequence,
         sequence_update(table, head, comment.position)?,

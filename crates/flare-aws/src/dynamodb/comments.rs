@@ -18,7 +18,8 @@ use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{
     Added, Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentStore,
-    CommentStoreError, MAX_COMMENTS_PER_FLARE, NewComment, Position, ShareId, Timestamp,
+    CommentStoreError, MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_PERSON, NewComment, Position,
+    ShareId, Timestamp,
 };
 use items::{comment_from, event_from, pointer_from, slot_from};
 
@@ -31,15 +32,23 @@ use items::{comment_from, event_from, pointer_from, slot_from};
 #[derive(Debug, Clone)]
 pub struct DynamoCommentStore {
     table: Table,
-    limit: usize,
+    limits: items::Limits,
 }
 
 impl DynamoCommentStore {
     pub(crate) fn from_table(table: Table) -> Self {
-        Self {
-            table,
-            limit: MAX_COMMENTS_PER_FLARE,
-        }
+        let (flare, person) = (MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_PERSON);
+        let limits = items::Limits { flare, person };
+        Self { table, limits }
+    }
+
+    /// The same store with `limit` comments per author and flare, so a
+    /// test reaches the limit with a few comments.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_person_limit(mut self, limit: usize) -> Self {
+        self.limits.person = limit;
+        self
     }
 
     /// The same store with `limit` comments per flare, so a test reaches
@@ -47,7 +56,7 @@ impl DynamoCommentStore {
     #[cfg(any(test, feature = "testing"))]
     #[must_use]
     pub fn with_flare_limit(mut self, limit: usize) -> Self {
-        self.limit = limit;
+        self.limits.flare = limit;
         self
     }
 }
@@ -96,7 +105,7 @@ fn next_position(head: Position) -> Option<Position> {
 struct AddOp<'a> {
     table: &'a Table,
     new: &'a NewComment,
-    limit: usize,
+    limits: items::Limits,
 }
 
 struct BuiltAdd {
@@ -127,7 +136,7 @@ impl Attempt for AddOp<'_> {
             &comment,
             &rev,
             head,
-            self.limit,
+            self.limits,
         )
         .ok_or(Sent::Unavailable)?;
         Ok(BuiltAdd {
@@ -168,12 +177,13 @@ impl Attempt for AddOp<'_> {
     }
 }
 
-/// What a failed add means. The counter moved, or the author's key slot
-/// was written, since the read, so a fresh read takes the next position or
-/// finds the slot.
+/// What a failed add means. A count at its limit is a refusal. Otherwise
+/// the counter moved, or the author's key slot was written, since the
+/// read, so a fresh read takes the next position or finds the slot.
 pub(super) fn add_failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
     classified.sent(|role, _| match role {
         ItemRole::CommentCount => Sent::Refused(CommentStoreError::TooMany),
+        ItemRole::CommentAuthorCount => Sent::Refused(CommentStoreError::TooManyYours),
         ItemRole::CommentPointer => Sent::Unavailable,
         _ => Sent::Again,
     })
@@ -277,7 +287,7 @@ impl CommentStore for DynamoCommentStore {
         let op = AddOp {
             table: &self.table,
             new: &comment,
-            limit: self.limit,
+            limits: self.limits,
         };
         run(self.table.policy(), &op)
             .await
@@ -298,7 +308,7 @@ impl CommentStore for DynamoCommentStore {
             .query(
                 &comment_partition(flare),
                 COMMENT_PREFIX,
-                self.limit,
+                self.limits.flare,
                 None,
                 ItemKind::Comment,
             )

@@ -265,6 +265,65 @@ async fn usage_json_counts_a_refused_token_as_the_api_routes_do(log: &Captured) 
     }
 }
 
+/// A reader's 201st comment on one flare and a person's 21st new access
+/// request in one day each count one `LimitsReached` line, whose `Reason`
+/// names the limit and no person, flare or title.
+async fn each_reached_limit_counts_one_line_that_names_only_the_limit(log: &Captured) {
+    let api = Api::start_asking_owner_with(|app| app.with_metrics(Metrics::new(true))).await;
+    let alice = api.token_for("alice").await;
+    let bob = api.token_for("bob").await;
+    let mut ids = Vec::new();
+    for n in 0..21 {
+        ids.push(
+            api.share(&alice, &format!("Plan {n}"), &["bob@example.com"], &[])
+                .await,
+        );
+    }
+    let carol = api.session("carol").await;
+    let from = log.len();
+    for n in 0..=200 {
+        let body = serde_json::json!({"flare": ids[0], "body": "text", "key": format!("k{n}")});
+        let (status, answer) = api.json("POST", "/api/comments", Some(&bob), body).await;
+        let expected = if n < 200 { 201 } else { 409 };
+        assert_eq!(status, expected, "comment {n}: {answer}");
+    }
+    for (n, id) in ids.iter().enumerate() {
+        let asked = api
+            .hosted
+            .request("POST", &format!("/s/{id}/access"))
+            .cookie(&carol)
+            .browser_post_under(None)
+            .form(&[])
+            .send()
+            .await;
+        let expected = if n < 20 { 303 } else { 429 };
+        assert_eq!(asked.status, expected, "ask {n}: {}", asked.body);
+    }
+    let text = log.since(from);
+    let reasons: Vec<Value> = metric_lines(&text)
+        .iter()
+        .map(|line| serde_json::from_str::<Value>(line).unwrap())
+        .filter(|value| value.get("LimitsReached").is_some())
+        .map(|value| value["Reason"].clone())
+        .collect();
+    assert_eq!(reasons, ["comment_limit", "access_limit"], "{text}");
+    for line in metric_lines(&text)
+        .iter()
+        .filter(|line| line.contains("LimitsReached"))
+    {
+        for value in [
+            "bob",
+            "carol",
+            "alice",
+            "example.com",
+            ids[0].as_str(),
+            "Plan",
+        ] {
+            assert!(!line.contains(value), "a metric line holds {value}: {line}");
+        }
+    }
+}
+
 #[tokio::test(flavor = "current_thread")]
 async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_an_answer() {
     let log = Captured::default();
@@ -391,6 +450,7 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
 
     the_exchange_counts_a_refusal_from_its_final_answer(&api, &log, &token).await;
     usage_json_counts_a_refused_token_as_the_api_routes_do(&log).await;
+    each_reached_limit_counts_one_line_that_names_only_the_limit(&log).await;
 
     // A log that refuses every write changes no answer.
     log.closed.store(true, Ordering::SeqCst);

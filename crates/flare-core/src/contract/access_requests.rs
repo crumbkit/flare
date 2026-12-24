@@ -46,6 +46,17 @@ fn flare(tag: u16) -> ShareId {
     ShareId::from_random(bytes)
 }
 
+/// The requester `p<tag>@example.org`, so a clause can ask as many people
+/// as it needs without reaching one person's limit for a day.
+fn person(tag: u16) -> Result<PrincipalId, Violation> {
+    fixture(PrincipalId::try_from(
+        format!("p{tag}@example.org").as_str(),
+    ))
+}
+
+/// The length of a day, in seconds.
+const DAY: u64 = 24 * 60 * 60;
+
 fn at(seconds: u64) -> Timestamp {
     Timestamp::from_secs(seconds)
 }
@@ -190,7 +201,8 @@ pub async fn requests_are_kept_apart<A: AccessRequests>(
 }
 
 /// A list holds at most [`MAX_LISTED_REQUESTS`], the newest, and says
-/// that more exist; a list of exactly that many says none do.
+/// that more exist; a list of exactly that many says none do. Each request
+/// is by another person, so no person reaches the day's limit.
 ///
 /// # Errors
 ///
@@ -204,7 +216,7 @@ pub async fn a_list_holds_the_newest_hundred<A: AccessRequests>(
         let asked = 1_000 + u64::from(tag);
         unexpected(
             store
-                .ask(request(flare(tag), &people.ana, &people.jo, asked))
+                .ask(request(flare(tag), &people.ana, &person(tag)?, asked))
                 .await,
         )?;
     }
@@ -212,7 +224,7 @@ pub async fn a_list_holds_the_newest_hundred<A: AccessRequests>(
     let full = unexpected(store.of_owner(&people.ana, now).await)?;
     unexpected(
         store
-            .ask(request(flare(count), &people.ana, &people.jo, 2_000))
+            .ask(request(flare(count), &people.ana, &person(count)?, 2_000))
             .await,
     )?;
     let over = unexpected(store.of_owner(&people.ana, now).await)?;
@@ -264,9 +276,10 @@ pub async fn concurrent_asks_store_one_request<A: AccessRequests>(
         let held = unexpected(store.on_flare(&flare(round), &people.ana, at(200)).await)?;
         ensure(
             sent == 1
+                && first.request().is_some()
                 && first.request() == second.request()
                 && held.items.len() == 1
-                && held.items.first() == Some(first.request()),
+                && held.items.first() == first.request(),
             Clause::ConcurrentAsksStoreOneRequest,
             || format!("round {round}: {first:?}, {second:?}, {held:?}"),
         )?;
@@ -276,5 +289,96 @@ pub async fn concurrent_asks_store_one_request<A: AccessRequests>(
         owner.items.len() == 8,
         Clause::ConcurrentAsksStoreOneRequest,
         || format!("the owner's list holds {} requests", owner.items.len()),
+    )
+}
+
+/// Asks every request of `asks` in turn and answers how many were sent.
+async fn sent_of<A: AccessRequests>(
+    store: &A,
+    asks: impl IntoIterator<Item = AccessRequest>,
+) -> Result<usize, Violation> {
+    let mut sent = 0;
+    for one in asks {
+        if matches!(unexpected(store.ask(one).await)?, Asked::Sent(_)) {
+            sent += 1;
+        }
+    }
+    Ok(sent)
+}
+
+/// Whether `answer` is the day's limit.
+fn limited(answer: &Asked) -> bool {
+    matches!(answer, Asked::LimitReached)
+}
+
+/// A person who made `limit` new requests in one UTC day gets limit
+/// reached for the next and nothing is written, a repeat on a flare with a
+/// live request still answers the first, another person can ask, and on
+/// the next UTC day the person can ask again. Two asks of one person on
+/// two flares that run together at one below the limit store one. The
+/// caller builds the store with that day limit, at least 2.
+///
+/// # Errors
+///
+/// Returns [`Clause::TheDailyLimitHolds`] otherwise.
+pub async fn the_daily_limit_holds<A: AccessRequests>(
+    store: &A,
+    people: &AccessFixture,
+    limit: u16,
+    runner: &impl RunTogether,
+) -> Result<(), Violation> {
+    let clause = Clause::TheDailyLimitHolds;
+    let jo = |tag: u16, asked: u64| request(flare(tag), &people.ana, &people.jo, asked);
+    let first = jo(1, 101);
+    let sent = sent_of(store, (1..=limit).map(|tag| jo(tag, 100 + u64::from(tag)))).await?;
+    let over = unexpected(store.ask(jo(limit + 1, 200)).await)?;
+    let missing = unexpected(store.get(&flare(limit + 1), &people.jo, at(201)).await)?;
+    let repeat = unexpected(store.ask(jo(1, 300)).await)?;
+    let lee = unexpected(
+        store
+            .ask(request(flare(limit + 1), &people.ana, &people.lee, 400))
+            .await,
+    )?;
+    let tomorrow = unexpected(store.ask(jo(limit + 1, DAY + 10)).await)?;
+    let held = unexpected(store.of_owner(&people.ana, at(DAY + 20)).await)?;
+    ensure(
+        sent == usize::from(limit)
+            && limited(&over)
+            && missing.is_none()
+            && repeat == Asked::AlreadySent(first)
+            && matches!(lee, Asked::Sent(_))
+            && matches!(tomorrow, Asked::Sent(_))
+            && held.items.len() == usize::from(limit) + 2,
+        clause,
+        || {
+            format!(
+                "sent {sent}, over {over:?}, repeat {repeat:?}, lee {lee:?}, tomorrow {tomorrow:?}, held {}",
+                held.items.len()
+            )
+        },
+    )?;
+    let day = 3 * DAY;
+    let base = 100;
+    let before = sent_of(
+        store,
+        (1..limit).map(|tag| jo(base + tag, day + u64::from(tag))),
+    )
+    .await?;
+    let (left, right) = (jo(base + limit, day + 500), jo(base + limit + 1, day + 501));
+    let answers = runner
+        .run_together(|| store.ask(left), || store.ask(right))
+        .await;
+    let (one, two) = unexpected(answers.ok_or("a concurrent ask panicked"))?;
+    let (one, two) = (unexpected(one)?, unexpected(two)?);
+    let both = [&one, &two];
+    let sent_together = both
+        .iter()
+        .filter(|answer| matches!(answer, Asked::Sent(_)))
+        .count();
+    let refused = both.iter().filter(|answer| limited(answer)).count();
+    ensure(
+        before == usize::from(limit) - 1 && sent_together == 1 && refused == 1,
+        clause,
+        || format!("before {before}, together {one:?} and {two:?}"),
     )
 }

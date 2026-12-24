@@ -378,3 +378,48 @@ async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked(
         "the access request journey failed: {status}"
     );
 }
+
+#[tokio::test]
+async fn a_persons_21st_ask_in_one_day_draws_the_limit_message_with_no_button_and_writes_nothing() {
+    let api = Api::start_asking_owner().await;
+    let alice = api.token_for("alice").await;
+    let mut ids = Vec::new();
+    for n in 0..21 {
+        let id = api
+            .share_markdown(
+                &alice,
+                &format!("Plan {n}"),
+                "# Plan\n",
+                &["bob@example.com"],
+            )
+            .await;
+        ids.push(id);
+    }
+    let carol = api.session("carol").await;
+    for id in &ids[..20] {
+        let asked = ask(&api, &carol, id).await;
+        assert_eq!(asked.status, 303, "{}", asked.body);
+    }
+    let last = ids.last().unwrap();
+    let refused = ask(&api, &carol, last).await;
+    assert_eq!(refused.status, 429, "{}", refused.body);
+    assert!(
+        refused.body.contains(
+            "You have asked for access to 20 flares today, the most in one day. You can ask again tomorrow."
+        ),
+        "{}",
+        refused.body
+    );
+    assert!(
+        !refused.body.contains("Ask the owner for access"),
+        "{}",
+        refused.body
+    );
+    let listed = requests(&api, &alice).await;
+    assert_eq!(listed["items"].as_array().map(Vec::len), Some(20));
+    // A repeat of a live request still answers it.
+    assert_eq!(ask(&api, &carol, &ids[0]).await.status, 303);
+    // The admitted twin: another person asks about the same flare.
+    let dave = api.session("dave").await;
+    assert_eq!(ask(&api, &dave, last).await.status, 303);
+}

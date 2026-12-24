@@ -119,6 +119,8 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::OldSealingKey
         | ItemRole::OldSession
         | ItemRole::CommentCount
+        | ItemRole::CommentAuthorCount
+        | ItemRole::AccessRequestDay
         | ItemRole::CursorCount
         | ItemRole::EvictedRecipient => 2,
         ItemRole::Version

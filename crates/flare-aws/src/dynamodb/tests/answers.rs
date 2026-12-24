@@ -14,7 +14,7 @@ use flare_core::Role;
 use std::fmt::{Debug, Write};
 
 /// Every role an item of a transaction can have.
-const ROLES: [ItemRole; 41] = [
+const ROLES: [ItemRole; 43] = [
     ItemRole::AdminCheck,
     ItemRole::GrantItem,
     ItemRole::ShareItem,
@@ -45,6 +45,8 @@ const ROLES: [ItemRole; 41] = [
     ItemRole::OldSealingKey,
     ItemRole::OldSession,
     ItemRole::CommentCount,
+    ItemRole::CommentAuthorCount,
+    ItemRole::AccessRequestDay,
     ItemRole::CursorCount,
     ItemRole::EvictedRecipient,
     ItemRole::Version,
@@ -169,7 +171,7 @@ fn finals<R: Debug + Copy>(
 fn answers() -> String {
     let mut table = String::new();
     let t = &mut table;
-    sends(t, "access::failed", access::failed::<()>);
+    sends(t, "access::ask_failed", access::ask_failed);
     sends(t, "comments::add_failed", comments::add_failed::<()>);
     sends(t, "comments::change_failed", comments::change_failed::<()>);
     sends(t, "cursors::failed", cursors::failed::<()>);

@@ -62,6 +62,13 @@ mod comments {
         let store = MemoryCommentStore::new().with_flare_limit(3);
         block_on(comment_store::the_flare_limit_holds(&store, &fixture, 3)).unwrap();
     }
+
+    #[test]
+    fn the_person_limit_holds() {
+        let fixture = CommentFixture::standard().unwrap();
+        let store = MemoryCommentStore::new().with_person_limit(3);
+        block_on(comment_store::the_person_limit_holds(&store, &fixture, 3)).unwrap();
+    }
 }
 
 mod cursors {

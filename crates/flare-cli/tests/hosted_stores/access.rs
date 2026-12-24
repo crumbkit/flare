@@ -188,8 +188,8 @@ fn past_a_thousand_requests_the_page_the_api_and_flare_requests_name_the_newest_
         .unwrap();
 
     rig.runtime.block_on(async {
-        // One real request through the page gives the two items that the
-        // server writes; 1,200 copies of them, each for another person and
+        // One real request through the page gives the two request items
+        // that the server writes, beside the requester's count of the day; 1,200 copies of them, each for another person and
         // each newer than the real one, are written beside them. p1199
         // sorts last by requester and asked last.
         let session = rig.sign_in(ASKER, &path).await;
@@ -206,7 +206,10 @@ fn past_a_thousand_requests_the_page_the_api_and_flare_requests_name_the_newest_
         let real: Vec<HashMap<String, AttributeValue>> = scanned
             .items()
             .iter()
-            .filter(|item| text(item, "pk").starts_with("ASK"))
+            .filter(|item| {
+                let pk = text(item, "pk");
+                pk.starts_with("ASK#") || pk.starts_with("ASKOF#")
+            })
             .cloned()
             .collect();
         assert_eq!(real.len(), 2, "{}", kinds(scanned.items()));

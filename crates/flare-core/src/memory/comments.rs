@@ -3,7 +3,7 @@
 use super::{MemorySequence, locked};
 use crate::comment::{
     Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentKey, CursorName,
-    MAX_COMMENTS_PER_FLARE, MAX_CURSORS_PER_PERSON, NewComment,
+    MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_PERSON, MAX_CURSORS_PER_PERSON, NewComment,
 };
 use crate::name::PrincipalId;
 use crate::response::Position;
@@ -30,6 +30,7 @@ pub struct MemoryCommentStore {
     state: Arc<Mutex<State>>,
     sequence: MemorySequence,
     limit: usize,
+    person_limit: usize,
 }
 
 impl Default for MemoryCommentStore {
@@ -62,6 +63,7 @@ impl MemoryCommentStore {
             state: Arc::default(),
             sequence,
             limit: MAX_COMMENTS_PER_FLARE,
+            person_limit: MAX_COMMENTS_PER_PERSON,
         }
     }
 
@@ -70,6 +72,14 @@ impl MemoryCommentStore {
     #[must_use]
     pub fn with_flare_limit(mut self, limit: usize) -> Self {
         self.limit = limit;
+        self
+    }
+
+    /// The same store with `limit` comments per author and flare, so a
+    /// test reaches the limit with a few comments.
+    #[must_use]
+    pub fn with_person_limit(mut self, limit: usize) -> Self {
+        self.person_limit = limit;
         self
     }
 
@@ -107,6 +117,14 @@ impl CommentStore for MemoryCommentStore {
             .count();
         if held >= self.limit {
             return Err(CommentStoreError::TooMany);
+        }
+        let yours = state
+            .comments
+            .iter()
+            .filter(|held| held.flare == new.flare && held.author == new.author)
+            .count();
+        if !new.by_owner && yours >= self.person_limit {
+            return Err(CommentStoreError::TooManyYours);
         }
         let position = self.position()?;
         let at = new.at;

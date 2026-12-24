@@ -259,6 +259,34 @@ fn a_flare_at_its_comment_limit_refuses_the_next() {
 }
 
 #[test]
+fn a_reader_at_the_person_limit_is_refused_and_the_flares_owner_is_not() {
+    let sequence = MemorySequence::new();
+    let flares: Memory = Flares::new(
+        MemoryShareStore::new(),
+        MemoryGrantStore::new(),
+        MemoryResponseStore::with_sequence(sequence.clone()),
+        MemoryCommentStore::with_sequence(sequence).with_person_limit(2),
+        MemoryCursorStore::new(),
+        AllAdmitted,
+    );
+    let flare = NewFlare::new(
+        flare_id(),
+        ShareTitle::try_from("Flare").unwrap(),
+        ShareContent::Document(DocumentText::try_from("# Notes\n").unwrap()),
+        vec![email("bob@example.com")],
+        Vec::new(),
+    );
+    block_on(flares.share(&alice(), flare, at(1))).unwrap();
+    post(&flares, &bob(), 1, None);
+    post(&flares, &bob(), 2, Some(1));
+    let over = block_on(flares.post_comment(&bob(), draft(3, None), at(30)));
+    assert_eq!(over.unwrap_err(), FlareError::TooManyYourComments);
+    for byte in 4..=6 {
+        post(&flares, &alice(), byte, None);
+    }
+}
+
+#[test]
 fn activity_orders_comment_events_with_response_links_by_position() {
     let flares = with_flare();
     post(&flares, &bob(), 1, None);

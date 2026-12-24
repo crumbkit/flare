@@ -160,6 +160,7 @@ pub(super) fn flare_error(error: FlareError) -> Refusal {
         FlareError::AnchorKind => ApiCode::AnchorKind.into(),
         FlareError::AnchorInvalid => ApiCode::AnchorInvalid.into(),
         FlareError::TooManyComments => ApiCode::TooManyComments.into(),
+        FlareError::TooManyYourComments => ApiCode::TooManyYourComments.into(),
         FlareError::CursorNotFound => ApiCode::CursorNotFound.into(),
         FlareError::TooManyCursors => ApiCode::TooManyCursors.into(),
         FlareError::CommentsUnavailable => ApiCode::CommentsUnavailable.into(),

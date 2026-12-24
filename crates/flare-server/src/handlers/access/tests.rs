@@ -88,7 +88,12 @@ fn the_page_carries_the_deployments_brand_and_the_readers_theme_and_its_menu_ret
 
 #[test]
 fn the_page_loads_only_the_menus_script_when_the_build_embedded_it() {
-    for gate in [Gate::Ask, Gate::Asked(1_797_120_000), Gate::Failed] {
+    for gate in [
+        Gate::Ask,
+        Gate::Asked(1_797_120_000),
+        Gate::Failed,
+        Gate::Limit,
+    ] {
         let page = document(
             &plain(),
             "eve@example.com",
@@ -104,4 +109,19 @@ fn the_page_loads_only_the_menus_script_when_the_build_embedded_it() {
         );
         assert_eq!(page.matches("<script").count(), 1, "{gate:?}: {page}");
     }
+}
+
+#[test]
+fn the_page_at_the_days_limit_says_to_ask_tomorrow_and_has_no_button() {
+    let page = document(&plain(), "eve@example.com", ID, Gate::Limit, None);
+    assert!(
+        page.contains("You have asked for access to 20 flares today, the most in one day. You can ask again tomorrow."),
+        "{page}"
+    );
+    assert!(!page.contains("/access\""), "{page}");
+    assert!(!page.contains("Ask the owner for access"), "{page}");
+    assert_eq!(
+        reply(&plain(), "eve@example.com", ID, Gate::Limit).status(),
+        StatusCode::TOO_MANY_REQUESTS
+    );
 }
