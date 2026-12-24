@@ -19,7 +19,7 @@ use flare_core::{
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// A teams document in which design, directory id `g-design`, has alice
 /// and bob.
@@ -269,7 +269,7 @@ const NO_DESIGN: &[u8] =
 #[test]
 fn granting_a_team_whose_grant_is_dormant_because_the_team_is_missing_answers_team_not_found() {
     let written = Written(Arc::new(Mutex::new(DESIGN)));
-    let base = Instant::now();
+    let base = flare_core::clock::instant();
     let seconds = Arc::new(AtomicU64::new(0));
     let clock = Arc::clone(&seconds);
     let teams = block_on(DocumentTeams::load(written.clone(), IdentityKind::Email))

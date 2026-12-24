@@ -58,7 +58,7 @@ struct Clock {
 impl Clock {
     fn new() -> Self {
         Self {
-            base: Instant::now(),
+            base: flare_core::clock::instant(),
             at: Arc::new(AtomicU64::new(0)),
             step: Arc::new(AtomicU64::new(0)),
         }
@@ -249,7 +249,7 @@ const BEFORE: &[u8] = br#"{"teams": {"design": {"id": "g-old", "members": ["alic
 fn carol_opens_with_reload_after(fresh: usize) -> Result<(), ShareError> {
     let sync = Written(Arc::new(Mutex::new(RECYCLED)));
     let steps = Arc::new(Mutex::new(Steps {
-        base: Some(Instant::now()),
+        base: Some(flare_core::clock::instant()),
         ..Steps::default()
     }));
     let clock = Arc::clone(&steps);
