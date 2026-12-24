@@ -32,7 +32,7 @@ says.
   or display name does not qualify, because a new group can take it.
 - A document is refused when it names one team twice, gives two teams one
   `id`, or has a team whose entry is a bare list of members, lacks `id` or
-  `members`, or has another key. The refusal names the team and what is
+  `members`, gives either twice, or has another key. The refusal names the team and what is
   wrong with its entry.
 
 - flare reads the document when `flare serve` starts, and again on the
@@ -62,7 +62,8 @@ says.
 - A team that leaves the document opens nothing, and its grants show as
   `dormant` in `flare grants`. When the name returns with the same `id`,
   such as after one export that left the group out by mistake, its grants
-  open again to the members the document then lists.
+  open again to the members the document then lists. Until then, granting
+  the team again answers `flare::teams::not_found`.
 - When the name returns with another `id`, or the document lists the name
   with another `id` without it leaving, as when the directory deletes a
   group and creates a new one of the same name, the old grants stay

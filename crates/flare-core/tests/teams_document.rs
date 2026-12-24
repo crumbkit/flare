@@ -656,3 +656,25 @@ fn two_teams_with_one_id_are_refused_naming_the_second_and_two_ids_are_read() {
     let (teams, _) = loaded(&distinct);
     assert!(block_on(teams.exists(&team("ops"))).unwrap());
 }
+
+#[test]
+fn an_entry_that_gives_id_or_members_twice_is_refused_without_repeating_its_text() {
+    let cases: [&[u8]; 2] = [
+        br#"{"teams": {"design": {"id": "g-one", "id": "g-two", "members": ["ana@example.com"]}}}"#,
+        br#"{"teams": {"design": {"id": "g-one", "members": ["ana@example.com"], "members": []}}}"#,
+    ];
+    for document in cases {
+        let refusal = refused(document);
+        assert_eq!(
+            refusal,
+            DocumentRefused::Entry {
+                team: team("design"),
+                problem: EntryProblem::RepeatedKey
+            }
+        );
+        let shown = format!("{refusal} {refusal:?}");
+        assert!(!shown.contains("g-one"), "{shown}");
+        assert!(!shown.contains("g-two"), "{shown}");
+        assert!(!shown.contains("ana@"), "{shown}");
+    }
+}

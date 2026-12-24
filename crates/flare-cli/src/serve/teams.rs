@@ -11,8 +11,8 @@ use crate::config::TeamsSource;
 use flare_aws::{DynamoTeamStore, S3TeamsDocument, Stores, TeamsKind};
 use flare_core::{
     DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable, FlareTeams, IdentityKind,
-    MAX_DOCUMENT_BYTES, Person, Team, TeamName, TeamView, Teams, TeamsDocument, TeamsError,
-    Timestamp,
+    JoinedTeam, MAX_DOCUMENT_BYTES, Person, Team, TeamListing, TeamName, TeamView, Teams,
+    TeamsDocument, TeamsError, Timestamp,
 };
 use std::io::Read as _;
 use std::path::{Path, PathBuf};
@@ -196,6 +196,14 @@ impl Teams for HostedTeams {
 
     async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
         each!(self, teams => teams.directory_id(team).await)
+    }
+
+    async fn joined(&self, person: &Person) -> Result<Vec<JoinedTeam>, TeamsError> {
+        each!(self, teams => teams.joined(person).await)
+    }
+
+    async fn listing(&self, team: &TeamName) -> Result<Option<TeamListing>, TeamsError> {
+        each!(self, teams => teams.listing(team).await)
     }
 
     async fn create(

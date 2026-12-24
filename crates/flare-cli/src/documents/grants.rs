@@ -35,7 +35,7 @@ pub(crate) struct GrantRow {
     /// The grant's role: `admin` or `reader`.
     #[row(column)]
     pub(crate) role: String,
-    /// `active`, or `dormant` for a grant to a team that is being deleted, which opens nothing until the delete removes it.
+    /// `active`, or `dormant` for a team grant that opens nothing: its team is being deleted, and the delete removes the grant; or its directory team is missing from the teams document, is listed there under another id, or was granted before grants recorded ids, and nothing removes the grant, so the owner grants the team again or revokes it.
     #[row(column, warning_by = |row: &Self| row.state == "dormant")]
     pub(crate) state: String,
     /// Who wrote the grant's current role.
@@ -54,6 +54,6 @@ pub(crate) const GRANTS: Document<Listing<GrantRow>> = Document::new(
     "flare",
     "grants",
     1,
-    "The grants of a share to people, teams and everyone, dormant grants of teams being deleted first.",
+    "The grants of a share to people, teams and everyone, dormant team grants first.",
 )
 .when_empty("No grants.");

@@ -6,17 +6,19 @@
 //! members, such as
 //! `{"teams": {"design": {"id": "03x8tuzt3hqdv5p", "members": ["ana@example.com"]}}}`.
 //! Each member is a person of the deployment's identifier kind: an
-//! address, or a username. A document that names one team twice, or gives
-//! two teams one id, is refused.
+//! address, or a username. A document that names one team twice, gives two
+//! teams one id, or gives one entry's id or members twice, is refused.
 
 use super::MAX_TEAMS_JOINED;
 use super::names::{DirectoryTeamId, TeamName};
 use crate::person::{IdentityKind, Person};
-use serde::Deserialize;
-use serde::de::{Deserializer, MapAccess, Visitor};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt;
+
+mod raw;
+
+use raw::{Raw, RawEntry};
 
 /// The most bytes a teams document holds. A longer one is refused.
 pub const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
@@ -144,6 +146,9 @@ pub enum EntryProblem {
     /// The entry has a key other than `id` and `members`.
     #[error("has a key other than id and members")]
     OtherKey,
+    /// The entry gives `id` or `members` more than once.
+    #[error("gives id or members more than once")]
+    RepeatedKey,
     /// The `id` is not text of 1 to 128 visible ASCII characters.
     #[error("has an id that is not 1 to 128 visible ASCII characters")]
     BadId,
@@ -155,57 +160,38 @@ pub enum EntryProblem {
     MembersNotText,
 }
 
-/// A teams document as JSON reads it.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Raw {
-    #[serde(deserialize_with = "once_each")]
-    teams: BTreeMap<String, Value>,
-}
-
-/// The `teams` map, refusing a team named twice, which serde_json's own map
-/// reading would settle by keeping the last list.
-fn once_each<'de, D: Deserializer<'de>>(
-    deserializer: D,
-) -> Result<BTreeMap<String, Value>, D::Error> {
-    struct OnceEach;
-
-    impl<'de> Visitor<'de> for OnceEach {
-        type Value = BTreeMap<String, serde_json::Value>;
-
-        fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-            formatter.write_str("a map from each team's name, once, to its entry")
-        }
-
-        fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-            let mut teams = BTreeMap::new();
-            while let Some((name, entry)) = map.next_entry::<String, serde_json::Value>()? {
-                if teams.insert(name, entry).is_some() {
-                    return Err(serde::de::Error::custom("a team is named twice"));
-                }
-            }
-            Ok(teams)
-        }
-    }
-
-    deserializer.deserialize_map(OnceEach)
-}
-
 /// The directory id and the member texts of `team`'s `entry`, which must
-/// be an object whose only keys are `id` and `members`.
-fn entry(team: &TeamName, entry: Value) -> Result<(DirectoryTeamId, Vec<String>), DocumentRefused> {
+/// be an object whose only keys are `id` and `members`, each given once.
+fn entry(
+    team: &TeamName,
+    entry: RawEntry,
+) -> Result<(DirectoryTeamId, Vec<String>), DocumentRefused> {
     let refuse = |problem| DocumentRefused::Entry {
         team: team.clone(),
         problem,
     };
-    let Value::Object(mut fields) = entry else {
+    let RawEntry::Object(fields) = entry else {
         return Err(refuse(EntryProblem::NotAnObject));
     };
-    let id = fields.remove("id").ok_or(refuse(EntryProblem::NoId))?;
-    let members = fields
-        .remove("members")
-        .ok_or(refuse(EntryProblem::NoMembers))?;
-    if !fields.is_empty() {
+    let mut id = None;
+    let mut members = None;
+    let mut other = false;
+    for (key, value) in fields {
+        let slot = match key.as_str() {
+            "id" => &mut id,
+            "members" => &mut members,
+            _ => {
+                other = true;
+                continue;
+            }
+        };
+        if slot.replace(value).is_some() {
+            return Err(refuse(EntryProblem::RepeatedKey));
+        }
+    }
+    let id = id.ok_or(refuse(EntryProblem::NoId))?;
+    let members = members.ok_or(refuse(EntryProblem::NoMembers))?;
+    if other {
         return Err(refuse(EntryProblem::OtherKey));
     }
     let id = match &id {

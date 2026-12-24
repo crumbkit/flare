@@ -11,12 +11,15 @@ use flare_core::memory::{
 };
 use flare_core::{
     Admission, AllAdmitted, DirectoryTeamId, DocumentTeams, DocumentText, DocumentUnreadable,
-    Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Group, IdentityKind,
-    ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId, ShareContent,
-    ShareError, ShareId, ShareTitle, TeamName, Teams, TeamsDocument, TeamsError, Timestamp,
+    FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Group,
+    IdentityKind, ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId,
+    ShareContent, ShareError, ShareId, ShareTitle, TeamName, Teams, TeamsDocument, TeamsError,
+    Timestamp,
 };
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 /// A teams document in which design, directory id `g-design`, has alice
 /// and bob.
@@ -25,6 +28,16 @@ struct Fixed;
 impl TeamsDocument for Fixed {
     async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
         Ok(br#"{"teams": {"design": {"id": "g-design", "members": ["alice@example.com", "bob@example.com"]}}}"#.to_vec())
+    }
+}
+
+/// A teams document whose text a test sets.
+#[derive(Clone)]
+struct Written(Arc<Mutex<&'static [u8]>>);
+
+impl TeamsDocument for Written {
+    async fn read(&self) -> Result<Vec<u8>, DocumentUnreadable> {
+        Ok(flare_core::lock::recovered(&self.0).to_vec())
     }
 }
 
@@ -65,11 +78,18 @@ impl Teams for Shifting {
 struct Forgetful {
     inner: MemoryGrantStore,
     forget: Arc<AtomicBool>,
+    /// While set, every grant written reads back with no directory id, as
+    /// one written before grants recorded one, until it is written again.
+    blank: Arc<AtomicBool>,
+    blanked: Mutex<HashSet<(ShareId, PrincipalId)>>,
 }
 
 impl Forgetful {
     fn seen(&self, grant: Grant) -> Grant {
-        if self.forget.load(Ordering::SeqCst) {
+        let key = (grant.share().clone(), grant.grantee().clone());
+        if self.forget.load(Ordering::SeqCst)
+            || flare_core::lock::recovered(&self.blanked).contains(&key)
+        {
             grant.with_team_id(None)
         } else {
             grant
@@ -79,7 +99,16 @@ impl Forgetful {
 
 impl GrantStore for Forgetful {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
-        self.inner.grant(write).await
+        let granted = self.inner.grant(write).await?;
+        let key = (granted.share().clone(), granted.grantee().clone());
+        let mut blanked = flare_core::lock::recovered(&self.blanked);
+        if self.blank.load(Ordering::SeqCst) {
+            blanked.insert(key);
+        } else {
+            blanked.remove(&key);
+        }
+        drop(blanked);
+        Ok(self.seen(granted))
     }
 
     async fn revoke(&self, revoke: GrantRevoke) -> Result<(), GrantStoreError> {
@@ -229,4 +258,60 @@ fn a_stored_team_grant_that_records_no_directory_id_opens_nothing_and_shows_dorm
     assert!(listed[0].dormant);
     let shared = block_on(flares.shares().shared_with_me(&person("bob"), false)).unwrap();
     assert!(shared.items().is_empty());
+}
+
+/// design, `g-design`, with alice and bob.
+const DESIGN: &[u8] = br#"{"teams": {"design": {"id": "g-design", "members": ["alice@example.com", "bob@example.com"]}}}"#;
+/// No design; ops with alice.
+const NO_DESIGN: &[u8] =
+    br#"{"teams": {"ops": {"id": "g-ops", "members": ["alice@example.com"]}}}"#;
+
+#[test]
+fn granting_a_team_whose_grant_is_dormant_because_the_team_is_missing_answers_team_not_found() {
+    let written = Written(Arc::new(Mutex::new(DESIGN)));
+    let base = Instant::now();
+    let seconds = Arc::new(AtomicU64::new(0));
+    let clock = Arc::clone(&seconds);
+    let teams = block_on(DocumentTeams::load(written.clone(), IdentityKind::Email))
+        .unwrap()
+        .with_clock(move || base + Duration::from_secs(clock.load(Ordering::SeqCst)));
+    let flares = service(MemoryGrantStore::new(), teams);
+    let at = Timestamp::from_secs(5);
+    block_on(flares.share(&person("alice"), flare(1, vec![design()]), at)).unwrap();
+    *flare_core::lock::recovered(&written.0) = NO_DESIGN;
+    seconds.store(61, Ordering::SeqCst);
+    let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();
+    assert!(listed[0].dormant);
+    let granted = block_on(flares.grant_all(&person("alice"), &id(1), &[], &[design()], &[], at));
+    assert!(
+        matches!(granted, Err(FlareError::Share(ShareError::TeamNotFound))),
+        "{granted:?}"
+    );
+    let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();
+    assert_eq!(listed.len(), 1, "the dormant grant is kept");
+    assert!(listed[0].dormant);
+}
+
+#[test]
+fn granting_a_team_again_after_a_grant_that_recorded_no_id_records_the_id_and_opens() {
+    let grants = Forgetful::default();
+    let blank = Arc::clone(&grants.blank);
+    blank.store(true, Ordering::SeqCst);
+    let teams = block_on(DocumentTeams::load(Fixed, IdentityKind::Email)).unwrap();
+    let flares = service(grants, teams);
+    let at = Timestamp::from_secs(5);
+    block_on(flares.share(&person("alice"), flare(1, vec![design()]), at)).unwrap();
+    let opened = block_on(flares.shares().open(&person("bob"), &id(1), None));
+    assert_eq!(opened.err(), Some(ShareError::NotFound));
+    blank.store(false, Ordering::SeqCst);
+    let granted =
+        block_on(flares.grant_all(&person("alice"), &id(1), &[], &[design()], &[], at)).unwrap();
+    assert_eq!(granted.groups, vec![design()]);
+    assert!(block_on(flares.shares().open(&person("bob"), &id(1), None)).is_ok());
+    let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();
+    assert_eq!(
+        listed[0].grant.team_id(),
+        Some(&DirectoryTeamId::try_from("g-design").unwrap())
+    );
+    assert!(!listed[0].dormant);
 }

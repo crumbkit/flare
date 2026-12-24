@@ -176,7 +176,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         lists.extend(
             teams
                 .iter()
-                .map(|team| Group::Team(team.name.clone()).principal_id()),
+                .map(|team| Group::Team(team.name().clone()).principal_id()),
         );
         if everyone {
             lists.push(Group::Everyone.principal_id());

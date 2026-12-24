@@ -20,9 +20,11 @@
 //! stay dormant.
 
 use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
+use super::listing::{JoinedTeam, TeamListing};
 use super::names::{DirectoryTeamId, TeamName};
 use super::{Teams, TeamsError};
 use crate::person::{IdentityKind, Person};
+use crate::time::Timestamp;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
@@ -211,6 +213,28 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> Teams for DocumentTeams
 
     async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
         Ok(self.current().await?.directory_id(team).cloned())
+    }
+
+    async fn joined(&self, person: &Person) -> Result<Vec<JoinedTeam>, TeamsError> {
+        let copy = self.current().await?;
+        Ok(copy
+            .teams_of(person)
+            .into_iter()
+            .map(|name| {
+                let id = copy.directory_id(&name).cloned();
+                JoinedTeam::new(name, id)
+            })
+            .collect())
+    }
+
+    async fn listing(&self, team: &TeamName) -> Result<Option<TeamListing>, TeamsError> {
+        // A document team has no creation time; one fixed time stands for
+        // it, as the default of `active` gives.
+        Ok(self
+            .current()
+            .await?
+            .directory_id(team)
+            .map(|id| TeamListing::new(Timestamp::from_secs(0), Some(id.clone()))))
     }
 
     async fn members(&self, team: &TeamName) -> Result<Vec<Person>, TeamsError> {

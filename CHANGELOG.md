@@ -35,8 +35,20 @@ This file records the notable changes to flare. The format follows
   no id, shows as `dormant` and opens nothing until the share's owner
   runs `flare grant <id> --with team:<name>` again. Stored teams and
   their grants record no id and need no new grant.
+- Granting a team again while its grant is `dormant` because the teams
+  document does not list the team answers `flare::teams::not_found`
+  (404), or `flare::shares::partly_shared` when the same request named
+  people, who are granted first, and the dormant grant is kept. Before,
+  such a request skipped the held grant and succeeded.
+- A teams document is also refused when one team's entry gives `id` or
+  `members` twice. The refusal names the team and holds no other text of
+  the document.
 - flare-core: `DirectoryTeamId`, `EntryProblem`, `DocumentRefused::Entry`,
-  `Teams::directory_id` (default `None`), `Grant::team_id`,
+  `Teams::directory_id` (default `None`), `Teams::joined` and
+  `Teams::listing`, which answer a person's teams with their ids, and one
+  team's state with its id, from one read (`DocumentTeams` answers each
+  from one copy of the document), `JoinedTeam`, `TeamListing`,
+  `EntryProblem::RepeatedKey`, `Grant::team_id`,
   `Grant::with_team_id` and `GrantWrite::team_id` are new, and the grant
   store contract suite gains `a_team_grant_keeps_its_directory_id`.
 

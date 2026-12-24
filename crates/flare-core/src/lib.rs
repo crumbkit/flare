@@ -113,10 +113,10 @@ pub use store::{
 };
 pub use teams::{
     Admission, Audience, DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams,
-    DocumentUnreadable, EntryProblem, FlareTeams, Group, MAX_DIRECTORY_MEMBERS,
+    DocumentUnreadable, EntryProblem, FlareTeams, Group, JoinedTeam, MAX_DIRECTORY_MEMBERS,
     MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES, MAX_MEMBERS, MAX_TEAMS_JOINED, MAX_TEAMS_OWNED,
-    MailDomain, ManagedBy, NoTeams, Team, TeamName, TeamState, TeamStore, TeamStoreError, TeamView,
-    Teams, TeamsDocument, TeamsError,
+    MailDomain, ManagedBy, NoTeams, Team, TeamListing, TeamName, TeamState, TeamStore,
+    TeamStoreError, TeamView, Teams, TeamsDocument, TeamsError,
 };
 pub use time::Timestamp;
 pub use token::{
