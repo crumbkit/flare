@@ -844,11 +844,15 @@ in this order:
    off an `emails` list and restart the server. Behind a sign-in proxy,
    also end the person's session in the proxy. Until then the person can
    sign in again.
-2. Run `flare people sign-out <person> --config <path> --yes` with the
-   config of `flare serve`. `<person>` is the address, or the username on
-   a site under `hosted.identity`'s `username_claim`. Without `--yes` the
-   command asks "End every session and revoke every token of `<person>`
+2. At once, run `flare people sign-out <person> --config <path> --yes`
+   with the config of `flare serve`. `<person>` is the address, or the
+   username on a site under `hosted.identity`'s `username_claim`. Without
+   `--yes` the command asks "End every session and revoke every token of `<person>`
    on `<origin>`?", which names the site that the config describes.
+3. Run the same command again at least 10 minutes after step 2. A
+   sign-in that had already started when you suspended the account can
+   finish within that time, and the second run ends its session and
+   revokes its token.
 
 The command runs these steps:
 

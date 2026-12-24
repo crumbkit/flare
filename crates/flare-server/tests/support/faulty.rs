@@ -122,10 +122,12 @@ pub struct FaultyTokens {
     pub stuck: Stuck,
     /// Holds a token create until the test lets it go.
     pub hold: Arc<Hold>,
+    /// Holds a login code's issue until the test lets it go.
+    pub issue_hold: Arc<Hold>,
 }
 
-/// A hold on a token create: while it is on, each create says it has
-/// arrived and waits until the test lets it go.
+/// A hold on one kind of store call: while it is on, each such call says
+/// it has arrived and waits until the test lets it go.
 #[derive(Debug, Default)]
 pub struct Hold {
     on: AtomicBool,
@@ -134,17 +136,17 @@ pub struct Hold {
 }
 
 impl Hold {
-    /// Holds every later create.
+    /// Holds every later call.
     pub fn arm(&self) {
         self.on.store(true, Ordering::SeqCst);
     }
 
-    /// Waits until a held create has arrived.
+    /// Waits until a held call has arrived.
     pub async fn arrived(&self) {
         self.arrived.notified().await;
     }
 
-    /// Lets the held create go on and holds no later one.
+    /// Lets the held call go on and holds no later one.
     pub fn release(&self) {
         self.on.store(false, Ordering::SeqCst);
         self.released.notify_one();
@@ -181,6 +183,7 @@ impl TokenStore for FaultyTokens {
         session: Option<Digest>,
     ) -> Result<(), TokenStoreError> {
         self.check().await?;
+        self.issue_hold.pass().await;
         self.inner.issue_code(code, session).await
     }
     async fn use_code(

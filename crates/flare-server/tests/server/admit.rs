@@ -394,6 +394,8 @@ pub(crate) struct Kept {
     grants: MemoryGrantStore,
     /// The hold on the share API's token creates.
     pub(crate) hold: Arc<Hold>,
+    /// The hold on the share API's login code issues.
+    pub(crate) issue_hold: Arc<Hold>,
 }
 
 /// How a server on [`Kept`]'s stores differs from the plain one.
@@ -418,6 +420,7 @@ impl Kept {
             shares: FaultyShares::default(),
             grants: MemoryGrantStore::new(),
             hold: Arc::default(),
+            issue_hold: Arc::default(),
         }
     }
 
@@ -477,6 +480,7 @@ impl Kept {
         let tokens = FaultyTokens {
             inner: Arc::clone(&self.tokens),
             hold: Arc::clone(&self.hold),
+            issue_hold: Arc::clone(&self.issue_hold),
             ..FaultyTokens::default()
         };
         let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), admit)

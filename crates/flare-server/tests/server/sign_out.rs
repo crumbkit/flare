@@ -25,8 +25,6 @@ use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 use tokio::net::TcpStream;
 
 const SIGN_IN_NEEDED: (u16, Option<&str>) = (401, Some("flare::tokens::sign_in_needed"));
-/// The answer to a browser request whose session has ended.
-const PAGE_SIGN_IN: (u16, Option<&str>) = (401, Some("auth::sign_in_needed"));
 const CODE_REFUSED: (u16, Option<&str>) = (403, Some("flare::tokens::code_refused"));
 
 /// The rule that lists `names` at example.com, each under an entry id of
@@ -240,12 +238,19 @@ async fn a_code_issuance_that_checked_its_session_before_the_sign_out_and_writes
         .cookie(&cookie)
         .browser_post_under(page.header("referrer-policy"))
         .form(&pairs);
-    let (stream, rest) = begun(&site, &allow).await;
+    kept.issue_hold.arm();
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test awaits the Allow's task"
+    )]
+    let allowed = tokio::spawn(async move { allow.send().await });
+    kept.issue_hold.arrived().await;
 
     signed_out(&kept, &site, &Person::from(email("alice")), 1).await;
+    kept.issue_hold.release();
 
-    let reply = finished(stream, &rest).await;
-    assert_eq!(borrowed(&answer(&reply)), PAGE_SIGN_IN, "the slow Allow");
+    let reply = allowed.await.unwrap();
+    assert_eq!(borrowed(&answer(&reply)), SIGN_IN_NEEDED, "the held Allow");
     let codes = kept.tokens.codes_of(&Person::from(email("alice"))).await;
     assert_eq!(codes, Ok(Vec::new()), "alice's codes");
 }
