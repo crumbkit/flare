@@ -3,8 +3,9 @@
 
 use super::super::ImagePart;
 use super::{Prepared, prepare};
-use crate::images::{Format, MAX_IMAGE_BYTES};
+use crate::images::Format;
 use flare_contract::ApiCode;
+use flare_core::MAX_IMAGE_BYTES;
 use hyper::body::Bytes;
 use image::ImageEncoder;
 use image::codecs::png::PngEncoder;

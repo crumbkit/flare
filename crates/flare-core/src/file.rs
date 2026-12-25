@@ -16,6 +16,11 @@ use std::fmt;
 /// The largest file, in bytes: 10 MiB.
 pub const MAX_FILE_BYTES: usize = 10 * 1024 * 1024;
 
+/// The largest image a share may show, in bytes: 5 MiB. The server refuses
+/// a larger image with `flare::images::too_large`, and `flare share`
+/// refuses one before it sends any request.
+pub const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
+
 /// The most bytes of one share or version sent with its images as a
 /// `multipart/form-data` body: 4 MiB, because Lambda behind API Gateway
 /// receives at most about 4.5 MiB. The server's `Limits::upload_bytes`

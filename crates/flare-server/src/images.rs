@@ -23,9 +23,6 @@ use flare_core::ImageKind;
 use image::{DynamicImage, ImageDecoder as _, ImageError, ImageFormat, ImageReader, Limits};
 use std::io::Cursor;
 
-/// The largest image, in bytes: 5 MiB.
-pub(crate) const MAX_IMAGE_BYTES: usize = 5 * 1024 * 1024;
-
 /// The most pixels on one side of an image.
 const MAX_SIDE: u32 = 16_384;
 

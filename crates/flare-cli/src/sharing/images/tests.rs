@@ -1,0 +1,41 @@
+//! Unit tests of the image checks that `flare share` runs before any
+//! request.
+
+use super::*;
+use crumbkit::Failure as _;
+use std::io::Write as _;
+
+/// A new folder for one test.
+fn folder(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("flare-images-{}-{name}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+/// Writes a GIF of `length` bytes at `path`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test writes the image file that a person would share"
+)]
+fn gif(path: &Path, length: usize) {
+    let mut bytes = b"GIF89a".to_vec();
+    bytes.resize(length, 0);
+    std::fs::File::create(path)
+        .unwrap()
+        .write_all(&bytes)
+        .unwrap();
+}
+
+#[test]
+fn the_command_and_the_server_share_one_image_limit() {
+    let dir = folder("limit");
+    let file = dir.join("doc.md");
+    gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES);
+    let read = images(&file, Format::Markdown, "![a](a.gif)\n").unwrap();
+    assert_eq!(read[0].bytes.len(), flare_core::MAX_IMAGE_BYTES);
+    gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES + 1);
+    let Err(refused) = images(&file, Format::Markdown, "![a](a.gif)\n") else {
+        panic!("an image one byte over the limit was read");
+    };
+    assert_eq!(refused.code().as_str(), "flare::images::too_large");
+}
