@@ -29,13 +29,12 @@ use crate::codes::{Failed, NextRun, Refused, SharingFailed};
 use crate::documents::{ShareOut, SharedOut, Shown};
 use crate::env::Snapshot;
 use crate::login::saved;
-use crate::{config, keychain, token_command};
+use crate::{bounded, config, keychain, token_command};
 use flare_contract::{
     ApiCode, Format, GrantRequest, OpenedShare, Role, ShareSummary, Shared, VersionRequest,
 };
 use flare_core::{MAX_UPLOAD_BYTES, ShareId};
 use reqwest::Method;
-use std::io::Read as _;
 use std::path::Path;
 
 /// The largest file `flare share` reads, in bytes. The server takes far
@@ -164,12 +163,7 @@ fn read_bytes(path: &Path, limit: usize) -> Result<Vec<u8>, Failed> {
         }
         .into()
     };
-    let file = std::fs::File::open(path).map_err(unreadable)?;
-    let mut bytes = Vec::new();
-    file.take(u64::try_from(limit).unwrap_or(u64::MAX) + 1)
-        .read_to_end(&mut bytes)
-        .map_err(unreadable)?;
-    Ok(bytes)
+    bounded::up_to(path, u64::try_from(limit).unwrap_or(u64::MAX)).map_err(unreadable)
 }
 
 pub(crate) fn read_file(path: &Path, limit: u64) -> Result<String, Failed> {
@@ -180,15 +174,7 @@ pub(crate) fn read_file(path: &Path, limit: u64) -> Result<String, Failed> {
         }
         .into()
     };
-    let file = std::fs::File::open(path).map_err(|error| unreadable(error.to_string()))?;
-    let mut text = String::new();
-    file.take(limit + 1)
-        .read_to_string(&mut text)
-        .map_err(|error| unreadable(error.to_string()))?;
-    if u64::try_from(text.len()).unwrap_or(u64::MAX) > limit {
-        return Err(unreadable(format!("it is longer than {limit} bytes")));
-    }
-    Ok(text)
+    bounded::text(path, limit).map_err(|error| unreadable(error.to_string()))
 }
 
 /// Runs `flare share`. A dry run checks and renders the file, and reads

@@ -14,7 +14,6 @@ use flare_core::{
     JoinedTeam, MAX_DOCUMENT_BYTES, Person, Team, TeamListing, TeamName, TeamView, Teams,
     TeamsDocument, TeamsError, Timestamp,
 };
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -73,11 +72,8 @@ impl TeamsDocument for FileDocument {
             reason = "the read awaits its thread on every path, and the thread ends after reading at most one byte past the document limit, also when a dropped call leaves it to finish"
         )]
         let read = tokio::task::spawn_blocking(move || {
-            let file = std::fs::File::open(&path)?;
-            let mut bytes = Vec::new();
             let most = u64::try_from(MAX_DOCUMENT_BYTES).unwrap_or(u64::MAX);
-            file.take(most.saturating_add(1)).read_to_end(&mut bytes)?;
-            Ok::<_, std::io::Error>(bytes)
+            crate::bounded::up_to(&path, most)
         })
         .await;
         match read {

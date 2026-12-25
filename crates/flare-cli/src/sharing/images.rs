@@ -13,7 +13,6 @@
 use crate::codes::{Failed, Refused, SharingFailed};
 use flare_contract::{ApiCode, Format};
 use flare_core::{ImageKind, ImagePath, MAX_IMAGE_BYTES, MAX_IMAGES, SNIFF_BYTES};
-use std::io::Read as _;
 use std::path::Path;
 
 /// The form part a [`LocalPart`] travels as.
@@ -126,10 +125,13 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
                 &format!("is {length} bytes"),
             ));
         }
-        let mut bytes = Vec::new();
-        std::fs::File::open(&real)
-            .and_then(|opened| opened.take(most).read_to_end(&mut bytes))
-            .map_err(|error| unreadable(&joined, error))?;
+        let bytes = match crate::bounded::bytes(&real, most) {
+            Ok(bytes) => bytes,
+            Err(crate::bounded::Error::Io(error)) => return Err(unreadable(&joined, error)),
+            Err(longer @ crate::bounded::Error::Longer { .. }) => {
+                return Err(refused(ApiCode::ImageTooLarge, &path, &longer.to_string()));
+            }
+        };
         let head = bytes.get(..SNIFF_BYTES).unwrap_or(&bytes);
         if ImageKind::sniff(head).is_none() {
             return Err(refused(

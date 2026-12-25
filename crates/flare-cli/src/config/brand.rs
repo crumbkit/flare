@@ -20,7 +20,6 @@ use flare_server::{
     Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, MAX_LINKS, MAX_LOGO_BYTES,
 };
 use serde_json::{Map, Value};
-use std::io::Read as _;
 use std::path::Path;
 
 /// The keys of the section.
@@ -62,10 +61,8 @@ fn logo(path: &str, key: &str) -> Result<Logo, String> {
     if !path.is_absolute() {
         return Err(format!("{key} must be an absolute path"));
     }
-    let mut bytes = Vec::new();
     let most = u64::try_from(MAX_LOGO_BYTES).unwrap_or(u64::MAX);
-    std::fs::File::open(path)
-        .and_then(|file| file.take(most + 1).read_to_end(&mut bytes))
+    let bytes = crate::bounded::up_to(path, most)
         .map_err(|error| format!("{key} could not be read: {error}"))?;
     Logo::try_from(bytes).map_err(|refusal| format!("{key} is refused: {refusal}"))
 }
