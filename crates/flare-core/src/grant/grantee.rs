@@ -114,10 +114,9 @@ impl fmt::Debug for Grantee {
                 .field("id", &crate::share::HiddenPrincipal)
                 .field("role", role)
                 .finish(),
-            Self::Team { name, id } => formatter
+            Self::Team { .. } => formatter
                 .debug_struct("Team")
-                .field("name", name)
-                .field("id", id)
+                .field("name", &crate::share::HiddenPrincipal)
                 .finish(),
             Self::Everyone { audience } => formatter
                 .debug_struct("Everyone")

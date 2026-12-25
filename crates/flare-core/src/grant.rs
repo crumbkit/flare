@@ -109,7 +109,9 @@ impl fmt::Debug for Grant {
         formatter
             .debug_struct("Grant")
             .field("share", &self.share)
-            .field("grantee", &self.grantee)
+            .field("grantee", &HiddenPrincipal)
+            .field("role", &self.grantee.role())
+            .field("audience", &self.grantee.audience())
             .field("granted_by", &HiddenPrincipal)
             .field("created", &self.created)
             .finish()
@@ -216,7 +218,9 @@ impl fmt::Debug for GrantWrite {
         formatter
             .debug_struct("GrantWrite")
             .field("share", &self.share)
-            .field("grantee", &self.grantee)
+            .field("grantee", &HiddenPrincipal)
+            .field("role", &self.grantee.role())
+            .field("audience", &self.grantee.audience())
             .field("expected", &self.expected)
             .field("by", &self.by)
             .field("created", &self.created)
