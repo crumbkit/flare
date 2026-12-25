@@ -43,6 +43,15 @@ fn the_email_recipients_accept_an_address_and_refuse_a_name() {
     assert_eq!(name.unwrap_err(), RecipientError::NotAnAddress);
 }
 
+#[test]
+fn the_email_recipients_refuse_an_address_that_starts_with_team_in_any_case() {
+    let recipients = ByIdentity(IdentityKind::Email);
+    for text in ["team:ana@example.org", "Team:Ana@Example.org"] {
+        let refused = crate::contract::block_on(recipients.resolve(text));
+        assert_eq!(refused.unwrap_err(), RecipientError::NotAnAddress, "{text}");
+    }
+}
+
 fn domain(text: &str) -> CreatorDomain {
     CreatorDomain::try_from(text).unwrap()
 }

@@ -399,6 +399,7 @@ fn a_bad_names_entry_is_refused_naming_the_key() {
         r#"{"a@b":"ana@example.com"}"#,
         r#"{"Ana":"ana@example.com"}"#,
         r#"{"team:x":"ana@example.com"}"#,
+        r#"{"ana":"Team:Ana@Example.com"}"#,
     ] {
         let message = invalid(&hosted_with(&format!(r#""names":{names}"#)));
         assert!(message.contains("hosted.names"), "{message}");

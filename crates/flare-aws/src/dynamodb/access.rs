@@ -355,3 +355,6 @@ impl AccessRequests for DynamoAccessRequests {
         self.owned(owner, now, |_| true).await
     }
 }
+
+#[cfg(test)]
+mod tests;

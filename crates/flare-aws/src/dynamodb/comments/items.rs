@@ -331,3 +331,6 @@ pub(crate) fn change(
 pub(crate) fn slot_key(new: &NewComment) -> Key {
     Key::comment_key(&new.flare, &new.author, &new.key)
 }
+
+#[cfg(test)]
+mod tests;

@@ -146,3 +146,39 @@ fn a_person_id_is_never_a_group_id() {
         "ana@example.com"
     );
 }
+
+#[test]
+fn every_person_id_a_sign_in_gives_reads_back_as_a_person_id() {
+    for text in [
+        "ana@example.com",
+        "team:ana@example.com",
+        "Team:Ana@Example.com",
+        "everyone@example.com",
+        "ana",
+    ] {
+        let Ok(person) = Person::try_from(text) else {
+            continue;
+        };
+        let id = person.principal_id();
+        assert_eq!(PersonId::try_from(id.as_str()).as_ref(), Ok(&id), "{text}");
+    }
+}
+
+#[test]
+fn an_address_that_starts_with_team_is_refused_in_any_case() {
+    for text in ["team:ana@example.com", "Team:Ana@Example.com", "TEAM:a@b"] {
+        assert!(
+            matches!(
+                Email::try_from(text),
+                Err(ParseError::Malformed {
+                    subject: Subject::Email,
+                    ..
+                })
+            ),
+            "{text}"
+        );
+        assert!(Person::try_from(text).is_err(), "{text}");
+        assert!(IdentityKind::Email.person(text).is_err(), "{text}");
+    }
+    assert!(Email::try_from("ana.team:x@example.com").is_ok());
+}

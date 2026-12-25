@@ -467,6 +467,26 @@ async fn the_domain_rule_compares_the_address_domain_exactly() {
 }
 
 #[tokio::test]
+async fn an_address_that_starts_with_team_names_no_person_and_a_colleague_signs_in() {
+    let fake = FakeProxy::start().await;
+    let (proxy, _clock) = fake.connect_config(fake.config(domain_rule())).await;
+    for email in ["team:ana@example.com", "Team:Ana@Example.com"] {
+        let token = fake.token_with(Sign::Rs256, |claims| {
+            claims.insert("email".into(), json!(email));
+        });
+        assert_eq!(
+            check(&proxy, &token).await,
+            Err(ProxyRefusal::NoIdentity),
+            "{email}"
+        );
+    }
+    let colleague = fake.token_with(Sign::Rs256, |claims| {
+        claims.insert("email".into(), json!("ana@example.com"));
+    });
+    assert!(check(&proxy, &colleague).await.is_ok());
+}
+
+#[tokio::test]
 async fn a_token_over_8_kib_is_refused_before_it_is_decoded() {
     let fake = FakeProxy::start().await;
     let (proxy, _clock) = fake.connect().await;

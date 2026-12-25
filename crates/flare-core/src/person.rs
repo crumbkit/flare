@@ -52,7 +52,11 @@ impl TryFrom<&str> for Username {
             .bytes()
             .next()
             .is_some_and(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit());
-        if !starts || !lower.bytes().all(allowed) || RESERVED.contains(&lower.as_str()) {
+        if !starts
+            || !lower.bytes().all(allowed)
+            || RESERVED.contains(&lower.as_str())
+            || names_a_group(&lower)
+        {
             return Err(malformed);
         }
         // A username of at most 64 visible ASCII bytes is always a valid
@@ -201,13 +205,22 @@ impl Person {
     /// address or the username, in lower case.
     #[must_use]
     pub fn principal_id(&self) -> PersonId {
-        // Neither an address nor a username is a group's id: an address
-        // holds an `@` and a username holds no `:` and is never `everyone`.
+        // Neither an address nor a username is a group's id: both parsers
+        // refuse text that `names_a_group` names, the check that
+        // `PersonId::try_from` makes when a store reads the id back.
         PersonId(match self {
             Self::Email(email) => email.principal_id(),
             Self::Username(name) => name.0.clone(),
         })
     }
+}
+
+/// Whether `text` is, or starts like, a group's id: `everyone`, or any
+/// text that starts with `team:`, well-formed or not. No person's id is
+/// one. [`Email`], [`Username`] and [`PersonId`] each refuse such text with
+/// this one check, so a store reads back every id that a sign-in gives.
+pub(crate) fn names_a_group(text: &str) -> bool {
+    Group::parse(text).is_some()
 }
 
 /// The id that a person is keyed by in grants, shares, comments, cursors,
@@ -229,7 +242,7 @@ impl TryFrom<&str> for PersonId {
     /// older release stored under a looser rule still reads.
     fn try_from(text: &str) -> Result<Self, ParseError> {
         let id = PrincipalId::try_from(text)?;
-        if Group::parse(text).is_some() {
+        if names_a_group(text) {
             return Err(ParseError::Malformed {
                 subject: Subject::PrincipalId,
                 rule: "a person's id, which is never everyone or team:<name>",

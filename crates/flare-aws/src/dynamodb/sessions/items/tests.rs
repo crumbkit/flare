@@ -51,6 +51,26 @@ fn a_session_item_whose_admit_domain_is_not_a_text_domain_is_malformed() {
 }
 
 #[test]
+fn a_stored_session_whose_address_starts_with_team_is_malformed() {
+    for stored in ["team:ana@example.com", "Team:Ana@Example.com"] {
+        let mut item = item_of(&principal());
+        item.insert(attr::EMAIL.to_owned(), text(stored));
+        assert_eq!(
+            session_from(&item).map(|_| ()),
+            Err(Malformed(ItemKind::Session)),
+            "{stored}"
+        );
+        let mut item = item_of(&principal());
+        item.insert(attr::PERSON.to_owned(), text(stored));
+        assert_eq!(
+            session_from(&item).map(|_| ()),
+            Err(Malformed(ItemKind::Session)),
+            "{stored}"
+        );
+    }
+}
+
+#[test]
 fn a_guard_with_a_rev_that_does_not_parse_is_malformed() {
     for refused in ["not a rev", "", &"A".repeat(32), &"0".repeat(31)] {
         let guard = super::Item::from([(attr::REV.to_owned(), text(refused))]);
