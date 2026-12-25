@@ -351,8 +351,10 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
       - name: install
         run: pnpm install --frozen-lockfile
-      # Each shipped package has a licence that BASE-27 allows.
+      # Each shipped package has a licence that BASE-27 allows. bash runs
+      # the step with pipefail, so a failed pnpm fails it.
       - name: licences
+        shell: bash
         run: pnpm -r licenses list --prod --json | sh ../scripts/shipped-licences.sh
       - name: lint
         run: pnpm run lint
