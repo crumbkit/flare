@@ -145,9 +145,13 @@ pub async fn a_request_slides_the_expiry_at_most_every_ten_minutes<S: SessionSto
     )
 }
 
-/// Whether the person's only session expires at `expires`: the person
-/// holds a session one second before it and none at it. [`SessionStore::holds`]
-/// only reads, so the probe extends nothing.
+/// Whether the person's only session, `digest(1)`, expires at `expires`:
+/// the person holds it and it reads back one second before, and the person
+/// holds it no longer at it. The probe extends nothing:
+/// [`SessionStore::holds`] only reads, and a rule with no idle life never
+/// extends a live session. It does not read the session at `expires`,
+/// because a store may delete an expired session it reads; each clause
+/// reads it then as its last step.
 async fn expires_at<S: SessionStore>(
     store: &S,
     contract_fixture: &SessionFixture,
@@ -155,8 +159,12 @@ async fn expires_at<S: SessionStore>(
 ) -> Result<bool, Violation> {
     let person = contract_fixture.person.id();
     let before = unexpected(store.holds(person, at(expires - 1)).await)?;
+    let read = store
+        .principal(&digest(1), &SessionRule::new(0), at(expires - 1))
+        .await;
+    let record = unexpected(read)?.is_some();
     let at_expiry = unexpected(store.holds(person, at(expires)).await)?;
-    Ok(before && !at_expiry)
+    Ok(before && record && !at_expiry)
 }
 
 /// A session used every 11 hours stops sliding at 7 days after sign-in,

@@ -181,6 +181,16 @@ fn the_domain_rule_names_hd_before_the_address() {
     }
     let admitted = domain_sign_in("ada@example.com", Some(json!("Example.COM"))).unwrap();
     assert_eq!(admitted.id().as_str(), "ada@example.com");
+    // U+212A KELVIN SIGN lower-cases to k under Unicode rules, so an hd
+    // that holds it in place of k must not match the domain work.example.
+    let rule = DomainRule::new(WorkspaceDomain::try_from("work.example").unwrap());
+    let kelvin = json!("wor\u{212A}.example");
+    let email = Email::try_from("ada@work.example").ok();
+    let answer = Admit::Domain(rule).principal(email.as_ref(), &Hd::of(Some(&kelvin)));
+    assert_eq!(
+        answer.map(|principal| principal.id().clone()),
+        Err(SignInRefusal::OtherHostedDomain)
+    );
 }
 
 #[test]
