@@ -88,7 +88,7 @@ async fn an_invalid_query_answers_422_with_every_error_and_its_valid_twin_answer
         reply.header("content-type"),
         Some("application/problem+json")
     );
-    let problem: Value = serde_json::from_str(&reply.body).unwrap();
+    let problem = crate::harness::body::Json::of(&reply.body);
     assert_eq!(code(&problem), "flare::search::invalid");
     let errors = problem["errors"].as_array().unwrap();
     assert_eq!(errors.len(), 2);

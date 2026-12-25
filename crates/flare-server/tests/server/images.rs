@@ -60,7 +60,7 @@ async fn shared(api: &Api) -> (String, String, String) {
     let token = api.token_for("alice").await;
     let reply = upload(api, &token, form(DOC, &[("img/chart.png", &png(8))])).await;
     assert_eq!(reply.status, 201, "{}", reply.body);
-    let shared: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+    let shared = crate::harness::body::Json::of(&reply.body);
     let id = shared["share"]["id"].as_str().unwrap().to_owned();
     let bob = api.session("bob").await;
     let page = api.browser("GET", &format!("/s/{id}"), &bob).send().await;

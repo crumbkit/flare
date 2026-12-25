@@ -20,7 +20,7 @@ fn anchor(quote: &str) -> Value {
     })
 }
 
-async fn post(api: &Api, token: &str, body: Value) -> (u16, Value) {
+async fn post(api: &Api, token: &str, body: Value) -> (u16, crate::harness::body::Json) {
     api.json("POST", "/api/comments", Some(token), body).await
 }
 
@@ -32,7 +32,7 @@ fn comment(flare: &str, key: &str, anchor: Option<Value>) -> Value {
     body
 }
 
-async fn thread(api: &Api, token: &str, flare: &str) -> Value {
+async fn thread(api: &Api, token: &str, flare: &str) -> crate::harness::body::Json {
     let (status, thread) = api
         .read("GET", &format!("/api/comments?flare={flare}"), Some(token))
         .await;
@@ -145,7 +145,7 @@ async fn an_anchor_on_an_uploaded_html_flare_is_refused_and_the_same_comment_wit
         .send()
         .await;
     assert_eq!(reply.status, 201, "{}", reply.body);
-    let shared: Value = serde_json::from_str(&reply.body).unwrap();
+    let shared = crate::harness::body::Json::of(&reply.body);
     let flare = shared["share"]["id"].as_str().unwrap().to_owned();
     let (status, refused) = post(
         &api,

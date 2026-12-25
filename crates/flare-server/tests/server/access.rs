@@ -35,7 +35,7 @@ async fn ask(api: &Api, cookie: &str, id: &str) -> Reply {
 }
 
 /// The requests alice's `flare requests` lists.
-async fn requests(api: &Api, token: &str) -> serde_json::Value {
+async fn requests(api: &Api, token: &str) -> crate::harness::body::Json {
     let (status, list) = api.read("GET", "/api/access-requests", Some(token)).await;
     assert_eq!(status, 200, "{list}");
     list

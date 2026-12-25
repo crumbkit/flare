@@ -13,7 +13,7 @@ use crate::hosted::Hosted;
 use crate::proxied::Proxied;
 use flare_auth_oidc::{Admit, DomainRule, WorkspaceDomain};
 use flare_core::memory::MemoryTokenStore;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::sync::Arc;
 
 /// What a page answers a session that needs a new sign-in.
@@ -51,9 +51,9 @@ async fn exchanged(
         .body("application/json", body.into_bytes())
         .send()
         .await;
-    let token = serde_json::from_str::<Value>(&reply.body)
-        .ok()
-        .and_then(|issued| issued["token"].as_str().map(str::to_owned));
+    let token = crate::harness::body::Json::parse(&reply.body)["token"]
+        .as_str()
+        .map(str::to_owned);
     (reply.status, reply.code(), token)
 }
 
@@ -207,7 +207,7 @@ async fn every_route_answers_a_person_the_unchanged_domain_rule_admits_after_a_r
         .send()
         .await;
     assert_eq!(shared.status, 201, "the share's status");
-    let shared: Value = serde_json::from_str(&shared.body).unwrap();
+    let shared = crate::harness::body::Json::of(&shared.body);
     let id = shared["share"]["id"].as_str().unwrap().to_owned();
     before.stop().await;
 
@@ -270,7 +270,7 @@ async fn own_view(site: &Hosted, held: &Held) -> String {
         .send()
         .await;
     assert_eq!(uploaded.status, 201, "the upload's status");
-    let shared: Value = serde_json::from_str(&uploaded.body).unwrap();
+    let shared = crate::harness::body::Json::of(&uploaded.body);
     let id = shared["share"]["id"].as_str().unwrap().to_owned();
     let page = site
         .get(&format!("/s/{id}"))

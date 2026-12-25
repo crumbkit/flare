@@ -89,3 +89,30 @@ fn a_reply_in_a_failure_message_prints_its_length_and_code_and_not_its_text() {
     }
     assert!(problem.contains("5e5e5e"), "the test reads the body's text");
 }
+
+#[test]
+fn a_parsed_reply_in_a_failure_message_prints_its_shape_and_code_and_not_its_values() {
+    use crate::harness::body::Json;
+    let problem = Json::parse(r#"{"code":"share_not_found","detail":"5e5e5e"}"#);
+    let issued = Json::parse(r#"{"token":"flare_5e5e5e","id":"t1","label":"5e5e5e"}"#);
+    let list = Json::parse(r#"[{"title":"5e5e5e"}]"#);
+    let text = Json::parse("<p>5e5e5e</p>");
+    for (json, words) in [
+        (
+            &problem,
+            "a JSON object of 2 keys with the problem code share_not_found",
+        ),
+        (&issued, "a JSON object of 3 keys"),
+        (&list, "a JSON list of 1 items"),
+        (&text, "no JSON body"),
+    ] {
+        assert_eq!(format!("{json}"), words);
+        assert_eq!(format!("{json:?}"), words);
+    }
+    assert_eq!(issued["token"], "flare_5e5e5e", "the test reads the values");
+    assert!(
+        issued.text().contains("flare_5e5e5e"),
+        "the text holds the token"
+    );
+    assert_eq!(list, serde_json::json!([{"title": "5e5e5e"}]));
+}

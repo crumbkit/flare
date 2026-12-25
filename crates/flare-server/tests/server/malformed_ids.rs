@@ -192,7 +192,7 @@ async fn send(
     method: &str,
     path: &str,
     body: Option<&Value>,
-) -> (u16, Value) {
+) -> (u16, crate::harness::body::Json) {
     match body {
         Some(body) => api.json(method, path, Some(token), body.clone()).await,
         None => api.read(method, path, Some(token)).await,

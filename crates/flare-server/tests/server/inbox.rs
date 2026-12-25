@@ -31,12 +31,17 @@ async fn shared(api: &Api) -> (String, String, String) {
     (alice, bob, flare)
 }
 
-async fn inbox(api: &Api, cookie: &str) -> (u16, Value) {
+async fn inbox(api: &Api, cookie: &str) -> (u16, crate::harness::body::Json) {
     let reply = api.browser("GET", "/api/inbox", cookie).send().await;
     (reply.status, parse(&reply))
 }
 
-async fn seen(api: &Api, cookie: &str, flare: &str, body: &Value) -> (u16, Value) {
+async fn seen(
+    api: &Api,
+    cookie: &str,
+    flare: &str,
+    body: &Value,
+) -> (u16, crate::harness::body::Json) {
     let reply = api
         .browser("PUT", &format!("/api/seen/{flare}"), cookie)
         .body("application/json", body.to_string().into_bytes())
@@ -47,7 +52,7 @@ async fn seen(api: &Api, cookie: &str, flare: &str, body: &Value) -> (u16, Value
 
 /// Opens the reading page of `flare` with `cookie`, as the reader's
 /// browser does, and stores the marker the page names.
-async fn open(api: &Api, cookie: &str, flare: &str) -> Value {
+async fn open(api: &Api, cookie: &str, flare: &str) -> crate::harness::body::Json {
     let page = api
         .hosted
         .get(&format!("/s/{flare}"))

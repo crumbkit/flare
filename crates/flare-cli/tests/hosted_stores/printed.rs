@@ -19,6 +19,13 @@
 //! or `[` follows it, so `cookies_told(&set)` and `text.lines()` do not
 //! count.
 //!
+//! flare-server's harness hands a test each JSON reply as a `Json`, whose
+//! `Display` and `Debug` print only its shape and problem code, so a message
+//! that names a parsed reply, such as `{list}`, prints no value. The source
+//! check counts `.into_value()`, which takes the whole value back out, and a
+//! second check refuses a flare-server test that parses a reply's body into
+//! a bare `serde_json::Value` in place of a `Json`.
+//!
 //! It is a text search and misses these:
 //! - a value printed under a name that is not on the list, such as `{x}`;
 //! - a value printed as an expression, such as
@@ -97,6 +104,7 @@ const WHOLE: &[&str] = &[
     "\", location",
     "\", text",
     "\", shown",
+    ".into_value()",
 ];
 
 /// `text` with its comment lines left out and each run of white space made
@@ -225,6 +233,95 @@ fn no_failure_message_of_a_hosted_test_prints_a_whole_reply_a_page_a_cookie_or_a
     assert!(
         found.is_empty(),
         "these lines print a whole value:\n{}",
+        found.join("\n")
+    );
+}
+
+/// Spellings that parse a reply's body into a bare `serde_json::Value`,
+/// whose `Display` prints every value in it.
+const BARE: &[&str] = &[
+    "from_str::<Value>(&",
+    "from_str::<serde_json::Value>(&",
+    ": Value = serde_json::from_str(&",
+    ": serde_json::Value = serde_json::from_str(&",
+];
+
+/// The lines of `text` on which a spelling of [`BARE`] starts.
+fn bare_parses(text: &str) -> Vec<(usize, &'static str)> {
+    let (joined, lines) = joined(text);
+    let mut found = Vec::new();
+    for spelling in BARE {
+        for (at, _) in joined.match_indices(spelling) {
+            found.push((lines[at], *spelling));
+        }
+    }
+    found.sort_unstable();
+    found
+}
+
+/// flare-server's test sources, apart from the file that defines `Json`.
+fn server_sources() -> Vec<PathBuf> {
+    let mut sources = Vec::new();
+    let mut folders = vec![root().join("crates/flare-server/tests")];
+    while let Some(folder) = folders.pop() {
+        for entry in std::fs::read_dir(&folder).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                folders.push(path);
+            } else if path.extension().is_some_and(|ext| ext == "rs")
+                && !path.ends_with("support/body.rs")
+            {
+                sources.push(path);
+            }
+        }
+    }
+    sources.sort();
+    sources
+}
+
+#[test]
+fn the_source_check_sees_a_parsed_reply_taken_out_whole_and_a_bare_parse() {
+    let source = r#"
+        let (status, list) = api.read("GET", "/api/shares", None).await;
+        assert_eq!(status, 200, "{list}");
+        assert_eq!(status, 200, "{}", list.into_value());
+        let shared: Value =
+            serde_json::from_str(&reply.body).unwrap();
+        let problem = serde_json::from_str::<serde_json::Value>(&reply.body);
+        let report: UsageReport = serde_json::from_str(&reply.body).unwrap();
+    "#;
+    assert_eq!(whole_values(source), [(4, ".into_value()")]);
+    assert_eq!(
+        bare_parses(source),
+        [
+            (5, ": Value = serde_json::from_str(&"),
+            (7, "from_str::<serde_json::Value>(&")
+        ]
+    );
+}
+
+#[test]
+fn no_flare_server_test_parses_a_reply_into_a_bare_value_or_prints_one_taken_out() {
+    let mut found = Vec::new();
+    for path in server_sources() {
+        let text = std::fs::read_to_string(&path).unwrap();
+        let source = path
+            .strip_prefix(root())
+            .unwrap_or(&path)
+            .display()
+            .to_string();
+        for (line, spelling) in bare_parses(&text) {
+            found.push(format!("{source}:{line}: {spelling}"));
+        }
+        for (line, spelling) in whole_values(&text) {
+            if spelling == ".into_value()" {
+                found.push(format!("{source}:{line}: {spelling}"));
+            }
+        }
+    }
+    assert!(
+        found.is_empty(),
+        "these lines parse a reply into a bare value or print one whole:\n{}",
         found.join("\n")
     );
 }

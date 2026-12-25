@@ -359,7 +359,7 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
     );
     let code = api.code_for("alice").await;
     let (status, issued) = api.exchange(&code, "test").await;
-    assert_eq!(status, 201, "{issued}");
+    assert_eq!(status, 201, "the exchange answered {issued}");
     let token = issued["token"].as_str().unwrap().to_owned();
     let token_id = issued["id"].as_str().unwrap().to_owned();
     let title = "Quarterly plan for the kitchen";

@@ -116,7 +116,7 @@ async fn a_client_of_the_hosted_site_that_asks_for_json_gets_a_problem_document_
         reply.header("content-type"),
         Some("application/problem+json")
     );
-    let problem: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+    let problem = crate::harness::body::Json::of(&reply.body);
     assert_eq!(problem["status"], 404);
     assert_eq!(problem["code"], "request::not_found");
     let html = hosted.get("/nowhere").send().await;

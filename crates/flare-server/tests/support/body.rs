@@ -81,3 +81,81 @@ impl fmt::Debug for Body {
         fmt::Display::fmt(self, f)
     }
 }
+
+/// A reply's body parsed as JSON, as [`crate::api::Api::read`] and
+/// [`crate::api::Api::json`] return it. A test reads the value through
+/// `Deref` to [`serde_json::Value`]; `Display` and `Debug` print only its
+/// shape and problem code, so a failure message that names the whole reply
+/// prints neither a token nor a person's words.
+#[derive(Clone, PartialEq)]
+pub struct Json(serde_json::Value);
+
+impl Json {
+    /// The parsed body `value`.
+    pub fn new(value: serde_json::Value) -> Self {
+        Self(value)
+    }
+
+    /// `text` parsed as JSON, or `null` when it is not JSON.
+    pub fn parse(text: &str) -> Self {
+        Self(serde_json::from_str(text).unwrap_or(serde_json::Value::Null))
+    }
+
+    /// `text` parsed as JSON. A test that needs JSON fails when it is not,
+    /// naming the text's length and not the text.
+    pub fn of(text: &str) -> Self {
+        match serde_json::from_str(text) {
+            Ok(value) => Self(value),
+            Err(_) => panic!("the body of {} bytes is not JSON", text.len()),
+        }
+    }
+
+    /// The value as JSON text, for a test that searches it. `to_string`
+    /// gives the shape that `Display` prints, not the text.
+    pub fn text(&self) -> String {
+        self.0.to_string()
+    }
+
+    /// The value, for a test that hands it on whole.
+    pub fn into_value(self) -> serde_json::Value {
+        self.0
+    }
+}
+
+impl Deref for Json {
+    type Target = serde_json::Value;
+
+    fn deref(&self) -> &serde_json::Value {
+        &self.0
+    }
+}
+
+impl PartialEq<serde_json::Value> for Json {
+    fn eq(&self, other: &serde_json::Value) -> bool {
+        self.0 == *other
+    }
+}
+
+impl fmt::Display for Json {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        use serde_json::Value;
+        match &self.0 {
+            Value::Object(map) => write!(f, "a JSON object of {} keys", map.len())?,
+            Value::Array(items) => write!(f, "a JSON list of {} items", items.len())?,
+            Value::Null => write!(f, "no JSON body")?,
+            Value::Bool(_) => write!(f, "a JSON boolean")?,
+            Value::Number(_) => write!(f, "a JSON number")?,
+            Value::String(_) => write!(f, "a JSON string")?,
+        }
+        if let Some(code) = self.0["code"].as_str() {
+            write!(f, " with the problem code {code}")?;
+        }
+        Ok(())
+    }
+}
+
+impl fmt::Debug for Json {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}

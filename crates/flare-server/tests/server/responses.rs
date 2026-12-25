@@ -36,7 +36,7 @@ async fn three(api: &Api) -> (String, String, String, String) {
     (alice, bob, carol, flare)
 }
 
-async fn responses(api: &Api, token: &str, path: &str) -> (u16, Value) {
+async fn responses(api: &Api, token: &str, path: &str) -> (u16, crate::harness::body::Json) {
     api.read("GET", path, Some(token)).await
 }
 

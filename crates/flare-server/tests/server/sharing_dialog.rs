@@ -23,7 +23,7 @@ fn people(list: &Value) -> Vec<&str> {
         .collect()
 }
 
-async fn recipients(api: &Api, cookie: &str, query: &str) -> (u16, Value) {
+async fn recipients(api: &Api, cookie: &str, query: &str) -> (u16, crate::harness::body::Json) {
     let reply = api
         .browser("GET", &format!("/api/recipients{query}"), cookie)
         .send()

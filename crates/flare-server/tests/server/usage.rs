@@ -446,7 +446,7 @@ async fn a_failed_count_with_no_earlier_result_answers_503_naming_the_limit_it_h
             .send()
             .await;
         assert_eq!(as_json.status, 503, "{}", as_json.body);
-        let problem: serde_json::Value = serde_json::from_str(&as_json.body).unwrap();
+        let problem = crate::harness::body::Json::of(&as_json.body);
         assert_eq!(problem["code"], "usage::unavailable");
         assert_eq!(problem["title"], words);
         // The page and the JSON answered from one count.
