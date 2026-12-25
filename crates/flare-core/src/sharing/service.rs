@@ -16,7 +16,7 @@ use super::error::ShareError;
 use super::{Decision, ShareAction, Standing, Step, decide_actor};
 use crate::auth::Principal;
 use crate::grant::Role;
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::person::{IdentityKind, Person};
 use crate::share::{
     NewShare, NewVersion, Share, ShareContent, ShareId, ShareTitle, ShareVersion, SharedVersion,
@@ -126,7 +126,7 @@ pub struct Shares<S, G, T = NoTeams> {
 #[derive(Debug, Clone)]
 pub(super) struct Actor<'a> {
     /// The person's id.
-    pub(super) id: PrincipalId,
+    pub(super) id: PersonId,
     /// The person.
     pub(super) person: &'a Person,
     /// The principal who makes the request.

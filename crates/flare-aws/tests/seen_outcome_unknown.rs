@@ -17,7 +17,7 @@ pub mod stand_in;
 
 use flare_aws::{Fault, Stores};
 use flare_core::{
-    Position, PrincipalId, SeenMark, SeenStore, SeenStoreError, ShareId, ShareVersion, Timestamp,
+    PersonId, Position, SeenMark, SeenStore, SeenStoreError, ShareId, ShareVersion, Timestamp,
 };
 use stand_in::{endpoints, fresh_config};
 
@@ -29,8 +29,8 @@ async fn pair(fault: Fault) -> (Stores, Stores) {
     (healthy, faulty)
 }
 
-fn reader() -> PrincipalId {
-    PrincipalId::try_from("ana@x.com").unwrap()
+fn reader() -> PersonId {
+    PersonId::try_from("ana@x.com").unwrap()
 }
 
 fn flare() -> ShareId {

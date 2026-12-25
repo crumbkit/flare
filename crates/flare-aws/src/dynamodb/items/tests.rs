@@ -2,8 +2,8 @@
 
 use super::{Item, attr, text, version_from, version_item};
 use flare_core::{
-    DocumentText, FileId, HtmlFile, PrincipalId, ShareContent, ShareId, ShareVersion,
-    SharedVersion, Timestamp,
+    DocumentText, FileId, HtmlFile, PersonId, ShareContent, ShareId, ShareVersion, SharedVersion,
+    Timestamp,
 };
 
 fn version(content: ShareContent) -> SharedVersion {
@@ -11,7 +11,7 @@ fn version(content: ShareContent) -> SharedVersion {
         ShareId::from_random([1; 16]),
         ShareVersion::first(),
         content,
-        PrincipalId::try_from("owner@example.com").unwrap(),
+        PersonId::try_from("owner@example.com").unwrap(),
         Timestamp::from_secs(20),
     )
 }

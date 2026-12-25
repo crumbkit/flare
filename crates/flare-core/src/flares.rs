@@ -62,7 +62,7 @@ use crate::store::{
 };
 use crate::teams::{Group, NoTeams, Teams};
 use crate::time::Timestamp;
-use crate::{PrincipalId, Role, ShareVersion};
+use crate::{PersonId, Role, ShareVersion};
 use index::Unfinished;
 
 /// The most flares one share responds to, and one activity call reads.
@@ -142,7 +142,7 @@ pub struct Flared {
 struct Responded {
     flare: ShareId,
     version: ShareVersion,
-    owner: PrincipalId,
+    owner: PersonId,
 }
 
 /// The service: [`Shares`] with the creators rule and the response store.
@@ -200,7 +200,7 @@ impl<
 
     /// The id of the person `who` is under the deployment's kind, which is
     /// the same for the browser and the CLI whatever id a sign-in names.
-    pub(crate) fn person_id(&self, who: &Principal) -> Result<PrincipalId, FlareError> {
+    pub(crate) fn person_id(&self, who: &Principal) -> Result<PersonId, FlareError> {
         self.shares
             .person(who)
             .map(Person::principal_id)

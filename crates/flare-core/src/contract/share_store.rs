@@ -21,7 +21,7 @@ pub use races::{
 
 use super::{Clause, People, Violation, ensure, fixture, unexpected};
 use crate::{
-    DocumentText, NewShare, NewVersion, PrincipalId, ShareContent, ShareId, ShareKind, ShareStore,
+    DocumentText, NewShare, NewVersion, PersonId, ShareContent, ShareId, ShareKind, ShareStore,
     ShareStoreError, ShareTitle, ShareVersion, Timestamp,
 };
 
@@ -29,8 +29,8 @@ use crate::{
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct ShareFixture {
-    owner: PrincipalId,
-    other_owner: PrincipalId,
+    owner: PersonId,
+    other_owner: PersonId,
     title: ShareTitle,
     other_title: ShareTitle,
     contents: [ShareContent; 3],
@@ -80,7 +80,7 @@ impl ShareFixture {
     }
 
     /// A new share of `owner` with the fixture's title and first content.
-    fn new_share(&self, id: &ShareId, owner: &PrincipalId, at: u64) -> NewShare {
+    fn new_share(&self, id: &ShareId, owner: &PersonId, at: u64) -> NewShare {
         NewShare::new(
             id.clone(),
             owner.clone(),

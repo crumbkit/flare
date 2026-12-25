@@ -4,7 +4,7 @@
 
 use super::{Clause, RunTogether, Violation, ensure, fixture, unexpected};
 use crate::{
-    ACCESS_REQUEST_LIFE, AccessRequest, AccessRequests, Asked, MAX_LISTED_REQUESTS, PrincipalId,
+    ACCESS_REQUEST_LIFE, AccessRequest, AccessRequests, Asked, MAX_LISTED_REQUESTS, PersonId,
     ShareId, Timestamp,
 };
 
@@ -12,11 +12,11 @@ use crate::{
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct AccessFixture {
-    ana: PrincipalId,
-    bo: PrincipalId,
-    jo: PrincipalId,
-    lee: PrincipalId,
-    sam: PrincipalId,
+    ana: PersonId,
+    bo: PersonId,
+    jo: PersonId,
+    lee: PersonId,
+    sam: PersonId,
 }
 
 impl AccessFixture {
@@ -27,7 +27,7 @@ impl AccessFixture {
     /// Returns a [`Violation`] if a constant of the fixture is refused by
     /// its type, which means this crate is broken.
     pub fn standard() -> Result<Self, Violation> {
-        let id = |text: &str| fixture(PrincipalId::try_from(text));
+        let id = |text: &str| fixture(PersonId::try_from(text));
         Ok(Self {
             ana: id("ana@example.org")?,
             bo: id("bo@example.org")?,
@@ -48,10 +48,8 @@ fn flare(tag: u16) -> ShareId {
 
 /// The requester `p<tag>@example.org`, so a clause can ask as many people
 /// as it needs without reaching one person's limit for a day.
-fn person(tag: u16) -> Result<PrincipalId, Violation> {
-    fixture(PrincipalId::try_from(
-        format!("p{tag}@example.org").as_str(),
-    ))
+fn person(tag: u16) -> Result<PersonId, Violation> {
+    fixture(PersonId::try_from(format!("p{tag}@example.org").as_str()))
 }
 
 /// The length of a day, in seconds.
@@ -61,12 +59,7 @@ fn at(seconds: u64) -> Timestamp {
     Timestamp::from_secs(seconds)
 }
 
-fn request(
-    flare: ShareId,
-    owner: &PrincipalId,
-    requester: &PrincipalId,
-    asked: u64,
-) -> AccessRequest {
+fn request(flare: ShareId, owner: &PersonId, requester: &PersonId, asked: u64) -> AccessRequest {
     AccessRequest::new(flare, owner.clone(), requester.clone(), at(asked))
 }
 

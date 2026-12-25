@@ -11,8 +11,8 @@ use flare_contract::{
     ApiCode, Cursor, FlareRef, InboxList, InboxNew, InboxRow as WireRow, SeenMarker, utc,
 };
 use flare_core::{
-    CommentStore, Creators, CursorStore, FlareError, Fresh, GrantStore, Group, InboxRow, Position,
-    Principal, PrincipalId, RecipientStore, ResponseStore, SeenMark, SeenStore, SeenStoreError,
+    CommentStore, Creators, CursorStore, FlareError, Fresh, GrantStore, Group, InboxRow, PersonId,
+    Position, Principal, RecipientStore, ResponseStore, SeenMark, SeenStore, SeenStoreError,
     ShareError, ShareId, ShareStore, ShareVersion, Teams, Timestamp,
 };
 
@@ -25,7 +25,7 @@ pub struct NoSeen;
 impl SeenStore for NoSeen {
     async fn mark(
         &self,
-        _reader: &PrincipalId,
+        _reader: &PersonId,
         _flare: &ShareId,
         _mark: SeenMark,
     ) -> Result<SeenMark, SeenStoreError> {
@@ -34,7 +34,7 @@ impl SeenStore for NoSeen {
 
     async fn get_many(
         &self,
-        _reader: &PrincipalId,
+        _reader: &PersonId,
         _flares: &[ShareId],
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         Err(SeenStoreError::Unavailable)

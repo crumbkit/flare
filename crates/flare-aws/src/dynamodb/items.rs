@@ -7,8 +7,8 @@
 use crate::dynamodb::keys::{Key, entry_of, grantee_of};
 use aws_sdk_dynamodb::types::AttributeValue;
 use flare_core::{
-    DocumentText, FileId, Grant, HtmlFile, MailDomain, PrincipalId, Role, Share, ShareContent,
-    ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
+    DocumentText, FileId, Grant, HtmlFile, MailDomain, PersonId, PrincipalId, Role, Share,
+    ShareContent, ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -158,8 +158,9 @@ pub(crate) fn read_number(item: &Item, name: &str, kind: ItemKind) -> Result<u64
     }
 }
 
-fn read_principal(item: &Item, name: &str, kind: ItemKind) -> Result<PrincipalId, Malformed> {
-    PrincipalId::try_from(read_text(item, name, kind)?).map_err(|_| Malformed(kind))
+/// A person's id: any principal id that is not a group's.
+fn read_person(item: &Item, name: &str, kind: ItemKind) -> Result<PersonId, Malformed> {
+    PersonId::try_from(read_text(item, name, kind)?).map_err(|_| Malformed(kind))
 }
 
 fn read_time(item: &Item, kind: ItemKind) -> Result<Timestamp, Malformed> {
@@ -218,7 +219,7 @@ pub(crate) fn share_from(item: &Item, id: &ShareId) -> Result<Share, Malformed> 
     let kind = ItemKind::Share;
     Ok(Share::new(
         id.clone(),
-        read_principal(item, attr::OWNER, kind)?,
+        read_person(item, attr::OWNER, kind)?,
         read_kind(item, kind)?,
         read_title(item, kind)?,
         read_time(item, kind)?,
@@ -282,7 +283,7 @@ pub(crate) fn version_from(
         id.clone(),
         number,
         content,
-        read_principal(item, attr::PUBLISHED_BY, kind)?,
+        read_person(item, attr::PUBLISHED_BY, kind)?,
         read_time(item, kind)?,
     )
     .with_images(read_images(item)?))
@@ -303,7 +304,7 @@ pub(crate) fn owner_entry_item(share: &Share) -> Option<Item> {
 }
 
 /// The share that an entry in `owner`'s list holds.
-pub(crate) fn owner_entry_from(item: &Item, owner: &PrincipalId) -> Result<Share, Malformed> {
+pub(crate) fn owner_entry_from(item: &Item, owner: &PersonId) -> Result<Share, Malformed> {
     let kind = ItemKind::OwnerEntry;
     let (created, id) = entry_of(read_text(item, attr::SK, kind)?).ok_or(Malformed(kind))?;
     Ok(Share::new(
@@ -338,7 +339,7 @@ pub(crate) fn grant_from(item: &Item, id: &ShareId) -> Result<Held, Malformed> {
         id.clone(),
         grantee,
         read_role(item, kind)?,
-        read_principal(item, attr::GRANTED_BY, kind)?,
+        read_person(item, attr::GRANTED_BY, kind)?,
         read_time(item, kind)?,
     );
     let grant = read_recorded(grant, item, kind)?;
@@ -367,7 +368,7 @@ pub(crate) fn grantee_entry_from(item: &Item, grantee: &PrincipalId) -> Result<G
         id,
         grantee.clone(),
         read_role(item, kind)?,
-        read_principal(item, attr::GRANTED_BY, kind)?,
+        read_person(item, attr::GRANTED_BY, kind)?,
         created,
     );
     read_recorded(grant, item, kind)

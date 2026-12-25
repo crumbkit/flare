@@ -3,7 +3,7 @@
 
 use super::{HiddenPrincipal, ShareContent, ShareId, ShareKind, ShareTitle, ShareVersion};
 use crate::file::VersionImages;
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::time::Timestamp;
 use std::fmt;
 
@@ -12,7 +12,7 @@ use std::fmt;
 #[derive(Clone, PartialEq, Eq)]
 pub struct Share {
     id: ShareId,
-    owner: PrincipalId,
+    owner: PersonId,
     kind: ShareKind,
     title: ShareTitle,
     created: Timestamp,
@@ -24,7 +24,7 @@ impl Share {
     #[must_use]
     pub fn new(
         id: ShareId,
-        owner: PrincipalId,
+        owner: PersonId,
         kind: ShareKind,
         title: ShareTitle,
         created: Timestamp,
@@ -48,7 +48,7 @@ impl Share {
 
     /// The principal who owns the share.
     #[must_use]
-    pub fn owner(&self) -> &PrincipalId {
+    pub fn owner(&self) -> &PersonId {
         &self.owner
     }
 
@@ -103,14 +103,14 @@ impl fmt::Debug for Share {
 ///
 /// ```compile_fail,E0624
 /// # use flare_core::*;
-/// # fn forge(id: ShareId, owner: PrincipalId, title: ShareTitle, content: ShareContent) {
+/// # fn forge(id: ShareId, owner: PersonId, title: ShareTitle, content: ShareContent) {
 /// let _ = NewShare::new(id, owner, title, content, Timestamp::from_secs(0));
 /// # }
 /// ```
 #[derive(Clone, PartialEq, Eq)]
 pub struct NewShare {
     id: ShareId,
-    owner: PrincipalId,
+    owner: PersonId,
     title: ShareTitle,
     content: ShareContent,
     images: VersionImages,
@@ -120,7 +120,7 @@ pub struct NewShare {
 impl NewShare {
     pub(crate) fn new(
         id: ShareId,
-        owner: PrincipalId,
+        owner: PersonId,
         title: ShareTitle,
         content: ShareContent,
         created: Timestamp,
@@ -156,7 +156,7 @@ impl NewShare {
 
     /// The owner, who also publishes version 1.
     #[must_use]
-    pub fn owner(&self) -> &PrincipalId {
+    pub fn owner(&self) -> &PersonId {
         &self.owner
     }
 
@@ -225,16 +225,12 @@ impl fmt::Debug for NewShare {
 pub struct NewVersion {
     content: ShareContent,
     images: VersionImages,
-    published_by: PrincipalId,
+    published_by: PersonId,
     created: Timestamp,
 }
 
 impl NewVersion {
-    pub(crate) fn new(
-        content: ShareContent,
-        published_by: PrincipalId,
-        created: Timestamp,
-    ) -> Self {
+    pub(crate) fn new(content: ShareContent, published_by: PersonId, created: Timestamp) -> Self {
         Self {
             content,
             images: VersionImages::none(),
@@ -264,7 +260,7 @@ impl NewVersion {
 
     /// The principal who publishes it.
     #[must_use]
-    pub fn published_by(&self) -> &PrincipalId {
+    pub fn published_by(&self) -> &PersonId {
         &self.published_by
     }
 
@@ -308,7 +304,7 @@ pub struct SharedVersion {
     number: ShareVersion,
     content: ShareContent,
     images: VersionImages,
-    published_by: PrincipalId,
+    published_by: PersonId,
     created: Timestamp,
 }
 
@@ -319,7 +315,7 @@ impl SharedVersion {
         share: ShareId,
         number: ShareVersion,
         content: ShareContent,
-        published_by: PrincipalId,
+        published_by: PersonId,
         created: Timestamp,
     ) -> Self {
         Self {
@@ -366,7 +362,7 @@ impl SharedVersion {
 
     /// The principal who published it.
     #[must_use]
-    pub fn published_by(&self) -> &PrincipalId {
+    pub fn published_by(&self) -> &PersonId {
         &self.published_by
     }
 

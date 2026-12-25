@@ -19,7 +19,7 @@ use flare_core::memory::{
 };
 use flare_core::{
     AllAdmitted, ByIdentity, Creators, Email, FileId, FileStore as _, Flares, IdentityKind,
-    NoTeams, Principal, PrincipalId, ShareContent, ShareId, ShareStore, ShareStoreError,
+    NoTeams, PersonId, Principal, PrincipalId, ShareContent, ShareId, ShareStore, ShareStoreError,
     ShareVersion, SweepReport, Timestamp, sweep_files,
 };
 use hyper::body::Bytes;
@@ -172,8 +172,8 @@ async fn sweep<S: ShareStore>(shares: &S, files: &Files, minutes: u64) -> SweepR
     .unwrap()
 }
 
-fn ana() -> PrincipalId {
-    PrincipalId::try_from(ANA).unwrap()
+fn ana() -> PersonId {
+    PersonId::try_from(ANA).unwrap()
 }
 
 #[tokio::test]

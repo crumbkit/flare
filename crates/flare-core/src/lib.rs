@@ -80,7 +80,7 @@ pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Ro
 pub use name::{FieldName, PageName, PrincipalId, SlotName};
 pub use page::{ContentFormat, Fills, Misfit, Page, PageContent, Sample, Slot, Slots};
 pub use people::{SIGN_OUT_WAIT, SignOutClock, SignOutError, SignedOut, sign_out};
-pub use person::{IdentityKind, Person, Username};
+pub use person::{IdentityKind, Person, PersonId, Username};
 pub use ready::Readiness;
 pub use recipients::{
     DEFAULT_SUGGESTED, MAX_RECIPIENT_QUERY, MAX_RECIPIENTS, MAX_SUGGESTED, PastRecipient,

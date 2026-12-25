@@ -1,8 +1,8 @@
 //! The in-memory [`RecipientStore`].
 
 use super::locked;
-use crate::name::PrincipalId;
 use crate::person::Person;
+use crate::person::PersonId;
 use crate::recipients::{MAX_RECIPIENTS, PastRecipient, most_recent_first};
 use crate::store::{RecipientStore, RecipientStoreError};
 use crate::time::Timestamp;
@@ -14,7 +14,7 @@ use std::sync::Mutex;
 /// [`MAX_RECIPIENTS`] happens in the same step as the write.
 #[derive(Default)]
 pub struct MemoryRecipientStore {
-    lists: Mutex<HashMap<PrincipalId, Vec<PastRecipient>>>,
+    lists: Mutex<HashMap<PersonId, Vec<PastRecipient>>>,
 }
 
 impl std::fmt::Debug for MemoryRecipientStore {
@@ -36,7 +36,7 @@ impl MemoryRecipientStore {
 impl RecipientStore for MemoryRecipientStore {
     async fn record(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
         at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
@@ -55,7 +55,7 @@ impl RecipientStore for MemoryRecipientStore {
         Ok(())
     }
 
-    async fn list(&self, granter: &PrincipalId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         let lists = locked(&self.lists).ok_or(RecipientStoreError::Unavailable)?;
         let mut list = lists.get(granter).cloned().unwrap_or_default();
         most_recent_first(&mut list);
@@ -64,7 +64,7 @@ impl RecipientStore for MemoryRecipientStore {
 
     async fn forget(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         let mut lists = locked(&self.lists).ok_or(RecipientStoreError::Unavailable)?;

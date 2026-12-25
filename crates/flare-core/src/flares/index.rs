@@ -36,6 +36,7 @@
 
 use super::Flares;
 use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::{NewEntry, Reader, ResponseLink};
 use crate::share::ShareId;
 use crate::store::{
@@ -73,7 +74,7 @@ impl<
             .await
             .map_err(|_| Unfinished)?;
         let mut people = Vec::with_capacity(grants.len().saturating_add(1));
-        people.push(owner);
+        people.push(owner.into_principal());
         people.extend(grants.iter().map(|grant| grant.grantee().clone()));
         Ok(Some(people))
     }
@@ -81,7 +82,7 @@ impl<
     /// Whether `person` owns `share` or holds a grant on it.
     async fn can_open(&self, person: &PrincipalId, share: &ShareId) -> Result<bool, Unfinished> {
         match self.shares.share_store().get(share).await {
-            Ok(found) if found.owner() == person => return Ok(true),
+            Ok(found) if found.owner().as_principal() == person => return Ok(true),
             Ok(_) => {}
             Err(ShareStoreError::NotFound) => return Ok(false),
             Err(_) => return Err(Unfinished),
@@ -170,23 +171,24 @@ impl<
     /// a grant of a flare. Reading every grant needs a paged list, which
     /// the grant store does not offer; docs/activity.md states the limit.
     async fn held(&self, person: &PrincipalId) -> Result<Vec<ShareId>, Unfinished> {
-        let owned = self
-            .shares
-            .share_store()
-            .owned_by(person)
-            .await
-            .map_err(|_| Unfinished)?;
+        // A group owns nothing.
+        let owned = match PersonId::try_from(person.as_str()) {
+            Ok(owner) => self
+                .shares
+                .share_store()
+                .owned_by(&owner)
+                .await
+                .map_err(|_| Unfinished)?
+                .into_items(),
+            Err(_) => Vec::new(),
+        };
         let granted = self
             .shares
             .grant_store()
             .granted_to(person)
             .await
             .map_err(|_| Unfinished)?;
-        let mut held: Vec<ShareId> = owned
-            .into_items()
-            .into_iter()
-            .map(|share| share.id().clone())
-            .collect();
+        let mut held: Vec<ShareId> = owned.into_iter().map(|share| share.id().clone()).collect();
         held.extend(
             granted
                 .into_items()

@@ -4,6 +4,7 @@
 //! other person who may open it holds one grant with a [`Role`].
 
 use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::{HiddenPrincipal, ShareId};
 use crate::teams::{Audience, DirectoryTeamId};
 use crate::time::Timestamp;
@@ -36,7 +37,7 @@ pub struct Grant {
     share: ShareId,
     grantee: PrincipalId,
     role: Role,
-    granted_by: PrincipalId,
+    granted_by: PersonId,
     created: Timestamp,
     audience: Option<Audience>,
     team_id: Option<DirectoryTeamId>,
@@ -49,7 +50,7 @@ impl Grant {
         share: ShareId,
         grantee: PrincipalId,
         role: Role,
-        granted_by: PrincipalId,
+        granted_by: PersonId,
         created: Timestamp,
     ) -> Self {
         Self {
@@ -111,7 +112,7 @@ impl Grant {
 
     /// The person who wrote the grant's current role.
     #[must_use]
-    pub fn granted_by(&self) -> &PrincipalId {
+    pub fn granted_by(&self) -> &PersonId {
         &self.granted_by
     }
 

@@ -18,16 +18,16 @@ pub use limits::{the_flare_limit_holds, the_person_limit_holds};
 use super::{Clause, RunTogether, Violation, ensure, fixture, unexpected};
 use crate::{
     Added, Comment, CommentAction, CommentBody, CommentId, CommentKey, CommentStore, NewComment,
-    Position, PrincipalId, ShareId, Timestamp,
+    PersonId, Position, ShareId, Timestamp,
 };
 
 /// The people, flares and texts that the suite uses.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct CommentFixture {
-    ana: PrincipalId,
-    jo: PrincipalId,
-    bo: PrincipalId,
+    ana: PersonId,
+    jo: PersonId,
+    bo: PersonId,
 }
 
 impl CommentFixture {
@@ -39,9 +39,9 @@ impl CommentFixture {
     /// its type, which means this crate is broken.
     pub fn standard() -> Result<Self, Violation> {
         Ok(Self {
-            ana: fixture(PrincipalId::try_from("ana@example.org"))?,
-            jo: fixture(PrincipalId::try_from("jo@example.org"))?,
-            bo: fixture(PrincipalId::try_from("bo@example.org"))?,
+            ana: fixture(PersonId::try_from("ana@example.org"))?,
+            jo: fixture(PersonId::try_from("jo@example.org"))?,
+            bo: fixture(PersonId::try_from("bo@example.org"))?,
         })
     }
 
@@ -57,7 +57,7 @@ impl CommentFixture {
 
     pub(super) fn by(
         &self,
-        author: &PrincipalId,
+        author: &PersonId,
         tag: u8,
         flare: u8,
         parent: Option<u8>,

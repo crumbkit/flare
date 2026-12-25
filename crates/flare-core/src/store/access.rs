@@ -1,7 +1,7 @@
 //! The [`AccessRequests`] trait and its error.
 
 use crate::access::{AccessRequest, Asked, RequestList};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::ShareId;
 use crate::time::Timestamp;
 use std::future::Future;
@@ -49,7 +49,7 @@ pub trait AccessRequests: Send + Sync {
     fn get(
         &self,
         flare: &ShareId,
-        requester: &PrincipalId,
+        requester: &PersonId,
         now: Timestamp,
     ) -> impl Future<Output = Result<Option<AccessRequest>, AccessRequestsError>> + Send;
 
@@ -64,7 +64,7 @@ pub trait AccessRequests: Send + Sync {
     fn on_flare(
         &self,
         flare: &ShareId,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> impl Future<Output = Result<RequestList, AccessRequestsError>> + Send;
 
@@ -76,7 +76,7 @@ pub trait AccessRequests: Send + Sync {
     /// Returns [`AccessRequestsError::Unavailable`].
     fn of_owner(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> impl Future<Output = Result<RequestList, AccessRequestsError>> + Send;
 }

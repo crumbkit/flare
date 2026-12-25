@@ -364,10 +364,10 @@ impl Admit {
         let id = match self {
             Self::Emails(allow) => allow.by_person(&person)?.principal().clone(),
             Self::Domain(rule) if email.as_ref().is_some_and(|email| rule.domain.owns(email)) => {
-                person.principal_id()
+                person.principal_id().into_principal()
             }
             Self::Domain(_) => return None,
-            Self::Anyone => person.principal_id(),
+            Self::Anyone => person.principal_id().into_principal(),
         };
         let principal = Principal::with_person(id, person, email);
         Some(principal.with_admit_domain(self.admitted_domain()))

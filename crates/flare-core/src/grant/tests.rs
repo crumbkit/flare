@@ -2,11 +2,16 @@
 
 use super::{Grant, GrantRevoke, GrantWrite, Granter, Revoker, Role};
 use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::ShareId;
 use crate::time::Timestamp;
 
 fn person(text: &str) -> PrincipalId {
     PrincipalId::try_from(text).unwrap()
+}
+
+fn person_id(text: &str) -> PersonId {
+    PersonId::try_from(text).unwrap()
 }
 
 #[test]
@@ -17,7 +22,7 @@ fn the_debug_output_of_a_grant_and_its_writes_holds_no_address() {
         share.clone(),
         person("bob@example.com"),
         Role::Reader,
-        person("alice@example.com"),
+        person_id("alice@example.com"),
         at,
     );
     let write = GrantWrite::new(
@@ -25,21 +30,21 @@ fn the_debug_output_of_a_grant_and_its_writes_holds_no_address() {
         person("bob@example.com"),
         Role::Admin,
         Some(Role::Reader),
-        Granter::Admin(person("alice@example.com")),
+        Granter::Admin(person_id("alice@example.com")),
         at,
     );
     let revoke = GrantRevoke::new(
         share,
         person("bob@example.com"),
         Role::Reader,
-        Revoker::Owner(person("alice@example.com")),
+        Revoker::Owner(person_id("alice@example.com")),
     );
     for debug in [
         format!("{grant:?}"),
         format!("{write:?}"),
         format!("{revoke:?}"),
-        format!("{:?}", Granter::Owner(person("alice@example.com"))),
-        format!("{:?}", Revoker::Admin(person("alice@example.com"))),
+        format!("{:?}", Granter::Owner(person_id("alice@example.com"))),
+        format!("{:?}", Revoker::Admin(person_id("alice@example.com"))),
     ] {
         assert!(!debug.contains("example.com"), "{debug}");
         assert!(debug.contains("<principal>"), "{debug}");
@@ -48,7 +53,7 @@ fn the_debug_output_of_a_grant_and_its_writes_holds_no_address() {
 
 #[test]
 fn a_granter_and_a_revoker_name_the_person_they_act_for() {
-    let alice = person("alice@example.com");
+    let alice = person_id("alice@example.com");
     assert_eq!(Granter::Owner(alice.clone()).principal(), &alice);
     assert_eq!(Granter::Admin(alice.clone()).principal(), &alice);
     assert_eq!(Revoker::Owner(alice.clone()).admin(), None);

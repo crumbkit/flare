@@ -16,8 +16,8 @@ use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
     Audience, DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite,
-    Granter, ListKey, Listing, MAX_GRANTS, MAX_LISTED, PrincipalId, Revoker, Role, ShareId,
-    Timestamp,
+    Granter, ListKey, Listing, MAX_GRANTS, MAX_LISTED, PersonId, PrincipalId, Revoker, Role,
+    ShareId, Timestamp,
 };
 
 /// Keeps the grants of shares in the table.
@@ -61,16 +61,16 @@ async fn mismatch<T>(
     table: &Table,
     share: &ShareId,
     grantee: &PrincipalId,
-    admin: Option<&PrincipalId>,
+    admin: Option<&PersonId>,
     current: Option<Role>,
 ) -> Sent<T, GrantStoreError> {
     let Some(admin) = admin else {
         return Sent::Refused(GrantStoreError::Changed { current });
     };
-    let admin_role = if admin == grantee {
+    let admin_role = if admin.as_principal() == grantee {
         current
     } else {
-        match read_grant(table, share, admin).await {
+        match read_grant(table, share, admin.as_principal()).await {
             Ok(held) => held.map(|held| held.grant.role()),
             Err(_) => return Sent::Unavailable,
         }
@@ -134,7 +134,7 @@ pub(crate) struct BuiltGrant {
 
 impl GrantOp<'_> {
     fn folded(&self) -> bool {
-        self.by.admin() == Some(&self.grantee)
+        self.by.admin().map(PersonId::as_principal) == Some(&self.grantee)
     }
 }
 
@@ -213,7 +213,7 @@ pub(crate) struct RevokeOp<'a> {
 
 impl RevokeOp<'_> {
     fn folded(&self) -> bool {
-        self.by.admin() == Some(&self.grantee)
+        self.by.admin().map(PersonId::as_principal) == Some(&self.grantee)
     }
 }
 

@@ -88,7 +88,14 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
     let person = contract_fixture.bob.clone();
     unexpected(
         store
-            .grant(write(&shared, &person, Role::Reader, None, by.clone(), 6))
+            .grant(write(
+                &shared,
+                person.as_principal(),
+                Role::Reader,
+                None,
+                by.clone(),
+                6,
+            ))
             .await,
     )?;
     let everyone = Group::Everyone.principal_id();

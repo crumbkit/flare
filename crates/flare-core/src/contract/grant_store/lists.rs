@@ -2,7 +2,7 @@
 
 use super::{GrantFixture, grant_new, person, revoke, share};
 use crate::contract::{Clause, Violation, ensure, unexpected};
-use crate::{GrantStore, ListKey, MAX_LISTED, PrincipalId, Revoker, Role, ShareId};
+use crate::{GrantStore, ListKey, MAX_LISTED, PersonId, PrincipalId, Revoker, Role, ShareId};
 
 /// A share's list holds only that share's grants, and a grant on one share
 /// is not visible on another, through `get` or the list.
@@ -16,11 +16,27 @@ pub async fn a_share_list_holds_only_its_grants<G: GrantStore>(
 ) -> Result<(), Violation> {
     let (first, second) = (share(40, 0), share(40, 1));
     let (bob, carol) = (&contract_fixture.bob, &contract_fixture.carol);
-    let bobs = grant_new(store, contract_fixture, &first, bob, Role::Reader, 10).await?;
-    let carols = grant_new(store, contract_fixture, &second, carol, Role::Admin, 10).await?;
+    let bobs = grant_new(
+        store,
+        contract_fixture,
+        &first,
+        bob.as_principal(),
+        Role::Reader,
+        10,
+    )
+    .await?;
+    let carols = grant_new(
+        store,
+        contract_fixture,
+        &second,
+        carol.as_principal(),
+        Role::Admin,
+        10,
+    )
+    .await?;
     let first_list = unexpected(store.of_share(&first).await)?;
     let second_list = unexpected(store.of_share(&second).await)?;
-    let crossed = unexpected(store.get(&second, bob).await)?;
+    let crossed = unexpected(store.get(&second, bob.as_principal()).await)?;
     ensure(
         first_list == [bobs] && second_list == [carols] && crossed.is_none(),
         Clause::AShareListHoldsOnlyItsGrants,
@@ -44,7 +60,7 @@ pub async fn a_persons_list_holds_their_grants_newest_first<G: GrantStore>(
             store,
             contract_fixture,
             &share(41, number),
-            bob,
+            bob.as_principal(),
             Role::Reader,
             at,
         )
@@ -54,18 +70,21 @@ pub async fn a_persons_list_holds_their_grants_newest_first<G: GrantStore>(
         store,
         contract_fixture,
         &share(41, 3),
-        carol,
+        carol.as_principal(),
         Role::Reader,
         40,
     )
     .await?;
-    let listed = unexpected(store.granted_to(bob).await)?;
+    let listed = unexpected(store.granted_to(bob.as_principal()).await)?;
     let shares: Vec<&ShareId> = listed.items().iter().map(|grant| grant.share()).collect();
     let expected = [share(41, 1), share(41, 2), share(41, 0)];
     ensure(
         shares == expected.iter().collect::<Vec<_>>()
             && !listed.truncated()
-            && listed.items().iter().all(|grant| grant.grantee() == bob),
+            && listed
+                .items()
+                .iter()
+                .all(|grant| grant.grantee() == bob.as_principal()),
         Clause::APersonsListHoldsTheirGrantsNewestFirst,
         || format!("bob's list is {:?}", listed.items()),
     )
@@ -90,9 +109,17 @@ pub async fn a_list_shows_its_truncation_and_order<G: GrantStore>(
         let id = share(42, u32::try_from(number).unwrap_or_default());
         // Pairs of shares share a time, so ties are ordered by share.
         let at = u64::try_from(number / 2).unwrap_or_default();
-        grant_new(store, contract_fixture, &id, bob, Role::Reader, at).await?;
+        grant_new(
+            store,
+            contract_fixture,
+            &id,
+            bob.as_principal(),
+            Role::Reader,
+            at,
+        )
+        .await?;
     }
-    let listed = unexpected(store.granted_to(bob).await)?;
+    let listed = unexpected(store.granted_to(bob.as_principal()).await)?;
     let ordered = listed.items().windows(2).all(|pair| match pair {
         [newer, older] => {
             newer.created() > older.created()
@@ -116,7 +143,9 @@ pub async fn a_list_shows_its_truncation_and_order<G: GrantStore>(
         },
     )?;
     let id = share(43, 0);
-    let people: Vec<PrincipalId> = (0..4).map(person).collect::<Result<_, _>>()?;
+    let people: Vec<PrincipalId> = (0..4)
+        .map(|number| person(number).map(PersonId::into_principal))
+        .collect::<Result<_, _>>()?;
     for (grantee, at) in people.iter().rev().zip([5, 5, 1, 9]) {
         grant_new(store, contract_fixture, &id, grantee, Role::Reader, at).await?;
     }
@@ -160,13 +189,17 @@ pub async fn a_persons_grants_page_in_order_past_the_listing_limit<G: GrantStore
             store,
             contract_fixture,
             &share(44, number),
-            &grantee,
+            grantee.as_principal(),
             Role::Reader,
             at,
         )
         .await?;
     }
-    let capped = unexpected(store.granted_page(&grantee, None, MAX_LISTED * 4).await)?;
+    let capped = unexpected(
+        store
+            .granted_page(grantee.as_principal(), None, MAX_LISTED * 4)
+            .await,
+    )?;
     ensure(
         capped.items().len() == MAX_LISTED && capped.truncated(),
         clause,
@@ -191,7 +224,7 @@ pub async fn a_persons_grants_page_in_order_past_the_listing_limit<G: GrantStore
     for page_number in 0..MOST_PAGES {
         let page = unexpected(
             store
-                .granted_page(&grantee, after.as_ref(), MAX_LISTED)
+                .granted_page(grantee.as_principal(), after.as_ref(), MAX_LISTED)
                 .await,
         )?;
         sizes.push((page.items().len(), page.truncated()));
@@ -208,18 +241,31 @@ pub async fn a_persons_grants_page_in_order_past_the_listing_limit<G: GrantStore
                 store,
                 contract_fixture,
                 &ahead,
-                &grantee,
+                grantee.as_principal(),
                 Role::Reader,
                 9_000,
             )
             .await?;
-            grant_new(store, contract_fixture, &behind, &grantee, Role::Reader, 1).await?;
+            grant_new(
+                store,
+                contract_fixture,
+                &behind,
+                grantee.as_principal(),
+                Role::Reader,
+                1,
+            )
+            .await?;
         }
         if page_number == 1 {
             let owner = Revoker::Owner(contract_fixture.owner.clone());
             unexpected(
                 store
-                    .revoke(revoke(last.share(), &grantee, Role::Reader, owner))
+                    .revoke(revoke(
+                        last.share(),
+                        grantee.as_principal(),
+                        Role::Reader,
+                        owner,
+                    ))
                     .await,
             )?;
         }

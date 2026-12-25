@@ -5,11 +5,11 @@ use super::{
 };
 use super::{NewShare, NewVersion, Share, SharedVersion};
 use crate::error::{ParseError, Subject};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::time::Timestamp;
 
-fn owner() -> PrincipalId {
-    PrincipalId::try_from("alice@example.com").unwrap()
+fn owner() -> PersonId {
+    PersonId::try_from("alice@example.com").unwrap()
 }
 
 fn document(text: &str) -> ShareContent {

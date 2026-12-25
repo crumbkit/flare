@@ -8,7 +8,7 @@
 //! order.
 
 use crate::error::{ParseError, Subject};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::Position;
 use crate::share::{ShareId, check_hex_id, hex_id};
 use crate::time::Timestamp;
@@ -223,7 +223,7 @@ pub struct NewComment {
     /// The comment it replies to, or `None` for a comment on the flare.
     pub parent: Option<CommentId>,
     /// Who wrote it.
-    pub author: PrincipalId,
+    pub author: PersonId,
     /// The text.
     pub body: CommentBody,
     /// The client's key for this comment.
@@ -245,7 +245,7 @@ impl NewComment {
         id: CommentId,
         flare: ShareId,
         parent: Option<CommentId>,
-        author: PrincipalId,
+        author: PersonId,
         body: CommentBody,
         key: CommentKey,
         at: Timestamp,
@@ -290,7 +290,7 @@ pub struct Comment {
     /// The comment it replies to, or `None` for a comment on the flare.
     pub parent: Option<CommentId>,
     /// Who wrote it.
-    pub author: PrincipalId,
+    pub author: PersonId,
     /// The text, or `None` once the author deleted it.
     pub body: Option<CommentBody>,
     /// When it was written.
@@ -312,7 +312,7 @@ impl Comment {
         id: CommentId,
         flare: ShareId,
         parent: Option<CommentId>,
-        author: PrincipalId,
+        author: PersonId,
         body: Option<CommentBody>,
         created: Timestamp,
         position: Position,

@@ -5,7 +5,7 @@ use crate::grant::{MAX_GRANTS, Role};
 use crate::store::{GrantStore, GrantStoreError};
 use crate::teams::Group;
 use crate::usage::{Tally, UsageError};
-use crate::{Grant, GrantRevoke, GrantWrite, ListKey, Listing, PrincipalId, ShareId};
+use crate::{Grant, GrantRevoke, GrantWrite, ListKey, Listing, PersonId, PrincipalId, ShareId};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -41,12 +41,14 @@ impl MemoryGrantStore {
 /// Admin grant among `grants`.
 fn check_admin(
     grants: Option<&BTreeMap<PrincipalId, Grant>>,
-    admin: Option<&PrincipalId>,
+    admin: Option<&PersonId>,
 ) -> Result<(), GrantStoreError> {
     let Some(admin) = admin else {
         return Ok(());
     };
-    let role = grants.and_then(|grants| grants.get(admin)).map(Grant::role);
+    let role = grants
+        .and_then(|grants| grants.get(admin.as_principal()))
+        .map(Grant::role);
     if role == Some(Role::Admin) {
         Ok(())
     } else {

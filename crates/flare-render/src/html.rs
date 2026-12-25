@@ -38,7 +38,6 @@ impl Html {
     pub fn into_string(self) -> String {
         self.0
     }
-
 }
 
 impl fmt::Display for Html {

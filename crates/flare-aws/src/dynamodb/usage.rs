@@ -15,7 +15,7 @@ use crate::dynamodb::{Table, error_code};
 use aws_sdk_dynamodb::operation::RequestId;
 use aws_sdk_dynamodb::types::AttributeValue;
 use flare_core::{
-    Budget, Group, PrincipalId, ShareId, Tally, Timestamp, Usage, UsageCounts, UsageError, Weeks,
+    Budget, Group, PersonId, ShareId, Tally, Timestamp, Usage, UsageCounts, UsageError, Weeks,
 };
 use std::collections::HashMap;
 
@@ -114,7 +114,7 @@ fn add(tally: &mut Tally<'_>, item: &Item) -> Result<(), UsageError> {
         Counted::Share => {
             let malformed = |_| UsageError::Unavailable;
             let owner = read_text(item, attr::OWNER, ItemKind::Share).map_err(malformed)?;
-            let owner = PrincipalId::try_from(owner).map_err(|_| UsageError::Unavailable)?;
+            let owner = PersonId::try_from(owner).map_err(|_| UsageError::Unavailable)?;
             let created = read_number(item, attr::CREATED, ItemKind::Share).map_err(malformed)?;
             tally.share(&owner, Timestamp::from_secs(created));
         }

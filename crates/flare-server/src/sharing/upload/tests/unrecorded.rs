@@ -12,8 +12,8 @@ use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemoryTokenStore,
 };
 use flare_core::{
-    AllAdmitted, ByIdentity, Flares, IdentityKind, PastRecipient, Person, PrincipalId,
-    RecipientStore, RecipientStoreError, Timestamp,
+    AllAdmitted, ByIdentity, Flares, IdentityKind, PastRecipient, Person, PersonId, RecipientStore,
+    RecipientStoreError, Timestamp,
 };
 
 /// A list of past recipients that refuses every record.
@@ -23,23 +23,20 @@ struct Unrecording;
 impl RecipientStore for Unrecording {
     async fn record(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
         _at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
         Err(RecipientStoreError::Unavailable)
     }
 
-    async fn list(
-        &self,
-        _granter: &PrincipalId,
-    ) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, _granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         Ok(Vec::new())
     }
 
     async fn forget(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         Ok(false)

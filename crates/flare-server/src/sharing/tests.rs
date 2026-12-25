@@ -14,8 +14,8 @@ use flare_core::memory::{
 use flare_core::{
     Admission, AllAdmitted, ByIdentity, DocumentText, Email, FileBytes, FileId, FileStore as _,
     FlareTeams, Flares, Group, HtmlFile, IdentityKind, MailDomain, MediaType, NewFile, NewFlare,
-    NewToken, Person, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle, TeamName,
-    Timestamp, TokenId, TokenLabel,
+    NewToken, Person, PersonId, Principal, PrincipalId, Role, ShareContent, ShareId, ShareTitle,
+    TeamName, Timestamp, TokenId, TokenLabel,
 };
 use secrecy::{ExposeSecret as _, SecretString};
 
@@ -383,7 +383,7 @@ impl flare_core::ShareStore for Counting {
     }
     async fn owned_by(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
     ) -> Result<flare_core::Listing<flare_core::Share>, flare_core::ShareStoreError> {
         use std::sync::atomic::Ordering;
         self.owned_reads.fetch_add(1, Ordering::SeqCst);

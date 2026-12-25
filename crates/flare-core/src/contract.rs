@@ -294,7 +294,7 @@ impl People {
     }
 
     /// The id of the person `stem` names.
-    pub(crate) fn id(self, stem: &str) -> Result<crate::PrincipalId, Violation> {
+    pub(crate) fn id(self, stem: &str) -> Result<crate::PersonId, Violation> {
         self.person(stem).map(|person| person.principal_id())
     }
 
@@ -306,7 +306,7 @@ impl People {
             format!("{stem}@example.com").as_str(),
         ))?;
         Ok(crate::Principal::with_person(
-            person.principal_id(),
+            person.principal_id().into_principal(),
             person,
             Some(email),
         ))

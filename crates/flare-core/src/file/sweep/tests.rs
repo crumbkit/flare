@@ -8,7 +8,7 @@ use crate::share::{
     DocumentText, HtmlFile, NewShare, NewVersion, ShareContent, ShareId, ShareTitle,
 };
 use crate::store::{FileStore, FileStoreError, ShareStore};
-use crate::{PrincipalId, Timestamp};
+use crate::{PersonId, Timestamp};
 
 /// The time the files are stored at.
 const STORED: u64 = 1_800_000_000;
@@ -27,8 +27,8 @@ fn file(byte: u8) -> FileId {
     FileId::from_random([byte; 16])
 }
 
-fn owner() -> PrincipalId {
-    PrincipalId::try_from("ana@example.org").unwrap()
+fn owner() -> PersonId {
+    PersonId::try_from("ana@example.org").unwrap()
 }
 
 fn doc() -> ShareContent {
@@ -197,7 +197,7 @@ fn committed_past_the_limit(shares: &MemoryShareStore, files: &MemoryFileStore) 
             .collect();
         let new = NewShare::new(
             id.clone(),
-            PrincipalId::try_from(format!("p{index}@example.org").as_str()).unwrap(),
+            PersonId::try_from(format!("p{index}@example.org").as_str()).unwrap(),
             ShareTitle::try_from("Notes").unwrap(),
             doc(),
             Timestamp::from_secs(STORED),
@@ -340,7 +340,7 @@ impl ShareStore for DownShares {
 
     async fn owned_by(
         &self,
-        _owner: &PrincipalId,
+        _owner: &PersonId,
     ) -> Result<crate::Listing<crate::Share>, crate::ShareStoreError> {
         Err(crate::ShareStoreError::Unavailable)
     }

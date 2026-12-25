@@ -13,7 +13,7 @@
 use super::{Flares, RecipientError, Recipients};
 use crate::auth::Principal;
 use crate::grant::Role;
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::{Share, ShareKind};
 use crate::sharing::{ShareError, Standing};
 use crate::store::{GrantStore, ResponseStore, ShareStore};
@@ -70,7 +70,7 @@ enum Test {
     /// The share is of one of these kinds.
     Types(Vec<ShareType>),
     /// The share's owner is one of these people.
-    People(Vec<PrincipalId>),
+    People(Vec<PersonId>),
 }
 
 /// One part of a query, ready to run.
@@ -99,11 +99,11 @@ impl Clause {
 /// The person each `from:` value of `query` names: `me` is `me`, the
 /// caller's person, and any other value is what `recipients` resolves.
 async fn resolve<X: Recipients>(
-    me: Result<PrincipalId, ShareError>,
+    me: Result<PersonId, ShareError>,
     values: &[Value],
     recipients: &X,
     errors: &mut Vec<QueryError>,
-) -> Result<Vec<PrincipalId>, SearchError> {
+) -> Result<Vec<PersonId>, SearchError> {
     let mut people = Vec::with_capacity(values.len());
     for value in values {
         if value.text.eq_ignore_ascii_case("me") {
@@ -124,7 +124,7 @@ async fn resolve<X: Recipients>(
 /// The clauses of `query`, after every `type:` value is checked and every
 /// `from:` value resolved.
 async fn compile<X: Recipients>(
-    me: Result<PrincipalId, ShareError>,
+    me: Result<PersonId, ShareError>,
     query: &Query,
     recipients: &X,
 ) -> Result<Vec<Clause>, SearchError> {

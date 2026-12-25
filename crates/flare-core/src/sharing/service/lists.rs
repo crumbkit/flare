@@ -172,7 +172,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         } = self.actor(who)?;
         let limit = limit.clamp(1, MAX_LISTED);
         let teams = self.active_teams(person).await?;
-        let mut lists = vec![actor.clone()];
+        let mut lists = vec![actor.clone().into_principal()];
         lists.extend(
             teams
                 .iter()

@@ -6,11 +6,11 @@ use flare_core::memory::{
 };
 use flare_core::{
     ByIdentity, CreatorList, Creators, CreatorsError, Digest, IdentityKind, IndexEntry, Listing,
-    LoginCode, NewEntry, NewLink, NewShare, NewToken, NewVersion, PastRecipient, Person, Position,
-    Principal, PrincipalId, Reader, RecipientError, RecipientStore, RecipientStoreError,
-    Recipients, ResponseLink, ResponseStore, ResponseStoreError, SeenMark, SeenStore,
-    SeenStoreError, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
-    SpentCode, StoredToken, Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
+    LoginCode, NewEntry, NewLink, NewShare, NewToken, NewVersion, PastRecipient, Person, PersonId,
+    Position, Principal, Reader, RecipientError, RecipientStore, RecipientStoreError, Recipients,
+    ResponseLink, ResponseStore, ResponseStoreError, SeenMark, SeenStore, SeenStoreError, Share,
+    ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion, SpentCode, StoredToken,
+    Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -93,7 +93,7 @@ impl ShareStore for FaultyShares {
         self.check()?;
         self.inner.version(id, number).await
     }
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.check()?;
         self.inner.owned_by(owner).await
     }
@@ -380,7 +380,7 @@ impl FaultySeen {
 impl SeenStore for FaultySeen {
     async fn mark(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flare: &ShareId,
         mark: SeenMark,
     ) -> Result<SeenMark, SeenStoreError> {
@@ -390,7 +390,7 @@ impl SeenStore for FaultySeen {
 
     async fn get_many(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flares: &[ShareId],
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         self.check()?;
@@ -420,7 +420,7 @@ impl FaultyPastRecipients {
 impl RecipientStore for FaultyPastRecipients {
     async fn record(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
         at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
@@ -428,14 +428,14 @@ impl RecipientStore for FaultyPastRecipients {
         self.inner.record(granter, recipient, at).await
     }
 
-    async fn list(&self, granter: &PrincipalId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         self.check()?;
         self.inner.list(granter).await
     }
 
     async fn forget(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         self.check()?;
@@ -474,7 +474,7 @@ impl flare_core::AccessRequests for FaultyAccess {
     async fn get(
         &self,
         flare: &ShareId,
-        requester: &PrincipalId,
+        requester: &PersonId,
         now: flare_core::Timestamp,
     ) -> Result<Option<flare_core::AccessRequest>, flare_core::AccessRequestsError> {
         self.check()?;
@@ -484,7 +484,7 @@ impl flare_core::AccessRequests for FaultyAccess {
     async fn on_flare(
         &self,
         flare: &ShareId,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: flare_core::Timestamp,
     ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
         self.check()?;
@@ -493,7 +493,7 @@ impl flare_core::AccessRequests for FaultyAccess {
 
     async fn of_owner(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: flare_core::Timestamp,
     ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
         self.check()?;

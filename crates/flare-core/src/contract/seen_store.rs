@@ -3,15 +3,15 @@
 
 use super::{Clause, RunTogether, Violation, ensure, fixture, unexpected};
 use crate::{
-    MAX_SEEN_BATCH, Position, PrincipalId, SeenMark, SeenStore, ShareId, ShareVersion, Timestamp,
+    MAX_SEEN_BATCH, PersonId, Position, SeenMark, SeenStore, ShareId, ShareVersion, Timestamp,
 };
 
 /// The readers that the suite uses.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct SeenFixture {
-    ana: PrincipalId,
-    jo: PrincipalId,
+    ana: PersonId,
+    jo: PersonId,
 }
 
 impl SeenFixture {
@@ -23,8 +23,8 @@ impl SeenFixture {
     /// its type, which means this crate is broken.
     pub fn standard() -> Result<Self, Violation> {
         Ok(Self {
-            ana: fixture(PrincipalId::try_from("ana@example.org"))?,
-            jo: fixture(PrincipalId::try_from("jo@example.org"))?,
+            ana: fixture(PersonId::try_from("ana@example.org"))?,
+            jo: fixture(PersonId::try_from("jo@example.org"))?,
         })
     }
 }

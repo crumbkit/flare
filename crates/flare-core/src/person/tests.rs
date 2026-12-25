@@ -1,6 +1,6 @@
 //! Unit tests of [`Username`], [`Person`] and [`IdentityKind`].
 
-use super::{IdentityKind, Person, Username};
+use super::{IdentityKind, Person, PersonId, Username};
 use crate::email::Email;
 use crate::error::{ParseError, Subject};
 
@@ -124,4 +124,25 @@ fn an_identity_kind_is_written_as_email_or_username() {
 fn a_person_hides_its_value_in_debug_output() {
     let person = Person::try_from("ana").unwrap();
     assert!(!format!("{person:?}").contains("ana"));
+}
+
+#[test]
+fn a_person_id_is_never_a_group_id() {
+    for group in ["everyone", "team:design", "team:", "team:Not A Name"] {
+        assert!(PersonId::try_from(group).is_err(), "{group}");
+    }
+    for person in [
+        "ana@example.com",
+        "ana",
+        "google:ana",
+        "Older.Rule@Example.com",
+    ] {
+        assert_eq!(PersonId::try_from(person).unwrap().as_str(), person);
+    }
+    assert!(PersonId::try_from("").is_err());
+    let email = Email::try_from("Ana@Example.com").unwrap();
+    assert_eq!(
+        Person::Email(email).principal_id().as_str(),
+        "ana@example.com"
+    );
 }

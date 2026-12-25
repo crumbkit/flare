@@ -68,7 +68,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let grant = self
             .grants
-            .get(share.id(), &actor.id)
+            .get(share.id(), actor.id.as_principal())
             .await
             .map_err(|_| ShareError::Unavailable)?;
         Ok(match grant.map(|grant| grant.role()) {

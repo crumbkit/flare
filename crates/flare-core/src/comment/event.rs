@@ -2,7 +2,7 @@
 //! position in the sequence.
 
 use super::{Comment, CommentId};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::Position;
 use crate::share::ShareId;
 use crate::time::Timestamp;
@@ -34,7 +34,7 @@ pub struct CommentEvent {
     /// The comment's parent, or `None` for a comment on the flare.
     pub parent: Option<CommentId>,
     /// The comment's author, who made every event of it.
-    pub author: PrincipalId,
+    pub author: PersonId,
     /// When it happened.
     pub at: Timestamp,
 }
@@ -48,7 +48,7 @@ impl CommentEvent {
         comment: CommentId,
         flare: ShareId,
         parent: Option<CommentId>,
-        author: PrincipalId,
+        author: PersonId,
         at: Timestamp,
     ) -> Self {
         Self {

@@ -1,7 +1,7 @@
 //! The [`CommentStore`] and [`CursorStore`] traits and their error.
 
 use crate::comment::{Comment, CommentBody, CommentEvent, CommentId, CursorName, NewComment};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::Position;
 use crate::share::ShareId;
 use crate::time::Timestamp;
@@ -158,7 +158,7 @@ pub trait CursorStore: Send + Sync {
     /// Returns [`CommentStoreError::Unavailable`].
     fn get(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
     ) -> impl Future<Output = Result<Option<Position>, CommentStoreError>> + Send;
 
@@ -173,7 +173,7 @@ pub trait CursorStore: Send + Sync {
     /// [`CommentStoreError::Unavailable`].
     fn advance(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
         to: Position,
     ) -> impl Future<Output = Result<Position, CommentStoreError>> + Send;

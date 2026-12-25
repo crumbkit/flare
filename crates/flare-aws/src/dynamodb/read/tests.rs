@@ -5,10 +5,10 @@ use super::{Batch, Unavailable, batch_keys, get_many_with};
 use crate::dynamodb::Table;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{ENTRY_PREFIX, Key};
-use flare_core::{PrincipalId, ShareId};
+use flare_core::{PersonId, ShareId};
 
-fn owner() -> PrincipalId {
-    PrincipalId::try_from("owner@x.com").unwrap()
+fn owner() -> PersonId {
+    PersonId::try_from("owner@x.com").unwrap()
 }
 
 #[test]
@@ -142,11 +142,11 @@ fn a_query_from_a_key_starts_after_that_keys_partition_and_sort_key() {
     let table = Table::unreachable();
     let grantee = owner();
     let key = Key::grantee_entry(
-        &grantee,
+        grantee.as_principal(),
         flare_core::Timestamp::from_secs(47),
         &ShareId::from_random([1; 16]),
     );
-    let partition = crate::dynamodb::keys::grantee_partition(&grantee);
+    let partition = crate::dynamodb::keys::grantee_partition(grantee.as_principal());
     let request = table.query_request(&partition, ENTRY_PREFIX, 501, Some(&key));
     let start = request.get_exclusive_start_key().clone().unwrap();
     assert_eq!(start.len(), 2);

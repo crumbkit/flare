@@ -2,13 +2,13 @@
 
 use super::{ShareFixture, number, numbered_id};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
-use crate::{MAX_SHARES_PER_OWNER, MAX_VERSIONS, PrincipalId, ShareStore, ShareStoreError};
+use crate::{MAX_SHARES_PER_OWNER, MAX_VERSIONS, PersonId, ShareStore, ShareStoreError};
 
 /// Creates shares for `owner` until it has `count`, with ids tagged `tag`.
 async fn fill_owner<S: ShareStore>(
     store: &S,
     contract_fixture: &ShareFixture,
-    owner: &PrincipalId,
+    owner: &PersonId,
     tag: u8,
     count: usize,
 ) -> Result<(), Violation> {

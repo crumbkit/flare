@@ -6,7 +6,7 @@
 use super::{Fresh, InboxRow, MAX_COUNTED};
 use crate::auth::Principal;
 use crate::flares::{FlareError, Flares};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::{IndexEntry, Reader};
 use crate::seen::SeenMark;
 use crate::share::{Share, ShareId, ShareVersion};
@@ -52,7 +52,7 @@ impl<
     pub(super) async fn row(
         &self,
         who: &Principal,
-        person: &PrincipalId,
+        person: &PersonId,
         teams: &CallerTeams,
         entry: SharedWithMe,
         mark: Option<SeenMark>,
@@ -86,7 +86,7 @@ impl<
                 .filter(|comment| &comment.author != person && comment.position > mark.position)
                 .count()
         });
-        let mut readers = vec![Reader::Person(person.clone())];
+        let mut readers = vec![Reader::Person(person.clone().into_principal())];
         readers.extend(
             entry
                 .groups
@@ -153,7 +153,7 @@ impl<
     async fn newest_response(
         &self,
         who: &Principal,
-        person: &PrincipalId,
+        person: &PersonId,
         teams: &CallerTeams,
         flare: &ShareId,
         readers: &[Reader],

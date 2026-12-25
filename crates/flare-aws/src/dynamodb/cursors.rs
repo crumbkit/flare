@@ -17,7 +17,7 @@ use crate::dynamodb::transact::{
 };
 use aws_sdk_dynamodb::types::{TransactWriteItem, Update};
 use flare_core::{
-    CommentStoreError, CursorName, CursorStore, MAX_CURSORS_PER_PERSON, Position, PrincipalId,
+    CommentStoreError, CursorName, CursorStore, MAX_CURSORS_PER_PERSON, PersonId, Position,
 };
 
 /// Keeps each person's named cursors in the table.
@@ -51,7 +51,7 @@ fn position_of(item: &Item) -> Result<Position, Malformed> {
 
 async fn read_cursor(
     table: &Table,
-    owner: &PrincipalId,
+    owner: &PersonId,
     name: &CursorName,
 ) -> Result<Option<Position>, ()> {
     let item = table
@@ -66,7 +66,7 @@ async fn read_cursor(
 
 struct AdvanceOp<'a> {
     table: &'a Table,
-    owner: &'a PrincipalId,
+    owner: &'a PersonId,
     name: &'a CursorName,
     to: Position,
     limit: usize,
@@ -149,7 +149,7 @@ pub(super) fn failed<T>(classified: Classified) -> Sent<T, CommentStoreError> {
 impl CursorStore for DynamoCursorStore {
     async fn get(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
     ) -> Result<Option<Position>, CommentStoreError> {
         read_cursor(&self.table, owner, name)
@@ -159,7 +159,7 @@ impl CursorStore for DynamoCursorStore {
 
     async fn advance(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
         to: Position,
     ) -> Result<Position, CommentStoreError> {

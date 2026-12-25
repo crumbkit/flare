@@ -7,7 +7,7 @@
 //! and a comment that is not there give the same answer.
 
 use super::{FlareError, Flares, flare_refused};
-use crate::PrincipalId;
+use crate::PersonId;
 use crate::auth::Principal;
 use crate::comment::{Anchor, Comment, CommentBody, CommentId, CommentKey, CursorName, NewComment};
 use crate::response::Position;
@@ -101,7 +101,7 @@ impl<
 > Flares<S, G, R, C, U, T, K, P>
 {
     /// Checks that `who` can open `flare` and answers who they are.
-    async fn readable(&self, who: &Principal, flare: &ShareId) -> Result<PrincipalId, FlareError> {
+    async fn readable(&self, who: &Principal, flare: &ShareId) -> Result<PersonId, FlareError> {
         let person = self.person_id(who)?;
         self.shares
             .open(who, flare, None)
@@ -115,7 +115,7 @@ impl<
         &self,
         who: &Principal,
         id: &CommentId,
-    ) -> Result<(Comment, PrincipalId), FlareError> {
+    ) -> Result<(Comment, PersonId), FlareError> {
         let comment = self.comments.get(id).await.map_err(comment_refused)?;
         match self.readable(who, &comment.flare).await {
             Ok(person) => Ok((comment, person)),

@@ -26,12 +26,31 @@ pub async fn concurrent_grants_from_no_grant_give_one_changed<G: GrantStore>(
         let grantee = person(round)?;
         let answers = runner
             .run_together(
-                || store.grant(write(&id, &grantee, Role::Reader, None, by.clone(), 10)),
-                || store.grant(write(&id, &grantee, Role::Admin, None, by.clone(), 10)),
+                || {
+                    store.grant(write(
+                        &id,
+                        grantee.as_principal(),
+                        Role::Reader,
+                        None,
+                        by.clone(),
+                        10,
+                    ))
+                },
+                || {
+                    store.grant(write(
+                        &id,
+                        grantee.as_principal(),
+                        Role::Admin,
+                        None,
+                        by.clone(),
+                        10,
+                    ))
+                },
             )
             .await;
         let (one, two) = unexpected(answers.ok_or("a concurrent grant panicked"))?;
-        let now = unexpected(store.get(&id, &grantee).await)?.map(|grant| grant.role());
+        let now =
+            unexpected(store.get(&id, grantee.as_principal()).await)?.map(|grant| grant.role());
         let winner = match (&one, &two) {
             (Ok(_), Err(GrantStoreError::Changed { current })) => {
                 (*current == Some(Role::Reader)).then_some(Role::Reader)
@@ -71,29 +90,45 @@ pub async fn a_grant_and_a_revoke_together_leave_a_consistent_state<G: GrantStor
     let owner = Revoker::Owner(contract_fixture.owner.clone());
     for round in 0..ROUNDS {
         let grantee = person(round)?;
-        grant_new(store, contract_fixture, &id, &grantee, Role::Reader, 10).await?;
+        grant_new(
+            store,
+            contract_fixture,
+            &id,
+            grantee.as_principal(),
+            Role::Reader,
+            10,
+        )
+        .await?;
         let answers = runner
             .run_together(
                 || {
                     store.grant(write(
                         &id,
-                        &grantee,
+                        grantee.as_principal(),
                         Role::Admin,
                         Some(Role::Reader),
                         by.clone(),
                         20,
                     ))
                 },
-                || store.revoke(revoke(&id, &grantee, Role::Reader, owner.clone())),
+                || {
+                    store.revoke(revoke(
+                        &id,
+                        grantee.as_principal(),
+                        Role::Reader,
+                        owner.clone(),
+                    ))
+                },
             )
             .await;
         let (granted, revoked) = unexpected(answers.ok_or("a concurrent call panicked"))?;
-        let now = unexpected(store.get(&id, &grantee).await)?.map(|grant| grant.role());
+        let now =
+            unexpected(store.get(&id, grantee.as_principal()).await)?.map(|grant| grant.role());
         let in_share = unexpected(store.of_share(&id).await)?
             .iter()
-            .find(|grant| grant.grantee() == &grantee)
+            .find(|grant| grant.grantee() == grantee.as_principal())
             .map(|grant| grant.role());
-        let in_person = unexpected(store.granted_to(&grantee).await)?
+        let in_person = unexpected(store.granted_to(grantee.as_principal()).await)?
             .items()
             .iter()
             .find(|grant| grant.share() == &id)

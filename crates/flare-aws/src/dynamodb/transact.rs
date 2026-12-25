@@ -17,7 +17,7 @@ use aws_sdk_dynamodb::types::{
 };
 use flare_core::{
     Audience, DirectoryTeamId, Grant, Granter, MAX_GRANTS, MAX_SHARES_PER_OWNER, MAX_VERSIONS,
-    PrincipalId, Revoker, Role, Share, ShareId, SharedVersion, Timestamp,
+    PersonId, PrincipalId, Revoker, Role, Share, ShareId, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -126,10 +126,10 @@ const SAME_REV: &str = "#rev = :read_rev";
 const IS_ADMIN: &str = "#r = :admin";
 
 /// Checks that `admin` holds an Admin grant on `share`.
-fn admin_check(table: &str, share: &ShareId, admin: &PrincipalId) -> Option<TransactWriteItem> {
+fn admin_check(table: &str, share: &ShareId, admin: &PersonId) -> Option<TransactWriteItem> {
     let check = ConditionCheck::builder()
         .table_name(table)
-        .set_key(Some(key_map(&Key::grant(share, admin))))
+        .set_key(Some(key_map(&Key::grant(share, admin.as_principal()))))
         .condition_expression(IS_ADMIN)
         .set_expression_attribute_names(Some(names(&[("#r", attr::ROLE)])))
         .set_expression_attribute_values(Some(values(vec![(
@@ -253,9 +253,9 @@ pub(crate) fn publish(table: &str, share: &Share, version: &SharedVersion) -> Op
 
 /// The admin whose grant the transaction checks with a separate item, and
 /// whether the check joins the grant item's own condition instead.
-fn authority(admin: Option<&PrincipalId>, grantee: &PrincipalId) -> (Option<PrincipalId>, bool) {
+fn authority(admin: Option<&PersonId>, grantee: &PrincipalId) -> (Option<PersonId>, bool) {
     match admin {
-        Some(admin) if admin == grantee => (None, true),
+        Some(admin) if admin.as_principal() == grantee => (None, true),
         Some(admin) => (Some(admin.clone()), false),
         None => (None, false),
     }

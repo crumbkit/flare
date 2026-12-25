@@ -14,7 +14,7 @@ pub mod stand_in;
 use flare_aws::{Fault, Stores};
 use flare_core::contract::access_requests::{self, AccessFixture};
 use flare_core::{
-    AccessRequest, AccessRequests, AccessRequestsError, Asked, PrincipalId, ShareId, Timestamp,
+    AccessRequest, AccessRequests, AccessRequestsError, Asked, PersonId, ShareId, Timestamp,
 };
 use stand_in::{Joined, endpoints, fresh, fresh_config};
 
@@ -100,8 +100,8 @@ async fn a_days_count_expires_two_days_after_the_day_starts() {
 fn request(asked: u64) -> AccessRequest {
     AccessRequest::new(
         ShareId::from_random([4; 16]),
-        PrincipalId::try_from("ana@example.org").unwrap(),
-        PrincipalId::try_from("jo@example.org").unwrap(),
+        PersonId::try_from("ana@example.org").unwrap(),
+        PersonId::try_from("jo@example.org").unwrap(),
         Timestamp::from_secs(asked),
     )
 }
@@ -180,8 +180,8 @@ async fn a_repeat_ask_answers_the_first_even_when_no_request_would_arrive() {
 fn numbered(number: u64) -> AccessRequest {
     AccessRequest::new(
         ShareId::from_random([9; 16]),
-        PrincipalId::try_from("ana@example.org").unwrap(),
-        PrincipalId::try_from(format!("p{number:04}@example.org").as_str()).unwrap(),
+        PersonId::try_from("ana@example.org").unwrap(),
+        PersonId::try_from(format!("p{number:04}@example.org").as_str()).unwrap(),
         Timestamp::from_secs(1_000 + number),
     )
 }
@@ -206,8 +206,8 @@ fn requesters(list: &flare_core::RequestList) -> Vec<String> {
 fn elsewhere(number: u64) -> AccessRequest {
     AccessRequest::new(
         ShareId::from_random([8; 16]),
-        PrincipalId::try_from("ana@example.org").unwrap(),
-        PrincipalId::try_from(format!("p{number:04}@example.org").as_str()).unwrap(),
+        PersonId::try_from("ana@example.org").unwrap(),
+        PersonId::try_from(format!("p{number:04}@example.org").as_str()).unwrap(),
         Timestamp::from_secs(100_000 + number),
     )
 }

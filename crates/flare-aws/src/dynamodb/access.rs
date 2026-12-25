@@ -30,7 +30,7 @@ use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, p
 use aws_sdk_dynamodb::types::{Put, TransactWriteItem, Update};
 use flare_core::{
     AccessRequest, AccessRequests, AccessRequestsError, Asked, MAX_LISTED_REQUESTS,
-    MAX_NEW_REQUESTS_PER_DAY, PrincipalId, RequestList, ShareId, Timestamp,
+    MAX_NEW_REQUESTS_PER_DAY, PersonId, RequestList, ShareId, Timestamp,
 };
 
 /// Keeps access requests in the table.
@@ -89,7 +89,7 @@ fn flare_partition(flare: &ShareId) -> String {
 }
 
 /// The partition of an owner's requests.
-fn owner_partition(owner: &PrincipalId) -> String {
+fn owner_partition(owner: &PersonId) -> String {
     format!("ASKOF#{}", owner.as_str())
 }
 
@@ -104,7 +104,7 @@ const FLARE_PREFIX: &str = "R#";
 /// The sort key prefix of a request under its owner.
 const OWNER_PREFIX: &str = "A#";
 
-fn flare_key(flare: &ShareId, requester: &PrincipalId) -> Key {
+fn flare_key(flare: &ShareId, requester: &PersonId) -> Key {
     Key {
         pk: flare_partition(flare),
         sk: format!("{FLARE_PREFIX}{}", requester.as_str()),
@@ -143,9 +143,9 @@ fn request_of(item: &Item) -> Result<AccessRequest, Malformed> {
     let flare =
         ShareId::try_from(read_text(item, attr::FLARE, kind)?).map_err(|_| Malformed(kind))?;
     let owner =
-        PrincipalId::try_from(read_text(item, attr::OWNER, kind)?).map_err(|_| Malformed(kind))?;
-    let requester = PrincipalId::try_from(read_text(item, attr::PRINCIPAL, kind)?)
-        .map_err(|_| Malformed(kind))?;
+        PersonId::try_from(read_text(item, attr::OWNER, kind)?).map_err(|_| Malformed(kind))?;
+    let requester =
+        PersonId::try_from(read_text(item, attr::PRINCIPAL, kind)?).map_err(|_| Malformed(kind))?;
     let asked = Timestamp::from_secs(read_number(item, attr::CREATED, kind)?);
     Ok(AccessRequest::new(flare, owner, requester, asked))
 }
@@ -154,7 +154,7 @@ fn request_of(item: &Item) -> Result<AccessRequest, Malformed> {
 async fn read_held(
     table: &Table,
     flare: &ShareId,
-    requester: &PrincipalId,
+    requester: &PersonId,
 ) -> Result<Option<AccessRequest>, AccessRequestsError> {
     let item = table
         .get(&flare_key(flare, requester), ItemKind::AccessRequest)
@@ -264,7 +264,7 @@ impl DynamoAccessRequests {
     /// draw that many.
     async fn owned(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
         keep: impl Fn(&AccessRequest) -> bool,
     ) -> Result<RequestList, AccessRequestsError> {
@@ -329,7 +329,7 @@ impl AccessRequests for DynamoAccessRequests {
     async fn get(
         &self,
         flare: &ShareId,
-        requester: &PrincipalId,
+        requester: &PersonId,
         now: Timestamp,
     ) -> Result<Option<AccessRequest>, AccessRequestsError> {
         Ok(read_held(&self.table, flare, requester)
@@ -340,7 +340,7 @@ impl AccessRequests for DynamoAccessRequests {
     async fn on_flare(
         &self,
         flare: &ShareId,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         self.owned(owner, now, |request| &request.flare == flare)
@@ -349,7 +349,7 @@ impl AccessRequests for DynamoAccessRequests {
 
     async fn of_owner(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         self.owned(owner, now, |_| true).await

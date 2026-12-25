@@ -5,8 +5,9 @@
 
 use flare_core::{
     FileCursor, FileId, FilePage, FileStore, FileStoreError, Grant, GrantRevoke, GrantStore,
-    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PrincipalId,
-    Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion, StoredFile,
+    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PersonId,
+    PrincipalId, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
+    StoredFile,
 };
 use std::sync::{Arc, Mutex};
 
@@ -44,7 +45,7 @@ impl<T: ShareStore> ShareStore for Shared<T> {
         self.0.version(id, number).await
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.0.owned_by(owner).await
     }
 }
@@ -173,7 +174,7 @@ impl ShareStore for BrokenShares {
         Err(ShareStoreError::Unavailable)
     }
 
-    async fn owned_by(&self, _owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, _owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         Err(ShareStoreError::Unavailable)
     }
 }
@@ -207,7 +208,7 @@ impl<S: ShareStore> ShareStore for VersionlessShares<S> {
         Err(ShareStoreError::Unavailable)
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.0.owned_by(owner).await
     }
 }

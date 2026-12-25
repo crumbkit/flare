@@ -6,7 +6,7 @@
 
 use flare_core::{
     Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, ListKey, Listing, MAX_GRANTS,
-    MAX_LISTED, PrincipalId, Role, ShareId,
+    MAX_LISTED, PersonId, PrincipalId, Role, ShareId,
 };
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -89,14 +89,14 @@ impl FlawedGrants {
         &self,
         state: &mut GrantState,
         share: &ShareId,
-        admin: Option<&PrincipalId>,
+        admin: Option<&PersonId>,
         ignored: bool,
     ) -> Result<(), GrantStoreError> {
         let Some(admin) = admin else { return Ok(()) };
         if ignored {
             return Ok(());
         }
-        let key = (share.clone(), admin.clone());
+        let key = (share.clone(), admin.as_principal().clone());
         if self.is(GrantFlaw::CachesAdminAuthority) && state.known_admins.contains(&key) {
             return Ok(());
         }

@@ -11,9 +11,9 @@ use flare_core::memory::{
 use flare_core::{
     Added, Comment, CommentBody, CommentEvent, CommentId, CommentStore, CommentStoreError, Grant,
     GrantRevoke, GrantStore, GrantStoreError, GrantWrite, IndexEntry, ListKey, Listing, NewComment,
-    NewEntry, NewLink, NewShare, NewVersion, Person, Position, PrincipalId, Reader, ResponseLink,
-    ResponseStore, ResponseStoreError, Share, ShareId, ShareStore, ShareStoreError, ShareVersion,
-    SharedVersion, Team, TeamName, TeamStore, TeamStoreError, Timestamp,
+    NewEntry, NewLink, NewShare, NewVersion, Person, PersonId, Position, PrincipalId, Reader,
+    ResponseLink, ResponseStore, ResponseStoreError, Share, ShareId, ShareStore, ShareStoreError,
+    ShareVersion, SharedVersion, Team, TeamName, TeamStore, TeamStoreError, Timestamp,
 };
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -124,7 +124,7 @@ impl ShareStore for Counted<MemoryShareStore> {
         self.inner.version(id, number).await
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.probe.one();
         self.inner.owned_by(owner).await
     }

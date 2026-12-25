@@ -300,8 +300,12 @@ impl SessionStore for DynamoSessionStore {
         Ok(Some(held.principal))
     }
 
-    async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
-        let live = live_of(&self.table, person, now)
+    async fn holds(
+        &self,
+        sign_in: &PrincipalId,
+        now: Timestamp,
+    ) -> Result<bool, SessionStoreError> {
+        let live = live_of(&self.table, sign_in, now)
             .await
             .map_err(|()| SessionStoreError::Unavailable)?;
         Ok(!live.is_empty())

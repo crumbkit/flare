@@ -8,8 +8,8 @@
 
 use super::{FlareError, Flares};
 use crate::auth::Principal;
-use crate::name::PrincipalId;
 use crate::person::Person;
+use crate::person::PersonId;
 use crate::recipients::{MAX_SUGGESTED, PastRecipient};
 use crate::store::RecipientStore;
 use crate::time::Timestamp;
@@ -20,7 +20,7 @@ impl<S, G, R, C, U, T, K, P: RecipientStore> Flares<S, G, R, C, U, T, K, P> {
     /// came before it.
     pub(super) async fn remember(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         person: &Person,
         at: Timestamp,
     ) -> bool {

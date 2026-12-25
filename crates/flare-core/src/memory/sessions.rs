@@ -104,11 +104,15 @@ impl SessionStore for MemorySessionStore {
         Ok(Some(live.principal.clone()))
     }
 
-    async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
+    async fn holds(
+        &self,
+        sign_in: &PrincipalId,
+        now: Timestamp,
+    ) -> Result<bool, SessionStoreError> {
         let table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
         Ok(table
             .values()
-            .any(|live| live.expires > now && live.principal.id() == person))
+            .any(|live| live.expires > now && live.principal.id() == sign_in))
     }
 
     async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {

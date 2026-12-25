@@ -1,7 +1,7 @@
 //! [`Granter`] and [`Revoker`]: the authority a grant or a revoke acts
 //! under.
 
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::HiddenPrincipal;
 use std::fmt;
 
@@ -9,16 +9,16 @@ use std::fmt;
 #[derive(Clone, PartialEq, Eq)]
 pub enum Granter {
     /// The share's owner.
-    Owner(PrincipalId),
+    Owner(PersonId),
     /// A person who holds an Admin grant on the share. A store applies the
     /// write only while that person still holds it.
-    Admin(PrincipalId),
+    Admin(PersonId),
 }
 
 impl Granter {
     /// The person the write acts for.
     #[must_use]
-    pub fn principal(&self) -> &PrincipalId {
+    pub fn principal(&self) -> &PersonId {
         match self {
             Self::Owner(principal) | Self::Admin(principal) => principal,
         }
@@ -26,7 +26,7 @@ impl Granter {
 
     /// The admin whose Admin grant a store checks at write time, if any.
     #[must_use]
-    pub fn admin(&self) -> Option<&PrincipalId> {
+    pub fn admin(&self) -> Option<&PersonId> {
         match self {
             Self::Owner(_) => None,
             Self::Admin(principal) => Some(principal),
@@ -53,10 +53,10 @@ impl fmt::Debug for Granter {
 #[derive(Clone, PartialEq, Eq)]
 pub enum Revoker {
     /// The share's owner.
-    Owner(PrincipalId),
+    Owner(PersonId),
     /// A person who holds an Admin grant on the share. A store applies the
     /// revoke only while that person still holds it.
-    Admin(PrincipalId),
+    Admin(PersonId),
     /// The grantee, ending their own grant. A store applies it under the
     /// expected role alone.
     Grantee,
@@ -65,7 +65,7 @@ pub enum Revoker {
 impl Revoker {
     /// The admin whose Admin grant a store checks at write time, if any.
     #[must_use]
-    pub fn admin(&self) -> Option<&PrincipalId> {
+    pub fn admin(&self) -> Option<&PersonId> {
         match self {
             Self::Owner(_) | Self::Grantee => None,
             Self::Admin(principal) => Some(principal),

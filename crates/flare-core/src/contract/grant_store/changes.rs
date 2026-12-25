@@ -16,14 +16,29 @@ pub async fn a_role_change_keeps_the_first_grant_time<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(6, 0);
     let bob = &contract_fixture.bob;
-    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
+    grant_new(
+        store,
+        contract_fixture,
+        &id,
+        bob.as_principal(),
+        Role::Reader,
+        10,
+    )
+    .await?;
     let by = contract_fixture.by_owner();
     let changed = unexpected(
         store
-            .grant(write(&id, bob, Role::Admin, Some(Role::Reader), by, 20))
+            .grant(write(
+                &id,
+                bob.as_principal(),
+                Role::Admin,
+                Some(Role::Reader),
+                by,
+                20,
+            ))
             .await,
     )?;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
     let first = Timestamp::from_secs(10);
     ensure(
         changed.created() == first && read.is_some_and(|grant| grant.created() == first),
@@ -44,19 +59,42 @@ pub async fn a_revoke_and_a_regrant_leave_no_stale_entry<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(7, 0);
     let (bob, admin) = (&contract_fixture.bob, &contract_fixture.admin);
-    grant_new(store, contract_fixture, &id, admin, Role::Admin, 5).await?;
-    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
+    grant_new(
+        store,
+        contract_fixture,
+        &id,
+        admin.as_principal(),
+        Role::Admin,
+        5,
+    )
+    .await?;
+    grant_new(
+        store,
+        contract_fixture,
+        &id,
+        bob.as_principal(),
+        Role::Reader,
+        10,
+    )
+    .await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
-    unexpected(store.revoke(revoke(&id, bob, Role::Reader, owner)).await)?;
+    unexpected(
+        store
+            .revoke(revoke(&id, bob.as_principal(), Role::Reader, owner))
+            .await,
+    )?;
     let by = Granter::Admin(admin.clone());
     let regrant = store
-        .grant(write(&id, bob, Role::Reader, None, by, 20))
+        .grant(write(&id, bob.as_principal(), Role::Reader, None, by, 20))
         .await;
-    let expected = held(&id, bob, Role::Reader, admin, 20);
-    let read = unexpected(store.get(&id, bob).await)?;
+    let expected = held(&id, bob.as_principal(), Role::Reader, admin, 20);
+    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob).await)?;
-    let in_share: Vec<&Grant> = of_share.iter().filter(|g| g.grantee() == bob).collect();
+    let granted = unexpected(store.granted_to(bob.as_principal()).await)?;
+    let in_share: Vec<&Grant> = of_share
+        .iter()
+        .filter(|g| g.grantee() == bob.as_principal())
+        .collect();
     ensure(
         regrant.as_ref() == Ok(&expected)
             && read.as_ref() == Some(&expected)
@@ -80,16 +118,47 @@ pub async fn a_leave_applies_under_the_expected_role_alone<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(9, 0);
     let (bob, admin) = (&contract_fixture.bob, &contract_fixture.admin);
-    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
-    grant_new(store, contract_fixture, &id, admin, Role::Admin, 10).await?;
+    grant_new(
+        store,
+        contract_fixture,
+        &id,
+        bob.as_principal(),
+        Role::Reader,
+        10,
+    )
+    .await?;
+    grant_new(
+        store,
+        contract_fixture,
+        &id,
+        admin.as_principal(),
+        Role::Admin,
+        10,
+    )
+    .await?;
     let wrong = store
-        .revoke(revoke(&id, bob, Role::Admin, Revoker::Grantee))
+        .revoke(revoke(
+            &id,
+            bob.as_principal(),
+            Role::Admin,
+            Revoker::Grantee,
+        ))
         .await;
     let reader_leaves = store
-        .revoke(revoke(&id, bob, Role::Reader, Revoker::Grantee))
+        .revoke(revoke(
+            &id,
+            bob.as_principal(),
+            Role::Reader,
+            Revoker::Grantee,
+        ))
         .await;
     let admin_leaves = store
-        .revoke(revoke(&id, admin, Role::Admin, Revoker::Grantee))
+        .revoke(revoke(
+            &id,
+            admin.as_principal(),
+            Role::Admin,
+            Revoker::Grantee,
+        ))
         .await;
     let left = unexpected(store.of_share(&id).await)?;
     ensure(

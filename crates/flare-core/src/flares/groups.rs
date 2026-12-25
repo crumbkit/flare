@@ -112,7 +112,9 @@ impl<
                 }
             }
             for person in &named {
-                if held(person.principal_id()) || opened.share.owner() == &person.principal_id() {
+                if held(person.principal_id().into_principal())
+                    || opened.share.owner() == &person.principal_id()
+                {
                     continue;
                 }
                 match self.shares.grant(who, id, person, Role::Reader, at).await {
@@ -150,7 +152,7 @@ impl<
         let ids = |people: &[Person], groups: &[Group]| -> Vec<crate::PrincipalId> {
             people
                 .iter()
-                .map(Person::principal_id)
+                .map(|person| person.principal_id().into_principal())
                 .chain(groups.iter().map(Group::principal_id))
                 .collect()
         };
@@ -223,7 +225,12 @@ impl<
                 Err(ShareError::NotFound) => leaving,
                 Err(_) => false,
             };
-            if unindex && self.unindex(person.principal_id(), id).await.is_err() {
+            if unindex
+                && self
+                    .unindex(person.principal_id().into_principal(), id)
+                    .await
+                    .is_err()
+            {
                 return Err(FlareError::ResponsesUnavailable);
             }
             match outcome {

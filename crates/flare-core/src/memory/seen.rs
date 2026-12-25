@@ -1,7 +1,7 @@
 //! The in-memory [`SeenStore`].
 
 use super::locked;
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::seen::{MAX_SEEN_BATCH, SeenMark};
 use crate::share::ShareId;
 use crate::store::{SeenStore, SeenStoreError};
@@ -14,7 +14,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 /// see that a long list is read in batches of [`MAX_SEEN_BATCH`].
 #[derive(Default)]
 pub struct MemorySeenStore {
-    markers: Mutex<HashMap<(PrincipalId, ShareId), SeenMark>>,
+    markers: Mutex<HashMap<(PersonId, ShareId), SeenMark>>,
     batches: AtomicUsize,
 }
 
@@ -43,7 +43,7 @@ impl MemorySeenStore {
 impl SeenStore for MemorySeenStore {
     async fn mark(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flare: &ShareId,
         mark: SeenMark,
     ) -> Result<SeenMark, SeenStoreError> {
@@ -56,7 +56,7 @@ impl SeenStore for MemorySeenStore {
 
     async fn get_many(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flares: &[ShareId],
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         let markers = locked(&self.markers).ok_or(SeenStoreError::Unavailable)?;

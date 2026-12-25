@@ -179,7 +179,9 @@ pub trait SessionStore: Send + Sync {
         now: Timestamp,
     ) -> impl Future<Output = Result<Option<Principal>, SessionStoreError>> + Send;
 
-    /// Whether `person` holds a live session.
+    /// Whether a live session is kept under the sign-in id `sign_in`, the
+    /// id its principal carries, which can differ from the person's
+    /// [`PersonId`](crate::PersonId).
     ///
     /// # Errors
     ///
@@ -187,7 +189,7 @@ pub trait SessionStore: Send + Sync {
     /// answer.
     fn holds(
         &self,
-        person: &PrincipalId,
+        sign_in: &PrincipalId,
         now: Timestamp,
     ) -> impl Future<Output = Result<bool, SessionStoreError>> + Send;
 

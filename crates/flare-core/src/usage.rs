@@ -11,7 +11,7 @@
 //! it has read more items than its [`Budget`] allows or once the budget's
 //! deadline has passed.
 
-use crate::{PrincipalId, ShareId, Timestamp};
+use crate::{PersonId, ShareId, Timestamp};
 use std::collections::HashSet;
 use std::time::Instant;
 
@@ -189,13 +189,13 @@ pub struct Tally<'a> {
     read: u64,
     documents: u64,
     versions: u64,
-    owners: HashSet<PrincipalId>,
+    owners: HashSet<PersonId>,
     everyone: u64,
     comments: u64,
     responses: HashSet<ShareId>,
     teams: u64,
     week_documents: Vec<u64>,
-    week_owners: Vec<HashSet<PrincipalId>>,
+    week_owners: Vec<HashSet<PersonId>>,
 }
 
 impl<'a> Tally<'a> {
@@ -237,7 +237,7 @@ impl<'a> Tally<'a> {
     }
 
     /// A share of `owner`, created at `created`.
-    pub fn share(&mut self, owner: &PrincipalId, created: Timestamp) {
+    pub fn share(&mut self, owner: &PersonId, created: Timestamp) {
         self.documents = self.documents.saturating_add(1);
         if !self.owners.contains(owner) {
             self.owners.insert(owner.clone());

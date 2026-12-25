@@ -4,7 +4,7 @@
 
 use flare_core::{
     FileCursor, FileId, FilePage, FileStore, FileStoreError, ListedFile, Listing,
-    MAX_SHARES_PER_OWNER, MAX_VERSIONS, NewFile, NewShare, NewVersion, PrincipalId, Share, ShareId,
+    MAX_SHARES_PER_OWNER, MAX_VERSIONS, NewFile, NewShare, NewVersion, PersonId, Share, ShareId,
     ShareStore, ShareStoreError, ShareVersion, SharedVersion, StoredFile, Timestamp,
 };
 use std::cmp::Reverse;
@@ -42,7 +42,7 @@ pub(crate) enum ShareFlaw {
 #[derive(Default)]
 struct ShareState {
     shares: BTreeMap<ShareId, (Share, BTreeMap<u32, SharedVersion>)>,
-    listed: BTreeMap<PrincipalId, Vec<Share>>,
+    listed: BTreeMap<PersonId, Vec<Share>>,
 }
 
 /// A share store with one [`ShareFlaw`].
@@ -61,7 +61,7 @@ impl FlawedShares {
         }
     }
 
-    fn owned(state: &ShareState, owner: &PrincipalId, everyone: bool) -> Vec<Share> {
+    fn owned(state: &ShareState, owner: &PersonId, everyone: bool) -> Vec<Share> {
         let mut owned: Vec<Share> = state
             .shares
             .values()
@@ -155,7 +155,7 @@ impl ShareStore for FlawedShares {
             .ok_or(ShareStoreError::NotFound)
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         let mut state = flare_core::lock::recovered(&self.state);
         let everyone = self.flaw == ShareFlaw::ListsOtherOwners;
         let now = Self::owned(&state, owner, everyone);

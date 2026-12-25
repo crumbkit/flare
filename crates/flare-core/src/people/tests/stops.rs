@@ -55,8 +55,12 @@ impl SessionStore for Sessions<'_> {
         self.0.principal(digest, rule, now).await
     }
 
-    async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
-        self.0.holds(person, now).await
+    async fn holds(
+        &self,
+        sign_in: &PrincipalId,
+        now: Timestamp,
+    ) -> Result<bool, SessionStoreError> {
+        self.0.holds(sign_in, now).await
     }
 
     async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {

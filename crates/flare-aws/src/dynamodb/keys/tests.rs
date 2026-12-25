@@ -1,14 +1,18 @@
 use super::comments::yyyymmdd;
 use super::{Key, entry_of, grantee_of};
 use flare_core::{
-    Digest, Person, Position, PrincipalId, Reader, ShareId, ShareVersion, Timestamp, TokenId,
-    TokenLabel,
+    Digest, Person, PersonId, Position, PrincipalId, Reader, ShareId, ShareVersion, Timestamp,
+    TokenId, TokenLabel,
 };
 use proptest::prelude::*;
 use std::collections::HashSet;
 
 fn principal(text: &str) -> PrincipalId {
     PrincipalId::try_from(text).unwrap()
+}
+
+fn person_id(text: &str) -> PersonId {
+    PersonId::try_from(text).unwrap()
 }
 
 fn every_key(
@@ -18,13 +22,11 @@ fn every_key(
     created: Timestamp,
     version: ShareVersion,
 ) -> Vec<Key> {
-    vec![
+    let mut keys = vec![
         Key::share(share),
         Key::version(share, version),
         Key::grant(share, person),
         Key::grant_count(share),
-        Key::share_count(person),
-        Key::owner_entry(person, created, other),
         Key::grantee_entry(person, created, other),
         Key::code(&Digest::from_bytes([share.as_str().as_bytes()[0]; 32])),
         Key::token(&TokenId::try_from(share.as_str()).unwrap()),
@@ -41,11 +43,20 @@ fn every_key(
             Position::new(created.as_secs()),
         ),
         Key::index_marker(&Reader::Person(person.clone()), share, other),
-        Key::seen(person, share),
         Key::comment_count(share),
-        Key::comment_author_count(share, person),
-        Key::asks_by(person, created.as_secs() / 86_400),
-    ]
+    ];
+    // A group's id is never a person's, so it keys nothing that a person's
+    // id keys.
+    if let Ok(person) = PersonId::try_from(person.as_str()) {
+        keys.extend([
+            Key::share_count(&person),
+            Key::owner_entry(&person, created, other),
+            Key::seen(&person, share),
+            Key::comment_author_count(share, &person),
+            Key::asks_by(&person, created.as_secs() / 86_400),
+        ]);
+    }
+    keys
 }
 
 fn printable() -> impl Strategy<Value = PrincipalId> {
@@ -81,8 +92,11 @@ proptest! {
     ) {
         let id = ShareId::from_random(share);
         let at = Timestamp::from_secs(created);
-        let key = Key::owner_entry(&person, at, &id);
-        prop_assert_eq!(entry_of(&key.sk), Some((at, id)));
+        // A group's id owns nothing, so it has no owner entry.
+        if let Ok(owner) = PersonId::try_from(person.as_str()) {
+            let key = Key::owner_entry(&owner, at, &id);
+            prop_assert_eq!(entry_of(&key.sk), Some((at, id)));
+        }
     }
 
     #[test]
@@ -128,8 +142,9 @@ fn the_keys_have_their_documented_layout() {
     assert_eq!(Key::version(&id, second).sk, "V#0000000002");
     assert_eq!(Key::grant(&id, &person).sk, "G#a@x.com");
     assert_eq!(Key::grant_count(&id).sk, "N#grants");
-    assert_eq!(Key::share_count(&person).pk, "OWN#a@x.com");
-    assert_eq!(Key::share_count(&person).sk, "N#shares");
+    let owner = person_id("a@x.com");
+    assert_eq!(Key::share_count(&owner).pk, "OWN#a@x.com");
+    assert_eq!(Key::share_count(&owner).sk, "N#shares");
     let entry = Key::grantee_entry(&person, Timestamp::from_secs(0), &id);
     assert_eq!(entry.pk, "TO#a@x.com");
     assert_eq!(entry.sk, format!("E#{}#{hex}", u64::MAX));
@@ -267,8 +282,8 @@ fn a_day_names_its_utc_date_in_eight_digits() {
 
 #[test]
 fn one_persons_day_counts_are_kept_apart_by_day_and_by_person() {
-    let ana = principal("ana@example.org");
-    let jo = principal("jo@example.org");
+    let ana = person_id("ana@example.org");
+    let jo = person_id("jo@example.org");
     assert_eq!(Key::asks_by(&ana, 20_810).sk, "D#20261223");
     assert_eq!(Key::asks_by(&ana, 20_810).pk, "ASKBY#ana@example.org");
     assert_ne!(Key::asks_by(&ana, 20_810), Key::asks_by(&ana, 20_811));

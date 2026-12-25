@@ -4,6 +4,7 @@
 use crate::email::Email;
 use crate::error::{ParseError, Subject};
 use crate::name::PrincipalId;
+use crate::teams::Group;
 use std::fmt;
 
 /// The longest username, in bytes.
@@ -199,11 +200,68 @@ impl Person {
     /// The id that grants, team members and tokens are keyed by: the
     /// address or the username, in lower case.
     #[must_use]
-    pub fn principal_id(&self) -> PrincipalId {
-        match self {
+    pub fn principal_id(&self) -> PersonId {
+        // Neither an address nor a username is a group's id: an address
+        // holds an `@` and a username holds no `:` and is never `everyone`.
+        PersonId(match self {
             Self::Email(email) => email.principal_id(),
             Self::Username(name) => name.0.clone(),
+        })
+    }
+}
+
+/// The id that a person is keyed by in grants, shares, comments, cursors,
+/// seen markers and access requests: their address or username in lower
+/// case, as [`Person::principal_id`] gives it. It is never a group's id,
+/// `everyone` or `team:<name>`.
+///
+/// A sign-in's [`Principal::id`](crate::Principal::id), which keys
+/// sessions, may differ from it: an allow-list entry can give a person an
+/// id of its own.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PersonId(PrincipalId);
+
+impl TryFrom<&str> for PersonId {
+    type Error = ParseError;
+
+    /// Admits any principal id that is not a group's id, as a store reads
+    /// one back. It does not parse the id as a [`Person`], so an id that an
+    /// older release stored under a looser rule still reads.
+    fn try_from(text: &str) -> Result<Self, ParseError> {
+        let id = PrincipalId::try_from(text)?;
+        if Group::parse(text).is_some() {
+            return Err(ParseError::Malformed {
+                subject: Subject::PrincipalId,
+                rule: "a person's id, which is never everyone or team:<name>",
+            });
         }
+        Ok(Self(id))
+    }
+}
+
+impl PersonId {
+    /// The id as text.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.as_str()
+    }
+
+    /// The id as a principal id, which a grant's grantee is.
+    #[must_use]
+    pub fn as_principal(&self) -> &PrincipalId {
+        &self.0
+    }
+
+    /// The id as an owned principal id.
+    #[must_use]
+    pub fn into_principal(self) -> PrincipalId {
+        self.0
+    }
+}
+
+impl fmt::Display for PersonId {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(self.as_str())
     }
 }
 
