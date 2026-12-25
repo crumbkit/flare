@@ -107,7 +107,7 @@ jobs:
       - run: rustup toolchain install
       # install-action runs before rust-cache, so the cache leaves out the
       # tool binaries that install-action downloads on every run.
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-nextest@0.9.140,cargo-hack@0.6.45
           fallback: none
@@ -381,7 +381,7 @@ jobs:
             -e AWS_ACCESS_KEY_ID=flaretest -e AWS_SECRET_ACCESS_KEY=flaretestsecret \
             chrislusf/seaweedfs@sha256:4b42c212543a0acd4c0e675215ecdcaf62a186ef98def76c7e12701871222d15
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
@@ -454,7 +454,7 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-deny@0.20.2
           fallback: none
@@ -532,7 +532,7 @@ jobs:
     if: github.event_name == 'pull_request'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@725528da81a527b19b0bca7a61ceaf28d1b570da # v0.5.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@03800685e73fb68bf59fb8deb357393ef63d42aa # v0.6.1
     with:
       gate: true
 
@@ -555,6 +555,6 @@ jobs:
     if: ${{ !cancelled() && needs.results.result == 'success' }}
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
-    uses: crumbkit/trew/.github/workflows/compliance.yml@725528da81a527b19b0bca7a61ceaf28d1b570da # v0.5.0
+    uses: crumbkit/trew/.github/workflows/compliance.yml@03800685e73fb68bf59fb8deb357393ef63d42aa # v0.6.1
     with:
       results-artifact: compliance-results

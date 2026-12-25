@@ -129,7 +129,7 @@ jobs:
           ref: ${{ needs.version.outputs.ref }}
           persist-credentials: false
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-deny@0.20.2
           fallback: none
@@ -237,7 +237,7 @@ jobs:
           persist-credentials: false
       # rustup installs the toolchain that rust-toolchain.toml pins.
       - run: rustup target add "$TARGET"
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-auditable@0.7.7
           fallback: none
@@ -415,7 +415,7 @@ jobs:
         working-directory: ui/flare
         run: pnpm exec playwright install --with-deps chromium
       - run: rustup toolchain install
-      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+      - uses: taiki-e/install-action@17db32337b3715288dea8304bf85edea507ed2df # v2.91.4
         with:
           tool: cargo-nextest@0.9.140
           fallback: none
