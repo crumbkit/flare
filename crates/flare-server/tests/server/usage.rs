@@ -4,6 +4,7 @@
 
 use crate::api::Api;
 use crate::harness::Reply;
+use crate::harness::body::Body;
 use flare_contract::UsageReport;
 use flare_core::{Budget, Person, Tally, Usage, UsageCounts, UsageError, Weeks};
 use flare_server::{Limits, USAGE_RECOUNT, UsagePage, UsageReaders};
@@ -42,7 +43,7 @@ fn admins(names: &[&str]) -> UsageReaders {
 
 /// The reply with the `date` header's value blanked, since two replies a
 /// second apart carry different dates; every other byte is compared.
-fn undated(reply: Reply) -> (u16, Vec<(String, String)>, String) {
+fn undated(reply: Reply) -> (u16, Vec<(String, String)>, Body) {
     let headers = reply
         .headers
         .into_iter()

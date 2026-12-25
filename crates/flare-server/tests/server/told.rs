@@ -72,3 +72,20 @@ fn a_reply_with_a_header_end_parses_its_status_and_headers() {
     assert_eq!(reply.status, 204);
     assert_eq!(reply.header("x-a"), Some("b"));
 }
+
+#[test]
+fn a_reply_in_a_failure_message_prints_its_length_and_code_and_not_its_text() {
+    let problem =
+        crate::harness::body::Body::new(r#"{"code":"share_not_found","detail":"5e5e5e"}"#.into());
+    let html = crate::harness::body::Body::new("<p>5e5e5e</p>".into());
+    for told in [format!("{problem}"), format!("{problem:?}")] {
+        assert_eq!(
+            told,
+            "a body of 44 bytes with the problem code share_not_found"
+        );
+    }
+    for told in [format!("{html}"), format!("{html:?}")] {
+        assert_eq!(told, "a body of 13 bytes");
+    }
+    assert!(problem.contains("5e5e5e"), "the test reads the body's text");
+}
