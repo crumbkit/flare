@@ -1,7 +1,8 @@
 //! Ctrl-C during a share command: flare ends the program it started (the
 //! token command, the Keychain program or the opener), writes its usage
 //! line marked as interrupted, and then ends as SIGINT ends a program. A
-//! token command that finishes leaves the line as before.
+//! token command that finishes leaves the line as before. A failure
+//! prints no token, header or server address.
 #![cfg(test)]
 
 #[path = "support/api.rs"]
@@ -124,8 +125,20 @@ fn interrupt_while_held(home: &Home, mut flare: Command, pid_file: &std::path::P
         "the program flare started still runs after flare ended"
     );
     let lines = usage(home);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_eq!(lines[0]["interrupted"], true, "{lines:?}");
+    assert_eq!(lines.len(), 1, "flare wrote {} usage lines", lines.len());
+    assert!(
+        lines[0]["interrupted"] == true,
+        "the usage line is not marked as interrupted"
+    );
+}
+
+/// Each request that `api` received as its method and path only, so a
+/// failure prints no header, token or server address.
+fn requested(api: &FakeApi) -> Vec<String> {
+    api.requests()
+        .iter()
+        .map(|request| format!("{} {}", request.method, request.target))
+        .collect()
 }
 
 #[test]
@@ -157,7 +170,7 @@ fn ctrl_c_during_the_keychain_save_leaves_a_login_that_logout_can_end() {
     let keychain = home.keychain();
     let pid_file = home.path().join("keychain.pid");
     let held = home.script(
-        "held-security",
+        "keychain-saves-then-holds",
         &format!(
             "if [ \"$1\" = \"-i\" ]; then\n  '{keychain}' \"$@\"\n  echo $$ > '{pid}'\n  exec sleep 30\nfi\nexec '{keychain}' \"$@\"\n",
             keychain = keychain.display(),
@@ -170,9 +183,9 @@ fn ctrl_c_during_the_keychain_save_leaves_a_login_that_logout_can_end() {
         .env("FLARE_OPENER", home.path().join("login-opener"));
     std::fs::remove_file(home.state().join("flare").join("usage.jsonl")).unwrap();
     interrupt_while_held(&home, login, &pid_file);
-    assert_eq!(
-        home.keychain_item(),
-        Some(format!("{} {newer}", api.origin))
+    assert!(
+        home.keychain_item() == Some(format!("{} {newer}", api.origin)),
+        "the Keychain does not hold the newer token for the server"
     );
     api.route(
         "DELETE",
@@ -182,12 +195,88 @@ fn ctrl_c_during_the_keychain_save_leaves_a_login_that_logout_can_end() {
     );
     home.sharing(&["logout", "--yes"]).assert_ok();
     let revoked = api.requests_to(&format!("/api/tokens/{newer_id}"));
-    assert_eq!(revoked.len(), 1, "{:?}", api.requests());
+    assert_eq!(revoked.len(), 1, "{:?}", requested(&api));
     assert!(
         api.requests_to(&format!("/api/tokens/{TOKEN_ID}"))
-            .is_empty()
+            .is_empty(),
+        "{:?}",
+        requested(&api)
     );
-    assert_eq!(home.keychain_item(), None);
+    assert!(
+        home.keychain_item().is_none(),
+        "the Keychain still holds an item after logout"
+    );
+}
+
+/// A login that Ctrl-C stops before the Keychain program saves the new
+/// token leaves the earlier login: the Keychain item and login.json are
+/// unchanged, and `flare logout` revokes the earlier token. The new token
+/// is in no file, flare sends no request to revoke it, and it was issued
+/// under the earlier login's label, so it stays active on the server until
+/// it expires or the next login there revokes it by that label.
+#[test]
+fn ctrl_c_before_the_keychain_saves_keeps_the_earlier_login() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+    let earlier = home.keychain_item();
+    let saved = home.state().join("flare").join("login.json");
+    let earlier_login = std::fs::read(&saved).unwrap();
+    let newer_id = "fedcba9876543210fedcba9876543210";
+    let newer = format!("flare_{newer_id}_NEWERnewerNEWERnewerNEWERnewerNEWERnewer123");
+    api.issue_token(newer_id, &newer);
+    // The Keychain program holds before it saves: the program gets no
+    // environment, so the script names every path in full.
+    let keychain = home.keychain();
+    let pid_file = home.path().join("keychain.pid");
+    let held = home.script(
+        "keychain-holds-before-saving",
+        &format!(
+            "if [ \"$1\" = \"-i\" ]; then\n  echo $$ > '{pid}'\n  exec sleep 30\nfi\nexec '{keychain}' \"$@\"\n",
+            keychain = keychain.display(),
+            pid = pid_file.display(),
+        ),
+    );
+    let mut login = home.command(&["login", &api.origin]);
+    login
+        .env("FLARE_KEYCHAIN", &held)
+        .env("FLARE_OPENER", home.path().join("login-opener"));
+    std::fs::remove_file(home.state().join("flare").join("usage.jsonl")).unwrap();
+    interrupt_while_held(&home, login, &pid_file);
+    let exchanges = api.requests_to("/api/tokens/exchange");
+    assert_eq!(exchanges.len(), 2, "{:?}", requested(&api));
+    assert!(
+        exchanges[1].json()["label"] == exchanges[0].json()["label"],
+        "the new token was issued under another label than the earlier login's"
+    );
+    assert!(
+        home.keychain_item() == earlier,
+        "the Keychain no longer holds the earlier login's item"
+    );
+    assert!(
+        std::fs::read(&saved).unwrap() == earlier_login,
+        "login.json changed"
+    );
+    assert!(
+        api.requests_to(&format!("/api/tokens/{newer_id}"))
+            .is_empty(),
+        "{:?}",
+        requested(&api)
+    );
+    api.route(
+        "DELETE",
+        &format!("/api/tokens/{TOKEN_ID}"),
+        204,
+        &Value::Null,
+    );
+    home.sharing(&["logout", "--yes"]).assert_ok();
+    let revoked = api.requests_to(&format!("/api/tokens/{TOKEN_ID}"));
+    assert_eq!(revoked.len(), 1, "{:?}", requested(&api));
+    assert!(
+        home.keychain_item().is_none(),
+        "the Keychain still holds an item after logout"
+    );
 }
 
 /// Ctrl-C while the opener runs ends the opener.
@@ -220,6 +309,9 @@ fn a_token_command_that_finishes_leaves_the_usage_line_as_before() {
     );
     home.sharing(&["shares"]).assert_ok();
     let lines = usage(&home);
-    assert_eq!(lines.len(), 1, "{lines:?}");
-    assert_ne!(lines[0]["interrupted"], true, "{lines:?}");
+    assert_eq!(lines.len(), 1, "flare wrote {} usage lines", lines.len());
+    assert!(
+        lines[0]["interrupted"] != true,
+        "the usage line is marked as interrupted"
+    );
 }
