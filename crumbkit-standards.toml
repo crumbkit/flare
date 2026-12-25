@@ -105,13 +105,13 @@ owners = [
   "crates/flare-cli/src/token_command.rs",
 ]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside the process modules"]
-note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
+note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. Every command but `flare serve` installs crumbkit-process's forwarder, so SIGINT, SIGTERM or SIGHUP stops the child's group before flare ends, as ctrl_c_ends_the_token_command_and_writes_the_usage_line in crates/flare-cli/tests/interrupt.rs shows. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
 
 [[binding]]
 rule = "KIT-USE-1"
 owners = ["crates/flare-cli/src/main.rs"]
 checks = ["the review that standards.toml names, and a_command_line_that_parsing_refuses_still_appends_its_line in crates/flare-cli/tests/usage.rs, which finds the line of a run that parsing refuses with exit code 2"]
-note = "main.rs starts the log with crumbkit_usage::start_under before flare_cli::run parses, because flare's own code ends `flare serve` on SIGINT and SIGTERM: after SIGINT it writes the line marked as interrupted through the function that start_under hands over, and after SIGTERM it returns, so the guard writes the line. Only a shell's completion request, which crumbkit::complete answers, ends the run before the log starts, so a Tab press writes no line."
+note = "main.rs starts the log with crumbkit_usage::start_under before flare_cli::run parses, and registers the function that start_under hands over as the first clean-up of crumbkit-process's forwarder, which every command but `flare serve` installs, so a signal that ends such a command writes the line marked as interrupted. flare's own code ends `flare serve` on SIGINT and SIGTERM: after SIGINT it writes the line marked as interrupted through the same function, and after SIGTERM it returns, so the guard writes the line. Only a shell's completion request, which crumbkit::complete answers, ends the run before the log starts, so a Tab press writes no line."
 
 [[binding]]
 rule = "KIT-USE-2"

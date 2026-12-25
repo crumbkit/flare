@@ -77,6 +77,12 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         Err(stop) => return stop.exit_code(),
     };
     let env = Snapshot::capture();
+    // Every command but `flare serve`, which takes its own signals, stops
+    // the children it started when a signal ends it. When the forwarder
+    // cannot start, the command runs without it.
+    if !matches!(cli.command, Verb::Serve(_)) {
+        let _ = crumbkit_process::forward::install();
+    }
     match cli.command {
         Verb::Serve(args) => match block_on(true, serve::run(&args, &env)) {
             Ok((served, serve::Stop::Interrupted)) => {

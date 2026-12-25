@@ -18,11 +18,16 @@ fn main() -> ExitCode {
     // command line also leaves a line (crumbkit's KIT-8 and KIT-USE-1), and
     // FLARE_USAGE_LOG=off turns it off. The guard writes this run's line
     // when `main` returns, after the output is flushed. `start_under` takes
-    // no signal: only `flare serve` takes any, SIGINT and SIGTERM, through
-    // Tokio while it serves. After SIGINT (Ctrl-C) it writes the line early,
-    // marked as interrupted, and after SIGTERM it stops and returns, so the
-    // guard writes the line. Any other run that a signal ends leaves no line.
+    // no signal. Every command but `flare serve` installs crumbkit-process's
+    // forwarder after parsing: on SIGINT, SIGTERM or SIGHUP it stops the
+    // child groups that flare started, such as the token command, runs this
+    // writer first among its clean-ups, so the line is marked as
+    // interrupted, and ends flare as the signal would. `flare serve` takes
+    // SIGINT and SIGTERM through Tokio while it serves. After SIGINT
+    // (Ctrl-C) it writes the line early, marked as interrupted, and after
+    // SIGTERM it stops and returns, so the guard writes the line.
     let _log = crumbkit_usage::start_under(|write| {
+        crumbkit_process::forward::clean_up(write);
         let _ = INTERRUPTED.set(write);
     });
     flare_cli::run(|| {

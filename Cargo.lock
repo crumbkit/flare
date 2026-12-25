@@ -859,8 +859,10 @@ version = "0.6.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "297e424c0b5f0fe7e29535b750a4ca3e34c4c7c2003716c1a7c3feb5f616dc1a"
 dependencies = [
+ "crumbkit-signal",
  "process-wrap",
  "rustix",
+ "signal-hook",
  "zeroize",
 ]
 
