@@ -57,6 +57,9 @@ pub mod tls_front;
 #[path = "support/faulty.rs"]
 pub mod faulty;
 
+#[path = "support/journey.rs"]
+pub mod journey;
+
 #[path = "support/proxied.rs"]
 #[expect(
     clippy::missing_panics_doc,
@@ -105,6 +108,8 @@ mod html;
 mod images;
 #[path = "server/inbox.rs"]
 mod inbox;
+#[path = "server/journeys.rs"]
+mod journeys;
 #[path = "server/limits.rs"]
 mod limits;
 #[path = "server/malformed_ids.rs"]

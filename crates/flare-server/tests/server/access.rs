@@ -359,13 +359,7 @@ async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked(
     let origin = api.hosted.origin.clone();
     let flares = serde_json::Value::Object(flares).to_string();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/access.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "access.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &carol)
             .env("FLARE_JOURNEY_OWNER_COOKIE", &owner)

@@ -373,13 +373,7 @@ async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/inbox.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "inbox.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARER_COOKIE", &alice)

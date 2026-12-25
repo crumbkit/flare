@@ -61,6 +61,9 @@ fn a_browser_draws_comments_an_inbox_row_and_the_share_dialog_from_the_programs_
     let status = std::process::Command::new("pnpm")
         .args(["exec", "playwright", "test", "--project=light"])
         .arg("tests/acceptance/program.spec.ts")
+        // Playwright empties its output folder when a run starts, so this
+        // journey writes to its own and empties no other journey's.
+        .args(["--output", "test-results/program"])
         .current_dir(ui)
         .env("FLARE_JOURNEY_ORIGIN", rig.public_origin())
         .env("FLARE_JOURNEY_COOKIE", &owner)

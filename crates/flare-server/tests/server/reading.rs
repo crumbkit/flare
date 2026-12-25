@@ -514,13 +514,7 @@ async fn a_reader_comments_and_replies_in_a_browser_and_sees_both_after_a_reload
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/comments.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "comments.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARE", &id)

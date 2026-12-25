@@ -670,13 +670,7 @@ async fn an_admin_sees_the_usage_page_and_another_person_the_refusal_in_a_browse
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/usage.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "usage.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &carol)
             .env("FLARE_JOURNEY_OTHER_COOKIE", &bob)

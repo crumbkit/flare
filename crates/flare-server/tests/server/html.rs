@@ -491,13 +491,7 @@ async fn a_flightdeck_compliance_file_draws_in_the_frame_in_a_browser() {
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/html.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "html.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARE", &id)
