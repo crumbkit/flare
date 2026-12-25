@@ -1,7 +1,7 @@
 //! Unit tests of the form body a share with images is sent as, and of the
 //! limit on the size of an answer.
 
-use super::{Api, MAX_ANSWER, boundary, form};
+use super::{Api, MAX_ANSWER, MIB, boundary, form, longer_than};
 use crate::origin::ServerOrigin;
 use crate::sharing::{LocalPart, Part};
 use crumbkit::Failure as _;
@@ -105,22 +105,107 @@ async fn sent(body: Vec<u8>) -> Result<Option<serde_json::Value>, crate::codes::
     answer
 }
 
+/// What `Api::body` reads of an answer of `body` when it reads at most
+/// `most` bytes.
+async fn read(body: Vec<u8>, most: usize) -> Result<Vec<u8>, crate::codes::Failed> {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let origin =
+        ServerOrigin::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
+    let api = Api::new(&origin, None).unwrap();
+    let fetch = async {
+        let reply = api
+            .request(Method::GET, "/api/shares")
+            .send()
+            .await
+            .unwrap();
+        let status = reply.status();
+        api.body(status, reply, most).await
+    };
+    let (read, ()) = tokio::join!(fetch, answer_once(listener, &body));
+    read
+}
+
 #[tokio::test]
-async fn an_answer_longer_than_8_mib_is_refused_as_a_bad_answer() {
-    let refused = sent(json_of(MAX_ANSWER + 1)).await.unwrap_err();
+async fn an_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
+    let refused = read(json_of(1_001), 1_000).await.unwrap_err();
     assert_eq!(refused.code().as_str(), "flare::network::bad_answer");
     assert!(
         refused
             .to_string()
-            .ends_with("the answer is longer than 8 MiB"),
+            .ends_with("the answer is longer than 1000 bytes"),
         "{refused}"
     );
 }
 
 #[tokio::test]
-async fn an_answer_of_exactly_8_mib_parses() {
-    let answer = sent(json_of(MAX_ANSWER)).await.unwrap().unwrap();
-    assert_eq!(answer["pad"].as_str().unwrap().len(), MAX_ANSWER - 10);
+async fn an_answer_of_exactly_the_limit_is_read_whole() {
+    let bytes = read(json_of(1_000), 1_000).await.unwrap();
+    assert_eq!(bytes, json_of(1_000));
+}
+
+#[tokio::test]
+async fn an_answer_within_the_limit_parses() {
+    let answer = sent(json_of(1_000)).await.unwrap().unwrap();
+    assert_eq!(answer["pad"].as_str().unwrap().len(), 990);
+}
+
+#[test]
+fn the_refusal_names_the_limit_it_was_built_from() {
+    assert_eq!(longer_than(MAX_ANSWER), "the answer is longer than 80 MiB");
+    assert_eq!(longer_than(3 * MIB), "the answer is longer than 3 MiB");
+    assert_eq!(
+        longer_than(MIB + 1),
+        "the answer is longer than 1048577 bytes"
+    );
+}
+
+/// The longest answer of `GET /api/comments` is a thread of
+/// `MAX_COMMENTS_PER_FLARE` comments and replies, each with the longest
+/// body, quote and context in four-byte characters and the longest author
+/// of quotes, which JSON writes as two bytes each; the limit is above it.
+#[test]
+fn the_answer_limit_is_above_the_largest_thread() {
+    let wide = |count: usize| "\u{1F600}".repeat(count);
+    let id = "f".repeat(64);
+    let at = "2026-12-25T00:00:00.000000000Z".to_owned();
+    let comment = flare_contract::Comment {
+        id: id.clone(),
+        flare: id.clone(),
+        by: "\"".repeat(256),
+        at: at.clone(),
+        edited: Some(at.clone()),
+        body: Some(wide(flare_core::MAX_COMMENT_CHARS)),
+        anchor: Some(flare_contract::Anchor {
+            quote: wide(flare_core::MAX_QUOTE_CHARS),
+            prefix: wide(flare_core::MAX_CONTEXT_CHARS),
+            suffix: wide(flare_core::MAX_CONTEXT_CHARS),
+            version: u32::MAX,
+        }),
+        replies: Vec::new(),
+    };
+    let reply = flare_contract::Reply {
+        id: id.clone(),
+        flare: id.clone(),
+        parent: id.clone(),
+        by: "\"".repeat(256),
+        at: at.clone(),
+        edited: Some(at),
+        body: Some(wide(flare_core::MAX_COMMENT_CHARS)),
+    };
+    let item = serde_json::to_vec(&comment)
+        .unwrap()
+        .len()
+        .max(serde_json::to_vec(&reply).unwrap().len());
+    let empty = flare_contract::CommentThread {
+        flare: id,
+        items: Vec::new(),
+    };
+    // Each item is followed by at most one comma, or by the brackets that
+    // hold a comment's replies.
+    let largest = (item + 16) * flare_core::MAX_COMMENTS_PER_FLARE
+        + serde_json::to_vec(&empty).unwrap().len();
+    assert!(item > 4 * flare_core::MAX_COMMENT_CHARS, "{item}");
+    assert!(largest < MAX_ANSWER, "{largest}");
 }
 
 /// The largest answer the share API sends is a share opened at the longest
