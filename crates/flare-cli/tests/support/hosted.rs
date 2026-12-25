@@ -622,10 +622,10 @@ impl Rig {
 }
 
 /// The status and path of `response`, for a failure message. The query,
-/// the headers and the body are left out, because they can hold a login
-/// code, a sign-in state, a cookie or a view token.
+/// the headers, the body and a view token in the path are left out.
 pub fn told(response: &Response) -> String {
-    format!("{} from {}", response.status(), response.url().path())
+    let path = crate::view_token::hidden(response.url().path()).into_owned();
+    format!("{} from {path}", response.status())
 }
 
 /// How many `items` there are and the kind of each, the word before the

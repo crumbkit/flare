@@ -303,3 +303,17 @@ fn the_stand_ins_logs_print_the_source_lines_settings_and_exceptions_and_no_key_
         assert!(!printed.contains(value), "the script printed {value}");
     }
 }
+
+#[test]
+fn told_hides_a_view_token() {
+    use crate::view_token::hidden;
+    assert_eq!(hidden("/v/5e5e5e5e5e5e"), "/v/<token>");
+    assert_eq!(hidden("/v/5e5e5e5e5e5e/more"), "/v/<token>/more");
+}
+
+#[test]
+fn told_prints_a_path_that_holds_no_view_token_whole() {
+    use crate::view_token::hidden;
+    assert_eq!(hidden("/flare/abc"), "/flare/abc");
+    assert_eq!(hidden("/view/abc"), "/view/abc");
+}
