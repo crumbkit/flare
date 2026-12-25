@@ -347,6 +347,9 @@ jobs:
           cache-dependency-path: ui/pnpm-lock.yaml
       - name: install
         run: pnpm install --frozen-lockfile
+      # Each shipped package has a licence that BASE-27 allows.
+      - name: licences
+        run: pnpm -r licenses list --prod --json | sh ../scripts/shipped-licences.sh
       - name: lint
         run: pnpm run lint
       - name: typecheck
