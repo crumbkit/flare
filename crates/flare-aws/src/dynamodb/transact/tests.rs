@@ -2,7 +2,7 @@ use super::{GrantPlan, ItemRole, RevokePlan, Transaction, create, grant, publish
 use crate::dynamodb::items::Rev;
 use aws_sdk_dynamodb::types::{AttributeValue, TransactWriteItem};
 use flare_core::{
-    DocumentText, Granter, PersonId, PrincipalId, Revoker, Role, Share, ShareContent, ShareId,
+    DocumentText, Grantee, Granter, PersonId, Reader, Revoker, Role, Share, ShareContent, ShareId,
     ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
 };
 use std::collections::{HashMap, HashSet};
@@ -110,23 +110,28 @@ fn admin_value(op: &Op) -> bool {
         .any(|value| *value == AttributeValue::S("admin".to_owned()))
 }
 
+/// A Reader grant to `person`.
+fn reader_grant(person: &PersonId) -> Grantee {
+    Grantee::Person {
+        id: person.clone(),
+        role: Role::Reader,
+    }
+}
+
 fn grant_plan<'a>(
     by: &'a Granter,
     read: Option<&'a Rev>,
     new: &'a Rev,
     id: &'a ShareId,
-    grantee: &'a PrincipalId,
+    grantee: &'a Grantee,
 ) -> GrantPlan<'a> {
     GrantPlan {
         share: id,
         grantee,
-        role: Role::Reader,
         by,
         created: Timestamp::from_secs(10),
         read,
         rev: new,
-        audience: None,
-        team_id: None,
     }
 }
 
@@ -137,7 +142,7 @@ fn a_grant_by_an_admin_checks_the_admins_grant_in_the_same_transaction_as_the_wr
     let new = rev(2);
     let transaction = grant(
         TABLE,
-        &grant_plan(&by, None, &new, &id, carol.as_principal()),
+        &grant_plan(&by, None, &new, &id, &reader_grant(&carol)),
     )
     .unwrap();
     let ops = ops(&transaction);
@@ -167,7 +172,7 @@ fn a_grant_by_the_owner_builds_no_admin_check() {
     let (read, new) = (rev(1), rev(2));
     let transaction = grant(
         TABLE,
-        &grant_plan(&by, Some(&read), &new, &id, carol.as_principal()),
+        &grant_plan(&by, Some(&read), &new, &id, &reader_grant(&carol)),
     )
     .unwrap();
     let ops = ops(&transaction);
@@ -190,7 +195,7 @@ fn an_admin_who_changes_their_own_grant_builds_one_condition_on_that_item() {
     let (read, new) = (rev(1), rev(2));
     let transaction = grant(
         TABLE,
-        &grant_plan(&by, Some(&read), &new, &id, admin.as_principal()),
+        &grant_plan(&by, Some(&read), &new, &id, &reader_grant(&admin)),
     )
     .unwrap();
     let ops = ops(&transaction);
@@ -212,7 +217,7 @@ fn a_revoke_by_an_admin_checks_the_admins_grant_in_the_same_transaction() {
     let read = rev(1);
     let plan = RevokePlan {
         share: &id,
-        grantee: carol.as_principal(),
+        grantee: &Reader::Person(carol.clone()),
         by: &by,
         created: Timestamp::from_secs(10),
         read: &read,
@@ -248,7 +253,7 @@ fn a_revoke_by_the_owner_or_the_grantee_builds_no_admin_check() {
     for by in [Revoker::Owner(person("owner@x.com")), Revoker::Grantee] {
         let plan = RevokePlan {
             share: &id,
-            grantee: carol.as_principal(),
+            grantee: &Reader::Person(carol.clone()),
             by: &by,
             created: Timestamp::from_secs(10),
             read: &read,
@@ -266,7 +271,7 @@ fn an_admin_who_revokes_their_own_grant_builds_one_condition_on_that_item() {
     let read = rev(1);
     let plan = RevokePlan {
         share: &id,
-        grantee: admin.as_principal(),
+        grantee: &Reader::Person(admin.clone()),
         by: &by,
         created: Timestamp::from_secs(10),
         read: &read,

@@ -3,10 +3,11 @@
 //! written with, and a revoke that names a directory id ends only a grant
 //! that records it.
 
-use super::{GrantFixture, revoke, share, write};
+use super::{GrantFixture, share, write, write_to};
 use crate::contract::{Clause, Violation, ensure, fixture, unexpected};
 use crate::{
-    Audience, DirectoryTeamId, GrantStore, GrantStoreError, Group, Revoker, Role, TeamName,
+    Audience, DirectoryTeamId, GrantRevoke, GrantStore, GrantStoreError, Grantee, Group, Reader,
+    Revoker, Role, TeamName,
 };
 
 /// A group grant reads back with its audience from every read.
@@ -36,16 +37,11 @@ async fn kept_audience<G: GrantStore>(
     shared: &crate::ShareId,
     audience: &Audience,
 ) -> Result<(), Violation> {
-    let everyone = Group::Everyone.principal_id();
-    let written = write(
-        shared,
-        &everyone,
-        Role::Reader,
-        None,
-        contract_fixture.by_owner(),
-        5,
-    )
-    .with_audience(Some(audience.clone()));
+    let everyone = Reader::Group(Group::Everyone);
+    let grantee = Grantee::Everyone {
+        audience: audience.clone(),
+    };
+    let written = write_to(shared, grantee, contract_fixture.by_owner(), 5);
     unexpected(store.grant(written).await)?;
     let clause = Clause::AGroupGrantKeepsItsAudience;
     let read = unexpected(store.get(shared, &everyone).await)?;
@@ -79,36 +75,31 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
 ) -> Result<(), Violation> {
     let clause = Clause::ATeamGrantKeepsItsDirectoryId;
     let shared = share(10, 1);
-    let team = Group::Team(fixture(TeamName::try_from("design"))?).principal_id();
+    let name = fixture(TeamName::try_from("design"))?;
+    let team = Reader::Group(Group::Team(name.clone()));
     let team_id = fixture(DirectoryTeamId::try_from("03x8tuzt3hqdv5p"))?;
     let by = contract_fixture.by_owner();
-    let written = write(&shared, &team, Role::Reader, None, by.clone(), 5)
-        .with_team_id(Some(team_id.clone()));
+    let grantee = Grantee::Team {
+        name,
+        id: Some(team_id.clone()),
+    };
+    let written = write_to(&shared, grantee, by.clone(), 5);
     unexpected(store.grant(written).await)?;
     let person = contract_fixture.bob.clone();
     unexpected(
         store
-            .grant(write(
-                &shared,
-                person.as_principal(),
-                Role::Reader,
-                None,
-                by.clone(),
-                6,
-            ))
+            .grant(write(&shared, &person, Role::Reader, None, by.clone(), 6))
             .await,
     )?;
-    let everyone = Group::Everyone.principal_id();
     let audience = fixture(Audience::try_from("example.com"))?;
-    let written =
-        write(&shared, &everyone, Role::Reader, None, by, 7).with_audience(Some(audience));
+    let written = write_to(&shared, Grantee::Everyone { audience }, by, 7);
     unexpected(store.grant(written).await)?;
     let read = unexpected(store.get(&shared, &team).await)?;
     let kept = read.as_ref().and_then(|grant| grant.team_id());
     ensure(kept == Some(&team_id), clause, || format!("get {read:?}"))?;
     let listed = unexpected(store.of_share(&shared).await)?;
     for grant in &listed {
-        let wanted = (grant.grantee() == &team).then_some(&team_id);
+        let wanted = (grant.reader() == team).then_some(&team_id);
         ensure(grant.team_id() == wanted, clause, || {
             format!("of_share {listed:?}")
         })?;
@@ -138,21 +129,24 @@ pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantSt
 ) -> Result<(), Violation> {
     let clause = Clause::ARevokeNamingATeamIdLeavesAGrantWithAnotherId;
     let shared = share(10, 2);
-    let team = Group::Team(fixture(TeamName::try_from("design"))?).principal_id();
+    let name = fixture(TeamName::try_from("design"))?;
+    let team = Reader::Group(Group::Team(name.clone()));
     let held_id = fixture(DirectoryTeamId::try_from("g-new"))?;
     let other_id = fixture(DirectoryTeamId::try_from("g-design"))?;
-    let written = write(
+    let team_grant = |id: Option<DirectoryTeamId>| Grantee::Team {
+        name: name.clone(),
+        id,
+    };
+    let written = write_to(
         &shared,
-        &team,
-        Role::Reader,
-        None,
+        team_grant(Some(held_id.clone())),
         contract_fixture.by_owner(),
         5,
-    )
-    .with_team_id(Some(held_id.clone()));
+    );
     unexpected(store.grant(written).await)?;
     let named = |id: &DirectoryTeamId| {
-        revoke(&shared, &team, Role::Reader, Revoker::Grantee).with_team_id(Some(id.clone()))
+        GrantRevoke::new(shared.clone(), team.clone(), Role::Reader, Revoker::Grantee)
+            .with_team_id(Some(id.clone()))
     };
     let answer = store.revoke(named(&other_id)).await;
     let changed = Err(GrantStoreError::Changed {
@@ -168,14 +162,7 @@ pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantSt
     ensure(answer == Ok(()), clause, || format!("same id: {answer:?}"))?;
     let read = unexpected(store.get(&shared, &team).await)?;
     ensure(read.is_none(), clause, || format!("after revoke {read:?}"))?;
-    let written = write(
-        &shared,
-        &team,
-        Role::Reader,
-        None,
-        contract_fixture.by_owner(),
-        6,
-    );
+    let written = write_to(&shared, team_grant(None), contract_fixture.by_owner(), 6);
     unexpected(store.grant(written).await)?;
     let answer = store.revoke(named(&held_id)).await;
     ensure(answer == changed, clause, || format!("no id: {answer:?}"))?;

@@ -3,7 +3,7 @@
 use super::{Flares, Responded};
 use crate::PersonId;
 use crate::auth::Principal;
-use crate::grant::Role;
+use crate::grant::{Grantee, Role};
 use crate::person::Person;
 use crate::share::ShareId;
 use crate::sharing::ShareError;
@@ -55,7 +55,7 @@ impl<
         for owner in owners {
             let held = current
                 .iter()
-                .any(|grant| grant.grantee() == owner.as_principal());
+                .any(|grant| matches!(grant.grantee(), Grantee::Person { id, .. } if id == owner));
             if !held {
                 let person =
                     Person::try_from(owner.as_str()).map_err(|_| ShareError::Unavailable)?;

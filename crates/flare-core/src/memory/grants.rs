@@ -5,7 +5,9 @@ use crate::grant::{MAX_GRANTS, Role};
 use crate::store::{GrantStore, GrantStoreError};
 use crate::teams::Group;
 use crate::usage::{Tally, UsageError};
-use crate::{Grant, GrantRevoke, GrantWrite, ListKey, Listing, PersonId, PrincipalId, ShareId};
+use crate::{
+    Grant, GrantRevoke, GrantWrite, ListKey, Listing, PersonId, PrincipalId, Reader, ShareId,
+};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
@@ -77,7 +79,7 @@ impl GrantStore for MemoryGrantStore {
         let mut state = locked(&self.state).ok_or(GrantStoreError::Unavailable)?;
         let share = state.get(write.share());
         check_admin(share, write.by().admin())?;
-        let current = share.and_then(|grants| grants.get(write.grantee()));
+        let current = share.and_then(|grants| grants.get(&write.grantee().principal_id()));
         let current_role = current.map(Grant::role);
         if current_role != write.expected() {
             return Err(GrantStoreError::Changed {
@@ -92,7 +94,7 @@ impl GrantStore for MemoryGrantStore {
         state
             .entry(write.share().clone())
             .or_default()
-            .insert(write.grantee().clone(), grant.clone());
+            .insert(write.grantee().principal_id(), grant.clone());
         Ok(grant)
     }
 
@@ -100,7 +102,7 @@ impl GrantStore for MemoryGrantStore {
         let mut state = locked(&self.state).ok_or(GrantStoreError::Unavailable)?;
         let share = state.get(revoke.share());
         check_admin(share, revoke.by().admin())?;
-        let held = share.and_then(|grants| grants.get(revoke.grantee()));
+        let held = share.and_then(|grants| grants.get(&revoke.grantee().grantee()));
         let current = held.map(Grant::role);
         let other_id = revoke
             .team_id()
@@ -109,7 +111,7 @@ impl GrantStore for MemoryGrantStore {
             return Err(GrantStoreError::Changed { current });
         }
         if let Some(grants) = state.get_mut(revoke.share()) {
-            grants.remove(revoke.grantee());
+            grants.remove(&revoke.grantee().grantee());
             if grants.is_empty() {
                 state.remove(revoke.share());
             }
@@ -120,12 +122,12 @@ impl GrantStore for MemoryGrantStore {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         let state = locked(&self.state).ok_or(GrantStoreError::Unavailable)?;
         Ok(state
             .get(share)
-            .and_then(|grants| grants.get(grantee))
+            .and_then(|grants| grants.get(&grantee.grantee()))
             .cloned())
     }
 
@@ -135,20 +137,21 @@ impl GrantStore for MemoryGrantStore {
             .get(share)
             .map(|grants| grants.values().cloned().collect())
             .unwrap_or_default();
-        grants.sort_by_key(|grant| (grant.created(), grant.grantee().clone()));
+        grants.sort_by_key(|grant| (grant.created(), grant.grantee().principal_id()));
         Ok(grants)
     }
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
         let state = locked(&self.state).ok_or(GrantStoreError::Unavailable)?;
+        let grantee = grantee.grantee();
         let mut grants: Vec<Grant> = state
             .values()
-            .filter_map(|grants| grants.get(grantee).cloned())
+            .filter_map(|grants| grants.get(&grantee).cloned())
             .filter(|grant| after.is_none_or(|key| key.precedes(&ListKey::of_grant(grant))))
             .collect();
         grants.sort_by_key(ListKey::of_grant);

@@ -2,9 +2,10 @@
 
 use super::{Actor, Shares, decided};
 use crate::auth::Principal;
-use crate::grant::{Grant, GrantRevoke, GrantWrite, Granter, Revoker, Role};
+use crate::grant::{Grant, GrantRevoke, GrantWrite, Grantee, Granter, Revoker, Role};
 use crate::person::Person;
 use crate::person::PersonId;
+use crate::response::Reader;
 use crate::share::{Share, ShareId};
 use crate::sharing::error::ShareError;
 use crate::sharing::{
@@ -23,7 +24,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let grant = self
             .grants
-            .get(share.id(), person.as_principal())
+            .get(share.id(), &Reader::Person(person.clone()))
             .await
             .map_err(|_| ShareError::Unavailable)?;
         Ok(Target::Person(grant.map(|grant| grant.role())))
@@ -85,7 +86,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             Authority::Owner => Granter::Owner(actor.id),
             Authority::Admin => Granter::Admin(actor.id),
         };
-        let write = GrantWrite::new(id.clone(), person.into_principal(), role, expected, by, at);
+        let grantee = Grantee::Person { id: person, role };
+        let write = GrantWrite::new(id.clone(), grantee, expected, by, at);
         Ok(self.grants.grant(write).await?)
     }
 
@@ -126,7 +128,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             Authority::Owner => Revoker::Owner(actor.id),
             Authority::Admin => Revoker::Admin(actor.id),
         };
-        let revoke = GrantRevoke::new(id.clone(), person.into_principal(), expected, by);
+        let revoke = GrantRevoke::new(id.clone(), Reader::Person(person), expected, by);
         Ok(self.grants.revoke(revoke).await?)
     }
 
@@ -143,7 +145,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let own = self
             .grants
-            .get(id, actor.id.as_principal())
+            .get(id, &Reader::Person(actor.id.clone()))
             .await
             .map_err(|_| ShareError::Unavailable)?;
         let expected = own
@@ -151,7 +153,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .ok_or(ShareError::HeldThroughGroup)?;
         let revoke = GrantRevoke::new(
             id.clone(),
-            actor.id.clone().into_principal(),
+            Reader::Person(actor.id.clone()),
             expected,
             Revoker::Grantee,
         );

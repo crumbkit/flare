@@ -16,8 +16,8 @@ use aws_sdk_dynamodb::types::{
     ConditionCheck, Delete, Put, ReturnValuesOnConditionCheckFailure, TransactWriteItem, Update,
 };
 use flare_core::{
-    Audience, DirectoryTeamId, Grant, Granter, MAX_GRANTS, MAX_SHARES_PER_OWNER, MAX_VERSIONS,
-    PersonId, PrincipalId, Revoker, Role, Share, ShareId, SharedVersion, Timestamp,
+    Grant, Grantee, Granter, MAX_GRANTS, MAX_SHARES_PER_OWNER, MAX_VERSIONS, PersonId, Reader,
+    Revoker, Role, Share, ShareId, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -88,8 +88,7 @@ impl Transaction {
 #[derive(Debug)]
 pub(crate) struct GrantPlan<'a> {
     pub(crate) share: &'a ShareId,
-    pub(crate) grantee: &'a PrincipalId,
-    pub(crate) role: Role,
+    pub(crate) grantee: &'a Grantee,
     pub(crate) by: &'a Granter,
     /// The time of first grant: the read grant's, or the write's for a new
     /// grantee.
@@ -98,17 +97,13 @@ pub(crate) struct GrantPlan<'a> {
     pub(crate) read: Option<&'a Rev>,
     /// The new `rev`.
     pub(crate) rev: &'a Rev,
-    /// The audience an everyone grant records.
-    pub(crate) audience: Option<&'a Audience>,
-    /// The directory id a grant to a directory team records.
-    pub(crate) team_id: Option<&'a DirectoryTeamId>,
 }
 
 /// A grant to end, read from a `GrantRevoke` and the grant the store read.
 #[derive(Debug)]
 pub(crate) struct RevokePlan<'a> {
     pub(crate) share: &'a ShareId,
-    pub(crate) grantee: &'a PrincipalId,
+    pub(crate) grantee: &'a Reader,
     pub(crate) by: &'a Revoker,
     /// The read grant's time of first grant, which its entry's key holds.
     pub(crate) created: Timestamp,
@@ -253,9 +248,9 @@ pub(crate) fn publish(table: &str, share: &Share, version: &SharedVersion) -> Op
 
 /// The admin whose grant the transaction checks with a separate item, and
 /// whether the check joins the grant item's own condition instead.
-fn authority(admin: Option<&PersonId>, grantee: &PrincipalId) -> (Option<PersonId>, bool) {
+fn authority(admin: Option<&PersonId>, grantee: &Reader) -> (Option<PersonId>, bool) {
     match admin {
-        Some(admin) if admin.as_principal() == grantee => (None, true),
+        Some(admin) if *grantee == Reader::Person(admin.clone()) => (None, true),
         Some(admin) => (Some(admin.clone()), false),
         None => (None, false),
     }
@@ -266,7 +261,7 @@ fn authority(admin: Option<&PersonId>, grantee: &PrincipalId) -> (Option<PersonI
 /// grantee, the share's grant count, only below [`MAX_GRANTS`].
 pub(crate) fn grant(table: &str, plan: &GrantPlan<'_>) -> Option<Transaction> {
     let mut transaction = Transaction::default();
-    let (check, folded) = authority(plan.by.admin(), plan.grantee);
+    let (check, folded) = authority(plan.by.admin(), &plan.grantee.reader());
     if let Some(admin) = check {
         transaction.push(
             ItemRole::AdminCheck,
@@ -276,12 +271,9 @@ pub(crate) fn grant(table: &str, plan: &GrantPlan<'_>) -> Option<Transaction> {
     let grant = Grant::new(
         plan.share.clone(),
         plan.grantee.clone(),
-        plan.role,
         plan.by.principal().clone(),
         plan.created,
-    )
-    .with_audience(plan.audience.cloned())
-    .with_team_id(plan.team_id.cloned());
+    );
     let (condition, condition_names, condition_values) = grant_condition(plan.read, folded);
     let item = Put::builder()
         .table_name(table)
@@ -333,7 +325,10 @@ pub(crate) fn revoke(table: &str, plan: &RevokePlan<'_>) -> Option<Transaction> 
     let (condition, condition_names, condition_values) = grant_condition(Some(plan.read), folded);
     let item = Delete::builder()
         .table_name(table)
-        .set_key(Some(key_map(&Key::grant(plan.share, plan.grantee))))
+        .set_key(Some(key_map(&Key::grant(
+            plan.share,
+            &plan.grantee.grantee(),
+        ))))
         .condition_expression(condition)
         .set_expression_attribute_names(nonempty(condition_names))
         .set_expression_attribute_values(nonempty(condition_values))

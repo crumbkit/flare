@@ -25,8 +25,8 @@
 
 use super::{Actor, Shares};
 use crate::auth::Principal;
-use crate::grant::{Grant, GrantRevoke, GrantWrite, Granter, Revoker, Role};
-use crate::name::PrincipalId;
+use crate::grant::{Grant, GrantRevoke, GrantWrite, Grantee, Granter, Revoker, Role};
+use crate::response::Reader;
 use crate::share::ShareId;
 use crate::sharing::error::ShareError;
 use crate::sharing::{Authority, ShareAction, Step, decide_actor};
@@ -142,10 +142,10 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         {
             return Err(team_not_found(group));
         }
-        let grantee = group.principal_id();
+        let reader = Reader::Group(group.clone());
         let current = self
             .grants
-            .get(id, &grantee)
+            .get(id, &reader)
             .await
             .map_err(|_| ShareError::Unavailable)?
             .map(|grant| grant.role());
@@ -154,16 +154,22 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             Authority::Admin => Granter::Admin(actor.id.clone()),
         };
         let team_id = mark.as_ref().and_then(|mark| mark.id().cloned());
-        let write = GrantWrite::new(id.clone(), grantee.clone(), Role::Reader, current, by, at)
-            .with_audience(audience)
-            .with_team_id(team_id.clone());
+        let grantee = match (group, audience) {
+            (Group::Team(name), _) => Grantee::Team {
+                name: name.clone(),
+                id: team_id.clone(),
+            },
+            (Group::Everyone, Some(audience)) => Grantee::Everyone { audience },
+            (Group::Everyone, None) => return Err(ShareError::EveryoneUnbounded),
+        };
+        let write = GrantWrite::new(id.clone(), grantee, current, by, at);
         let granted = self.grants.grant(write).await?;
         if self.team_mark(group).await? == mark {
             return Ok(granted);
         }
         // The undo ends only a grant that still records the id this call
         // wrote, so a grant another request wrote since stays.
-        let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee)
+        let revoke = GrantRevoke::new(id.clone(), reader, Role::Reader, Revoker::Grantee)
             .with_team_id(team_id);
         match self.grants.revoke(revoke).await {
             Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(team_not_found(group)),
@@ -191,7 +197,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     pub(crate) async fn end_grant(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         role: Role,
     ) -> Result<bool, ShareError> {
         let mut expected = role;
@@ -226,7 +232,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     ) -> Result<(Vec<Grant>, bool), ShareError> {
         let page = self
             .grants
-            .granted_page(&group.principal_id(), after, limit)
+            .granted_page(&Reader::Group(group.clone()), after, limit)
             .await
             .map_err(|_| ShareError::Unavailable)?;
         let more = page.truncated();
@@ -259,7 +265,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
                 Revoker::Admin(actor.id)
             }
         };
-        let grantee = group.principal_id();
+        let grantee = Reader::Group(group.clone());
         let current = self
             .grants
             .get(id, &grantee)

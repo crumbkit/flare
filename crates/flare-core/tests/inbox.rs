@@ -465,7 +465,12 @@ fn counted_share_twice(flares: &Counting, who: &Principal, flare: NewFlare, seco
 /// that lists it, as an entry left behind after the reader lost the
 /// response would be.
 fn stale_entry(flares: &Counting, reader: &Principal, response: &ShareId, flare: &ShareId) {
-    stale_entry_of(flares, Reader::Person(reader.id().clone()), response, flare);
+    stale_entry_of(
+        flares,
+        Reader::Person(PersonId::try_from(reader.id().as_str()).unwrap()),
+        response,
+        flare,
+    );
 }
 
 fn stale_entry_of(flares: &Counting, reader: Reader, response: &ShareId, flare: &ShareId) {
@@ -480,7 +485,7 @@ fn stale_entry_of(flares: &Counting, reader: Reader, response: &ShareId, flare: 
 }
 
 fn entries_of(flares: &Counting, reader: &Principal, flare: &ShareId) -> Vec<IndexEntry> {
-    let reader = Reader::Person(reader.id().clone());
+    let reader = Reader::Person(PersonId::try_from(reader.id().as_str()).unwrap());
     block_on(flares.responses().latest_visible(&reader, flare, 100)).unwrap()
 }
 

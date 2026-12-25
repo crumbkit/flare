@@ -18,10 +18,10 @@ fn a_team_name_takes_lowercase_letters_digits_and_dashes_up_to_forty_bytes() {
 fn a_group_id_round_trips_and_never_parses_as_a_person() {
     let team = Group::Team(TeamName::try_from("design").unwrap());
     assert_eq!(team.principal_id().as_str(), "team:design");
-    assert_eq!(Group::of_grantee(&team.principal_id()), Some(team));
+    assert_eq!(Group::parse(team.principal_id().as_str()), Some(Ok(team)));
     assert_eq!(Group::Everyone.principal_id().as_str(), "everyone");
     let person = PrincipalId::try_from("ana@example.com").unwrap();
-    assert_eq!(Group::of_grantee(&person), None);
+    assert_eq!(Group::parse(person.as_str()), None);
 }
 
 #[test]

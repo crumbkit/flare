@@ -6,7 +6,7 @@
 
 use flare_core::{
     Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, ListKey, Listing, MAX_GRANTS,
-    MAX_LISTED, PersonId, PrincipalId, Role, ShareId,
+    MAX_LISTED, PersonId, PrincipalId, Reader, Role, ShareId,
 };
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BTreeSet};
@@ -125,7 +125,7 @@ impl FlawedGrants {
 impl GrantStore for FlawedGrants {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
         let mut state = flare_core::lock::recovered(&self.state);
-        let key = (write.share().clone(), write.grantee().clone());
+        let key = (write.share().clone(), write.grantee().principal_id());
         if self.is(GrantFlaw::RefusesAnUnseenShare)
             && state.counts.get(write.share()).copied().unwrap_or(0) == 0
         {
@@ -161,8 +161,7 @@ impl GrantStore for FlawedGrants {
             Some(old) if self.is(GrantFlaw::RevivesARevokedGrant) && current.is_none() => {
                 Grant::new(
                     old.share().clone(),
-                    old.grantee().clone(),
-                    write.role(),
+                    write.grantee().clone(),
                     old.granted_by().clone(),
                     old.created(),
                 )
@@ -175,7 +174,7 @@ impl GrantStore for FlawedGrants {
         state.items.insert(key, grant.clone());
         state
             .people
-            .entry(write.grantee().clone())
+            .entry(write.grantee().principal_id())
             .or_default()
             .insert(write.share().clone(), grant.clone());
         Ok(grant)
@@ -183,7 +182,7 @@ impl GrantStore for FlawedGrants {
 
     async fn revoke(&self, revoke: GrantRevoke) -> Result<(), GrantStoreError> {
         let mut state = flare_core::lock::recovered(&self.state);
-        let key = (revoke.share().clone(), revoke.grantee().clone());
+        let key = (revoke.share().clone(), revoke.grantee().grantee());
         let current = state.items.get(&key).map(Grant::role);
         let ignore_expected = self.is(GrantFlaw::IgnoresExpectedOnRevoke);
         let ignore_admin = self.is(GrantFlaw::IgnoresAdminOnRevoke);
@@ -204,7 +203,7 @@ impl GrantStore for FlawedGrants {
                 *count = count.saturating_sub(1);
             }
             if !self.is(GrantFlaw::KeepsPersonEntryAfterRevoke)
-                && let Some(shares) = state.people.get_mut(revoke.grantee())
+                && let Some(shares) = state.people.get_mut(&revoke.grantee().grantee())
             {
                 shares.remove(revoke.share());
             }
@@ -215,17 +214,20 @@ impl GrantStore for FlawedGrants {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         let state = flare_core::lock::recovered(&self.state);
         if self.is(GrantFlaw::ShowsGrantOnOtherShares) {
             return Ok(state
                 .items
                 .values()
-                .find(|grant| grant.grantee() == grantee)
+                .find(|grant| grant.reader() == *grantee)
                 .cloned());
         }
-        Ok(state.items.get(&(share.clone(), grantee.clone())).cloned())
+        Ok(state
+            .items
+            .get(&(share.clone(), grantee.grantee()))
+            .cloned())
     }
 
     async fn of_share(&self, share: &ShareId) -> Result<Vec<Grant>, GrantStoreError> {
@@ -236,13 +238,13 @@ impl GrantStore for FlawedGrants {
             .filter(|grant| grant.share() == share)
             .cloned()
             .collect();
-        grants.sort_by_key(|grant| (grant.created(), grant.grantee().clone()));
+        grants.sort_by_key(|grant| (grant.created(), grant.grantee().principal_id()));
         Ok(grants)
     }
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -254,7 +256,7 @@ impl GrantStore for FlawedGrants {
         };
         let mut grants: Vec<Grant> = state
             .people
-            .get(grantee)
+            .get(&grantee.grantee())
             .map(|shares| shares.values().cloned().collect())
             .unwrap_or_default();
         grants.retain(|grant| after.is_none_or(|key| key.precedes(&ListKey::of_grant(grant))));

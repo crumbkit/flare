@@ -1,6 +1,6 @@
 //! The grant store clauses about the limit on grants per share.
 
-use super::{GrantFixture, person, revoke, share, write};
+use super::{GrantFixture, person, reader, revoke, share, write};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{GrantStore, GrantStoreError, MAX_GRANTS, Revoker, Role, ShareId};
 
@@ -18,7 +18,7 @@ async fn fill<G: GrantStore>(
             store
                 .grant(write(
                     id,
-                    grantee.as_principal(),
+                    &grantee,
                     Role::Reader,
                     None,
                     contract_fixture.by_owner(),
@@ -47,16 +47,9 @@ pub async fn the_grant_limit_holds<G: GrantStore>(
     let by = contract_fixture.by_owner();
     let newcomer = &contract_fixture.carol;
     let refused = store
-        .grant(write(
-            &id,
-            newcomer.as_principal(),
-            Role::Reader,
-            None,
-            by.clone(),
-            1_000,
-        ))
+        .grant(write(&id, newcomer, Role::Reader, None, by.clone(), 1_000))
         .await;
-    let newcomer_now = unexpected(store.get(&id, newcomer.as_principal()).await)?;
+    let newcomer_now = unexpected(store.get(&id, &reader(newcomer)).await)?;
     ensure(
         refused == Err(GrantStoreError::TooMany) && newcomer_now.is_none(),
         clause,
@@ -66,7 +59,7 @@ pub async fn the_grant_limit_holds<G: GrantStore>(
     let changed = store
         .grant(write(
             &id,
-            first.as_principal(),
+            &first,
             Role::Admin,
             Some(Role::Reader),
             by.clone(),
@@ -79,18 +72,11 @@ pub async fn the_grant_limit_holds<G: GrantStore>(
     let owner = Revoker::Owner(contract_fixture.owner.clone());
     unexpected(
         store
-            .revoke(revoke(&id, person(1)?.as_principal(), Role::Reader, owner))
+            .revoke(revoke(&id, &person(1)?, Role::Reader, owner))
             .await,
     )?;
     let admitted = store
-        .grant(write(
-            &id,
-            newcomer.as_principal(),
-            Role::Reader,
-            None,
-            by,
-            1_002,
-        ))
+        .grant(write(&id, newcomer, Role::Reader, None, by, 1_002))
         .await;
     let count = unexpected(store.of_share(&id).await)?.len();
     ensure(admitted.is_ok() && count == MAX_GRANTS, clause, || {
@@ -116,26 +102,8 @@ pub async fn concurrent_grants_at_the_limit_give_one_too_many<G: GrantStore>(
     let (bob, carol) = (&contract_fixture.bob, &contract_fixture.carol);
     let answers = runner
         .run_together(
-            || {
-                store.grant(write(
-                    &id,
-                    bob.as_principal(),
-                    Role::Reader,
-                    None,
-                    by.clone(),
-                    1_000,
-                ))
-            },
-            || {
-                store.grant(write(
-                    &id,
-                    carol.as_principal(),
-                    Role::Reader,
-                    None,
-                    by.clone(),
-                    1_000,
-                ))
-            },
+            || store.grant(write(&id, bob, Role::Reader, None, by.clone(), 1_000)),
+            || store.grant(write(&id, carol, Role::Reader, None, by.clone(), 1_000)),
         )
         .await;
     let (one, two) = unexpected(answers.ok_or("a concurrent grant panicked"))?;

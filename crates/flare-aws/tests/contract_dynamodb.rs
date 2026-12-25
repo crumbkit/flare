@@ -25,8 +25,8 @@ use flare_core::contract::team_store::{self, TeamFixture};
 use flare_core::contract::token_store::{self, TokenFixture, minted};
 use flare_core::{
     CODE_LIFE, Digest, DocumentText, Email, GrantStore, LoginCode, NewLink, NewToken, Person,
-    Position, Principal, ResponseStore, Role, ShareContent, ShareId, ShareStore, ShareTitle,
-    ShareVersion, Shares, TOKEN_LIFE, Timestamp, TokenId, TokenLabel, TokenStore,
+    Position, Principal, Reader, ResponseStore, Role, ShareContent, ShareId, ShareStore,
+    ShareTitle, ShareVersion, Shares, TOKEN_LIFE, Timestamp, TokenId, TokenLabel, TokenStore,
 };
 use stand_in::{Joined, dynamodb_client, endpoints, fresh, fresh_config};
 
@@ -302,19 +302,19 @@ async fn a_second_store_on_the_same_table_sees_every_write_of_the_first_includin
     assert_eq!(share.owner().as_principal(), owner.id());
     let short_grant = second
         .grants
-        .get(&id, short.principal_id().as_principal())
+        .get(&id, &Reader::Person(short.principal_id()))
         .await
         .unwrap();
     let long_grant = second
         .grants
-        .get(&id, long.principal_id().as_principal())
+        .get(&id, &Reader::Person(long.principal_id()))
         .await
         .unwrap();
     assert_eq!(short_grant.map(|grant| grant.role()), Some(Role::Reader));
     assert_eq!(long_grant.map(|grant| grant.role()), Some(Role::Admin));
     let listed = second
         .grants
-        .granted_to(short.principal_id().as_principal())
+        .granted_to(&Reader::Person(short.principal_id()))
         .await
         .unwrap();
     assert_eq!(listed.items().len(), 1);
@@ -324,14 +324,14 @@ async fn a_second_store_on_the_same_table_sees_every_write_of_the_first_includin
     assert_eq!(
         second
             .grants
-            .get(&id, short.principal_id().as_principal())
+            .get(&id, &Reader::Person(short.principal_id()))
             .await,
         Ok(None)
     );
     assert!(
         second
             .grants
-            .granted_to(short.principal_id().as_principal())
+            .granted_to(&Reader::Person(short.principal_id()))
             .await
             .unwrap()
             .items()
@@ -339,7 +339,7 @@ async fn a_second_store_on_the_same_table_sees_every_write_of_the_first_includin
     );
     let remaining = second.grants.of_share(&id).await.unwrap();
     assert_eq!(remaining.len(), 1);
-    assert_eq!(remaining[0].grantee(), long.principal_id().as_principal());
+    assert_eq!(remaining[0].reader(), Reader::Person(long.principal_id()));
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -7,7 +7,8 @@ use super::{DynamoGrantStore, GrantOp, RevokeOp};
 use crate::dynamodb::Table;
 use crate::dynamodb::retry::{Attempt, Final, Policy, Sent, Token, run};
 use flare_core::{
-    GrantStore, GrantStoreError, Granter, PersonId, Revoker, Role, ShareId, Timestamp,
+    GrantStore, GrantStoreError, Grantee, Granter, PersonId, Reader, Revoker, Role, ShareId,
+    Timestamp,
 };
 
 fn person(text: &str) -> PersonId {
@@ -30,13 +31,13 @@ fn grant<'a>(
     GrantOp {
         table,
         share: share.clone(),
-        grantee: person(grantee).into_principal(),
-        role,
+        grantee: Grantee::Person {
+            id: person(grantee),
+            role,
+        },
         expected,
         by,
         created: Timestamp::from_secs(10),
-        audience: None,
-        team_id: None,
     }
 }
 
@@ -50,7 +51,7 @@ fn revoke<'a>(
     RevokeOp {
         table,
         share: share.clone(),
-        grantee: person(grantee).into_principal(),
+        grantee: Reader::Person(person(grantee)),
         expected,
         by,
         team_id: None,
@@ -88,13 +89,13 @@ async fn a_grant_built_while_the_admin_held_their_grant_is_refused_once_they_are
     assert_eq!(sent, Sent::Refused(GrantStoreError::StaleAuthority));
     assert_eq!(
         store
-            .get(&share, person("carol@x.com").as_principal())
+            .get(&share, &Reader::Person(person("carol@x.com")))
             .await,
         Ok(None)
     );
     assert!(
         store
-            .granted_to(person("carol@x.com").as_principal())
+            .granted_to(&Reader::Person(person("carol@x.com")))
             .await
             .unwrap()
             .items()
@@ -119,7 +120,7 @@ async fn a_grant_built_while_the_admin_held_their_grant_applies_while_they_still
     let sent = racing.send(&built, &Token::fresh().unwrap()).await;
     assert!(matches!(sent, Sent::Done(_)), "{sent:?}");
     let carol = store
-        .get(&share, person("carol@x.com").as_principal())
+        .get(&share, &Reader::Person(person("carol@x.com")))
         .await
         .unwrap();
     assert_eq!(
@@ -160,13 +161,13 @@ async fn a_revoke_built_while_the_admin_held_their_grant_is_refused_once_they_ar
     let sent = racing.send(&built, &Token::fresh().unwrap()).await;
     assert_eq!(sent, Sent::Refused(GrantStoreError::StaleAuthority));
     let carol = store
-        .get(&share, person("carol@x.com").as_principal())
+        .get(&share, &Reader::Person(person("carol@x.com")))
         .await
         .unwrap();
     assert_eq!(carol.map(|grant| grant.role()), Some(Role::Reader));
     assert_eq!(
         store
-            .granted_to(person("carol@x.com").as_principal())
+            .granted_to(&Reader::Person(person("carol@x.com")))
             .await
             .unwrap()
             .items()
@@ -200,7 +201,7 @@ async fn a_revoke_built_while_the_admin_held_their_grant_applies_while_they_stil
     );
     assert_eq!(
         store
-            .get(&share, person("carol@x.com").as_principal())
+            .get(&share, &Reader::Person(person("carol@x.com")))
             .await,
         Ok(None)
     );
@@ -247,7 +248,7 @@ async fn a_revoke_and_a_regrant_of_the_same_role_between_the_read_and_the_write_
         "{answer:?}"
     );
     let bob = store
-        .get(&share, person("bob@x.com").as_principal())
+        .get(&share, &Reader::Person(person("bob@x.com")))
         .await
         .unwrap();
     assert_eq!(bob.map(|grant| grant.role()), Some(Role::Admin));

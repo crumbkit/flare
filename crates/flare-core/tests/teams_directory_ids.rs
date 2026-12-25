@@ -19,9 +19,9 @@ use flare_core::memory::{
 };
 use flare_core::{
     Admission, AllAdmitted, DirectoryTeamId, DocumentTeams, DocumentText, DocumentUnreadable,
-    FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Group,
-    IdentityKind, ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId,
-    ShareContent, ShareError, ShareId, ShareTitle, Shares, TeamName, Teams, TeamsDocument,
+    FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee,
+    Group, IdentityKind, ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId,
+    Reader, ShareContent, ShareError, ShareId, ShareTitle, Shares, TeamName, Teams, TeamsDocument,
     TeamsError, Timestamp,
 };
 use sharing_stores::{InterleavingGrants, Shared};
@@ -90,18 +90,25 @@ struct Forgetful {
     /// While set, every grant written reads back with no directory id, as
     /// one written before grants recorded one, until it is written again.
     blank: Arc<AtomicBool>,
-    blanked: Mutex<HashSet<(ShareId, PrincipalId)>>,
+    blanked: Mutex<HashSet<(ShareId, Reader)>>,
 }
 
 impl Forgetful {
     fn seen(&self, grant: Grant) -> Grant {
-        let key = (grant.share().clone(), grant.grantee().clone());
-        if self.forget.load(Ordering::SeqCst)
-            || flare_core::lock::recovered(&self.blanked).contains(&key)
-        {
-            grant.with_team_id(None)
-        } else {
-            grant
+        let key = (grant.share().clone(), grant.reader());
+        let forgotten = self.forget.load(Ordering::SeqCst)
+            || flare_core::lock::recovered(&self.blanked).contains(&key);
+        match grant.grantee() {
+            Grantee::Team { name, .. } if forgotten => Grant::new(
+                grant.share().clone(),
+                Grantee::Team {
+                    name: name.clone(),
+                    id: None,
+                },
+                grant.granted_by().clone(),
+                grant.created(),
+            ),
+            Grantee::Team { .. } | Grantee::Person { .. } | Grantee::Everyone { .. } => grant,
         }
     }
 }
@@ -109,7 +116,7 @@ impl Forgetful {
 impl GrantStore for Forgetful {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
         let granted = self.inner.grant(write).await?;
-        let key = (granted.share().clone(), granted.grantee().clone());
+        let key = (granted.share().clone(), granted.reader());
         let mut blanked = flare_core::lock::recovered(&self.blanked);
         if self.blank.load(Ordering::SeqCst) {
             blanked.insert(key);
@@ -127,7 +134,7 @@ impl GrantStore for Forgetful {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         Ok(self.inner.get(share, grantee).await?.map(|g| self.seen(g)))
     }
@@ -139,7 +146,7 @@ impl GrantStore for Forgetful {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -299,7 +306,7 @@ fn a_team_grant_undo_leaves_the_grant_another_request_wrote_for_the_new_id() {
         ran.load(Ordering::SeqCst),
         "the second grant ran before the undo"
     );
-    let kept = block_on(grant_store.get(&id(1), &design().principal_id())).unwrap();
+    let kept = block_on(grant_store.get(&id(1), &Reader::Group(design()))).unwrap();
     let kept_id = kept
         .as_ref()
         .and_then(Grant::team_id)

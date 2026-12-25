@@ -12,8 +12,8 @@ use flare_core::memory::{
 };
 use flare_core::{
     ActivityItem, ActivityPage, AllAdmitted, DocumentText, FlareError, Flares, MAX_EXAMINED,
-    NewEntry, NewFlare, NewLink, Person, Position, Principal, PrincipalId, Reader, ResponseStore,
-    Revoked, ShareContent, ShareId, ShareTitle, ShareVersion, Timestamp,
+    NewEntry, NewFlare, NewLink, Person, PersonId, Position, Principal, PrincipalId, Reader,
+    ResponseStore, Revoked, ShareContent, ShareId, ShareTitle, ShareVersion, Timestamp,
 };
 use instrumented_responses::Instrumented;
 use std::sync::atomic::Ordering;
@@ -370,7 +370,7 @@ fn activity_examines_at_most_1000_entries_a_call_and_says_more_when_stale_entrie
     let flares = service();
     share(&flares, "alice", 1, &["carol"], &[]);
     // 1,200 stale entries for carol: responses that do not exist.
-    let carol = Reader::Person(PrincipalId::try_from("carol@example.com").unwrap());
+    let carol = Reader::Person(PersonId::try_from("carol@example.com").unwrap());
     for n in 100..1_300 {
         let link = NewLink::new(id(n), id(1), ShareVersion::first(), at(1));
         let link = block_on(flares.responses().link(link)).unwrap();
@@ -422,7 +422,7 @@ fn a_new_grant_after_a_revoke_whose_unindex_failed_shows_the_response_as_new() {
         .entries()
         .into_iter()
         .filter(|entry| {
-            entry.reader == Reader::Person(PrincipalId::try_from("carol@example.com").unwrap())
+            entry.reader == Reader::Person(PersonId::try_from("carol@example.com").unwrap())
         })
         .collect();
     assert_eq!(carol.len(), 1);

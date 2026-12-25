@@ -86,7 +86,7 @@ impl<
                 .filter(|comment| &comment.author != person && comment.position > mark.position)
                 .count()
         });
-        let mut readers = vec![Reader::Person(person.clone().into_principal())];
+        let mut readers = vec![Reader::Person(person.clone())];
         readers.extend(
             entry
                 .groups

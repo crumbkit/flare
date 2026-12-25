@@ -5,12 +5,12 @@
 use super::{ALL, ResponseFixture, id};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{
-    IndexEntry, NewEntry, Position, PrincipalId, Reader, ResponseLink, ResponseStore, ShareId,
+    IndexEntry, NewEntry, PersonId, Position, Reader, ResponseLink, ResponseStore, ShareId,
 };
 
 /// The reader `name`@example.com.
 fn reader(name: &str) -> Result<Reader, Violation> {
-    PrincipalId::try_from(format!("{name}@example.com").as_str())
+    PersonId::try_from(format!("{name}@example.com").as_str())
         .map(Reader::Person)
         .map_err(|error| Violation::new(Clause::FixtureIsUnusable, error))
 }

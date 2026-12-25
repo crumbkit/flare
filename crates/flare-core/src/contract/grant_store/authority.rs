@@ -1,6 +1,6 @@
 //! The grant store clauses about writes that act under an admin.
 
-use super::{GrantFixture, grant_new, revoke, share, write};
+use super::{GrantFixture, grant_new, reader, revoke, share, write};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{GrantStore, GrantStoreError, Granter, Revoker, Role};
 
@@ -24,40 +24,20 @@ pub async fn a_grant_under_a_stale_admin_is_refused<G: GrantStore>(
         &contract_fixture.bob,
         &contract_fixture.carol,
     );
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        admin.as_principal(),
-        Role::Admin,
-        10,
-    )
-    .await?;
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, admin, Role::Admin, 10).await?;
+    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
-    unexpected(
-        store
-            .revoke(revoke(&id, admin.as_principal(), Role::Admin, owner))
-            .await,
-    )?;
+    unexpected(store.revoke(revoke(&id, admin, Role::Admin, owner)).await)?;
     let mut answers = Vec::new();
     for acting in [admin, bob, &contract_fixture.owner] {
         let by = Granter::Admin(acting.clone());
         answers.push(
             store
-                .grant(write(&id, carol.as_principal(), Role::Reader, None, by, 20))
+                .grant(write(&id, carol, Role::Reader, None, by, 20))
                 .await,
         );
     }
-    let carol_now = unexpected(store.get(&id, carol.as_principal()).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         answers
             .iter()
@@ -80,18 +60,10 @@ pub async fn a_grant_under_a_current_admin_is_applied<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(21, 0);
     let (admin, carol) = (&contract_fixture.admin, &contract_fixture.carol);
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        admin.as_principal(),
-        Role::Admin,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, admin, Role::Admin, 10).await?;
     let by = Granter::Admin(admin.clone());
     let answer = store
-        .grant(write(&id, carol.as_principal(), Role::Reader, None, by, 20))
+        .grant(write(&id, carol, Role::Reader, None, by, 20))
         .await;
     ensure(
         answer
@@ -114,35 +86,13 @@ pub async fn a_revoke_under_a_stale_admin_is_refused<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(22, 0);
     let (admin, carol) = (&contract_fixture.admin, &contract_fixture.carol);
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        admin.as_principal(),
-        Role::Admin,
-        10,
-    )
-    .await?;
-    let kept = grant_new(
-        store,
-        contract_fixture,
-        &id,
-        carol.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, admin, Role::Admin, 10).await?;
+    let kept = grant_new(store, contract_fixture, &id, carol, Role::Reader, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
-    unexpected(
-        store
-            .revoke(revoke(&id, admin.as_principal(), Role::Admin, owner))
-            .await,
-    )?;
+    unexpected(store.revoke(revoke(&id, admin, Role::Admin, owner)).await)?;
     let by = Revoker::Admin(admin.clone());
-    let answer = store
-        .revoke(revoke(&id, carol.as_principal(), Role::Reader, by))
-        .await;
-    let carol_now = unexpected(store.get(&id, carol.as_principal()).await)?;
+    let answer = store.revoke(revoke(&id, carol, Role::Reader, by)).await;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         answer == Err(GrantStoreError::StaleAuthority) && carol_now == Some(kept),
         Clause::ARevokeUnderAStaleAdminIsRefused,
@@ -183,26 +133,11 @@ pub async fn an_admins_grant_never_lands_after_their_revoke<G: GrantStore>(
     for round in 0..ROUNDS {
         let base = usize::try_from(round).unwrap_or_default() * 4;
         let admin = super::person(base)?;
-        grant_new(
-            store,
-            contract_fixture,
-            &id,
-            admin.as_principal(),
-            Role::Admin,
-            10,
-        )
-        .await?;
+        grant_new(store, contract_fixture, &id, &admin, Role::Admin, 10).await?;
         let by = Granter::Admin(admin.clone());
         let before = super::person(base + 1)?;
         let warm = store
-            .grant(write(
-                &id,
-                before.as_principal(),
-                Role::Reader,
-                None,
-                by.clone(),
-                20,
-            ))
+            .grant(write(&id, &before, Role::Reader, None, by.clone(), 20))
             .await;
         ensure(warm.is_ok(), clause, || {
             format!("round {round}: a grant under a current admin answered {warm:?}")
@@ -210,39 +145,16 @@ pub async fn an_admins_grant_never_lands_after_their_revoke<G: GrantStore>(
         let racing = super::person(base + 2)?;
         let answers = runner
             .run_together(
-                || {
-                    store.grant(write(
-                        &id,
-                        racing.as_principal(),
-                        Role::Reader,
-                        None,
-                        by.clone(),
-                        30,
-                    ))
-                },
-                || {
-                    store.revoke(revoke(
-                        &id,
-                        admin.as_principal(),
-                        Role::Admin,
-                        owner.clone(),
-                    ))
-                },
+                || store.grant(write(&id, &racing, Role::Reader, None, by.clone(), 30)),
+                || store.revoke(revoke(&id, &admin, Role::Admin, owner.clone())),
             )
             .await;
         let (granted, revoked) = unexpected(answers.ok_or("a concurrent call panicked"))?;
         let after = super::person(base + 3)?;
         let late = store
-            .grant(write(
-                &id,
-                after.as_principal(),
-                Role::Reader,
-                None,
-                by.clone(),
-                40,
-            ))
+            .grant(write(&id, &after, Role::Reader, None, by.clone(), 40))
             .await;
-        let late_now = unexpected(store.get(&id, after.as_principal()).await)?;
+        let late_now = unexpected(store.get(&id, &reader(&after)).await)?;
         ensure(
             revoked.is_ok()
                 && matches!(granted, Ok(_) | Err(GrantStoreError::StaleAuthority))
@@ -273,34 +185,14 @@ pub async fn stale_authority_comes_before_changed<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(24, 0);
     let (admin, carol) = (&contract_fixture.admin, &contract_fixture.carol);
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        admin.as_principal(),
-        Role::Admin,
-        10,
-    )
-    .await?;
-    let kept = grant_new(
-        store,
-        contract_fixture,
-        &id,
-        carol.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, admin, Role::Admin, 10).await?;
+    let kept = grant_new(store, contract_fixture, &id, carol, Role::Reader, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
-    unexpected(
-        store
-            .revoke(revoke(&id, admin.as_principal(), Role::Admin, owner))
-            .await,
-    )?;
+    unexpected(store.revoke(revoke(&id, admin, Role::Admin, owner)).await)?;
     let revoked = store
         .revoke(revoke(
             &id,
-            carol.as_principal(),
+            carol,
             Role::Admin,
             Revoker::Admin(admin.clone()),
         ))
@@ -308,14 +200,14 @@ pub async fn stale_authority_comes_before_changed<G: GrantStore>(
     let granted = store
         .grant(write(
             &id,
-            carol.as_principal(),
+            carol,
             Role::Reader,
             None,
             Granter::Admin(admin.clone()),
             20,
         ))
         .await;
-    let carol_now = unexpected(store.get(&id, carol.as_principal()).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         revoked == Err(GrantStoreError::StaleAuthority)
             && granted == Err(GrantStoreError::StaleAuthority)

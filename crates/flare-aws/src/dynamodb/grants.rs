@@ -15,9 +15,8 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
-    Audience, DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite,
-    Granter, ListKey, Listing, MAX_GRANTS, MAX_LISTED, PersonId, PrincipalId, Revoker, Role,
-    ShareId, Timestamp,
+    DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter,
+    ListKey, Listing, MAX_GRANTS, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId, Timestamp,
 };
 
 /// Keeps the grants of shares in the table.
@@ -40,10 +39,10 @@ impl DynamoGrantStore {
 async fn read_grant(
     table: &Table,
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &Reader,
 ) -> Result<Option<Held>, GrantStoreError> {
     let item = table
-        .get(&Key::grant(share, grantee), ItemKind::Grant)
+        .get(&Key::grant(share, &grantee.grantee()), ItemKind::Grant)
         .await
         .map_err(|_| GrantStoreError::Unavailable)?;
     item.map(|item| grant_from(&item, share))
@@ -60,17 +59,18 @@ async fn read_grant(
 async fn mismatch<T>(
     table: &Table,
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &Reader,
     admin: Option<&PersonId>,
     current: Option<Role>,
 ) -> Sent<T, GrantStoreError> {
     let Some(admin) = admin else {
         return Sent::Refused(GrantStoreError::Changed { current });
     };
-    let admin_role = if admin.as_principal() == grantee {
+    let admin = Reader::Person(admin.clone());
+    let admin_role = if admin == *grantee {
         current
     } else {
-        match read_grant(table, share, admin.as_principal()).await {
+        match read_grant(table, share, &admin).await {
             Ok(held) => held.map(|held| held.grant.role()),
             Err(_) => return Sent::Unavailable,
         }
@@ -116,13 +116,10 @@ pub(super) fn refusal<T>(
 pub(crate) struct GrantOp<'a> {
     pub(crate) table: &'a Table,
     pub(crate) share: ShareId,
-    pub(crate) grantee: PrincipalId,
-    pub(crate) role: Role,
+    pub(crate) grantee: Grantee,
     pub(crate) expected: Option<Role>,
     pub(crate) by: Granter,
     pub(crate) created: Timestamp,
-    pub(crate) audience: Option<Audience>,
-    pub(crate) team_id: Option<DirectoryTeamId>,
 }
 
 /// A built grant: the transaction, the grant it writes and its new `rev`.
@@ -134,8 +131,14 @@ pub(crate) struct BuiltGrant {
 
 impl GrantOp<'_> {
     fn folded(&self) -> bool {
-        self.by.admin().map(PersonId::as_principal) == Some(&self.grantee)
+        folded(self.by.admin(), &self.grantee.reader())
     }
+}
+
+/// Whether `admin`'s check joins the grant item's condition, because the
+/// admin acts on their own grant. Only a person's grant can be theirs.
+fn folded(admin: Option<&PersonId>, grantee: &Reader) -> bool {
+    matches!((admin, grantee), (Some(admin), Reader::Person(id)) if admin == id)
 }
 
 impl Attempt for GrantOp<'_> {
@@ -144,13 +147,14 @@ impl Attempt for GrantOp<'_> {
     type Refused = GrantStoreError;
 
     async fn build(&self) -> Result<BuiltGrant, Sent<Grant, GrantStoreError>> {
-        let held = read_grant(self.table, &self.share, &self.grantee)
+        let reader = self.grantee.reader();
+        let held = read_grant(self.table, &self.share, &reader)
             .await
             .map_err(|_| Sent::Unavailable)?;
         let current = held.as_ref().map(|held| held.grant.role());
         if current != self.expected || (self.folded() && current != Some(Role::Admin)) {
             let admin = self.by.admin();
-            return Err(mismatch(self.table, &self.share, &self.grantee, admin, current).await);
+            return Err(mismatch(self.table, &self.share, &reader, admin, current).await);
         }
         let rev = Rev::fresh().ok_or(Sent::Unavailable)?;
         let created = held
@@ -159,24 +163,18 @@ impl Attempt for GrantOp<'_> {
         let plan = GrantPlan {
             share: &self.share,
             grantee: &self.grantee,
-            role: self.role,
             by: &self.by,
             created,
             read: held.as_ref().map(|held| &held.rev),
             rev: &rev,
-            audience: self.audience.as_ref(),
-            team_id: self.team_id.as_ref(),
         };
         let transaction = transact::grant(self.table.name(), &plan).ok_or(Sent::Unavailable)?;
         let grant = Grant::new(
             self.share.clone(),
             self.grantee.clone(),
-            self.role,
             self.by.principal().clone(),
             created,
-        )
-        .with_audience(self.audience.clone())
-        .with_team_id(self.team_id.clone());
+        );
         Ok(BuiltGrant {
             transaction,
             grant,
@@ -205,7 +203,7 @@ impl Attempt for GrantOp<'_> {
 pub(crate) struct RevokeOp<'a> {
     pub(crate) table: &'a Table,
     pub(crate) share: ShareId,
-    pub(crate) grantee: PrincipalId,
+    pub(crate) grantee: Reader,
     pub(crate) expected: Role,
     pub(crate) by: Revoker,
     pub(crate) team_id: Option<DirectoryTeamId>,
@@ -213,7 +211,7 @@ pub(crate) struct RevokeOp<'a> {
 
 impl RevokeOp<'_> {
     fn folded(&self) -> bool {
-        self.by.admin().map(PersonId::as_principal) == Some(&self.grantee)
+        folded(self.by.admin(), &self.grantee)
     }
 }
 
@@ -274,12 +272,9 @@ impl GrantStore for DynamoGrantStore {
             table: &self.table,
             share: write.share().clone(),
             grantee: write.grantee().clone(),
-            role: write.role(),
             expected: write.expected(),
             by: write.by().clone(),
             created: write.created(),
-            audience: write.audience().cloned(),
-            team_id: write.team_id().cloned(),
         };
         run(self.table.policy(), &op)
             .await
@@ -303,7 +298,7 @@ impl GrantStore for DynamoGrantStore {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         Ok(read_grant(&self.table, share, grantee)
             .await?
@@ -335,7 +330,7 @@ impl GrantStore for DynamoGrantStore {
         grants.sort_by(|a, b| {
             a.created()
                 .cmp(&b.created())
-                .then_with(|| a.grantee().cmp(b.grantee()))
+                .then_with(|| a.grantee().principal_id().cmp(&b.grantee().principal_id()))
         });
         if grants.len() > MAX_GRANTS {
             tracing::warn!(item = "grant", "a share holds more grants than its limit");
@@ -346,7 +341,7 @@ impl GrantStore for DynamoGrantStore {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {

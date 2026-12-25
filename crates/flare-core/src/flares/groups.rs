@@ -5,6 +5,7 @@ use super::{Creators, FlareError, Flared, Flares, once_each};
 use crate::auth::Principal;
 use crate::grant::Role;
 use crate::person::Person;
+use crate::response::Reader;
 use crate::share::ShareId;
 use crate::sharing::{ShareError, Standing};
 use crate::store::{
@@ -98,13 +99,11 @@ impl<
                 .grants(who, id)
                 .await
                 .map_err(FlareError::Share)?;
-            let held = |grantee: crate::PrincipalId| {
-                current.iter().any(|grant| grant.grantee() == &grantee)
-            };
+            let held = |reader: Reader| current.iter().any(|grant| grant.reader() == reader);
             // A team the grant would newly name is checked before the first
             // write, so a team the caller is not in writes none of the others.
             for group in groups {
-                if matches!(group, Group::Team(_)) && !held(group.principal_id()) {
+                if matches!(group, Group::Team(_)) && !held(Reader::Group(group.clone())) {
                     self.shares
                         .check_group(who, group)
                         .await
@@ -112,7 +111,7 @@ impl<
                 }
             }
             for person in &named {
-                if held(person.principal_id().into_principal())
+                if held(Reader::Person(person.principal_id()))
                     || opened.share.owner() == &person.principal_id()
                 {
                     continue;
@@ -131,7 +130,7 @@ impl<
                 // team's is written again, which records the id it has now.
                 let kept = current
                     .iter()
-                    .find(|grant| grant.grantee() == &group.principal_id());
+                    .find(|grant| grant.reader() == Reader::Group(group.clone()));
                 if let Some(grant) = kept
                     && self
                         .shares
@@ -149,11 +148,11 @@ impl<
             }
         }
         let written = granted.len() + granted_groups.len();
-        let ids = |people: &[Person], groups: &[Group]| -> Vec<crate::PrincipalId> {
+        let ids = |people: &[Person], groups: &[Group]| -> Vec<Reader> {
             people
                 .iter()
-                .map(|person| person.principal_id().into_principal())
-                .chain(groups.iter().map(Group::principal_id))
+                .map(|person| Reader::Person(person.principal_id()))
+                .chain(groups.iter().cloned().map(Reader::Group))
                 .collect()
         };
         let named_ids = ids(&named, &once_each(groups.to_vec()));
@@ -227,7 +226,7 @@ impl<
             };
             if unindex
                 && self
-                    .unindex(person.principal_id().into_principal(), id)
+                    .unindex(Reader::Person(person.principal_id()), id)
                     .await
                     .is_err()
             {
@@ -242,7 +241,12 @@ impl<
         for group in once_each(groups.to_vec()) {
             let outcome = self.shares.revoke_group(who, id, &group).await;
             let unindex = matches!(outcome, Ok(()) | Err(ShareError::GrantNotFound));
-            if unindex && self.unindex(group.principal_id(), id).await.is_err() {
+            if unindex
+                && self
+                    .unindex(Reader::Group(group.clone()), id)
+                    .await
+                    .is_err()
+            {
                 return Err(FlareError::ResponsesUnavailable);
             }
             match outcome {

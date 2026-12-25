@@ -4,12 +4,12 @@
 //! reads.
 
 use super::{Clause, Violation, ensure, fixture, unexpected};
-use crate::teams::{Group, Team, TeamName, TeamState, TeamStore};
+use crate::teams::{Audience, Team, TeamName, TeamState, TeamStore};
 use crate::usage::{Budget, Usage, UsageCounts, UsageError, Weeks};
 use crate::{
     CommentBody, CommentId, CommentKey, CommentStore, DocumentText, GrantStore, GrantWrite,
-    Granter, NewComment, NewLink, NewShare, NewVersion, Person, PersonId, ResponseStore, Role,
-    ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
+    Grantee, Granter, NewComment, NewLink, NewShare, NewVersion, Person, PersonId, ResponseStore,
+    Role, ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
 };
 use std::time::Duration;
 
@@ -173,14 +173,24 @@ where
     );
     unexpected(stores.shares.publish(&id(1), version).await)?;
     let grants = [
-        (Group::Everyone.principal_id(), 1),
-        (people.jo.as_principal().clone(), 2),
+        (
+            Grantee::Everyone {
+                audience: Audience::Admitted,
+            },
+            1,
+        ),
+        (
+            Grantee::Person {
+                id: people.jo.clone(),
+                role: Role::Reader,
+            },
+            2,
+        ),
     ];
     for (grantee, share) in grants {
         let write = GrantWrite::new(
             id(share),
             grantee,
-            Role::Reader,
             None,
             Granter::Owner(people.ana.clone()),
             Timestamp::from_secs(MONDAY - DAY),

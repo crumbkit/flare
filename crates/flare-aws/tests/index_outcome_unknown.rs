@@ -16,7 +16,7 @@ pub mod stand_in;
 
 use flare_aws::{Fault, Stores};
 use flare_core::{
-    IndexEntry, NewEntry, NewLink, Position, PrincipalId, Reader, ResponseLink, ResponseStore,
+    IndexEntry, NewEntry, NewLink, PersonId, Position, Reader, ResponseLink, ResponseStore,
     ResponseStoreError, ShareId, ShareVersion, Timestamp,
 };
 use stand_in::{endpoints, fresh_config};
@@ -30,7 +30,7 @@ async fn pair(fault: Fault) -> (Stores, Stores) {
 }
 
 fn reader(name: &str) -> Reader {
-    Reader::Person(PrincipalId::try_from(format!("{name}@x.com").as_str()).unwrap())
+    Reader::Person(PersonId::try_from(format!("{name}@x.com").as_str()).unwrap())
 }
 
 fn share(tag: u8) -> ShareId {

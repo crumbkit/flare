@@ -1,9 +1,11 @@
-//! Unit tests of the version item of an HTML share.
+//! Unit tests of the version item of an HTML share, and of the shapes a
+//! grant item may hold.
 
-use super::{Item, attr, text, version_from, version_item};
+use super::{Item, attr, grant_from, number, text, version_from, version_item};
+use crate::dynamodb::keys::share_partition;
 use flare_core::{
-    DocumentText, FileId, HtmlFile, PersonId, ShareContent, ShareId, ShareVersion, SharedVersion,
-    Timestamp,
+    DocumentText, FileId, Grant, HtmlFile, PersonId, Role, ShareContent, ShareId, ShareVersion,
+    SharedVersion, Timestamp,
 };
 
 fn version(content: ShareContent) -> SharedVersion {
@@ -54,4 +56,111 @@ fn an_html_item_without_a_file_id_is_malformed() {
     let mut item: Item = version_item(&written).unwrap();
     item.remove(attr::HTML_FILE);
     assert!(version_from(&item, written.share(), written.number()).is_err());
+}
+
+/// A grant item as the services write it: `grantee` with `role`, and the
+/// optional audience and directory team id.
+fn grant_item(grantee: &str, role: &str, audience: Option<&str>, team_id: Option<&str>) -> Item {
+    let share = ShareId::from_random([1; 16]);
+    let mut item = Item::from([
+        (attr::PK.to_owned(), text(&share_partition(&share))),
+        (attr::SK.to_owned(), text(&format!("G#{grantee}"))),
+        (attr::ROLE.to_owned(), text(role)),
+        (attr::GRANTED_BY.to_owned(), text("owner@example.com")),
+        (attr::CREATED.to_owned(), number(20)),
+        (
+            attr::REV.to_owned(),
+            text("00112233445566778899aabbccddeeff"),
+        ),
+    ]);
+    if let Some(audience) = audience {
+        item.insert(attr::AUDIENCE.to_owned(), text(audience));
+    }
+    if let Some(team_id) = team_id {
+        item.insert(attr::TEAM_ID.to_owned(), text(team_id));
+    }
+    item
+}
+
+/// The grant a grant item holds, or `None` when the item is malformed.
+fn read(item: &Item) -> Option<Grant> {
+    grant_from(item, &ShareId::from_random([1; 16]))
+        .ok()
+        .map(|held| held.grant)
+}
+
+/// A grant's grantee as text, its role, its audience and its team id.
+fn shape(grant: &Grant) -> (String, Role, Option<String>, Option<String>) {
+    (
+        grant.grantee().principal_id().as_str().to_owned(),
+        grant.role(),
+        grant
+            .audience()
+            .map(|audience| audience.as_str().to_owned()),
+        grant.team_id().map(|id| id.as_str().to_owned()),
+    )
+}
+
+#[test]
+fn every_grant_shape_the_services_write_still_parses() {
+    let cases = [
+        ("reader@example.com", "reader", None, None, Role::Reader),
+        ("admin@example.com", "admin", None, None, Role::Admin),
+        ("team:design", "reader", None, None, Role::Reader),
+        ("team:design", "reader", None, Some("02abc9x"), Role::Reader),
+        (
+            "everyone",
+            "reader",
+            Some("example.com"),
+            None,
+            Role::Reader,
+        ),
+        ("everyone", "reader", Some("admitted"), None, Role::Reader),
+        ("everyone", "reader", Some("signed-in"), None, Role::Reader),
+    ];
+    for (grantee, role, audience, team_id, expected) in cases {
+        let item = grant_item(grantee, role, audience, team_id);
+        let grant =
+            read(&item).unwrap_or_else(|| panic!("{grantee} {role} {audience:?} {team_id:?}"));
+        assert_eq!(
+            shape(&grant),
+            (
+                grantee.to_owned(),
+                expected,
+                audience.map(str::to_owned),
+                team_id.map(str::to_owned)
+            ),
+        );
+    }
+}
+
+#[test]
+fn a_grant_item_for_a_person_with_an_audience_is_malformed() {
+    for item in [
+        grant_item("reader@example.com", "reader", Some("example.com"), None),
+        grant_item("reader@example.com", "reader", None, Some("02abc9x")),
+    ] {
+        assert!(read(&item).is_none(), "{item:?}");
+    }
+}
+
+#[test]
+fn a_team_or_everyone_grant_with_admin_is_malformed() {
+    for item in [
+        grant_item("team:design", "admin", None, None),
+        grant_item("team:design", "admin", None, Some("02abc9x")),
+        grant_item("everyone", "admin", Some("example.com"), None),
+    ] {
+        assert!(read(&item).is_none(), "{item:?}");
+    }
+}
+
+#[test]
+fn an_everyone_grant_without_an_audience_is_malformed() {
+    for item in [
+        grant_item("everyone", "reader", None, None),
+        grant_item("everyone", "reader", Some("signed-in"), Some("02abc9x")),
+    ] {
+        assert!(read(&item).is_none(), "{item:?}");
+    }
 }

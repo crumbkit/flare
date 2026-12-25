@@ -142,10 +142,10 @@ impl GrantStore for Counted<MemoryGrantStore> {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         self.probe.one();
-        if self.probe.is_revoked(share, grantee) {
+        if self.probe.is_revoked(share, &grantee.grantee()) {
             return Ok(None);
         }
         self.inner.get(share, grantee).await
@@ -154,13 +154,17 @@ impl GrantStore for Counted<MemoryGrantStore> {
     async fn of_share(&self, share: &ShareId) -> Result<Vec<Grant>, GrantStoreError> {
         self.probe.one();
         let mut grants = self.inner.of_share(share).await?;
-        grants.retain(|grant| !self.probe.is_revoked(share, grant.grantee()));
+        grants.retain(|grant| {
+            !self
+                .probe
+                .is_revoked(share, &grant.grantee().principal_id())
+        });
         Ok(grants)
     }
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {

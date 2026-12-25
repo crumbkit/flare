@@ -3,7 +3,7 @@
 
 use super::{ResponseFixture, id};
 use crate::contract::{Clause, Violation, ensure, fixture, unexpected};
-use crate::{NewEntry, PrincipalId, Reader, ResponseStore};
+use crate::{NewEntry, PersonId, Reader, ResponseStore};
 
 /// A reader's newest list on a flare holds that reader's entries on that
 /// flare, newest first, at most the limit, and none of another reader or
@@ -17,8 +17,8 @@ pub async fn the_latest_entries_list_holds_a_readers_entries_newest_first<R: Res
     store: &R,
     contract_fixture: &ResponseFixture,
 ) -> Result<(), Violation> {
-    let ana = Reader::Person(fixture(PrincipalId::try_from("ana@example.com"))?);
-    let bo = Reader::Person(fixture(PrincipalId::try_from("bo@example.com"))?);
+    let ana = Reader::Person(fixture(PersonId::try_from("ana@example.com"))?);
+    let bo = Reader::Person(fixture(PersonId::try_from("bo@example.com"))?);
     let mut written = Vec::new();
     for response in 2..=4 {
         let link = unexpected(store.link(contract_fixture.link(response, 1, 30)).await)?;

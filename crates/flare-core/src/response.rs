@@ -3,6 +3,7 @@
 //! activity cursor counts.
 
 use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::{ShareId, ShareVersion};
 use crate::teams::Group;
 use crate::time::Timestamp;
@@ -93,25 +94,19 @@ pub struct ResponseLink {
 /// each response again for the caller, so an entry grants nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Reader {
-    /// One person, by the principal id that grants and owners name.
-    Person(PrincipalId),
+    /// One person, by the id that grants and owners name.
+    Person(PersonId),
     /// A team, or everyone, that holds grants as a group.
     Group(Group),
 }
 
 impl Reader {
-    /// The reader that a grantee id names: a group for a group's id, and
-    /// otherwise a person.
-    #[must_use]
-    pub fn of_grantee(id: PrincipalId) -> Self {
-        Group::of_grantee(&id).map_or(Self::Person(id), Self::Group)
-    }
-
-    /// The id that the reader's grants name, which keys its index.
+    /// The id that the reader's grants name, which keys its grants and its
+    /// index.
     #[must_use]
     pub fn grantee(&self) -> PrincipalId {
         match self {
-            Self::Person(id) => id.clone(),
+            Self::Person(id) => id.as_principal().clone(),
             Self::Group(group) => group.principal_id(),
         }
     }

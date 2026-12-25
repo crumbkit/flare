@@ -79,7 +79,7 @@ impl Key {
         Self::new(share_partition(id), format!("V#{:010}", number.get()))
     }
 
-    /// One person's grant on a share.
+    /// One person's or group's grant on a share, by the grantee's id.
     pub(crate) fn grant(id: &ShareId, grantee: &PrincipalId) -> Self {
         Self::new(
             share_partition(id),
@@ -103,7 +103,7 @@ impl Key {
     }
 
     /// A grant's entry in its grantee's list.
-    pub(crate) fn grantee_entry(grantee: &PrincipalId, created: Timestamp, id: &ShareId) -> Self {
+    pub(crate) fn grantee_entry(grantee: &Reader, created: Timestamp, id: &ShareId) -> Self {
         Self::new(grantee_partition(grantee), entry_sort_key(created, id))
     }
 }
@@ -311,11 +311,11 @@ pub(crate) fn owner_partition(owner: &PersonId) -> String {
 
 /// The partition of a grantee's entries: a person's own, the team's
 /// partition for a team, or the one partition of everyone grants.
-pub(crate) fn grantee_partition(grantee: &PrincipalId) -> String {
-    match Group::of_grantee(grantee) {
-        Some(Group::Team(team)) => team_partition(&team),
-        Some(Group::Everyone) => "EVERYONE".to_owned(),
-        None => format!("TO#{}", grantee.as_str()),
+pub(crate) fn grantee_partition(grantee: &Reader) -> String {
+    match grantee {
+        Reader::Group(Group::Team(team)) => team_partition(team),
+        Reader::Group(Group::Everyone) => "EVERYONE".to_owned(),
+        Reader::Person(person) => format!("TO#{}", person.as_str()),
     }
 }
 

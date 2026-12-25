@@ -10,7 +10,7 @@ use flare_core::memory::{
 };
 use flare_core::{
     Admission, AllAdmitted, CommentStore, CursorStore, DocumentText, FlareTeams, Flares,
-    GrantStore, Group, MAX_SWEPT, MailDomain, NewFlare, Person, Principal, PrincipalId,
+    GrantStore, Group, MAX_SWEPT, MailDomain, NewFlare, Person, Principal, PrincipalId, Reader,
     ResponseStore, ShareContent, ShareId, ShareStore, ShareTitle, TeamName, Teams, TeamsError,
     Timestamp,
 };
@@ -141,7 +141,7 @@ fn design_grants<
             block_on(flares.shares().grants(&person("alice"), &id(*n)))
                 .unwrap()
                 .iter()
-                .any(|grant| grant.grantee() == &design().principal_id())
+                .any(|grant| grant.reader() == Reader::Group(design()))
         })
         .count()
 }

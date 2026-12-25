@@ -4,7 +4,7 @@
 
 use super::{Item, ItemKind, Malformed, attr, text};
 use aws_sdk_dynamodb::types::AttributeValue;
-use flare_core::{Audience, DirectoryTeamId, Grant};
+use flare_core::{Audience, DirectoryTeamId, Grant, Grantee, PrincipalId, Role};
 
 /// Adds a group grant's audience and directory id to its item or its
 /// entry.
@@ -18,8 +18,15 @@ pub(super) fn with_recorded(mut item: Item, grant: &Grant) -> Item {
     item
 }
 
-/// `grant` with the audience and the directory id that `item` holds.
-pub(super) fn read_recorded(grant: Grant, item: &Item, kind: ItemKind) -> Result<Grant, Malformed> {
+/// The grantee that `item` holds for the grantee id `id` with `role`,
+/// with the audience and the directory id the item records. A shape flare
+/// never writes is malformed.
+pub(super) fn read_grantee(
+    id: &PrincipalId,
+    role: Role,
+    item: &Item,
+    kind: ItemKind,
+) -> Result<Grantee, Malformed> {
     let audience = match item.get(attr::AUDIENCE) {
         None => None,
         Some(AttributeValue::S(audience)) => {
@@ -34,5 +41,5 @@ pub(super) fn read_recorded(grant: Grant, item: &Item, kind: ItemKind) -> Result
         }
         Some(_) => return Err(Malformed(kind)),
     };
-    Ok(grant.with_audience(audience).with_team_id(team_id))
+    Grantee::from_stored(id, role, audience, team_id).ok_or(Malformed(kind))
 }

@@ -21,10 +21,10 @@ use flare_aws::{Fault, HostedConfig, Stores};
 use flare_core::contract::token_store::spent_code;
 use flare_core::{
     Digest, DocumentText, Email, FileBytes, FileId, FileStore, FileStoreError, GrantStore,
-    LoginCode, MediaType, NewFile, NewLink, NewToken, Person, Position, Principal, ResponseStore,
-    ResponseStoreError, Role, ShareContent, ShareError, ShareId, ShareStore, ShareStoreError,
-    ShareTitle, ShareVersion, Shares, Timestamp, TokenId, TokenLabel, TokenStore, TokenStoreError,
-    UsedCode,
+    LoginCode, MediaType, NewFile, NewLink, NewToken, Person, Position, Principal, Reader,
+    ResponseStore, ResponseStoreError, Role, ShareContent, ShareError, ShareId, ShareStore,
+    ShareStoreError, ShareTitle, ShareVersion, Shares, Timestamp, TokenId, TokenLabel, TokenStore,
+    TokenStoreError, UsedCode,
 };
 use stand_in::{endpoints, fresh_config, s3_client};
 
@@ -104,7 +104,7 @@ async fn a_grant_and_a_revoke_whose_answers_are_lost_answer_success() {
     assert!(granted.is_ok(), "{granted:?}");
     let held = reader
         .grants
-        .get(&id, bob.principal_id().as_principal())
+        .get(&id, &Reader::Person(bob.principal_id()))
         .await
         .unwrap();
     assert_eq!(held.map(|grant| grant.role()), Some(Role::Reader));
@@ -113,7 +113,7 @@ async fn a_grant_and_a_revoke_whose_answers_are_lost_answer_success() {
     assert_eq!(
         reader
             .grants
-            .get(&id, bob.principal_id().as_principal())
+            .get(&id, &Reader::Person(bob.principal_id()))
             .await,
         Ok(None)
     );
@@ -145,7 +145,7 @@ async fn a_lost_grant_answer_is_settled_by_the_grants_rev_and_leaves_one_grant()
     assert_eq!(grants[0].role(), Role::Admin);
     let listed = reader
         .grants
-        .granted_to(bob.principal_id().as_principal())
+        .granted_to(&Reader::Person(bob.principal_id()))
         .await
         .unwrap();
     assert_eq!(listed.items().len(), 1);
@@ -317,7 +317,7 @@ async fn a_lost_revoke_by_an_admin_whose_role_ends_meanwhile_does_not_answer_suc
     assert_eq!(
         reader
             .grants
-            .get(&id, bob.principal_id().as_principal())
+            .get(&id, &Reader::Person(bob.principal_id()))
             .await,
         Ok(None)
     );

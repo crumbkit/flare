@@ -76,7 +76,7 @@ pub use flares::{
     ResponseTally, ResponsesPage, Revoked, TeamDeletion,
 };
 pub use flares::{Found, MAX_HITS, SearchError, SearchHit};
-pub use grant::{Grant, GrantRevoke, GrantWrite, Granter, MAX_GRANTS, Revoker, Role};
+pub use grant::{Grant, GrantRevoke, GrantWrite, Grantee, Granter, MAX_GRANTS, Revoker, Role};
 pub use name::{FieldName, PageName, PrincipalId, SlotName};
 pub use page::{ContentFormat, Fills, Misfit, Page, PageContent, Sample, Slot, Slots};
 pub use people::{SIGN_OUT_WAIT, SignOutClock, SignOutError, SignedOut, sign_out};

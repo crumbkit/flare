@@ -11,8 +11,8 @@ use flare_core::memory::{
 use flare_core::{
     Admission, AllAdmitted, Audience, CreatorList, DocumentText, FlareError, FlareTeams, Flares,
     Group, IdentityKind, MAX_MEMBERS, MAX_TEAMS_JOINED, MAX_TEAMS_OWNED, MailDomain, NewFlare,
-    Person, Position, Principal, PrincipalId, Role, ShareContent, ShareError, ShareId, ShareTitle,
-    Standing, TeamName, Teams, TeamsError, Timestamp,
+    Person, Position, Principal, PrincipalId, Reader, Role, ShareContent, ShareError, ShareId,
+    ShareTitle, Standing, TeamName, Teams, TeamsError, Timestamp,
 };
 
 type Memory = Flares<
@@ -407,7 +407,7 @@ fn under_an_anyone_rule_with_everyone_signed_in_on_an_everyone_grant_records_sig
     let grants = block_on(flares.shares().grants(&alice(), &id(1))).unwrap();
     let everyone = grants
         .iter()
-        .find(|grant| grant.grantee() == &Group::Everyone.principal_id())
+        .find(|grant| grant.reader() == Reader::Group(Group::Everyone))
         .unwrap();
     assert_eq!(everyone.audience(), Some(&Audience::SignedIn));
     assert_eq!(opens(&flares, &outsider(), 1), Ok(Standing::Reader));
@@ -618,7 +618,7 @@ fn a_share_admin_outside_a_team_sees_its_grant_hidden_and_a_member_admin_sees_th
         block_on(flares.shares().listed_grants(who, &id(1)))
             .unwrap()
             .iter()
-            .filter(|entry| Group::of_grantee(entry.grant.grantee()).is_some())
+            .filter(|entry| matches!(entry.grant.reader(), Reader::Group(_)))
             .map(|entry| entry.hidden)
             .collect()
     };

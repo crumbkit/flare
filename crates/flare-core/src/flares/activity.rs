@@ -97,7 +97,7 @@ impl<
         let limit = limit.clamp(1, MAX_PAGE);
         let mut readers = Vec::with_capacity(flares.len());
         for flare in &flares {
-            let mut of_flare = vec![Reader::Person(person.clone().into_principal())];
+            let mut of_flare = vec![Reader::Person(person.clone())];
             let groups = self
                 .shares
                 .groups_reading(who, flare)

@@ -5,9 +5,8 @@
 
 use flare_core::{
     FileCursor, FileId, FilePage, FileStore, FileStoreError, Grant, GrantRevoke, GrantStore,
-    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PersonId,
-    PrincipalId, Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
-    StoredFile,
+    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PersonId, Reader,
+    Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion, StoredFile,
 };
 use std::sync::{Arc, Mutex};
 
@@ -62,7 +61,7 @@ impl<T: GrantStore> GrantStore for Shared<T> {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         GrantStore::get(&*self.0, share, grantee).await
     }
@@ -73,7 +72,7 @@ impl<T: GrantStore> GrantStore for Shared<T> {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -127,7 +126,7 @@ impl<G: GrantStore> GrantStore for InterleavingGrants<G> {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         self.inner.get(share, grantee).await
     }
@@ -138,7 +137,7 @@ impl<G: GrantStore> GrantStore for InterleavingGrants<G> {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -228,7 +227,7 @@ impl GrantStore for BrokenGrants {
     async fn get(
         &self,
         _share: &ShareId,
-        _grantee: &PrincipalId,
+        _grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         Err(GrantStoreError::Unavailable)
     }
@@ -239,7 +238,7 @@ impl GrantStore for BrokenGrants {
 
     async fn granted_page(
         &self,
-        _grantee: &PrincipalId,
+        _grantee: &Reader,
         _after: Option<&ListKey>,
         _limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {

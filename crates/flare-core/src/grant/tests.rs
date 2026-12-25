@@ -1,13 +1,16 @@
 //! Unit tests of the grant types.
 
-use super::{Grant, GrantRevoke, GrantWrite, Granter, Revoker, Role};
-use crate::name::PrincipalId;
+use super::{Grant, GrantRevoke, GrantWrite, Grantee, Granter, Revoker, Role};
 use crate::person::PersonId;
+use crate::response::Reader;
 use crate::share::ShareId;
 use crate::time::Timestamp;
 
-fn person(text: &str) -> PrincipalId {
-    PrincipalId::try_from(text).unwrap()
+fn person(text: &str, role: Role) -> Grantee {
+    Grantee::Person {
+        id: person_id(text),
+        role,
+    }
 }
 
 fn person_id(text: &str) -> PersonId {
@@ -20,22 +23,20 @@ fn the_debug_output_of_a_grant_and_its_writes_holds_no_address() {
     let at = Timestamp::from_secs(1_700_000_000);
     let grant = Grant::new(
         share.clone(),
-        person("bob@example.com"),
-        Role::Reader,
+        person("bob@example.com", Role::Reader),
         person_id("alice@example.com"),
         at,
     );
     let write = GrantWrite::new(
         share.clone(),
-        person("bob@example.com"),
-        Role::Admin,
+        person("bob@example.com", Role::Admin),
         Some(Role::Reader),
         Granter::Admin(person_id("alice@example.com")),
         at,
     );
     let revoke = GrantRevoke::new(
         share,
-        person("bob@example.com"),
+        Reader::Person(person_id("bob@example.com")),
         Role::Reader,
         Revoker::Owner(person_id("alice@example.com")),
     );

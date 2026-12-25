@@ -5,7 +5,7 @@ use super::{Batch, Unavailable, batch_keys, get_many_with};
 use crate::dynamodb::Table;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{ENTRY_PREFIX, Key};
-use flare_core::{PersonId, ShareId};
+use flare_core::{PersonId, Reader, ShareId};
 
 fn owner() -> PersonId {
     PersonId::try_from("owner@x.com").unwrap()
@@ -140,13 +140,13 @@ async fn a_batch_asks_again_for_its_unprocessed_keys_and_fails_after_five_rounds
 #[test]
 fn a_query_from_a_key_starts_after_that_keys_partition_and_sort_key() {
     let table = Table::unreachable();
-    let grantee = owner();
+    let grantee = Reader::Person(owner());
     let key = Key::grantee_entry(
-        grantee.as_principal(),
+        &grantee,
         flare_core::Timestamp::from_secs(47),
         &ShareId::from_random([1; 16]),
     );
-    let partition = crate::dynamodb::keys::grantee_partition(grantee.as_principal());
+    let partition = crate::dynamodb::keys::grantee_partition(&grantee);
     let request = table.query_request(&partition, ENTRY_PREFIX, 501, Some(&key));
     let start = request.get_exclusive_start_key().clone().unwrap();
     assert_eq!(start.len(), 2);

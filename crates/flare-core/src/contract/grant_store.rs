@@ -37,8 +37,8 @@ pub use races::{
 
 use super::{Clause, People, Violation, ensure, fixture, unexpected};
 use crate::{
-    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Granter, PersonId, PrincipalId,
-    Revoker, Role, ShareId, Timestamp,
+    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter, PersonId,
+    Reader, Revoker, Role, ShareId, Timestamp,
 };
 
 /// The people and shares that the suite uses.
@@ -103,7 +103,7 @@ fn person(number: usize) -> Result<PersonId, Violation> {
 /// A grant write.
 fn write(
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &PersonId,
     role: Role,
     expected: Option<Role>,
     by: Granter,
@@ -111,25 +111,39 @@ fn write(
 ) -> GrantWrite {
     GrantWrite::new(
         share.clone(),
-        grantee.clone(),
-        role,
+        Grantee::Person {
+            id: grantee.clone(),
+            role,
+        },
         expected,
         by,
         Timestamp::from_secs(at),
     )
 }
 
+/// A grant write to `grantee` from no grant.
+fn write_to(share: &ShareId, grantee: Grantee, by: Granter, at: u64) -> GrantWrite {
+    GrantWrite::new(share.clone(), grantee, None, by, Timestamp::from_secs(at))
+}
+
 /// A revoke.
-fn revoke(share: &ShareId, grantee: &PrincipalId, expected: Role, by: Revoker) -> GrantRevoke {
-    GrantRevoke::new(share.clone(), grantee.clone(), expected, by)
+fn revoke(share: &ShareId, grantee: &PersonId, expected: Role, by: Revoker) -> GrantRevoke {
+    GrantRevoke::new(share.clone(), reader(grantee), expected, by)
+}
+
+/// The reader that names `person`, which keys their grants.
+fn reader(person: &PersonId) -> Reader {
+    Reader::Person(person.clone())
 }
 
 /// The grant that a store should hold.
-fn held(share: &ShareId, grantee: &PrincipalId, role: Role, by: &PersonId, at: u64) -> Grant {
+fn held(share: &ShareId, grantee: &PersonId, role: Role, by: &PersonId, at: u64) -> Grant {
     Grant::new(
         share.clone(),
-        grantee.clone(),
-        role,
+        Grantee::Person {
+            id: grantee.clone(),
+            role,
+        },
         by.clone(),
         Timestamp::from_secs(at),
     )
@@ -140,7 +154,7 @@ async fn grant_new<G: GrantStore>(
     store: &G,
     contract_fixture: &GrantFixture,
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &PersonId,
     role: Role,
     at: u64,
 ) -> Result<Grant, Violation> {
@@ -170,23 +184,9 @@ pub async fn a_grant_reads_back<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(1, 0);
     let bob = &contract_fixture.bob;
-    let written = grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
-    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
-    let expected = held(
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        &contract_fixture.owner,
-        10,
-    );
+    let written = grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
+    let expected = held(&id, bob, Role::Reader, &contract_fixture.owner, 10);
     ensure(
         written == expected && read.as_ref() == Some(&expected),
         Clause::AGrantReadsBack,
@@ -206,29 +206,14 @@ pub async fn a_grant_from_the_current_role_replaces_it<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(2, 0);
     let bob = &contract_fixture.bob;
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
     let by = contract_fixture.by_owner();
     let answer = store
-        .grant(write(
-            &id,
-            bob.as_principal(),
-            Role::Admin,
-            Some(Role::Reader),
-            by,
-            20,
-        ))
+        .grant(write(&id, bob, Role::Admin, Some(Role::Reader), by, 20))
         .await;
-    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob.as_principal()).await)?;
+    let granted = unexpected(store.granted_to(&reader(bob)).await)?;
     ensure(
         answer
             .as_ref()
@@ -259,38 +244,16 @@ pub async fn a_grant_from_a_stale_role_is_changed<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(3, 0);
     let (bob, carol) = (&contract_fixture.bob, &contract_fixture.carol);
-    let before = grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    let before = grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
     let by = contract_fixture.by_owner();
     let from_none = store
-        .grant(write(
-            &id,
-            bob.as_principal(),
-            Role::Admin,
-            None,
-            by.clone(),
-            20,
-        ))
+        .grant(write(&id, bob, Role::Admin, None, by.clone(), 20))
         .await;
     let from_reader = store
-        .grant(write(
-            &id,
-            carol.as_principal(),
-            Role::Admin,
-            Some(Role::Reader),
-            by,
-            20,
-        ))
+        .grant(write(&id, carol, Role::Admin, Some(Role::Reader), by, 20))
         .await;
-    let bob_now = unexpected(store.get(&id, bob.as_principal()).await)?;
-    let carol_now = unexpected(store.get(&id, carol.as_principal()).await)?;
+    let bob_now = unexpected(store.get(&id, &reader(bob)).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         from_none
             == Err(GrantStoreError::Changed {
@@ -316,22 +279,12 @@ pub async fn a_revoke_is_visible_to_every_read<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(4, 0);
     let bob = &contract_fixture.bob;
-    grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Reader,
-        10,
-    )
-    .await?;
+    grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
-    let answer = store
-        .revoke(revoke(&id, bob.as_principal(), Role::Reader, owner))
-        .await;
-    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
+    let answer = store.revoke(revoke(&id, bob, Role::Reader, owner)).await;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob.as_principal()).await)?;
+    let granted = unexpected(store.granted_to(&reader(bob)).await)?;
     ensure(
         answer.is_ok() && read.is_none() && of_share.is_empty() && granted.items().is_empty(),
         Clause::ARevokeIsVisibleToEveryRead,
@@ -352,23 +305,13 @@ pub async fn a_revoke_from_a_stale_role_is_changed<G: GrantStore>(
 ) -> Result<(), Violation> {
     let id = share(5, 0);
     let (bob, carol) = (&contract_fixture.bob, &contract_fixture.carol);
-    let before = grant_new(
-        store,
-        contract_fixture,
-        &id,
-        bob.as_principal(),
-        Role::Admin,
-        10,
-    )
-    .await?;
+    let before = grant_new(store, contract_fixture, &id, bob, Role::Admin, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
     let stale = store
-        .revoke(revoke(&id, bob.as_principal(), Role::Reader, owner.clone()))
+        .revoke(revoke(&id, bob, Role::Reader, owner.clone()))
         .await;
-    let nobody = store
-        .revoke(revoke(&id, carol.as_principal(), Role::Reader, owner))
-        .await;
-    let read = unexpected(store.get(&id, bob.as_principal()).await)?;
+    let nobody = store.revoke(revoke(&id, carol, Role::Reader, owner)).await;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     ensure(
         stale
             == Err(GrantStoreError::Changed {
@@ -394,7 +337,7 @@ pub async fn a_grant_on_an_unseen_share_is_applied<G: GrantStore>(
     let clause = Clause::AGrantOnAnUnseenShareIsApplied;
     let unseen = share(8, 0);
     let bob = &contract_fixture.bob;
-    let empty_get = store.get(&unseen, bob.as_principal()).await;
+    let empty_get = store.get(&unseen, &reader(bob)).await;
     let empty_list = store.of_share(&unseen).await;
     ensure(
         empty_get == Ok(None) && empty_list == Ok(Vec::new()),
@@ -403,22 +346,9 @@ pub async fn a_grant_on_an_unseen_share_is_applied<G: GrantStore>(
     )?;
     let by = contract_fixture.by_owner();
     let answer = store
-        .grant(write(
-            &unseen,
-            bob.as_principal(),
-            Role::Reader,
-            None,
-            by,
-            10,
-        ))
+        .grant(write(&unseen, bob, Role::Reader, None, by, 10))
         .await;
-    let expected = held(
-        &unseen,
-        bob.as_principal(),
-        Role::Reader,
-        &contract_fixture.owner,
-        10,
-    );
+    let expected = held(&unseen, bob, Role::Reader, &contract_fixture.owner, 10);
     ensure(answer == Ok(expected), clause, || {
         format!("a grant on an unseen share answered {answer:?}")
     })
