@@ -62,6 +62,24 @@ fn a_request_whose_time_is_not_rfc_3339_is_a_bad_answer() {
 }
 
 #[test]
+fn the_malformed_flare_id_message_names_the_id() {
+    use clap::CommandFactory as _;
+    let row = super::row(
+        sent("not-a-flare-id", "sam@example.org"),
+        "https://flare.example",
+        asked(),
+        &mut crate::cli::Cli::command(),
+    );
+    let Err(Failed::Sharing(SharingFailed::BadAnswer { problem, .. })) = row else {
+        panic!("a malformed flare id is not a bad answer");
+    };
+    assert_eq!(
+        problem,
+        "an access request names the flare \"not-a-flare-id\", which is not a flare id"
+    );
+}
+
+#[test]
 fn the_count_line_names_one_many_or_the_newest_hundred_with_a_blank_line_and_is_empty_for_none() {
     let line = |count, more| RequestsSummary { count, more }.to_string();
     assert_eq!(line(0, false), "");
