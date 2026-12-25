@@ -78,9 +78,7 @@ async fn an_hs256_token_keyed_with_the_public_key_is_refused() {
 async fn an_algorithm_the_config_does_not_list_is_refused_and_a_listed_one_accepted() {
     let fake = FakeProxy::start().await;
     let rs256_only = ProxyAlgorithms::new(&[ProxyAlgorithm::Rs256]).unwrap();
-    let config = fake
-        .config(Admit::Emails(allow_list()))
-        .with_algorithms(rs256_only);
+    let config = fake.config_with_algorithms(Admit::Emails(allow_list()), rs256_only);
     let (proxy, _clock) = fake.connect_config(config).await;
     let refused = check(&proxy, &fake.token(Sign::Es256)).await;
     assert_eq!(refused, Err(ProxyRefusal::Algorithm));

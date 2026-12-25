@@ -55,14 +55,6 @@ impl SessionStore for Sessions<'_> {
         self.0.principal(digest, rule, now).await
     }
 
-    async fn expiry(
-        &self,
-        digest: &Digest,
-        now: Timestamp,
-    ) -> Result<Option<Timestamp>, SessionStoreError> {
-        self.0.expiry(digest, now).await
-    }
-
     async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
         self.0.holds(person, now).await
     }
@@ -72,10 +64,6 @@ impl SessionStore for Sessions<'_> {
             return Err(SessionStoreError::Unavailable);
         }
         self.0.remove(digest).await
-    }
-
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
-        self.0.remove_all_of(person).await
     }
 
     async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {

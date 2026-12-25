@@ -280,13 +280,6 @@ impl ProxyConfig {
         }
     }
 
-    /// Sets the algorithms a token may be signed with.
-    #[must_use]
-    pub fn with_algorithms(mut self, algorithms: ProxyAlgorithms) -> Self {
-        self.algorithms = algorithms;
-        self
-    }
-
     /// Sets the claim whose value is the person's address.
     #[must_use]
     pub fn with_identity_claim(mut self, claim: IdentityClaim) -> Self {

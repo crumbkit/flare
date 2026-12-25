@@ -201,12 +201,11 @@ mod responses {
         a_link_reads_back_under_its_flare,
         positions_increase_and_the_head_follows,
         a_repeated_link_keeps_its_first_position,
-        a_flares_list_holds_only_newer_links_up_to_the_bound,
         a_flares_list_holds_only_its_links,
         a_responses_list_names_every_flare,
-        the_limit_bounds_a_list_oldest_first,
+        the_limit_bounds_a_list_newest_first,
         the_newest_list_holds_links_below_the_bound_newest_first,
-        the_newest_list_agrees_with_the_oldest_first_list,
+        the_newest_list_holds_every_link_of_its_flare,
         the_latest_entries_list_holds_a_readers_entries_newest_first,
     );
 
@@ -397,7 +396,7 @@ async fn a_second_store_on_the_same_table_sees_a_token_its_revoke_and_a_response
     assert_eq!(second.responses.head().await, Ok(stored.position));
     let listed = second
         .responses
-        .to_flare(&link.flare, Position::new(0), stored.position, 10)
+        .to_flare_newest(&link.flare, Position::new(u64::MAX), 10)
         .await
         .unwrap();
     assert_eq!(listed, vec![stored]);

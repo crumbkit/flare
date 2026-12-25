@@ -156,33 +156,6 @@ impl ResponseStore for DynamoResponseStore {
             .map_err(|()| ResponseStoreError::Unavailable)
     }
 
-    async fn to_flare(
-        &self,
-        flare: &ShareId,
-        after: Position,
-        upto: Position,
-        limit: usize,
-    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
-        let Some(low) = after.get().checked_add(1) else {
-            return Ok(Vec::new());
-        };
-        if low > upto.get() {
-            return Ok(Vec::new());
-        }
-        let low = link_sort_key(Position::new(low));
-        let high = link_sort_key(upto);
-        let read = self
-            .table
-            .query_between(
-                &flare_partition(flare),
-                (&low, &high),
-                limit,
-                ItemKind::Link,
-            )
-            .await;
-        links(read)
-    }
-
     async fn to_flare_newest(
         &self,
         flare: &ShareId,

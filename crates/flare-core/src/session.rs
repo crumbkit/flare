@@ -6,7 +6,7 @@
 //! is sliding: it expires [`SessionRule::idle`] seconds after the person's
 //! last request that extended it, and never later than
 //! [`SessionRule::cap`] seconds after sign-in. A request extends the
-//! session only when at least [`SessionRule::refresh`] seconds are missing
+//! session only when at least [`SESSION_REFRESH`] seconds are missing
 //! from its full idle life, so a busy page costs a few writes an hour and
 //! not one per request.
 
@@ -60,13 +60,6 @@ impl SessionRule {
         self.idle
     }
 
-    /// Seconds of idle life that a request must have used to extend a
-    /// session. An idle life shorter than this never extends.
-    #[must_use]
-    pub const fn refresh(&self) -> u64 {
-        self.refresh
-    }
-
     /// Seconds from sign-in after which a session never lives.
     #[must_use]
     pub const fn cap(&self) -> u64 {
@@ -81,7 +74,7 @@ impl SessionRule {
 
     /// The new expiry of a session created at `created` that expires at
     /// `expires` and is used at `now`, or `None` when the request leaves it
-    /// as it is: fewer than [`SessionRule::refresh`] seconds of its idle
+    /// as it is: fewer than [`SESSION_REFRESH`] seconds of its idle
     /// life are used, or it already expires at its cap.
     #[must_use]
     pub fn extended(
@@ -186,19 +179,6 @@ pub trait SessionStore: Send + Sync {
         now: Timestamp,
     ) -> impl Future<Output = Result<Option<Principal>, SessionStoreError>> + Send;
 
-    /// When the live session `digest` expires, or `None` when it is
-    /// unknown or expired. It extends nothing.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SessionStoreError::Unavailable`] when the store cannot
-    /// read the session.
-    fn expiry(
-        &self,
-        digest: &Digest,
-        now: Timestamp,
-    ) -> impl Future<Output = Result<Option<Timestamp>, SessionStoreError>> + Send;
-
     /// Whether `person` holds a live session.
     ///
     /// # Errors
@@ -220,20 +200,6 @@ pub trait SessionStore: Send + Sync {
     fn remove(&self, digest: &Digest)
     -> impl Future<Output = Result<(), SessionStoreError>> + Send;
 
-    /// Ends every session of `person`, which is how an operator signs one
-    /// person out. Sessions are kept under the id their principal carries,
-    /// which is the id the sign-in named (an allow-list entry's own id under
-    /// an emails rule), so `person` is that id and not one derived from the
-    /// address.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`SessionStoreError::Unavailable`] when the store cannot
-    /// answer.
-    fn remove_all_of(
-        &self,
-        person: &PrincipalId,
-    ) -> impl Future<Output = Result<(), SessionStoreError>> + Send;
     /// The digest of every session, live or expired, whose verified
     /// address or whose person is `person`, whatever principal id it is
     /// kept under, in no set order. An operator's sign-out ends each with

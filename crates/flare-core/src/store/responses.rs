@@ -42,20 +42,6 @@ pub trait ResponseStore: Send + Sync {
     /// Returns [`ResponseStoreError::Unavailable`].
     fn head(&self) -> impl Future<Output = Result<Position, ResponseStoreError>> + Send;
 
-    /// The links to `flare` whose position is above `after` and at most
-    /// `upto`, oldest first, at most `limit` of them.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ResponseStoreError::Unavailable`].
-    fn to_flare(
-        &self,
-        flare: &ShareId,
-        after: Position,
-        upto: Position,
-        limit: usize,
-    ) -> impl Future<Output = Result<Vec<ResponseLink>, ResponseStoreError>> + Send;
-
     /// The links to `flare` whose position is below `before`, newest
     /// first, at most `limit` of them.
     ///

@@ -260,13 +260,22 @@ impl FakeProxy {
     /// A config for this issuer that admits `admit` and accepts RS256 and
     /// ES256.
     pub fn config(&self, admit: Admit) -> ProxyConfig {
+        self.config_with_algorithms(
+            admit,
+            ProxyAlgorithms::new(&[ProxyAlgorithm::Rs256, ProxyAlgorithm::Es256])
+                .expect("algorithms"),
+        )
+    }
+
+    /// A config for this issuer that admits `admit` and accepts only
+    /// `algorithms`.
+    pub fn config_with_algorithms(&self, admit: Admit, algorithms: ProxyAlgorithms) -> ProxyConfig {
         ProxyConfig::new(
             ProxyIssuer::try_from(ISSUER).expect("an issuer"),
             Audience::try_from(AUDIENCE).expect("an audience"),
             KeySetUrl::loopback_http(&self.keys_url).expect("a key set URL"),
             CookieName::try_from(COOKIE).expect("a cookie name"),
-            ProxyAlgorithms::new(&[ProxyAlgorithm::Rs256, ProxyAlgorithm::Es256])
-                .expect("algorithms"),
+            algorithms,
             admit,
         )
     }

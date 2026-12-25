@@ -104,18 +104,6 @@ impl SessionStore for MemorySessionStore {
         Ok(Some(live.principal.clone()))
     }
 
-    async fn expiry(
-        &self,
-        digest: &Digest,
-        now: Timestamp,
-    ) -> Result<Option<Timestamp>, SessionStoreError> {
-        let table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
-        Ok(table
-            .get(digest)
-            .filter(|live| live.expires > now)
-            .map(|live| live.expires))
-    }
-
     async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
         let table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
         Ok(table
@@ -126,12 +114,6 @@ impl SessionStore for MemorySessionStore {
     async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {
         let mut table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
         table.remove(digest);
-        Ok(())
-    }
-
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
-        let mut table = locked(&self.sessions).ok_or(SessionStoreError::Unavailable)?;
-        table.retain(|_, live| live.principal.id() != person);
         Ok(())
     }
 

@@ -198,18 +198,6 @@ impl NewFile {
 pub struct StoredFile(NewFile);
 
 impl StoredFile {
-    /// The share it is stored under.
-    #[must_use]
-    pub fn share(&self) -> &ShareId {
-        self.0.share()
-    }
-
-    /// Its id.
-    #[must_use]
-    pub fn id(&self) -> &FileId {
-        self.0.id()
-    }
-
     /// Its media type.
     #[must_use]
     pub fn media_type(&self) -> &MediaType {

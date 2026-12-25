@@ -96,23 +96,6 @@ impl ResponseStore for MemoryResponseStore {
         self.sequence.head().ok_or(ResponseStoreError::Unavailable)
     }
 
-    async fn to_flare(
-        &self,
-        flare: &ShareId,
-        after: Position,
-        upto: Position,
-        limit: usize,
-    ) -> Result<Vec<ResponseLink>, ResponseStoreError> {
-        let state = locked(&self.state).ok_or(ResponseStoreError::Unavailable)?;
-        Ok(state
-            .links
-            .iter()
-            .filter(|link| &link.flare == flare && link.position > after && link.position <= upto)
-            .take(limit)
-            .cloned()
-            .collect())
-    }
-
     async fn to_flare_newest(
         &self,
         flare: &ShareId,
