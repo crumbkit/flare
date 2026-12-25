@@ -92,8 +92,8 @@ fn check_issuer(configured: &str, iss: &str) -> Result<Verified, SignInRefusal> 
 fn check_accepts_a_token_from_accounts_google_com_when_the_issuer_is_https_accounts_google_com() {
     let verified = check_issuer("https://accounts.google.com", "accounts.google.com");
     assert_eq!(
-        verified.map(|verified| verified.email).ok(),
-        Some("ada@example.com".to_owned())
+        verified.ok().and_then(|verified| verified.email),
+        Some(Email::try_from("ada@example.com").unwrap())
     );
 }
 

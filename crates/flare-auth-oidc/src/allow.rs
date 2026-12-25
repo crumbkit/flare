@@ -3,8 +3,8 @@
 
 use crate::config::ConfigError;
 use crate::refusal::SignInRefusal;
+use crate::token::Hd;
 use flare_core::{Email, MailDomain, Person, Principal, PrincipalId, Username};
-use serde_json::Value;
 use std::collections::HashSet;
 use std::fmt;
 
@@ -139,11 +139,10 @@ impl WorkspaceDomain {
         self.0.as_str()
     }
 
-    /// Whether a signed `hd` claim names this domain: a JSON string equal
-    /// to it without regard to ASCII letter case. Nothing is trimmed, and no
-    /// subdomain, parent domain or suffix matches.
-    fn is_named_by(&self, hd: &Value) -> bool {
-        matches!(hd, Value::String(hd) if hd.eq_ignore_ascii_case(self.as_str()))
+    /// Whether a signed `hd` claim names this domain: both are held in
+    /// lower case, and no subdomain, parent domain or suffix matches.
+    fn is_named_by(&self, hd: &MailDomain) -> bool {
+        *hd == self.0
     }
 
     /// Whether `email` is an address of this domain: the part after its
@@ -199,14 +198,15 @@ impl DomainRule {
     /// Shortcut: `hd` is a Google claim, and the rule does not check that
     /// the issuer is Google. With another issuer, the rule trusts that
     /// issuer's `hd`.
-    fn principal(&self, email: &str, hd: Option<&Value>) -> Result<Principal, SignInRefusal> {
-        let hd = hd.ok_or(SignInRefusal::NoHostedDomain)?;
-        if !self.domain.is_named_by(hd) {
-            return Err(SignInRefusal::OtherHostedDomain);
+    fn principal(&self, email: Option<&Email>, hd: &Hd) -> Result<Principal, SignInRefusal> {
+        match hd {
+            Hd::Absent => return Err(SignInRefusal::NoHostedDomain),
+            Hd::Domain(hd) if self.domain.is_named_by(hd) => {}
+            Hd::Domain(_) | Hd::Other => return Err(SignInRefusal::OtherHostedDomain),
         }
         // The email's own domain is not compared: an account of the
         // organisation may have an email in a secondary domain.
-        let email = Email::try_from(email).map_err(|_| SignInRefusal::NotAllowed)?;
+        let email = email.ok_or(SignInRefusal::NotAllowed)?.clone();
         let principal = Principal::with_email(email.principal_id(), email);
         Ok(principal.with_admit_domain(Some(self.domain.0.clone())))
     }
@@ -267,12 +267,12 @@ impl Admit {
     /// shares are decided by, whatever principal id the rule gives.
     pub(crate) fn principal(
         &self,
-        email: &str,
-        hd: Option<&Value>,
+        email: Option<&Email>,
+        hd: &Hd,
     ) -> Result<Principal, SignInRefusal> {
         match self {
             Self::Emails(allow) => {
-                let email = Email::try_from(email).map_err(|_| SignInRefusal::NotAllowed)?;
+                let email = email.ok_or(SignInRefusal::NotAllowed)?.clone();
                 let id = allow
                     .by_email(&email)
                     .map(|entry| entry.principal().clone())
@@ -281,7 +281,7 @@ impl Admit {
             }
             Self::Domain(rule) => rule.principal(email, hd),
             Self::Anyone => {
-                let email = Email::try_from(email).map_err(|_| SignInRefusal::NotAllowed)?;
+                let email = email.ok_or(SignInRefusal::NotAllowed)?.clone();
                 Ok(Principal::with_email(email.principal_id(), email))
             }
         }
