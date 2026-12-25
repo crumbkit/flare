@@ -49,6 +49,11 @@ fn origin(text: &str) -> ServerOrigin {
     ServerOrigin::parse(text).unwrap()
 }
 
+/// The cursor name these tests save under.
+fn inbox() -> flare_core::CursorName {
+    flare_core::CursorName::try_from("inbox").unwrap()
+}
+
 /// `text` as a label.
 fn good(text: &str) -> TokenLabel {
     TokenLabel::try_from(text).unwrap()
@@ -246,7 +251,7 @@ fn read(file: StateFile, env: &Snapshot) -> Result<bool, Failed> {
     match file {
         StateFile::Login => load(env).map(|login| login == Some(saved())),
         StateFile::Labels => label(env, &origin(SERVER)).map(|label| label == Some(good("label"))),
-        StateFile::Cursors => crate::cursors::read(env, &origin(SERVER), "inbox")
+        StateFile::Cursors => crate::cursors::read(env, &origin(SERVER), &inbox())
             .map(|cursor| cursor.is_some_and(|cursor| cursor.to_string() == "fc1.AAAAAAAAAAE")),
     }
 }
@@ -337,7 +342,7 @@ fn each_state_file_is_written_with_version_1_first() {
     store(&env, &saved()).unwrap();
     remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap();
     let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();
-    crate::cursors::save(&env, &origin("https://flare.example"), "inbox", cursor).unwrap();
+    crate::cursors::save(&env, &origin("https://flare.example"), &inbox(), cursor).unwrap();
     for (file, name, _, mut content) in files() {
         assert!(read(file, &env).unwrap(), "{name}");
         let text = std::fs::read_to_string(flare.join(name)).unwrap();
@@ -451,7 +456,7 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
             reason = "the test joins the thread before it ends"
         )]
         std::thread::spawn(move || {
-            crate::cursors::save(&env, &origin("https://flare.example"), "inbox", cursor)
+            crate::cursors::save(&env, &origin("https://flare.example"), &inbox(), cursor)
         })
     };
     #[expect(
@@ -466,7 +471,7 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     drop(held);
     saving.join().unwrap().unwrap();
     assert!(
-        crate::cursors::read(&env, &origin("https://flare.example"), "inbox")
+        crate::cursors::read(&env, &origin("https://flare.example"), &inbox())
             .unwrap()
             .is_some()
     );

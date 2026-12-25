@@ -15,18 +15,20 @@ use crate::env::Snapshot;
 use crate::login::saved::StateFile;
 use crate::origin::ServerOrigin;
 use flare_contract::Cursor;
+use flare_core::CursorName;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// The file this module keeps.
 const FILE: StateFile = StateFile::Cursors;
 
-/// The content of the file.
+/// The content of the file. Reading it parses every name and cursor, so
+/// text that is not one is refused when the file is read.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Saved {
-    /// Each server's named cursors, as cursor text.
-    cursors: BTreeMap<String, BTreeMap<String, String>>,
+    /// Each server's named cursors, keyed by the server's origin.
+    cursors: BTreeMap<String, BTreeMap<CursorName, Cursor>>,
 }
 
 fn load(env: &Snapshot) -> Result<Saved, Failed> {
@@ -37,44 +39,42 @@ fn load(env: &Snapshot) -> Result<Saved, Failed> {
 ///
 /// # Errors
 ///
-/// Returns the failures of [`StateFile::load`], and
-/// [`Failed::StateFileRefused`] for text that is not a cursor.
+/// Returns the failures of [`StateFile::load`], which refuses a file that
+/// holds a name or cursor that does not parse.
 pub(crate) fn read(
     env: &Snapshot,
     server: &ServerOrigin,
-    name: &str,
+    name: &CursorName,
 ) -> Result<Option<Cursor>, Failed> {
-    load(env)?
+    Ok(load(env)?
         .cursors
         .get(server.as_str())
         .and_then(|names| names.get(name))
-        .map(|text| Cursor::try_from(text.as_str()).map_err(|error| FILE.bad_value(env, error)))
-        .transpose()
+        .copied())
 }
 
 /// Saves `cursor` under `name` for `server`, unless a larger one is saved.
-/// It holds the file's lock from the read to the write.
+/// It holds the file's lock from its one read to the write.
 ///
 /// # Errors
 ///
-/// Returns the failures of [`StateFile::update`], and
-/// [`Failed::StateFileRefused`] for saved text that is not a cursor.
+/// Returns the failures of [`StateFile::update`], which refuses a file
+/// that holds a name or cursor that does not parse.
 pub(crate) fn save(
     env: &Snapshot,
     server: &ServerOrigin,
-    name: &str,
+    name: &CursorName,
     cursor: Cursor,
 ) -> Result<(), Failed> {
     FILE.update(env, |saved: &mut Saved| {
         let names = saved.cursors.entry(server.to_string()).or_default();
-        if let Some(text) = names.get(name) {
-            let earlier =
-                Cursor::try_from(text.as_str()).map_err(|error| FILE.bad_value(env, error))?;
-            if earlier >= cursor {
-                return Ok(false);
-            }
+        if names.get(name).is_some_and(|earlier| *earlier >= cursor) {
+            return Ok(false);
         }
-        names.insert(name.to_owned(), cursor.to_string());
+        names.insert(name.clone(), cursor);
         Ok(true)
     })
 }
+
+#[cfg(test)]
+mod tests;

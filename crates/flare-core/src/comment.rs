@@ -197,6 +197,21 @@ impl fmt::Display for CursorName {
     }
 }
 
+/// A cursor name is written as its text, and text that is not a cursor
+/// name is refused when it is read.
+impl serde::Serialize for CursorName {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.serialize_str(&self.0)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for CursorName {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::try_from(text.as_str()).map_err(serde::de::Error::custom)
+    }
+}
+
 /// A comment to write.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]

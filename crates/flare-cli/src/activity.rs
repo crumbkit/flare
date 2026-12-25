@@ -177,7 +177,7 @@ pub(crate) async fn activity(
         None => None,
     };
     let kept = match &name {
-        Some(name) => cursors::read(env, api.origin(), name.as_str())?,
+        Some(name) => cursors::read(env, api.origin(), name)?,
         None => None,
     };
     let mut since = given.max(kept).map(|cursor| cursor.to_string());
@@ -232,7 +232,7 @@ async fn save(
     cursor: Cursor,
     next: &mut Next,
 ) -> Result<Option<String>, Failed> {
-    cursors::save(env, api.origin(), name.as_str(), cursor)?;
+    cursors::save(env, api.origin(), name, cursor)?;
     next.saved_as = Some(name.to_string());
     let request = NamedCursor {
         cursor: cursor.to_string(),
