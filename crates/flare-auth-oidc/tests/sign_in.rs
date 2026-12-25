@@ -511,7 +511,10 @@ async fn the_provider_receives_the_verifier_and_the_client_secret_only_in_the_to
         .into_owned()
         .collect();
     let verifier = body["code_verifier"].clone();
-    assert_eq!(body["client_secret"], CLIENT_SECRET);
+    assert!(
+        body["client_secret"] == CLIENT_SECRET,
+        "the token request sends another client secret"
+    );
     assert!(!authorization.contains(&verifier));
     assert!(!authorization.contains(CLIENT_SECRET));
     for request in &seen {

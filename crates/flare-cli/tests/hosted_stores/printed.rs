@@ -46,8 +46,8 @@ fn root() -> PathBuf {
 
 /// The test sources whose failure messages CI prints: the hosted tests of
 /// its hosted job and of the Release workflow's browser job, flare-server's
-/// hosted and sign-in tests, and the tests that check a log or a `Debug`
-/// output for a secret.
+/// hosted, sign-in, share API and usage tests, and the tests that check a
+/// log or a `Debug` output for a secret.
 const SOURCES: &[&str] = &[
     "crates/flare-cli/tests/hosted_stores.rs",
     "crates/flare-cli/tests/hosted_stores/access.rs",
@@ -56,10 +56,12 @@ const SOURCES: &[&str] = &[
     "crates/flare-cli/tests/hosted_stores/teams.rs",
     "crates/flare-cli/tests/support/hosted.rs",
     "crates/flare-cli/tests/support/tls_provider.rs",
+    "crates/flare-server/tests/server/api.rs",
     "crates/flare-server/tests/server/domain_rule.rs",
     "crates/flare-server/tests/server/hosted.rs",
     "crates/flare-server/tests/server/hosted_sign_in.rs",
     "crates/flare-server/tests/server/proxied.rs",
+    "crates/flare-server/tests/server/usage.rs",
     "crates/flare-server/tests/hosted_log.rs",
     "crates/flare-server/tests/proxy_log.rs",
     "crates/flare-auth-oidc/tests/redaction.rs",

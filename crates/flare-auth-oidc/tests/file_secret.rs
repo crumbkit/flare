@@ -32,6 +32,12 @@ fn file(directory: &Path, name: &str, contents: &[u8], mode: u32) -> PathBuf {
     path
 }
 
+/// Whether `path` reads back as `expected`. An assert on it prints its own
+/// message and neither side, so a failed test prints no secret.
+fn reads(path: &Path, expected: &str) -> bool {
+    read(path).is_ok_and(|text| text == expected)
+}
+
 fn read(path: &Path) -> Result<String, SecretError> {
     FileSecret::new(path)
         .client_secret()
@@ -53,11 +59,14 @@ fn a_0600_file_of_the_running_user_is_read_with_one_trailing_newline_trimmed() {
         format!("{SECRET}\n").as_bytes(),
         0o600,
     );
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the file with one trailing newline");
     let two = file(&directory, "two", format!("{SECRET}\n\n").as_bytes(), 0o600);
-    assert_eq!(read(&two).unwrap(), format!("{SECRET}\n"));
+    assert!(
+        reads(&two, &format!("{SECRET}\n")),
+        "the file with two trailing newlines"
+    );
     let none = file(&directory, "none", SECRET.as_bytes(), 0o400);
-    assert_eq!(read(&none).unwrap(), SECRET);
+    assert!(reads(&none, SECRET), "the 0400 file with no newline");
 }
 
 #[test]
@@ -69,14 +78,14 @@ fn a_symbolic_link_to_a_good_file_is_followed_as_a_secret_mount_presents_it() {
     std::os::unix::fs::symlink(&data, directory.join("..data")).unwrap();
     let link = directory.join("client_secret");
     std::os::unix::fs::symlink("..data/client_secret", &link).unwrap();
-    assert_eq!(read(&link).unwrap(), SECRET);
+    assert!(reads(&link, SECRET), "the symbolic link");
 }
 
 #[test]
 fn a_world_readable_0644_file_is_read() {
     let directory = scratch("readable");
     let path = file(&directory, "secret", SECRET.as_bytes(), 0o644);
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the readable file");
 }
 
 #[test]
@@ -86,7 +95,7 @@ fn a_group_or_world_writable_file_is_refused_and_the_same_file_made_private_is_r
         let path = file(&directory, "secret", SECRET.as_bytes(), mode);
         assert_eq!(read(&path), Err(SecretError::FileWritable), "{mode:o}");
         fs::set_permissions(&path, fs::Permissions::from_mode(0o600)).unwrap();
-        assert_eq!(read(&path).unwrap(), SECRET, "{mode:o}");
+        assert!(reads(&path, SECRET), "{mode:o}");
     }
 }
 
@@ -95,7 +104,7 @@ fn a_directory_is_refused_and_a_file_in_it_is_read() {
     let directory = scratch("directory");
     assert_eq!(read(&directory), Err(SecretError::NotAFile));
     let path = file(&directory, "secret", SECRET.as_bytes(), 0o600);
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the readable file");
 }
 
 #[test]
@@ -114,7 +123,7 @@ fn a_fifo_is_refused_without_blocking_and_a_file_in_its_place_is_read() {
     assert_eq!(read(&fifo), Err(SecretError::NotAFile));
     fs::remove_file(&fifo).unwrap();
     let path = file(&directory, "secret", SECRET.as_bytes(), 0o600);
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the readable file");
 }
 
 #[test]
@@ -123,7 +132,7 @@ fn a_missing_file_is_refused_and_a_present_one_is_read() {
     let path = directory.join("secret");
     assert_eq!(read(&path), Err(SecretError::FileUnreadable));
     file(&directory, "secret", SECRET.as_bytes(), 0o600);
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the readable file");
 }
 
 #[test]
@@ -162,8 +171,11 @@ fn the_debug_output_names_the_path_and_never_the_secret() {
     let source = FileSecret::new(&path);
     let secret = source.client_secret().unwrap();
     let shown = format!("{source:?} {secret:?}");
-    assert!(shown.contains("secret"), "{shown}");
-    assert!(!shown.contains(SECRET), "{shown}");
+    assert!(
+        shown.contains("secret"),
+        "the Debug output leaves out the path"
+    );
+    assert!(!shown.contains(SECRET), "the Debug output holds the secret");
 }
 
 #[test]
@@ -175,5 +187,5 @@ fn a_root_owned_0400_file_is_read_when_the_tests_run_as_root() {
     let directory = scratch("root");
     let path = file(&directory, "secret", SECRET.as_bytes(), 0o400);
     assert_eq!(fs::metadata(&path).unwrap().uid(), 0);
-    assert_eq!(read(&path).unwrap(), SECRET);
+    assert!(reads(&path, SECRET), "the readable file");
 }

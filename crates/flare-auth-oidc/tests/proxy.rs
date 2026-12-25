@@ -487,8 +487,14 @@ async fn a_refusal_names_its_check_and_never_the_token() {
     let refusal = check(&proxy, &token).await.unwrap_err();
     assert_eq!(refusal.check(), "signature");
     let shown = format!("{refusal} {refusal:?} {proxy:?}");
-    assert!(!shown.contains(&token), "{shown}");
-    assert!(!shown.contains(EMAIL), "{shown}");
+    assert!(
+        !shown.contains(&token),
+        "the refusal or the proxy prints the token"
+    );
+    assert!(
+        !shown.contains(EMAIL),
+        "the refusal or the proxy prints the email address"
+    );
 }
 
 fn usernames(fake: &FakeProxy, admit: Admit) -> flare_auth_oidc::ProxyConfig {

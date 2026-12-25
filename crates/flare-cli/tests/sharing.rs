@@ -82,7 +82,7 @@ fn login_saves_the_token_in_the_keychain_through_standard_input_and_never_on_a_c
     let opened = std::fs::read_to_string(home.path().join("opened.txt")).unwrap();
     assert!(
         opened.starts_with(&format!("{}/cli/login?port=", api.origin)),
-        "{opened}"
+        "the opened address is not the server's /cli/login"
     );
     let exchanged = api.requests_to("/api/tokens/exchange");
     assert_eq!(exchanged.len(), 1);
@@ -150,7 +150,7 @@ fn login_prints_three_lines_with_its_code_on_standard_error_and_opens_the_page_w
     let opened = std::fs::read_to_string(home.path().join("opened.txt")).unwrap();
     assert!(
         opened.trim_end().ends_with(&format!("&code={code}")),
-        "{opened}"
+        "the opened address does not end with the printed code"
     );
     assert_eq!(
         home.listener_answer(),
