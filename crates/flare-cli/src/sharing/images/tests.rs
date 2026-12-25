@@ -39,3 +39,17 @@ fn the_command_and_the_server_share_one_image_limit() {
     };
     assert_eq!(refused.code().as_str(), "flare::images::too_large");
 }
+
+/// An image that grows past the limit while it is read is refused in one
+/// sentence that names it and the limit.
+#[test]
+fn an_image_that_grows_past_the_limit_is_refused_in_one_sentence() {
+    let refused = longer("a.gif", 5_242_880);
+    assert_eq!(refused.code().as_str(), "flare::images::too_large");
+    assert!(
+        refused
+            .to_string()
+            .contains("the image a.gif is longer than 5242880 bytes"),
+        "{refused}"
+    );
+}

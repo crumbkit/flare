@@ -56,6 +56,16 @@ fn refused(code: ApiCode, image: &str, problem: &str) -> Failed {
     Refused::new(code, Some(format!("the image {image} {problem}")), "").into()
 }
 
+/// The refusal of `image`, which grew past `limit` bytes after its length
+/// was checked.
+fn longer(image: &str, limit: u64) -> Failed {
+    refused(
+        ApiCode::ImageTooLarge,
+        image,
+        &format!("is longer than {limit} bytes"),
+    )
+}
+
 /// The images that the Markdown `content` of `file` shows, read from the
 /// file's folder and checked. HTML carries none.
 pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<LocalPart>, Failed> {
@@ -128,9 +138,7 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
         let bytes = match crate::bounded::bytes(&real, most) {
             Ok(bytes) => bytes,
             Err(crate::bounded::Error::Io(error)) => return Err(unreadable(&joined, error)),
-            Err(longer @ crate::bounded::Error::Longer { .. }) => {
-                return Err(refused(ApiCode::ImageTooLarge, &path, &longer.to_string()));
-            }
+            Err(crate::bounded::Error::Longer { limit }) => return Err(longer(&path, limit)),
         };
         let head = bytes.get(..SNIFF_BYTES).unwrap_or(&bytes);
         if ImageKind::sniff(head).is_none() {
