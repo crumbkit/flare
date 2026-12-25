@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fails when a shipped package of the ui workspace has a licence outside the
 # list of rule BASE-27 of crumbkit/typescript-standards (profiles/base.md at
-# 937d598), or no licence. The `ui` job of .github/workflows/ci.yml runs it
+# 59d74aa, the commit ui/typescript-standards.toml pins), or no licence. The `ui` job of .github/workflows/ci.yml runs it
 # in ui/ on the packages that the built pages ship:
 #
 #   pnpm -r licenses list --prod --json | sh ../scripts/shipped-licences.sh
