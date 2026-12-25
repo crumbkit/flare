@@ -152,10 +152,7 @@ async fn read(
             .unwrap();
         // A chunked answer declares no length, so only the count of the
         // bytes read can refuse it.
-        assert_eq!(
-            reply.content_length().is_some(),
-            framing == Framing::Length
-        );
+        assert_eq!(reply.content_length().is_some(), framing == Framing::Length);
         let status = reply.status();
         api.body(status, reply, most).await
     };
@@ -165,7 +162,9 @@ async fn read(
 
 #[tokio::test]
 async fn an_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
-    let refused = read(json_of(1_001), 1_000, Framing::Length).await.unwrap_err();
+    let refused = read(json_of(1_001), 1_000, Framing::Length)
+        .await
+        .unwrap_err();
     assert_eq!(refused.code().as_str(), "flare::network::bad_answer");
     assert!(
         refused
@@ -199,9 +198,7 @@ async fn a_chunked_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
 
 #[tokio::test]
 async fn a_chunked_answer_of_exactly_the_limit_is_read_whole() {
-    let bytes = read(json_of(1_000), 1_000, Framing::Chunked)
-        .await
-        .unwrap();
+    let bytes = read(json_of(1_000), 1_000, Framing::Chunked).await.unwrap();
     assert_eq!(bytes, json_of(1_000));
 }
 
