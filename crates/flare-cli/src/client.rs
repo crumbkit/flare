@@ -38,7 +38,7 @@ const MIB: usize = 1024 * 1024;
 /// The words that refuse an answer longer than `most` bytes, such as
 /// `the answer is longer than 80 MiB`.
 fn longer_than(most: usize) -> String {
-    if most % MIB == 0 {
+    if most.is_multiple_of(MIB) {
         format!("the answer is longer than {} MiB", most / MIB)
     } else {
         format!("the answer is longer than {most} bytes")
