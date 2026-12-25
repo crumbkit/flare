@@ -72,9 +72,19 @@ fn json_of(length: usize) -> Vec<u8> {
     body
 }
 
-/// Answers one request on `listener` with 200 and `body`, after reading
-/// the request's head.
-async fn answer_once(listener: tokio::net::TcpListener, body: &[u8]) {
+/// How the test server frames an answer's body.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Framing {
+    /// A `content-length` header that names the body's length.
+    Length,
+    /// `transfer-encoding: chunked`, in chunks of 100 bytes, with no
+    /// `content-length`.
+    Chunked,
+}
+
+/// Answers one request on `listener` with 200 and `body` framed as
+/// `framing`, after reading the request's head.
+async fn answer_once(listener: tokio::net::TcpListener, body: &[u8], framing: Framing) {
     let (mut stream, _) = listener.accept().await.unwrap();
     let mut head = Vec::new();
     let mut byte = [0_u8; 1];
@@ -82,14 +92,32 @@ async fn answer_once(listener: tokio::net::TcpListener, body: &[u8]) {
         stream.read_exact(&mut byte).await.unwrap();
         head.push(byte[0]);
     }
+    let length = match framing {
+        Framing::Length => format!("content-length: {}", body.len()),
+        Framing::Chunked => "transfer-encoding: chunked".to_owned(),
+    };
     let start = format!(
-        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n",
-        body.len()
+        "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\n{length}\r\nconnection: close\r\n\r\n"
     );
     stream.write_all(start.as_bytes()).await.unwrap();
-    // A client that stops reading closes the connection, which ends this
-    // write with an error that the test does not need.
-    let _ = stream.write_all(body).await;
+    // A client that stops reading closes the connection, which ends these
+    // writes with an error that the test does not need.
+    match framing {
+        Framing::Length => {
+            let _ = stream.write_all(body).await;
+        }
+        Framing::Chunked => {
+            for chunk in body.chunks(100) {
+                let mut framed = format!("{:x}\r\n", chunk.len()).into_bytes();
+                framed.extend_from_slice(chunk);
+                framed.extend_from_slice(b"\r\n");
+                if stream.write_all(&framed).await.is_err() {
+                    return;
+                }
+            }
+            let _ = stream.write_all(b"0\r\n\r\n").await;
+        }
+    }
 }
 
 /// What `Api::send` gives for an answer of `body`.
@@ -100,14 +128,18 @@ async fn sent(body: Vec<u8>) -> Result<Option<serde_json::Value>, crate::codes::
     let api = Api::new(&origin, None).unwrap();
     let (answer, ()) = tokio::join!(
         api.send::<serde_json::Value>(Method::GET, "/api/shares", None::<&()>),
-        answer_once(listener, &body),
+        answer_once(listener, &body, Framing::Length),
     );
     answer
 }
 
-/// What `Api::body` reads of an answer of `body` when it reads at most
-/// `most` bytes.
-async fn read(body: Vec<u8>, most: usize) -> Result<Vec<u8>, crate::codes::Failed> {
+/// What `Api::body` reads of an answer of `body`, framed as `framing`,
+/// when it reads at most `most` bytes.
+async fn read(
+    body: Vec<u8>,
+    most: usize,
+    framing: Framing,
+) -> Result<Vec<u8>, crate::codes::Failed> {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let origin =
         ServerOrigin::parse(&format!("http://{}", listener.local_addr().unwrap())).unwrap();
@@ -118,16 +150,22 @@ async fn read(body: Vec<u8>, most: usize) -> Result<Vec<u8>, crate::codes::Faile
             .send()
             .await
             .unwrap();
+        // A chunked answer declares no length, so only the count of the
+        // bytes read can refuse it.
+        assert_eq!(
+            reply.content_length().is_some(),
+            framing == Framing::Length
+        );
         let status = reply.status();
         api.body(status, reply, most).await
     };
-    let (read, ()) = tokio::join!(fetch, answer_once(listener, &body));
+    let (read, ()) = tokio::join!(fetch, answer_once(listener, &body, framing));
     read
 }
 
 #[tokio::test]
 async fn an_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
-    let refused = read(json_of(1_001), 1_000).await.unwrap_err();
+    let refused = read(json_of(1_001), 1_000, Framing::Length).await.unwrap_err();
     assert_eq!(refused.code().as_str(), "flare::network::bad_answer");
     assert!(
         refused
@@ -139,7 +177,31 @@ async fn an_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
 
 #[tokio::test]
 async fn an_answer_of_exactly_the_limit_is_read_whole() {
-    let bytes = read(json_of(1_000), 1_000).await.unwrap();
+    let bytes = read(json_of(1_000), 1_000, Framing::Length).await.unwrap();
+    assert_eq!(bytes, json_of(1_000));
+}
+
+/// A chunked answer has no length to check before it is read, so the
+/// count of the bytes read refuses it at the chunk that passes the limit.
+#[tokio::test]
+async fn a_chunked_answer_one_byte_over_the_limit_is_refused_as_a_bad_answer() {
+    let refused = read(json_of(1_001), 1_000, Framing::Chunked)
+        .await
+        .unwrap_err();
+    assert_eq!(refused.code().as_str(), "flare::network::bad_answer");
+    assert!(
+        refused
+            .to_string()
+            .ends_with("the answer is longer than 1000 bytes"),
+        "{refused}"
+    );
+}
+
+#[tokio::test]
+async fn a_chunked_answer_of_exactly_the_limit_is_read_whole() {
+    let bytes = read(json_of(1_000), 1_000, Framing::Chunked)
+        .await
+        .unwrap();
     assert_eq!(bytes, json_of(1_000));
 }
 
