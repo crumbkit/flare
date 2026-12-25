@@ -13,6 +13,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::io::{BufRead as _, BufReader, Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// What the table does with one request to write.
 #[derive(Debug, Clone, Copy)]
@@ -40,6 +41,18 @@ pub(super) enum Write {
     Hang,
 }
 
+/// How long the stores wait before they resend a write whose outcome is
+/// unknown.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Gap {
+    /// The stores' own 6 seconds.
+    Store,
+    /// An hour, longer than the stores' 20-second deadline. A save that
+    /// waited it would be refused, or, when the table applied its first
+    /// send, would send only once.
+    PastDeadline,
+}
+
 /// The fake table server.
 #[derive(Clone)]
 pub(super) struct Table(Arc<Mutex<State>>);
@@ -51,6 +64,8 @@ struct State {
     tokens: HashSet<String>,
     /// The connections that hang.
     open: Vec<TcpStream>,
+    /// How many requests to write it received.
+    sends: usize,
 }
 
 /// What the table sends back on one connection.
@@ -67,8 +82,8 @@ enum Reply {
 
 impl Table {
     /// Starts a server whose writes follow `script` and then all do `then`,
-    /// and the stores on it.
-    pub(super) fn start(script: &[Write], then: Write) -> (Self, Stores) {
+    /// and the stores on it, whose resend gap `gap` names.
+    pub(super) fn start(script: &[Write], then: Write, gap: Gap) -> (Self, Stores) {
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
         let table = Self(Arc::new(Mutex::new(State {
@@ -77,6 +92,7 @@ impl Table {
             items: HashMap::new(),
             tokens: HashSet::new(),
             open: Vec::new(),
+            sends: 0,
         })));
         let served = table.clone();
         #[expect(
@@ -94,8 +110,19 @@ impl Table {
             BucketName::try_from("flare-test").unwrap(),
         );
         let endpoint = EndpointUrl::try_from(url.as_str()).unwrap();
-        let stores = Stores::connect_at(&config, &Endpoints::new(endpoint.clone(), endpoint));
+        let endpoints = Endpoints::new(endpoint.clone(), endpoint);
+        let stores = match gap {
+            Gap::Store => Stores::connect_at(&config, &endpoints),
+            Gap::PastDeadline => {
+                Stores::connect_at_with_gap(&config, &endpoints, Duration::from_secs(60 * 60))
+            }
+        };
         (table, stores)
+    }
+
+    /// How many requests to write the table received.
+    pub(super) fn sends(&self) -> usize {
+        flare_core::lock::recovered(&self.0).sends
     }
 
     /// How many writes were applied.
@@ -182,6 +209,7 @@ impl Table {
 
 impl State {
     fn write(&mut self, request: &Value) -> Reply {
+        self.sends += 1;
         let next = self.script.pop_front().unwrap_or(self.then);
         let token = request["ClientRequestToken"].as_str().unwrap();
         match next {
