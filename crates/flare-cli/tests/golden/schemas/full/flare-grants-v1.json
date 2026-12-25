@@ -107,6 +107,21 @@
     "truncated"
   ],
   "$defs": {
+    "GrantRole": {
+      "description": "This field names the role that a grant gives. The owner has no grant,\nso `owner` is never a grant role.",
+      "oneOf": [
+        {
+          "description": "An admin can read the share, list its grants, and grant or revoke\nreader access.",
+          "type": "string",
+          "const": "admin"
+        },
+        {
+          "description": "A reader can read the share.",
+          "type": "string",
+          "const": "reader"
+        }
+      ]
+    },
     "GrantRow": {
       "description": "One grant in `flare grants`.",
       "type": "object",
@@ -132,15 +147,15 @@
         },
         "kind": {
           "description": "Who the grant is to: `person`, `team` or `everyone`.",
-          "type": "string"
+          "$ref": "#/$defs/GranteeKind"
         },
         "role": {
           "description": "The grant's role: `admin` or `reader`.",
-          "type": "string"
+          "$ref": "#/$defs/GrantRole"
         },
         "state": {
           "description": "`active`, or `dormant` for a team grant that opens nothing: its team is being deleted, and the delete removes the grant; or its directory team is missing from the teams document, is listed there under another id, or was granted before grants recorded ids, and nothing removes the grant, so the owner grants the team again or revokes it.",
-          "type": "string"
+          "$ref": "#/$defs/GrantState"
         }
       },
       "required": [
@@ -151,6 +166,41 @@
         "granted_by",
         "created",
         "audience"
+      ]
+    },
+    "GrantState": {
+      "description": "Whether a grant opens the share.",
+      "oneOf": [
+        {
+          "description": "The grant opens the share to its grantee.",
+          "type": "string",
+          "const": "active"
+        },
+        {
+          "description": "The grant is to a team that is being deleted, or to a name no team\nhas, and opens nothing. The team's delete removes it, and the\nshare's owner may remove it with `flare revoke`.",
+          "type": "string",
+          "const": "dormant"
+        }
+      ]
+    },
+    "GranteeKind": {
+      "description": "Who a grant is to.",
+      "oneOf": [
+        {
+          "description": "One person.",
+          "type": "string",
+          "const": "person"
+        },
+        {
+          "description": "The members of a team.",
+          "type": "string",
+          "const": "team"
+        },
+        {
+          "description": "Everyone signed in whom the grant's audience covers.",
+          "type": "string",
+          "const": "everyone"
+        }
       ]
     }
   }

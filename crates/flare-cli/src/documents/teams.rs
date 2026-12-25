@@ -2,8 +2,19 @@
 
 use crate::codes::Failed;
 use crumbkit::{Batch, Document, Listing, Row};
+use flare_contract::TeamRole;
 use schemars::JsonSchema;
 use serde::Serialize;
+
+/// Who keeps a team.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ManagedBy {
+    /// flare keeps the team, and its owner changes it.
+    Flare,
+    /// Your organisation's directory keeps the team, and flare cannot change it.
+    Directory,
+}
 
 /// One team.
 #[derive(Debug, Serialize, JsonSchema, Row)]
@@ -16,10 +27,10 @@ pub(crate) struct TeamRow {
     pub(crate) owner: Option<String>,
     /// Who keeps the team: `flare`, or `directory` for a team that your organisation's directory keeps and flare cannot change.
     #[row(column)]
-    pub(crate) managed_by: String,
+    pub(crate) managed_by: ManagedBy,
     /// What you are to the team: `owner` or `member`.
     #[row(column)]
-    pub(crate) role: String,
+    pub(crate) role: TeamRole,
     /// How many members the team has, its owner included.
     #[row(column)]
     pub(crate) members: u32,

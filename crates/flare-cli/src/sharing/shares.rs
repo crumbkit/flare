@@ -1,7 +1,7 @@
 //! `flare shares`: one page of the caller's shares or of the shares
 //! granted to the caller, or every page with `--all`.
 
-use super::{body, role_name, session};
+use super::{body, session};
 use crate::cli::SharesArgs;
 use crate::codes::sharing::shares_call;
 use crate::codes::{Failed, NextRun, Refused, SharingFailed};
@@ -22,7 +22,7 @@ pub(crate) fn row(share: flare_contract::ShareSummary) -> ShareRow {
         id: share.id,
         title: share.title,
         owner: share.owner,
-        role: role_name(share.role).to_owned(),
+        role: share.role,
         version: share.version,
         created: share.created,
     }

@@ -145,3 +145,57 @@ fn schemas_show_succeeds_for_an_id_that_names_a_document() {
         "{shown}"
     );
 }
+
+/// The values that the schema of the document `id` allows for `field` of
+/// its definition `row`, following a `$ref`, from `enum` or from the
+/// `const` of each `oneOf` branch.
+fn allowed(home: &Home, id: &str, row: &str, field: &str) -> Vec<String> {
+    let (code, shown) = run_json(home, &["schemas", "show", id, "--json"]);
+    assert_eq!(code, Some(0), "{shown}");
+    let schema = &shown["data"][0]["schema"];
+    let mut property = &schema["$defs"][row]["properties"][field];
+    if let Some(target) = property["$ref"].as_str() {
+        property = &schema["$defs"][target.strip_prefix("#/$defs/").unwrap()];
+    }
+    let values: Vec<String> = match property["enum"].as_array() {
+        Some(values) => values.iter().map(|value| value.to_string()).collect(),
+        None => property["oneOf"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{id} {row}.{field} lists no values: {property}"))
+            .iter()
+            .map(|branch| branch["const"].to_string())
+            .collect(),
+    };
+    values
+        .iter()
+        .map(|value| value.trim_matches('"').to_owned())
+        .collect()
+}
+
+#[test]
+fn the_grant_schema_lists_the_allowed_kinds_roles_and_states() {
+    let home = Home::new();
+    let grants = |field| allowed(&home, "flare/grants/v1", "GrantRow", field);
+    assert_eq!(grants("kind"), ["person", "team", "everyone"]);
+    assert_eq!(grants("role"), ["admin", "reader"]);
+    assert_eq!(grants("state"), ["active", "dormant"]);
+}
+
+#[test]
+fn the_team_share_show_and_activity_schemas_list_the_allowed_values() {
+    let home = Home::new();
+    let team = |field| allowed(&home, "flare/teams-list/v1", "TeamRow", field);
+    assert_eq!(team("managed_by"), ["flare", "directory"]);
+    assert_eq!(team("role"), ["owner", "member"]);
+    let roles = ["owner", "admin", "reader"];
+    assert_eq!(allowed(&home, "flare/shares/v1", "ShareRow", "role"), roles);
+    assert_eq!(allowed(&home, "flare/show/v1", "Shown", "role"), roles);
+    assert_eq!(
+        allowed(&home, "flare/show/v1", "Shown", "format"),
+        ["markdown", "html"]
+    );
+    assert_eq!(
+        allowed(&home, "flare/activity/v1", "ActivityRow", "kind"),
+        ["response", "comment", "reply", "edited", "deleted"]
+    );
+}

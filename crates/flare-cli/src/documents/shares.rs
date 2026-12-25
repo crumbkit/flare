@@ -1,6 +1,7 @@
 //! The documents that `flare share`, `show` and `grant` print.
 
 use crumbkit::{Document, Row};
+use flare_contract::{Format, Role};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -72,7 +73,7 @@ pub(crate) struct Shown {
     pub(crate) owner: String,
     /// The caller's role: `owner`, `admin` or `reader`.
     #[row(column)]
-    pub(crate) role: String,
+    pub(crate) role: Role,
     /// The version whose content this holds.
     #[row(column)]
     pub(crate) version: u32,
@@ -81,7 +82,7 @@ pub(crate) struct Shown {
     pub(crate) latest: u32,
     /// The share's markup: `markdown`, or `html` for an uploaded HTML file.
     #[row(column)]
-    pub(crate) format: String,
+    pub(crate) format: Format,
     /// The version's Markdown. An HTML share's is empty, because the reading
     /// page serves its file only in a sandboxed frame.
     #[row(children(lines = content_lines, help = "The version's Markdown follows the share, one line of text for each line of the file. An HTML share prints a line that says so instead."))]
@@ -93,7 +94,7 @@ const HTML_NOTE: &str = "An HTML share: the reading page shows its file in a san
 
 /// The lines of a shown version's Markdown, or the note of an HTML share.
 fn content_lines(shown: &Shown) -> Vec<String> {
-    if shown.format == "html" {
+    if shown.format == Format::Html {
         return vec![HTML_NOTE.to_owned()];
     }
     shown.content.lines().map(str::to_owned).collect()

@@ -111,6 +111,26 @@
     "summary"
   ],
   "$defs": {
+    "Role": {
+      "description": "What the caller is to a share.",
+      "oneOf": [
+        {
+          "description": "The caller owns it.",
+          "type": "string",
+          "const": "owner"
+        },
+        {
+          "description": "The caller holds an Admin grant.",
+          "type": "string",
+          "const": "admin"
+        },
+        {
+          "description": "The caller holds a Reader grant.",
+          "type": "string",
+          "const": "reader"
+        }
+      ]
+    },
     "ShareRow": {
       "description": "One share in `flare shares`.",
       "type": "object",
@@ -129,7 +149,7 @@
         },
         "role": {
           "description": "The caller's role: `owner`, `admin` or `reader`.",
-          "type": "string"
+          "$ref": "#/$defs/Role"
         },
         "title": {
           "description": "The share's title.",

@@ -31,7 +31,7 @@ use crate::env::Snapshot;
 use crate::login::saved;
 use crate::{bounded, config, keychain, token_command};
 use flare_contract::{
-    ApiCode, Format, GrantRequest, OpenedShare, Role, ShareSummary, Shared, VersionRequest,
+    ApiCode, Format, GrantRequest, OpenedShare, ShareSummary, Shared, VersionRequest,
 };
 use flare_core::{MAX_UPLOAD_BYTES, ShareId};
 use reqwest::Method;
@@ -282,29 +282,12 @@ pub(crate) async fn show(args: &ShowArgs, env: &Snapshot) -> Result<Shown, Faile
         id: opened.share.id,
         title: opened.share.title,
         owner: opened.share.owner,
-        role: role_name(opened.share.role).to_owned(),
+        role: opened.share.role,
         version: opened.version,
         latest: opened.share.version,
-        format: format_name(opened.share.format).to_owned(),
+        format: opened.share.format,
         content: opened.content,
     })
-}
-
-/// The name of `format` as `flare show` prints it.
-const fn format_name(format: Format) -> &'static str {
-    match format {
-        Format::Markdown => "markdown",
-        Format::Html => "html",
-    }
-}
-
-/// The name of `role` as the commands print it.
-pub(crate) fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Owner => "owner",
-        Role::Admin => "admin",
-        Role::Reader => "reader",
-    }
 }
 
 /// Runs `flare grant`.
