@@ -1,11 +1,14 @@
 //! Unit tests of the version item of an HTML share, and of the shapes a
 //! grant item may hold.
 
-use super::{Item, attr, grant_from, number, text, version_from, version_item};
+use super::{
+    Item, attr, grant_from, grantee_entry_from, grantee_entry_item, number, text, version_from,
+    version_item,
+};
 use crate::dynamodb::keys::share_partition;
 use flare_core::{
-    DocumentText, FileId, Grant, HtmlFile, PersonId, Role, ShareContent, ShareId, ShareVersion,
-    SharedVersion, Timestamp,
+    Audience, DocumentText, FileId, Grant, Grantee, Group, HtmlFile, PersonId, Reader, Role,
+    ShareContent, ShareId, ShareVersion, SharedVersion, TeamName, Timestamp,
 };
 
 fn version(content: ShareContent) -> SharedVersion {
@@ -163,4 +166,96 @@ fn an_everyone_grant_without_an_audience_is_malformed() {
     ] {
         assert!(read(&item).is_none(), "{item:?}");
     }
+}
+
+#[test]
+fn a_team_grant_with_an_audience_is_malformed() {
+    for item in [
+        grant_item("team:design", "reader", Some("example.com"), None),
+        grant_item("team:design", "reader", Some("signed-in"), Some("02abc9x")),
+    ] {
+        assert!(read(&item).is_none(), "{item:?}");
+    }
+}
+
+#[test]
+fn a_grant_to_a_team_id_whose_name_is_not_a_team_name_is_malformed() {
+    for grantee in ["team:Not_A_Name", "team:", "team:design!"] {
+        for item in [
+            grant_item(grantee, "reader", None, None),
+            grant_item(grantee, "reader", None, Some("02abc9x")),
+            grant_item(grantee, "admin", None, None),
+        ] {
+            assert!(read(&item).is_none(), "{item:?}");
+        }
+    }
+}
+
+/// A grant on a share to `grantee`, and the reader whose list holds it.
+fn listed(grantee: Grantee) -> (Grant, Reader) {
+    let reader = grantee.reader();
+    let grant = Grant::new(
+        ShareId::from_random([1; 16]),
+        grantee,
+        PersonId::try_from("owner@example.com").unwrap(),
+        Timestamp::from_secs(20),
+    );
+    (grant, reader)
+}
+
+fn person(role: Role) -> Grantee {
+    Grantee::Person {
+        id: PersonId::try_from("reader@example.com").unwrap(),
+        role,
+    }
+}
+
+#[test]
+fn a_grantee_list_entry_reads_back_as_the_grant_it_lists() {
+    for grantee in [
+        person(Role::Reader),
+        person(Role::Admin),
+        Grantee::Team {
+            name: TeamName::try_from("design").unwrap(),
+            id: None,
+        },
+        Grantee::Everyone {
+            audience: Audience::try_from("example.com").unwrap(),
+        },
+    ] {
+        let (grant, reader) = listed(grantee);
+        let item = grantee_entry_item(&grant);
+        assert!(grantee_entry_from(&item, &reader) == Ok(grant), "{item:?}");
+    }
+}
+
+#[test]
+fn a_persons_list_entry_with_an_audience_or_a_team_id_is_malformed() {
+    let (grant, reader) = listed(person(Role::Reader));
+    assert!(matches!(reader, Reader::Person(_)));
+    for (name, value) in [(attr::AUDIENCE, "example.com"), (attr::TEAM_ID, "02abc9x")] {
+        let mut item = grantee_entry_item(&grant);
+        item.insert(name.to_owned(), text(value));
+        assert!(grantee_entry_from(&item, &reader).is_err(), "{item:?}");
+    }
+}
+
+#[test]
+fn a_group_list_entry_of_a_shape_flare_never_writes_is_malformed() {
+    let team = Grantee::Team {
+        name: TeamName::try_from("design").unwrap(),
+        id: None,
+    };
+    let (grant, reader) = listed(team);
+    let mut item = grantee_entry_item(&grant);
+    item.insert(attr::AUDIENCE.to_owned(), text("example.com"));
+    assert!(grantee_entry_from(&item, &reader).is_err(), "{item:?}");
+    let everyone = Grantee::Everyone {
+        audience: Audience::try_from("example.com").unwrap(),
+    };
+    let (grant, reader) = listed(everyone);
+    assert_eq!(reader, Reader::Group(Group::Everyone));
+    let mut item = grantee_entry_item(&grant);
+    item.remove(attr::AUDIENCE);
+    assert!(grantee_entry_from(&item, &reader).is_err(), "{item:?}");
 }
