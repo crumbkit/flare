@@ -311,7 +311,8 @@ mod linux {
     }
 
     #[test]
-    fn a_hosted_site_stopped_by_ctrl_c_exits_130_and_says_it_was_interrupted() {
+    fn a_hosted_site_stopped_by_ctrl_c_exits_130_says_it_was_interrupted_and_writes_one_usage_line()
+    {
         let rig = Rig::new(Made::Both);
         let stopped = rig.serve_with(&["--json"]).stop_with("INT");
         assert_eq!(
@@ -322,6 +323,11 @@ mod linux {
         let document: Value =
             serde_json::from_str(stopped.document.trim()).expect("a flare/serve/v1 document");
         assert_eq!(document["data"]["stopped"], "interrupted", "another stop");
+        assert_eq!(
+            rig.home.usage_lines(),
+            1,
+            "flare serve did not write exactly one usage line"
+        );
     }
 
     #[test]

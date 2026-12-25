@@ -1,7 +1,7 @@
-//! Ctrl-C during a share command: flare ends the token command it started,
-//! writes its usage line marked as interrupted, and then ends as SIGINT
-//! ends a program. A token command that finishes leaves the line as
-//! before.
+//! Ctrl-C during a share command: flare ends the program it started (the
+//! token command, the Keychain program or the opener), writes its usage
+//! line marked as interrupted, and then ends as SIGINT ends a program. A
+//! token command that finishes leaves the line as before.
 #![cfg(test)]
 
 #[path = "support/api.rs"]
@@ -28,7 +28,7 @@ pub mod loopback_scratch;
 )]
 pub mod run;
 
-use api::{FakeApi, Fakes as _};
+use api::{FakeApi, Fakes as _, TOKEN_ID};
 use run::Home;
 use serde_json::{Value, json};
 use std::os::unix::process::ExitStatusExt as _;
@@ -86,30 +86,27 @@ fn alive(pid: &str) -> bool {
         .success()
 }
 
-#[test]
+/// Starts `flare`, waits until the program it started writes its process
+/// id to `pid_file`, sends flare SIGINT, and checks that flare ends as
+/// SIGINT ends a program, that the program has ended, and that flare wrote
+/// one usage line marked as interrupted.
 #[expect(
     clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "the test starts the built binary, sends it SIGINT with kill and waits for it"
 )]
-fn ctrl_c_ends_the_token_command_and_writes_the_usage_line() {
-    let api = FakeApi::start();
-    let home = with_token_command(
-        &api,
-        "echo $$ > \"$HOME/../token-command.pid\"\nexec sleep 30\n",
-    );
-    let pid_file = home.path().join("token-command.pid");
-    let mut flare: std::process::Child = home
-        .command(&["shares"])
+fn interrupt_while_held(home: &Home, mut flare: Command, pid_file: &std::path::Path) {
+    let mut flare: std::process::Child = flare
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
         .unwrap();
-    let read_pid = || std::fs::read_to_string(&pid_file).unwrap_or_default();
-    assert!(
-        within(Duration::from_secs(10), || read_pid().ends_with('\n')),
-        "the token command did not start"
-    );
+    let read_pid = || std::fs::read_to_string(pid_file).unwrap_or_default();
+    if !within(Duration::from_secs(10), || read_pid().ends_with('\n')) {
+        let _ = flare.kill();
+        let _ = flare.wait();
+        panic!("the program flare starts did not start");
+    }
     let pid = read_pid().trim().to_owned();
     let status = Command::new("kill")
         .args(["-INT", &flare.id().to_string()])
@@ -122,11 +119,93 @@ fn ctrl_c_ends_the_token_command_and_writes_the_usage_line() {
     if !gone {
         let _ = Command::new("kill").args(["-KILL", &pid]).status();
     }
-    assert!(gone, "the token command still runs after flare ended");
-    let lines = usage(&home);
+    assert!(
+        gone,
+        "the program flare started still runs after flare ended"
+    );
+    let lines = usage(home);
     assert_eq!(lines.len(), 1, "{lines:?}");
     assert_eq!(lines[0]["interrupted"], true, "{lines:?}");
+}
+
+#[test]
+fn ctrl_c_ends_the_token_command_and_writes_the_usage_line() {
+    let api = FakeApi::start();
+    let home = with_token_command(
+        &api,
+        "echo $$ > \"$HOME/../token-command.pid\"\nexec sleep 30\n",
+    );
+    let pid_file = home.path().join("token-command.pid");
+    interrupt_while_held(&home, home.command(&["shares"]), &pid_file);
     assert!(api.requests().is_empty());
+}
+
+/// A login that Ctrl-C stops while the Keychain program holds its new
+/// token leaves the earlier login, and `flare logout` revokes the token
+/// that the Keychain holds and deletes it.
+#[test]
+fn ctrl_c_during_the_keychain_save_leaves_a_login_that_logout_can_end() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    api.issue();
+    home.sharing(&["login", &api.origin]).assert_ok();
+    let newer_id = "fedcba9876543210fedcba9876543210";
+    let newer = format!("flare_{newer_id}_NEWERnewerNEWERnewerNEWERnewerNEWERnewer123");
+    api.issue_token(newer_id, &newer);
+    // The Keychain program saves the token, then holds: the program gets
+    // no environment, so the script names every path in full.
+    let keychain = home.keychain();
+    let pid_file = home.path().join("keychain.pid");
+    let held = home.script(
+        "held-security",
+        &format!(
+            "if [ \"$1\" = \"-i\" ]; then\n  '{keychain}' \"$@\"\n  echo $$ > '{pid}'\n  exec sleep 30\nfi\nexec '{keychain}' \"$@\"\n",
+            keychain = keychain.display(),
+            pid = pid_file.display(),
+        ),
+    );
+    let mut login = home.command(&["login", &api.origin]);
+    login
+        .env("FLARE_KEYCHAIN", &held)
+        .env("FLARE_OPENER", home.path().join("login-opener"));
+    std::fs::remove_file(home.state().join("flare").join("usage.jsonl")).unwrap();
+    interrupt_while_held(&home, login, &pid_file);
+    assert_eq!(
+        home.keychain_item(),
+        Some(format!("{} {newer}", api.origin))
+    );
+    api.route(
+        "DELETE",
+        &format!("/api/tokens/{newer_id}"),
+        204,
+        &Value::Null,
+    );
+    home.sharing(&["logout", "--yes"]).assert_ok();
+    let revoked = api.requests_to(&format!("/api/tokens/{newer_id}"));
+    assert_eq!(revoked.len(), 1, "{:?}", api.requests());
+    assert!(
+        api.requests_to(&format!("/api/tokens/{TOKEN_ID}"))
+            .is_empty()
+    );
+    assert_eq!(home.keychain_item(), None);
+}
+
+/// Ctrl-C while the opener runs ends the opener.
+#[test]
+fn ctrl_c_ends_the_opener_and_writes_the_usage_line() {
+    let api = FakeApi::start();
+    let home = Home::new();
+    let pid_file = home.path().join("opener.pid");
+    let opener = home.script(
+        "held-opener",
+        &format!("echo $$ > '{}'\nexec sleep 30\n", pid_file.display()),
+    );
+    let mut login = home.command(&["login", &api.origin]);
+    login
+        .env("FLARE_KEYCHAIN", home.keychain())
+        .env("FLARE_OPENER", &opener);
+    interrupt_while_held(&home, login, &pid_file);
+    assert!(api.requests_to("/api/tokens/exchange").is_empty());
 }
 
 #[test]
