@@ -86,6 +86,36 @@ async fn an_algorithm_the_config_does_not_list_is_refused_and_a_listed_one_accep
 }
 
 #[tokio::test]
+async fn every_listed_alg_verifies_with_its_own_algorithm_and_any_other_is_refused() {
+    let fake = FakeProxy::start().await;
+    let listings: [&[ProxyAlgorithm]; 3] = [
+        &[ProxyAlgorithm::Rs256],
+        &[ProxyAlgorithm::Es256],
+        &[ProxyAlgorithm::Rs256, ProxyAlgorithm::Es256],
+    ];
+    for listed in listings {
+        let algorithms = ProxyAlgorithms::new(listed).unwrap();
+        let config = fake.config_with_algorithms(Admit::Emails(allow_list()), algorithms);
+        let (proxy, _clock) = fake.connect_config(config).await;
+        for (sign, algorithm) in [
+            (Sign::Rs256, ProxyAlgorithm::Rs256),
+            (Sign::Es256, ProxyAlgorithm::Es256),
+        ] {
+            let checked = check(&proxy, &fake.token(sign)).await;
+            if listed.contains(&algorithm) {
+                assert!(checked.is_ok(), "{listed:?} {sign:?}: {checked:?}");
+            } else {
+                assert_eq!(checked, Err(ProxyRefusal::Algorithm), "{listed:?} {sign:?}");
+            }
+        }
+        for sign in [Sign::AlgNone, Sign::Hs256WithPublicKey] {
+            let checked = check(&proxy, &fake.token(sign)).await;
+            assert_eq!(checked, Err(ProxyRefusal::Algorithm), "{listed:?} {sign:?}");
+        }
+    }
+}
+
+#[tokio::test]
 async fn a_changed_signature_is_refused() {
     let fake = FakeProxy::start().await;
     let (proxy, _clock) = fake.connect().await;
