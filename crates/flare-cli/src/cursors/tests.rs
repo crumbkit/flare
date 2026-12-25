@@ -53,6 +53,11 @@ fn name(text: &str) -> CursorName {
     CursorName::try_from(text).unwrap()
 }
 
+/// The cursor name that the state file tests save under.
+pub(crate) fn inbox() -> CursorName {
+    name("inbox")
+}
+
 fn cursor(text: &str) -> Cursor {
     Cursor::try_from(text).unwrap()
 }

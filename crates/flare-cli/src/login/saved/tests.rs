@@ -1,9 +1,9 @@
 use super::{
     MAX_BYTES, MAX_LABEL_BYTES, StateFile, label, load, read_capped, remember_label, store, write,
 };
-use crate::codes::Failed;
 use crate::env::{Snapshot, Var};
 use crate::origin::ServerOrigin;
+use crate::{codes::Failed, cursors::tests::inbox};
 use crumbkit::{Failure as _, Field, Recovery, Then};
 use flare_core::{TokenId, TokenLabel};
 use std::collections::BTreeMap;
@@ -47,11 +47,6 @@ fn labels_of(labels: BTreeMap<String, String>) -> Vec<u8> {
 /// `text` as a server's origin.
 fn origin(text: &str) -> ServerOrigin {
     ServerOrigin::parse(text).unwrap()
-}
-
-/// The cursor name these tests save under.
-fn inbox() -> flare_core::CursorName {
-    flare_core::CursorName::try_from("inbox").unwrap()
 }
 
 /// `text` as a label.
