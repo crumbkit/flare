@@ -1,6 +1,7 @@
 //! Unit tests of the cursors file: a save reads and parses the whole file
-//! once, and a cursor that does not parse is refused when the file is read
-//! with a message that names no part of it.
+//! once, and a cursor that does not parse, or a value of the wrong JSON
+//! type, is refused when the file is read with a message that names no
+//! part of it.
 
 use super::{read, save};
 use crate::env::{Snapshot, Var};
@@ -37,17 +38,24 @@ fn put(home: &Path, inbox: &str, other: &str) -> PathBuf {
 }
 
 /// Writes `cursors.json` with `names` saved for [`SERVER`].
+fn put_names(home: &Path, names: serde_json::Value) -> PathBuf {
+    put_content(
+        home,
+        serde_json::json!({
+            "version": 1,
+            "cursors": {SERVER: names},
+        }),
+    )
+}
+
+/// Writes `cursors.json` with `content`.
 #[expect(
     clippy::disallowed_methods,
     reason = "a test writes the cursors file that an earlier command would have saved"
 )]
-fn put_names(home: &Path, names: serde_json::Value) -> PathBuf {
+fn put_content(home: &Path, content: serde_json::Value) -> PathBuf {
     let file = home.join("flare").join("cursors.json");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
-    let content = serde_json::json!({
-        "version": 1,
-        "cursors": {SERVER: names},
-    });
     std::fs::File::create(&file)
         .unwrap()
         .write_all(&serde_json::to_vec_pretty(&content).unwrap())
@@ -146,4 +154,69 @@ fn a_bad_cursor_name_is_refused_without_its_text() {
     );
     let refused = save(&env, &origin(), &name("inbox"), cursor("fc1.AAAAAAAAAAI")).unwrap_err();
     refused_without(&refused, bad_name);
+}
+
+/// Checks that a read of a cursors file of `content` is refused with a
+/// message that ends with `problem` and names no part of `bad`, and that
+/// a save over it is refused the same way.
+fn refused_as(name: &str, content: serde_json::Value, bad: &str, problem: &str) {
+    let scratch = home(name);
+    let env = state(&scratch);
+    let file = put_content(&scratch, content);
+    let before = std::fs::read(&file).unwrap();
+    let refused = read(&env, &origin(), &inbox()).unwrap_err();
+    refused_without(&refused, bad);
+    assert!(refused.to_string().ends_with(problem), "{refused}");
+    let refused = save(&env, &origin(), &inbox(), cursor("fc1.AAAAAAAAAAI")).unwrap_err();
+    refused_without(&refused, bad);
+    assert!(refused.to_string().ends_with(problem), "{refused}");
+    assert_eq!(std::fs::read(&file).unwrap(), before);
+}
+
+/// A string where a server's map of named cursors belongs is refused with
+/// a sentence that names the cursors field and quotes nothing.
+#[test]
+fn a_string_where_a_map_of_cursors_belongs_is_refused_without_its_text() {
+    refused_as(
+        "string-for-map",
+        serde_json::json!({"version": 1, "cursors": {SERVER: BAD}}),
+        BAD,
+        "a server in its cursors field does not hold a map of names to cursors",
+    );
+}
+
+/// A number where a cursor belongs is refused with a sentence that names
+/// the cursors field and quotes nothing.
+#[test]
+fn a_number_where_a_cursor_belongs_is_refused_without_its_text() {
+    refused_as(
+        "number-for-cursor",
+        serde_json::json!({"version": 1, "cursors": {SERVER: {"inbox": 739_154_862}}}),
+        "739154862",
+        "a cursor in its cursors field is not text",
+    );
+}
+
+/// A cursors field that is not a map is refused with a sentence that names
+/// the field and quotes nothing.
+#[test]
+fn a_cursors_field_that_is_not_a_map_is_refused_without_its_text() {
+    refused_as(
+        "string-for-cursors",
+        serde_json::json!({"version": 1, "cursors": BAD}),
+        BAD,
+        "its cursors field is not a map of server origins to named cursors",
+    );
+}
+
+/// A field other than `cursors` is refused, and the message names no part
+/// of the field's name.
+#[test]
+fn a_field_other_than_cursors_is_refused_without_its_name() {
+    refused_as(
+        "other-field",
+        serde_json::json!({"version": 1, "cursors": {}, BAD: 1}),
+        BAD,
+        "it holds a field other than cursors",
+    );
 }

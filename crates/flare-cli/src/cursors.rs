@@ -17,18 +17,64 @@ use crate::origin::ServerOrigin;
 use flare_contract::Cursor;
 use flare_core::CursorName;
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 use std::collections::BTreeMap;
 
 /// The file this module keeps.
 const FILE: StateFile = StateFile::Cursors;
 
-/// The content of the file. Reading it parses every name and cursor, so
-/// text that is not one is refused when the file is read.
+/// The content of the file. Reading it checks the JSON type of every
+/// value and parses every name and cursor, so content that is not one is
+/// refused when the file is read, with a fixed sentence that quotes none
+/// of it.
 #[derive(Debug, Default, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(try_from = "Value")]
 struct Saved {
     /// Each server's named cursors, keyed by the server's origin.
     cursors: BTreeMap<String, BTreeMap<CursorName, Cursor>>,
+}
+
+impl TryFrom<Value> for Saved {
+    type Error = String;
+
+    fn try_from(content: Value) -> Result<Self, String> {
+        let Value::Object(mut fields) = content else {
+            return Err(String::from("it is not a map of fields"));
+        };
+        let Some(servers) = fields.remove("cursors") else {
+            return Err(String::from("it has no cursors field"));
+        };
+        if !fields.is_empty() {
+            return Err(String::from("it holds a field other than cursors"));
+        }
+        let Value::Object(servers) = servers else {
+            return Err(String::from(
+                "its cursors field is not a map of server origins to named cursors",
+            ));
+        };
+        let mut cursors = BTreeMap::new();
+        for (server, names) in servers {
+            let Value::Object(names) = names else {
+                return Err(String::from(
+                    "a server in its cursors field does not hold a map of names to cursors",
+                ));
+            };
+            let mut named = BTreeMap::new();
+            for (name, cursor) in names {
+                let Value::String(cursor) = cursor else {
+                    return Err(String::from("a cursor in its cursors field is not text"));
+                };
+                // Neither parse error repeats the text it refuses.
+                let name =
+                    CursorName::try_from(name.as_str()).map_err(|error| error.to_string())?;
+                let cursor =
+                    Cursor::try_from(cursor.as_str()).map_err(|error| error.to_string())?;
+                named.insert(name, cursor);
+            }
+            cursors.insert(server, named);
+        }
+        Ok(Self { cursors })
+    }
 }
 
 fn load(env: &Snapshot) -> Result<Saved, Failed> {
