@@ -238,8 +238,9 @@ impl TryFrom<&str> for PersonId {
     type Error = ParseError;
 
     /// Admits any principal id that is not a group's id, as a store reads
-    /// one back. It does not parse the id as a [`Person`], so an id that an
-    /// older release stored under a looser rule still reads.
+    /// one back. It does not parse the id as a [`Person`], so an id that is
+    /// not a valid address or username still reads, unless it is `everyone`
+    /// or starts with `team:`.
     fn try_from(text: &str) -> Result<Self, ParseError> {
         let id = PrincipalId::try_from(text)?;
         if names_a_group(text) {
