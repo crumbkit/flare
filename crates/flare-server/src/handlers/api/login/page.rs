@@ -4,8 +4,8 @@
 //! header. Their words are the signed words of 17 December 2026.
 
 use crate::appearance::Look;
-use crate::docs::escape;
 use crate::dates::{self, Form};
+use crate::docs::escape;
 use crate::handlers::access::NAV;
 use crate::header::header;
 use crate::reading::script_tags;

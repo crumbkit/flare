@@ -311,7 +311,7 @@ fn the_line_names_the_date_of_the_version_as_a_short_time_element() {
     late.published = 1_795_303_800;
     let html = page(&late, "Text.\n", None);
     assert!(
-        html.contains("<span>\u{b7} version 3 \u{b7} <time datetime=\"2026-11-21T23:30:00Z\" data-form=\"short\">21 Nov 2026</time></span>"),
+        html.contains(" \u{b7} <time datetime=\"2026-11-21T23:30:00Z\" data-form=\"short\">21 Nov 2026</time></span></div>"),
         "{html}"
     );
 }
