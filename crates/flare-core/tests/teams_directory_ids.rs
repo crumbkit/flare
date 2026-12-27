@@ -216,10 +216,12 @@ fn a_team_grant_whose_directory_id_changes_while_it_is_written_removes_itself() 
     let flares = service(MemoryGrantStore::new(), shifting());
     let at = Timestamp::from_secs(5);
     block_on(flares.share(&person("alice"), flare(1, Vec::new()), at)).unwrap();
+    // The grant reads design's id twice before its write and once after
+    // it, and the read after the write answers the new id.
     let teams = flares.shares().teams();
     teams
         .shift_at
-        .store(teams.reads.load(Ordering::SeqCst) + 2, Ordering::SeqCst);
+        .store(teams.reads.load(Ordering::SeqCst) + 3, Ordering::SeqCst);
     let refused = block_on(
         flares
             .shares()
