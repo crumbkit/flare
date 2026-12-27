@@ -406,7 +406,7 @@ async fn with_everyone_signed_in_on_an_everyone_grant_under_an_anyone_rule_opens
         .read("GET", &format!("/api/grants/{id}"), Some(&alice))
         .await;
     assert_eq!(status, 200, "{grants}");
-    assert!(grants.to_string().contains("everyone"), "{grants}");
+    assert!(grants.text().contains("everyone"), "{grants}");
     // The twin: a share named to no one stays closed to dave.
     let closed = api.share(&alice, "Private", &[], &[]).await;
     let path = format!("/api/shares/{closed}");

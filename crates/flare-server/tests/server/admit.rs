@@ -512,7 +512,12 @@ pub(crate) async fn code_for(site: &Hosted, cookie: &str) -> String {
 
 /// Sends `body` to `path` with the bearer `token`, when given, and reads the
 /// 201 document.
-async fn created(site: &Hosted, path: &str, token: Option<&str>, body: &Value) -> Value {
+async fn created(
+    site: &Hosted,
+    path: &str,
+    token: Option<&str>,
+    body: &Value,
+) -> crate::harness::body::Json {
     let call = site.request("POST", path);
     let call = match token {
         Some(token) => call.bearer(token),
@@ -521,7 +526,7 @@ async fn created(site: &Hosted, path: &str, token: Option<&str>, body: &Value) -
     let call = call.body("application/json", body.to_string().into_bytes());
     let reply = call.send().await;
     assert_eq!(reply.status, 201, "{path}: {}", reply.body);
-    serde_json::from_str(&reply.body).unwrap()
+    crate::harness::body::Json::of(&reply.body)
 }
 
 #[tokio::test]

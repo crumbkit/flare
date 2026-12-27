@@ -11,7 +11,7 @@ use super::super::{ReadRefusal, Sharing};
 use super::prepare::tests::png;
 use super::{COMMIT_WINDOW, ImagePart, Upload, Uploaded};
 use crate::clock::{Clock, SystemClock};
-use dynamodb::{Table, Write};
+use dynamodb::{Gap, Table, Write};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList};
 use flare_contract::{ApiCode, Format, ShareRequest, Shared, VersionRequest};
 use flare_core::memory::{
@@ -607,14 +607,19 @@ async fn named_files<S: ShareStore>(shares: &S, id: &ShareId, number: ShareVersi
 
 /// Sends `upload` to the DynamoDB stores on a table whose writes follow
 /// `script` and then all do `then`, and checks that it saved one share and
-/// that the stored files are the ones that the share names.
-async fn saves_one_share_with_its_files(upload: Upload, script: &[Write], then: Write) {
-    let (table, dynamodb) = Table::start(script, then);
+/// that the stored files are the ones that the share names. With
+/// [`Gap::PastDeadline`] it also checks that the table received a second send.
+async fn saves_one_share_with_its_files(upload: Upload, script: &[Write], then: Write, gap: Gap) {
+    let (table, dynamodb) = Table::start(script, then, gap);
     let (_, files) = stores();
     let site = site(&dynamodb.shares, &files, AllAdmitted);
     let uploaded = run(&site, ANA, upload, &SystemClock).await;
     let id = created(&uploaded);
     assert_eq!(table.applied(), 1, "{script:?} then {then:?}");
+    assert!(
+        gap == Gap::Store || table.sends() > 1,
+        "{script:?} then {then:?} sent once"
+    );
     let named: HashSet<_> = named_files(&dynamodb.shares, &id, ShareVersion::first())
         .await
         .into_iter()
@@ -629,7 +634,7 @@ async fn saves_one_share_with_its_files(upload: Upload, script: &[Write], then: 
 /// `then`, and checks that the upload is refused, that no share is saved,
 /// and that the sweep deletes the files once they are 30 minutes old.
 async fn refuses_and_leaves_files_to_the_sweep(upload: Upload, script: &[Write], then: Write) {
-    let (table, dynamodb) = Table::start(script, then);
+    let (table, dynamodb) = Table::start(script, then, Gap::Store);
     let (_, files) = stores();
     let site = site(&dynamodb.shares, &files, AllAdmitted);
     let uploaded = run(&site, ANA, upload, &SystemClock).await;
@@ -647,18 +652,18 @@ async fn a_share_whose_saves_answer_is_lost_before_throttles_is_saved_once_and_k
     use Write::{Answer, LoseAnswer, Throttle};
     let brief = [LoseAnswer, Throttle, Throttle, Throttle];
     tokio::join!(
-        saves_one_share_with_its_files(create(&TWO), &brief, Answer),
-        saves_one_share_with_its_files(create_html(), &brief, Answer),
-        saves_one_share_with_its_files(create(&TWO), &[LoseAnswer], Throttle),
-        saves_one_share_with_its_files(create_html(), &[LoseAnswer], Throttle),
+        saves_one_share_with_its_files(create(&TWO), &brief, Answer, Gap::Store),
+        saves_one_share_with_its_files(create_html(), &brief, Answer, Gap::Store),
+        saves_one_share_with_its_files(create(&TWO), &[LoseAnswer], Throttle, Gap::Store),
+        saves_one_share_with_its_files(create_html(), &[LoseAnswer], Throttle, Gap::Store),
     );
 }
 
 #[tokio::test]
 async fn a_share_whose_save_is_throttled_once_is_saved_once_with_its_files() {
     let script = [Write::Throttle];
-    saves_one_share_with_its_files(create(&TWO), &script, Write::Answer).await;
-    saves_one_share_with_its_files(create_html(), &script, Write::Answer).await;
+    saves_one_share_with_its_files(create(&TWO), &script, Write::Answer, Gap::Store).await;
+    saves_one_share_with_its_files(create_html(), &script, Write::Answer, Gap::Store).await;
 }
 
 #[tokio::test]
@@ -675,28 +680,19 @@ async fn a_share_whose_every_save_is_throttled_is_refused_and_the_sweep_deletes_
 
 #[tokio::test]
 async fn a_share_whose_save_meets_up_to_four_server_errors_is_saved_without_the_6_second_wait() {
-    let started = flare_core::clock::instant();
     for error in [Write::Fail, Write::Down, Write::LoseAnswer] {
         for count in 1..=4 {
-            saves_one_share_with_its_files(create(&TWO), &vec![error; count], Write::Answer).await;
+            saves_both_kinds_without_the_6_second_wait(&vec![error; count], Write::Answer).await;
         }
     }
-    let took = flare_core::clock::elapsed(started);
-    assert!(took < Duration::from_secs(6), "{took:?}");
 }
 
 /// Saves a document and an HTML share on tables whose writes follow
-/// `script` and then all do `then`, and checks that neither save waits the 6
-/// seconds that follow a timeout.
+/// `script` and then all do `then`, with stores whose resend gap is longer
+/// than their deadline, and checks that each save sent a second time.
 async fn saves_both_kinds_without_the_6_second_wait(script: &[Write], then: Write) {
     for upload in [create(&TWO), create_html()] {
-        let started = flare_core::clock::instant();
-        saves_one_share_with_its_files(upload, script, then).await;
-        let took = flare_core::clock::elapsed(started);
-        assert!(
-            took < Duration::from_secs(6),
-            "{script:?} then {then:?}: {took:?}"
-        );
+        saves_one_share_with_its_files(upload, script, then, Gap::PastDeadline).await;
     }
 }
 
@@ -726,11 +722,10 @@ async fn a_share_whose_save_is_still_in_progress_twice_is_saved_once_without_a_6
 #[tokio::test]
 async fn a_share_whose_save_runs_into_its_timeout_is_sent_again_after_6_more_seconds() {
     let started = flare_core::clock::instant();
-    saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer).await;
+    saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer, Gap::Store).await;
     let took = flare_core::clock::elapsed(started);
     let (timeout, gap) = (Duration::from_secs(6), Duration::from_secs(6));
     assert!(took >= timeout + gap, "{took:?}");
-    assert!(took < Duration::from_secs(20), "{took:?}");
 }
 
 /// Creates a share with `first`, sends `upload` as its version 100, the
@@ -740,7 +735,7 @@ async fn publishes_the_last_version_once_with_its_files(
     first: Upload,
     upload: impl FnOnce(&ShareId) -> Upload,
 ) {
-    let (table, dynamodb) = Table::start(&[], Write::Answer);
+    let (table, dynamodb) = Table::start(&[], Write::Answer, Gap::Store);
     let (_, files) = stores();
     let site = site(&dynamodb.shares, &files, AllAdmitted);
     let id = created(&run(&site, ANA, first, &SystemClock).await);

@@ -4,7 +4,7 @@
 
 use crate::api::Api;
 use crate::harness::Reply;
-use serde_json::{Value, json};
+use serde_json::json;
 use std::time::Duration;
 
 const BOUNDARY: &str = "flare-test-html";
@@ -53,7 +53,7 @@ async fn shared(api: &Api) -> (String, String) {
     let token = api.token_for("alice").await;
     let reply = upload(api, &token, form(PAGE.as_bytes())).await;
     assert_eq!(reply.status, 201, "{}", reply.body);
-    let shared: Value = serde_json::from_str(&reply.body).unwrap();
+    let shared = crate::harness::body::Json::of(&reply.body);
     let id = shared["share"]["id"].as_str().unwrap().to_owned();
     let bob = api.session("bob").await;
     let page = api.browser("GET", &format!("/s/{id}"), &bob).send().await;
@@ -453,7 +453,7 @@ fn refresh_page(outside: &str) -> String {
 async fn uploaded(api: &Api, token: &str, page: &[u8]) -> String {
     let reply = upload(api, token, form(page)).await;
     assert_eq!(reply.status, 201, "{}", reply.body);
-    let shared: Value = serde_json::from_str(&reply.body).unwrap();
+    let shared = crate::harness::body::Json::of(&reply.body);
     shared["share"]["id"].as_str().unwrap().to_owned()
 }
 
@@ -491,13 +491,7 @@ async fn a_flightdeck_compliance_file_draws_in_the_frame_in_a_browser() {
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/html.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "html.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARE", &id)

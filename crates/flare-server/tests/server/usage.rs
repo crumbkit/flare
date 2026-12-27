@@ -4,6 +4,7 @@
 
 use crate::api::Api;
 use crate::harness::Reply;
+use crate::harness::body::Body;
 use flare_contract::UsageReport;
 use flare_core::{Budget, Person, Tally, Usage, UsageCounts, UsageError, Weeks};
 use flare_server::{Limits, USAGE_RECOUNT, UsagePage, UsageReaders};
@@ -42,7 +43,7 @@ fn admins(names: &[&str]) -> UsageReaders {
 
 /// The reply with the `date` header's value blanked, since two replies a
 /// second apart carry different dates; every other byte is compared.
-fn undated(reply: Reply) -> (u16, Vec<(String, String)>, String) {
+fn undated(reply: Reply) -> (u16, Vec<(String, String)>, Body) {
     let headers = reply
         .headers
         .into_iter()
@@ -104,8 +105,10 @@ async fn an_off_page_answers_exactly_what_an_unknown_path_answers_for_every_meth
                     let unknown = undated(ask("/flare/nothing-here").await);
                     let off = undated(ask("/flare/usage").await);
                     assert_eq!(
-                        off, unknown,
-                        "{method} same-origin {same_origin} accept {accept:?} credential {named}"
+                        off,
+                        unknown,
+                        "{method} same-origin {same_origin} accept {} credential {named}",
+                        accept.unwrap_or("none")
                     );
                 }
             }
@@ -235,7 +238,10 @@ async fn an_admins_cli_token_reads_the_counts_as_json_with_the_same_numbers_as_t
     let carol = api.session("carol").await;
     assert_eq!(report, usage_json(&api, &carol).await);
     let page = usage(&api, &carol).await.body;
-    assert!(page.contains("<b>3</b><span>Documents</span>"), "{page}");
+    assert!(
+        page.contains("<b>3</b><span>Documents</span>"),
+        "the usage page does not show 3 documents"
+    );
 }
 
 #[tokio::test]
@@ -274,25 +280,28 @@ async fn a_bad_expired_or_revoked_cli_token_gets_the_401_the_api_routes_give() {
     assert_eq!(status, 204);
     let expiring = api.token_for("bob").await;
     api.hosted.time.advance(91 * DAY);
-    for bad in [
-        forged.as_str(),
-        "flare_nonsense",
-        "something-else",
-        revoked.as_str(),
-        expiring.as_str(),
+    for (case, bad) in [
+        ("forged", forged.as_str()),
+        ("nonsense", "flare_nonsense"),
+        ("not a flare token", "something-else"),
+        ("revoked", revoked.as_str()),
+        ("expired", expiring.as_str()),
     ] {
         let refused = usage_with_token(&api, bad, true).await;
-        assert_eq!(refused.status, 401, "{bad}: {}", refused.body);
+        assert_eq!(refused.status, 401, "the {case} token: {}", refused.body);
         assert_eq!(
             refused.code().as_deref(),
             Some("flare::tokens::sign_in_needed"),
-            "{bad}"
+            "the {case} token"
         );
         assert_eq!(
             refused.header("content-type"),
             Some("application/problem+json")
         );
-        assert!(!refused.body.contains("documents"), "{bad}");
+        assert!(
+            !refused.body.contains("documents"),
+            "the {case} token's answer names documents"
+        );
     }
     // The twin: a live token reads the counts.
     let live = api.token_for("carol").await;
@@ -342,22 +351,25 @@ async fn the_page_and_its_json_carry_the_same_numbers_and_name_no_one() {
     assert_eq!(report.shared_with_everyone, 1);
     assert_eq!(report.weeks.len(), 12);
     let page = usage(&api, &carol).await.body;
-    assert!(page.contains("<b>3</b><span>Documents</span>"), "{page}");
+    assert!(
+        page.contains("<b>3</b><span>Documents</span>"),
+        "the usage page does not show 3 documents"
+    );
     assert!(page.contains("<b>2</b><span>People who have shared a document</span>"));
     assert!(page.contains("<b>1</b><span>Documents shared with everyone signed in</span>"));
     let raw = serde_json::to_string(&report).unwrap();
-    for secret in [
-        "alice",
-        "bob",
-        "dave",
-        "Quarterly secrets",
-        "Hiring plan",
-        "Incident notes",
-        first.as_str(),
-        third.as_str(),
+    for (case, secret) in [
+        ("sharer alice", "alice"),
+        ("sharer bob", "bob"),
+        ("sharer dave", "dave"),
+        ("first title", "Quarterly secrets"),
+        ("second title", "Hiring plan"),
+        ("third title", "Incident notes"),
+        ("first flare id", first.as_str()),
+        ("third flare id", third.as_str()),
     ] {
-        assert!(!page.contains(secret), "the page names {secret}");
-        assert!(!raw.contains(secret), "the JSON names {secret}");
+        assert!(!page.contains(secret), "the page names the {case}");
+        assert!(!raw.contains(secret), "the JSON names the {case}");
     }
 }
 
@@ -434,11 +446,11 @@ async fn a_failed_count_with_no_earlier_result_answers_503_naming_the_limit_it_h
             .send()
             .await;
         assert_eq!(as_json.status, 503, "{}", as_json.body);
-        let problem: serde_json::Value = serde_json::from_str(&as_json.body).unwrap();
+        let problem = crate::harness::body::Json::of(&as_json.body);
         assert_eq!(problem["code"], "usage::unavailable");
         assert_eq!(problem["title"], words);
         // The page and the JSON answered from one count.
-        assert_eq!(broken.calls(), 1, "{error:?}");
+        assert_eq!(broken.calls(), 1, "the count that failed with: {words}");
     }
 }
 
@@ -670,13 +682,7 @@ async fn an_admin_sees_the_usage_page_and_another_person_the_refusal_in_a_browse
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/usage.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "usage.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &carol)
             .env("FLARE_JOURNEY_OTHER_COOKIE", &bob)

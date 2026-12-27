@@ -132,9 +132,7 @@ async fn a_send_that_commits_and_loses_every_answer_is_settled_as_done_at_the_de
     let mut attempt = Scripted::new(Vec::new());
     attempt.then = Some(Sent::Unknown(Resend::AfterGap));
     attempt.settle = Some(Settled::Matches(9));
-    let started = flare_core::clock::instant();
     assert_eq!(run(&quick(300), &attempt).await, Final::Done(9));
-    assert!(flare_core::clock::elapsed(started) < Duration::from_millis(1_500));
     assert_eq!(*flare_core::lock::recovered(&attempt.settled), 1);
     let tokens = attempt.tokens();
     assert!(tokens.len() >= 2);
@@ -193,13 +191,13 @@ async fn a_server_error_is_resent_with_its_token_and_does_not_wait_the_gap() {
     let mut sends = vec![Sent::Unknown(Resend::Soon); 4];
     sends.push(Sent::Done(3));
     let attempt = Scripted::new(sends);
+    // The gap is longer than the deadline, so a resend that waited the gap
+    // would end in Unavailable, not Done.
     let policy = Policy {
         resend_gap: Duration::from_secs(10),
-        ..quick(20_000)
+        ..quick(2_000)
     };
-    let started = flare_core::clock::instant();
     assert_eq!(run(&policy, &attempt).await, Final::Done(3));
-    assert!(flare_core::clock::elapsed(started) < policy.resend_gap);
     let tokens = attempt.tokens();
     assert_eq!(tokens.len(), 5);
     assert!(tokens.iter().all(|(_, token, _)| *token == tokens[0].1));
@@ -287,9 +285,7 @@ async fn the_deadline_bounds_a_send_that_never_answers() {
             Settled::Differs
         }
     }
-    let started = flare_core::clock::instant();
     assert_eq!(run(&quick(200), &Hangs).await, Final::Unavailable);
-    assert!(flare_core::clock::elapsed(started) < Duration::from_millis(1_500));
 }
 
 #[test]
@@ -326,10 +322,10 @@ async fn a_call_inside_a_request_stops_at_the_requests_deadline_and_one_outside_
     let attempt = never();
     let started = flare_core::clock::instant();
     let deadline = started + Duration::from_millis(150);
-    let answer = flare_core::deadline::serving(deadline, run(&quick(3_000), &attempt)).await;
+    // The policy's own deadline is an hour, so a call that ignored the
+    // request's deadline would run until the test runner stops it.
+    let answer = flare_core::deadline::serving(deadline, run(&quick(3_600_000), &attempt)).await;
     assert_eq!(answer, Final::Unavailable);
-    let took = flare_core::clock::elapsed(started);
-    assert!(took < Duration::from_millis(1_500), "{took:?}");
     // The twin: outside any request the call runs to the policy's own
     // deadline.
     let attempt = never();

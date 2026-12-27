@@ -161,6 +161,9 @@ impl Call {
     }
 }
 
+#[path = "body.rs"]
+pub mod body;
+
 /// A reply as the client read it.
 #[derive(Debug, Clone)]
 pub struct Reply {
@@ -168,8 +171,8 @@ pub struct Reply {
     pub status: u16,
     /// The headers, names in lower case, in order.
     pub headers: Vec<(String, String)>,
-    /// The body as text.
-    pub body: String,
+    /// The body as text, which a failure message prints without its text.
+    pub body: body::Body,
 }
 
 impl Reply {
@@ -193,12 +196,7 @@ impl Reply {
     /// The problem code in the body, from JSON or from the HTML document's
     /// `data-code` attribute.
     pub fn code(&self) -> Option<String> {
-        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&self.body) {
-            return value["code"].as_str().map(str::to_owned);
-        }
-        let start = self.body.find("data-code=\"")? + "data-code=\"".len();
-        let rest = &self.body[start..];
-        Some(rest[..rest.find('"')?].to_owned())
+        self.body.code()
     }
 }
 
@@ -356,7 +354,7 @@ pub fn parse(raw: &[u8]) -> Reply {
     Reply {
         status,
         headers,
-        body: String::from_utf8_lossy(&body).into_owned(),
+        body: body::Body::new(String::from_utf8_lossy(&body).into_owned()),
     }
 }
 

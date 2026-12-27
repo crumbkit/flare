@@ -7,6 +7,7 @@ use crate::faulty::{
     Faults, FaultyAccess, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses,
     FaultySeen, FaultyShares, FaultyTokens,
 };
+use crate::harness::body::Json;
 pub use crate::harness::{CLI_CODE, cli_query_for, code_at, confirm_at, page_form};
 use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
@@ -535,7 +536,7 @@ impl Api {
     }
 
     /// Exchanges `code` for a token with `label`.
-    pub async fn exchange(&self, code: &str, label: &str) -> (u16, Value) {
+    pub async fn exchange(&self, code: &str, label: &str) -> (u16, Json) {
         self.json(
             "POST",
             "/api/tokens/exchange",
@@ -546,10 +547,10 @@ impl Api {
     }
 
     /// The issued-token document for `<name>@example.com` with `label`.
-    pub async fn issued(&self, name: &str, label: &str) -> Value {
+    pub async fn issued(&self, name: &str, label: &str) -> Json {
         let code = self.code_for(name).await;
         let (status, issued) = self.exchange(&code, label).await;
-        assert_eq!(status, 201, "{issued}");
+        assert_eq!(status, 201, "the exchange answered {issued}");
         issued
     }
 
@@ -586,7 +587,7 @@ impl Api {
         path: &str,
         token: Option<&str>,
         body: Value,
-    ) -> (u16, Value) {
+    ) -> (u16, Json) {
         let reply = self
             .call(method, path, token)
             .body("application/json", body.to_string().into_bytes())
@@ -596,7 +597,7 @@ impl Api {
     }
 
     /// Sends a request with no body and reads the JSON reply.
-    pub async fn read(&self, method: &str, path: &str, token: Option<&str>) -> (u16, Value) {
+    pub async fn read(&self, method: &str, path: &str, token: Option<&str>) -> (u16, Json) {
         let reply = self.call(method, path, token).send().await;
         (reply.status, parse(&reply))
     }
@@ -628,9 +629,10 @@ pub fn share_body(title: &str, with: &[&str], re: &[&str]) -> Value {
     })
 }
 
-/// The reply's body as JSON, or `null`.
-pub fn parse(reply: &Reply) -> Value {
-    serde_json::from_str(&reply.body).unwrap_or(Value::Null)
+/// The reply's body as JSON, or `null`, which a failure message prints
+/// without its values.
+pub fn parse(reply: &Reply) -> Json {
+    Json::parse(&reply.body)
 }
 
 /// The session cookie the reply sets.

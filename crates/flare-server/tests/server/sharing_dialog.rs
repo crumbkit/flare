@@ -23,7 +23,7 @@ fn people(list: &Value) -> Vec<&str> {
         .collect()
 }
 
-async fn recipients(api: &Api, cookie: &str, query: &str) -> (u16, Value) {
+async fn recipients(api: &Api, cookie: &str, query: &str) -> (u16, crate::harness::body::Json) {
     let reply = api
         .browser("GET", &format!("/api/recipients{query}"), cookie)
         .send()
@@ -321,13 +321,7 @@ async fn an_owner_shares_from_the_dialog_and_removes_a_grant_in_a_browser() {
     let shots = std::env::var_os("FLARE_JOURNEY_SHOTS").unwrap_or_default();
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/sharing.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "sharing.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &alice)
             .env("FLARE_JOURNEY_SHARES", shares.join(","))

@@ -101,6 +101,24 @@ impl Stores {
         Self::from_clients(config, dynamodb, s3, Policy::STORE, Faults::None)
     }
 
+    /// The stores for `config` on the stand-ins at `endpoints`, whose
+    /// first resend after an unknown outcome waits `gap`. A test gives a gap
+    /// longer than the 20-second deadline, so a write that is sent a second
+    /// time before the deadline shows that it did not wait that gap.
+    #[must_use]
+    pub fn connect_at_with_gap(
+        config: &HostedConfig,
+        endpoints: &Endpoints,
+        gap: Duration,
+    ) -> Self {
+        let (dynamodb, s3) = clients(config, endpoints, true);
+        let policy = Policy {
+            resend_gap: gap,
+            ..Policy::STORE
+        };
+        Self::from_clients(config, dynamodb, s3, policy, Faults::None)
+    }
+
     /// The stores for `config` on the stand-ins at `endpoints`, with
     /// `fault`. A lost or dropped write has a deadline of 1.5 seconds; a
     /// failed first put attempt keeps the stores' own policy, so the SDK's

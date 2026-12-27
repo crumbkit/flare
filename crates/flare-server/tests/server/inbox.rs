@@ -31,12 +31,17 @@ async fn shared(api: &Api) -> (String, String, String) {
     (alice, bob, flare)
 }
 
-async fn inbox(api: &Api, cookie: &str) -> (u16, Value) {
+async fn inbox(api: &Api, cookie: &str) -> (u16, crate::harness::body::Json) {
     let reply = api.browser("GET", "/api/inbox", cookie).send().await;
     (reply.status, parse(&reply))
 }
 
-async fn seen(api: &Api, cookie: &str, flare: &str, body: &Value) -> (u16, Value) {
+async fn seen(
+    api: &Api,
+    cookie: &str,
+    flare: &str,
+    body: &Value,
+) -> (u16, crate::harness::body::Json) {
     let reply = api
         .browser("PUT", &format!("/api/seen/{flare}"), cookie)
         .body("application/json", body.to_string().into_bytes())
@@ -47,7 +52,7 @@ async fn seen(api: &Api, cookie: &str, flare: &str, body: &Value) -> (u16, Value
 
 /// Opens the reading page of `flare` with `cookie`, as the reader's
 /// browser does, and stores the marker the page names.
-async fn open(api: &Api, cookie: &str, flare: &str) -> Value {
+async fn open(api: &Api, cookie: &str, flare: &str) -> crate::harness::body::Json {
     let page = api
         .hosted
         .get(&format!("/s/{flare}"))
@@ -373,13 +378,7 @@ async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/inbox.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "inbox.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_SHARER_COOKIE", &alice)

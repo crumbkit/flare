@@ -49,7 +49,18 @@ export default defineConfig({
   // A failed test is never retried (BASE-12).
   retries: 0,
   reporter: process.env.CI ? "github" : "list",
-  use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
+  // A journey test from flare-server names its own folder with --output, so
+  // journeys that run at once never empty each other's folder. A plain run
+  // writes to test-results/reading.
+  outputDir: "test-results/reading",
+  // A trace holds the per-run server's session cookies, so CI keeps none and
+  // keeps a screenshot of a failed step instead. A local run keeps the trace
+  // of a failed test.
+  use: {
+    trace: process.env.CI ? "off" : "retain-on-failure",
+    screenshot: "only-on-failure",
+    ignoreHTTPSErrors: true,
+  },
   projects: [
     {
       name: "light",

@@ -293,18 +293,7 @@ async fn a_reader_picks_an_older_version_sees_the_banner_and_compares_it_with_th
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args([
-                "exec",
-                "playwright",
-                "test",
-                "tests/acceptance/versions.spec.ts",
-            ])
-            .current_dir(ui)
+        crate::journey::journey(ui, "versions.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &bob)
             .env("FLARE_JOURNEY_FLARE", &id)

@@ -43,10 +43,16 @@ async fn a_browser_with_no_session_is_sent_to_sign_in_and_returns_to_the_cli_log
     let location = reply.header("location").unwrap();
     assert!(
         location.starts_with("/auth/oidc/start?return_to="),
-        "{location}"
+        "the redirect does not start a sign-in"
     );
-    assert!(location.contains("%2Fcli%2Flogin"), "{location}");
-    assert!(location.contains(CLI_CODE), "{location}");
+    assert!(
+        location.contains("%2Fcli%2Flogin"),
+        "the sign-in does not return to /cli/login"
+    );
+    assert!(
+        location.contains(CLI_CODE),
+        "the sign-in's return path leaves out the login code"
+    );
     let cookie = api.session("alice").await;
     let signed_in = api.cli_login(Some(&cookie)).await;
     assert_eq!(signed_in.status, 200);
@@ -121,12 +127,16 @@ async fn an_unknown_revoked_or_expired_token_gets_401_with_flare_login_as_its_re
     // the real one, whose random part can end in "AA".
     let suffix = if token.ends_with("AA") { "BB" } else { "AA" };
     let forged = format!("{}{suffix}", &token[..token.len() - 2]);
-    for bad in [forged.as_str(), "flare_nonsense", "something-else"] {
+    for (case, bad) in [
+        ("forged", forged.as_str()),
+        ("nonsense", "flare_nonsense"),
+        ("not a flare token", "something-else"),
+    ] {
         let (status, body) = api.read("GET", path, Some(bad)).await;
         assert_eq!(
             (status, code(&body)),
             (401, "flare::tokens::sign_in_needed"),
-            "{bad}"
+            "the {case} token"
         );
         assert_eq!(
             body["recovery"]["call"],
@@ -372,7 +382,7 @@ async fn a_cursor_that_is_malformed_of_activity_or_of_the_other_scope_is_bad_cur
             Some(&alice),
         )
         .await;
-    assert_eq!(status, 200, "{page}");
+    assert_eq!(status, 200, "the page answered {}", code(&page));
     assert_eq!(listed(&page).len(), 1);
 }
 
@@ -405,9 +415,12 @@ async fn a_cursor_from_another_caller_lists_only_the_callers_own_shares() {
             Some(&carol),
         )
         .await;
-    assert_eq!(status, 200, "{page}");
-    assert_eq!(listed(&page), [theirs], "{page}");
-    assert!(page.get("next").is_none(), "{page}");
+    assert_eq!(status, 200, "the page answered {}", code(&page));
+    assert_eq!(listed(&page), [theirs]);
+    assert!(
+        page.get("next").is_none(),
+        "the last page names a next cursor"
+    );
 }
 
 #[tokio::test]
@@ -424,7 +437,7 @@ async fn a_share_list_whose_share_store_fails_answers_503_with_no_items_and_answ
     ] {
         let (status, body) = api.read("GET", path, Some(token)).await;
         assert_eq!((status, code(&body)), (503, "flare::shares::unavailable"));
-        assert!(body.get("items").is_none(), "{body}");
+        assert!(body.get("items").is_none(), "the 503 answer lists items");
     }
     api.faults.shares.store(false, Ordering::SeqCst);
     let (status, page) = api
@@ -883,7 +896,7 @@ async fn a_response_from_someone_else_opens_for_the_flares_owner_without_naming_
     let response = api.share(&bob, "Answer", &[], &[&flare]).await;
     let path = format!("/api/shares/{response}");
     let (status, body) = api.read("GET", &path, Some(&alice)).await;
-    assert_eq!(status, 200, "{body}");
+    assert_eq!(status, 200, "the response answered {}", code(&body));
 }
 
 #[tokio::test]

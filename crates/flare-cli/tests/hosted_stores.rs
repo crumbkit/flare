@@ -86,6 +86,9 @@ pub mod tls_front;
     reason = "the TLS provider is test support"
 )]
 pub mod tls_provider;
+#[cfg(unix)]
+#[path = "support/view_token.rs"]
+pub mod view_token;
 
 #[cfg(target_os = "linux")]
 #[path = "hosted_stores/access.rs"]

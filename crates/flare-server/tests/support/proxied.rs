@@ -144,7 +144,7 @@ impl Proxied {
             .send()
             .await;
         assert_eq!(exchanged.status, 201, "{}", exchanged.body);
-        let issued: serde_json::Value = serde_json::from_str(&exchanged.body).unwrap();
+        let issued = crate::harness::body::Json::of(&exchanged.body);
         issued["token"].as_str().unwrap().to_owned()
     }
 }
@@ -168,7 +168,7 @@ impl Proxied {
             .send()
             .await;
         assert_eq!(reply.status, 201, "{}", reply.body);
-        let shared: serde_json::Value = serde_json::from_str(&reply.body).unwrap();
+        let shared = crate::harness::body::Json::of(&reply.body);
         shared["share"]["id"].as_str().unwrap().to_owned()
     }
 }

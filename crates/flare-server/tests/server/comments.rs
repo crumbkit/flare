@@ -25,7 +25,7 @@ async fn post(
     flare: &str,
     parent: Option<&str>,
     key: &str,
-) -> (u16, Value) {
+) -> (u16, crate::harness::body::Json) {
     let mut body = json!({"flare": flare, "body": format!("text {key}"), "key": key});
     if let Some(parent) = parent {
         body["parent"] = json!(parent);

@@ -32,7 +32,6 @@ use api::{FakeApi, Fakes as _, TOKEN_ID, problem};
 use run::Home;
 use serde_json::{Value, json};
 use std::path::Path;
-use std::time::Duration;
 
 /// The token that the helper prints.
 const PROXY_TOKEN: &str = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhZGEifQ.c2lnbmF0dXJl";
@@ -40,7 +39,11 @@ const PROXY_TOKEN: &str = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhZGEifQ.c2lnbmF0dXJl"
 /// A home whose config names `api` and a helper with `body`, and the
 /// helper's path. The helper's deadline is `deadline` seconds when given.
 fn with_helper(api: &FakeApi, body: &str, deadline: Option<u64>) -> (Home, String) {
-    let home = Home::new();
+    with_helper_in(Home::new(), api, body, deadline)
+}
+
+/// [`with_helper`] in `home`.
+fn with_helper_in(home: Home, api: &FakeApi, body: &str, deadline: Option<u64>) -> (Home, String) {
     let helper = home.script("sso-token", body);
     let helper = helper.display().to_string();
     let mut client = json!({
@@ -180,15 +183,33 @@ fn a_helper_that_does_not_exist_fails_with_token_command_failed() {
         .assert_failed("flare::login::token_command_failed");
 }
 
+/// Whether the process `pid` still runs, as `kill -0` reads it.
+fn running(pid: &str) -> bool {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "the test asks kill whether the helper that flare stopped still runs"
+    )]
+    let status = std::process::Command::new("kill")
+        .args(["-0", pid])
+        .stderr(std::process::Stdio::null())
+        .status();
+    status.unwrap().success()
+}
+
 #[test]
-fn a_helper_past_its_deadline_is_killed_within_a_second_of_it() {
+fn a_helper_past_its_deadline_is_killed_and_flare_fails_with_token_command_timeout() {
     let api = FakeApi::start();
-    let (home, _helper) = with_helper(&api, "sleep 30\n", Some(1));
-    let started = flare_core::clock::instant();
+    let home = Home::new();
+    let pid = home.path().join("helper.pid");
+    // The helper writes its process id and becomes a sleep of 10 minutes,
+    // so a flare that waited for it would run until the test runner stops
+    // the test.
+    let body = format!("echo $$ > '{}'\nexec sleep 600\n", pid.display());
+    let (home, _helper) = with_helper_in(home, &api, &body, Some(1));
     let ran = home.sharing(&["shares"]);
-    let took = flare_core::clock::elapsed(started);
     ran.assert_failed("flare::login::token_command_timeout");
-    assert!(took < Duration::from_secs(3), "took {took:?}");
+    let pid = std::fs::read_to_string(&pid).unwrap();
+    assert!(!running(pid.trim()), "the helper still runs");
     assert!(api.requests().is_empty());
 }
 

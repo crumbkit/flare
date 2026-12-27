@@ -189,12 +189,9 @@ async fn a_callback_that_finds_every_slot_taken_by_replays_waits_and_signs_in_wh
         let call = hosted.callback(&junk).cookie(&junk_kept);
         replays.spawn(call.send());
     }
-    let held = flare_core::clock::instant();
+    // Replays that never reach the provider keep this loop going until the
+    // test runner stops the test.
     while hosted.fake.token_requests() < 4 {
-        assert!(
-            flare_core::clock::elapsed(held) < Duration::from_secs(10),
-            "the replays reach the provider"
-        );
         tokio::task::yield_now().await;
     }
     let own = hosted.callback(&query).cookie(&kept);

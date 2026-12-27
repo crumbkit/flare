@@ -36,7 +36,7 @@ async fn three(api: &Api) -> (String, String, String, String) {
     (alice, bob, carol, flare)
 }
 
-async fn responses(api: &Api, token: &str, path: &str) -> (u16, Value) {
+async fn responses(api: &Api, token: &str, path: &str) -> (u16, crate::harness::body::Json) {
     api.read("GET", path, Some(token)).await
 }
 
@@ -286,13 +286,7 @@ async fn a_reader_sees_two_responses_newest_first_in_a_browser() {
     };
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
-        std::process::Command::new("pnpm")
-            .args(["exec", "playwright", "test", "tests/acceptance/responses.spec.ts"])
-            .current_dir(ui)
+        crate::journey::journey(ui, "responses.spec.ts")
             .env("FLARE_JOURNEY_ORIGIN", &origin)
             .env("FLARE_JOURNEY_COOKIE", &cookie)
             .env("FLARE_JOURNEY_SHARE", &flare)
