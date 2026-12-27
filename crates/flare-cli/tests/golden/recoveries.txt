@@ -1,0 +1,186 @@
+flare shares
+  fails with flare::login::needed
+  hint
+
+flare login notaurl
+  fails with flare::login::invalid_server
+  hint
+
+flare login https://flare.example.org --label ''
+  fails with flare::login::invalid_label
+  hint
+
+flare share missing.md --dry-run
+  fails with flare::files::unreadable
+  hint
+
+flare share flare.log --dry-run
+  fails with flare::files::unknown_format
+  hint
+
+flare share review.md --dry-run --out review.md
+  fails with flare::files::same_file
+  hint
+
+flare share review.md --dry-run --out missing/review.html
+  fails with flare::files::unwritable
+  hint
+
+flare metrics missing.log
+  fails with flare::metrics::unreadable
+  hint
+  after a repair, run flare metrics
+    exits 0
+
+flare serve --config missing.json
+  fails with flare::config::unreadable
+  hint
+  hint
+
+flare serve --config review.md
+  fails with flare::config::invalid
+  hint
+
+codes that no start provokes:
+  flare::activity::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::activity::bad_cursor
+    flare::activity::unavailable
+  flare::comments::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::comments::not_found
+    flare::comments::not_author
+    flare::comments::reply_depth
+    flare::comments::invalid
+    flare::comments::anchor_on_reply
+    flare::comments::anchor_kind
+    flare::comments::anchor_invalid
+    flare::comments::too_many
+    flare::comments::too_many_yours
+    flare::comments::unavailable
+  flare::creators::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::creators::unavailable
+  flare::cursors::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::cursors::not_found
+    flare::cursors::too_many
+  flare::grants::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::grants::everyone_unbounded
+    flare::grants::too_many
+    flare::grants::changed
+    flare::grants::through_team
+  flare::html::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::html::no_content_host
+    flare::html::too_large
+    flare::html::not_utf8
+    flare::html::needs_form
+  flare::inbox::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::inbox::unavailable
+  flare::markers::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::markers::unavailable
+  flare::recipients::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::recipients::not_an_address
+    flare::recipients::not_a_username
+    flare::recipients::unavailable
+  flare::requests::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::requests::bad_body
+    flare::requests::bad_query
+    flare::requests::not_found
+    flare::requests::method_not_allowed
+    flare::requests::wrong_host
+    flare::requests::not_this_machine
+    flare::requests::wrong_origin
+    flare::requests::headers_too_large
+    flare::requests::body_too_large
+    flare::requests::upload_too_large
+    flare::requests::slow_body
+    flare::requests::unreadable_body
+  flare::responses::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::responses::bad_cursor
+  flare::search::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::search::invalid
+    flare::search::unknown_person
+  flare::shares::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::shares::not_found
+    flare::shares::not_a_creator
+    flare::shares::invalid
+    flare::shares::too_large
+    flare::shares::forbidden
+    flare::shares::too_many
+    flare::shares::too_many_flares
+    flare::shares::partly_shared
+    flare::shares::no_email
+    flare::shares::no_username
+    flare::shares::bad_cursor
+    flare::shares::unavailable
+  flare::suggestions::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::suggestions::unavailable
+  flare::teams::*: Only a flare server's answer, or a flare serve that starts with a teams document, provokes it, and the suite runs no server.
+    flare::teams::document_refused
+    flare::teams::not_found
+    flare::teams::invalid_name
+    flare::teams::name_taken
+    flare::teams::not_a_member
+    flare::teams::not_a_creator
+    flare::teams::forbidden
+    flare::teams::owner_cannot_leave
+    flare::teams::too_many_members
+    flare::teams::too_many_owned
+    flare::teams::too_many_joined
+    flare::teams::managed_elsewhere
+    flare::teams::unavailable
+  flare::tokens::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::tokens::sign_in_needed
+    flare::tokens::code_refused
+    flare::tokens::not_found
+    flare::tokens::unavailable
+    flare::tokens::bad_credential
+  flare::versions::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::versions::too_many
+    flare::versions::kind_changed
+  flare::images::*: Only a Markdown file with images or a flare server's answer provokes it, and the examples fixture holds no image.
+    flare::images::missing
+    flare::images::outside_folder
+    flare::images::body_too_large
+    flare::images::too_large
+    flare::images::too_many
+    flare::images::bad_path
+    flare::images::duplicate
+    flare::images::unused
+    flare::images::format_refused
+    flare::images::unreadable
+    flare::images::not_an_image
+    flare::images::too_many_pixels
+  flare::server::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::server::port_in_use
+    flare::server::busy
+    flare::server::deadline
+    flare::server::fault
+  flare::oidc::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::oidc::secret_unavailable
+    flare::oidc::provider_unavailable
+  flare::proxy::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::proxy::keys_unavailable
+  flare::pages::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::pages::invalid
+  flare::stores::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::stores::unavailable
+  flare::people::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::people::invalid_person
+  flare::config::identity_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+  flare::config::teams_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+  flare::state::*: Only another flare command that holds a state file's lock, or a state file that the operating system refuses, provokes it.
+    flare::state::busy
+    flare::state::unusable
+  flare::system::*: Only an operating system that refuses a socket, a thread or random bytes provokes it.
+    flare::system::unavailable
+  flare::keychain::*: Only a Keychain that refuses a read or a write provokes it, and the suite touches no Keychain.
+    flare::keychain::unavailable
+  flare::network::*: Only a flare login against a server that cannot be reached or answers badly provokes it, and that login opens a browser or runs a token command first.
+    flare::network::unreachable
+    flare::network::bad_answer
+  flare::opener::*: Only a flare login whose browser opener fails provokes it, and that login needs a reachable server.
+    flare::opener::failed
+  flare::login::failed: Only a flare login that a server refuses provokes it, and the suite runs no server.
+  flare::login::token_command_failed: Only a token command against a reachable server provokes it.
+  flare::login::token_command_timeout: Only a token command against a reachable server provokes it.
+  flare::login::token_command_output: Only a token command against a reachable server provokes it.
+
+codes whose recoveries the check did not follow, because no declared code spells them: 0

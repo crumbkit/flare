@@ -122,6 +122,15 @@
       "budget": null
     },
     {
+      "rule": "recoveries/prose-command",
+      "applies_to": "flare shares",
+      "reason": "With no saved login, flare knows no server address, and a terminal step cannot hold a placeholder, so the hint names flare login for a person to run with their server's address.",
+      "costs": [
+        "An agent must read the command out of the advice to run it, and no test shows that the command still runs."
+      ],
+      "budget": null
+    },
+    {
       "rule": "listings/show-ids",
       "applies_to": "flare show",
       "reason": "flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id",
@@ -136,15 +145,6 @@
       "reason": "the query is the command line's one argument, so a query with an error is a refused command line, and exit code 2 keeps that meaning",
       "costs": [
         "The exit code has two meanings, so an agent must read the failure's code to learn which one applies."
-      ],
-      "budget": null
-    },
-    {
-      "rule": "suite/skip",
-      "applies_to": "Check::Recoveries",
-      "reason": "The sharing commands' recoveries need a flare server; tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.",
-      "costs": [
-        "No test checks this check's rules anywhere in the tool, so a change that breaks one of them passes unnoticed and an agent meets the broken convention."
       ],
       "budget": null
     },

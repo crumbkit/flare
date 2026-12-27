@@ -7,8 +7,12 @@
 #![cfg(test)]
 
 use clap::CommandFactory as _;
-use crumbkit_test::{Allow, Budget, Budgets, Check, Examples, PathBudgets, Rule, Suite};
-use flare_cli::{Cli, TOOL};
+use crumbkit::Code;
+use crumbkit_test::{
+    Allow, Budget, Budgets, Check, Examples, Failing, PathBudgets, Recoveries, Rule, Suite,
+    Unprovoked,
+};
+use flare_cli::{CODES, Cli, TOOL};
 
 /// The reason that the example checks skip the examples of `self usage`,
 /// `self figures list` and `self runs list`.
@@ -40,6 +44,11 @@ const ALLOW: &[Allow] = &[
         Rule::OneScreen,
         "teams delete",
         "teams delete reports the one team that the caller named, so it prints one row.",
+    ),
+    Allow::new(
+        Rule::ProseCommand,
+        "shares",
+        "With no saved login, flare knows no server address, and a terminal step cannot hold a placeholder, so the hint names flare login for a person to run with their server's address.",
     ),
     Allow::new(
         Rule::ShowIds,
@@ -76,6 +85,150 @@ const BUDGETS: Budgets = Budgets::new().root(
     "The root lists 18 verbs, five of them the comment commands, and 9 groups, and each needs a line.",
 );
 
+/// The command lines that fail without a flare server, which start the
+/// recovery check's chains. Each runs in a fresh copy of
+/// tests/fixtures/examples with fresh XDG directories, so no login is saved.
+const STARTS: &[Failing<'_>] = &[
+    Failing::new(code("flare::login::needed"), &["shares"]),
+    Failing::new(code("flare::login::invalid_server"), &["login", "notaurl"]),
+    Failing::new(
+        code("flare::login::invalid_label"),
+        &["login", "https://flare.example.org", "--label", ""],
+    ),
+    Failing::new(
+        code("flare::files::unreadable"),
+        &["share", "missing.md", "--dry-run"],
+    ),
+    Failing::new(
+        code("flare::files::unknown_format"),
+        &["share", "flare.log", "--dry-run"],
+    ),
+    Failing::new(
+        code("flare::files::same_file"),
+        &["share", "review.md", "--dry-run", "--out", "review.md"],
+    ),
+    Failing::new(
+        code("flare::files::unwritable"),
+        &[
+            "share",
+            "review.md",
+            "--dry-run",
+            "--out",
+            "missing/review.html",
+        ],
+    ),
+    Failing::new(
+        code("flare::metrics::unreadable"),
+        &["metrics", "missing.log"],
+    ),
+    Failing::new(
+        code("flare::config::unreadable"),
+        &["serve", "--config", "missing.json"],
+    ),
+    Failing::new(
+        code("flare::config::invalid"),
+        &["serve", "--config", "review.md"],
+    ),
+];
+
+/// The reason for each area whose codes only a flare server's answer
+/// carries.
+const ANSWER: &str = "Only a flare server's answer carries it, and the suite runs no server.";
+
+/// The reason for each area whose codes only a running or starting
+/// `flare serve` writes.
+const HOSTED: &str = "Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.";
+
+/// flare's declared codes that no command line provokes without a flare
+/// server, a Keychain, a browser or a failing system call.
+const UNPROVOKED: &[Unprovoked<'_>] = &[
+    Unprovoked::area("flare", "activity", ANSWER),
+    Unprovoked::area("flare", "comments", ANSWER),
+    Unprovoked::area("flare", "creators", ANSWER),
+    Unprovoked::area("flare", "cursors", ANSWER),
+    Unprovoked::area("flare", "grants", ANSWER),
+    Unprovoked::area("flare", "html", ANSWER),
+    Unprovoked::area("flare", "inbox", ANSWER),
+    Unprovoked::area("flare", "markers", ANSWER),
+    Unprovoked::area("flare", "recipients", ANSWER),
+    Unprovoked::area("flare", "requests", ANSWER),
+    Unprovoked::area("flare", "responses", ANSWER),
+    Unprovoked::area("flare", "search", ANSWER),
+    Unprovoked::area("flare", "shares", ANSWER),
+    Unprovoked::area("flare", "suggestions", ANSWER),
+    Unprovoked::area(
+        "flare",
+        "teams",
+        "Only a flare server's answer, or a flare serve that starts with a teams document, provokes it, and the suite runs no server.",
+    ),
+    Unprovoked::area("flare", "tokens", ANSWER),
+    Unprovoked::area("flare", "versions", ANSWER),
+    Unprovoked::area(
+        "flare",
+        "images",
+        "Only a Markdown file with images or a flare server's answer provokes it, and the examples fixture holds no image.",
+    ),
+    Unprovoked::area("flare", "server", HOSTED),
+    Unprovoked::area("flare", "oidc", HOSTED),
+    Unprovoked::area("flare", "proxy", HOSTED),
+    Unprovoked::area("flare", "pages", HOSTED),
+    Unprovoked::area("flare", "stores", HOSTED),
+    Unprovoked::area("flare", "people", HOSTED),
+    Unprovoked::new(code("flare::config::identity_changed"), HOSTED),
+    Unprovoked::new(code("flare::config::teams_changed"), HOSTED),
+    Unprovoked::area(
+        "flare",
+        "state",
+        "Only another flare command that holds a state file's lock, or a state file that the operating system refuses, provokes it.",
+    ),
+    Unprovoked::area(
+        "flare",
+        "system",
+        "Only an operating system that refuses a socket, a thread or random bytes provokes it.",
+    ),
+    Unprovoked::area(
+        "flare",
+        "keychain",
+        "Only a Keychain that refuses a read or a write provokes it, and the suite touches no Keychain.",
+    ),
+    Unprovoked::area(
+        "flare",
+        "network",
+        "Only a flare login against a server that cannot be reached or answers badly provokes it, and that login opens a browser or runs a token command first.",
+    ),
+    Unprovoked::area(
+        "flare",
+        "opener",
+        "Only a flare login whose browser opener fails provokes it, and that login needs a reachable server.",
+    ),
+    Unprovoked::new(
+        code("flare::login::failed"),
+        "Only a flare login that a server refuses provokes it, and the suite runs no server.",
+    ),
+    Unprovoked::new(
+        code("flare::login::token_command_failed"),
+        "Only a token command against a reachable server provokes it.",
+    ),
+    Unprovoked::new(
+        code("flare::login::token_command_timeout"),
+        "Only a token command against a reachable server provokes it.",
+    ),
+    Unprovoked::new(
+        code("flare::login::token_command_output"),
+        "Only a token command against a reachable server provokes it.",
+    ),
+];
+
+/// Returns the code of `spelling`.
+const fn code(spelling: &'static str) -> Code<'static> {
+    Code::from_spelling(spelling)
+}
+
+/// The settings of flare's recovery check.
+const RECOVERIES: Recoveries<'_> = Recoveries::new(EXAMPLES, CODES)
+    .starts(STARTS)
+    .unprovoked(UNPROVOKED);
+
 /// Everything the checks read, which `conventions!` expands to one test for
 /// each check. `usage`, `export`, `install`, `check` and `print` are the verbs that
 /// `self usage`, `self runs export`, `skills` and `completion` add under a resource, and `create`, `add`,
@@ -93,10 +246,7 @@ const SUITE: Suite<'_> = Suite::new(|| (Cli::command(), TOOL))
     .examples(EXAMPLES)
     .budgets(BUDGETS)
     .path_budgets(PATHS)
-    .skip(
-        Check::Recoveries,
-        "The sharing commands' recoveries need a flare server; tests/serve.rs and tests/sharing.rs assert each failure and the command its recovery names.",
-    )
+    .recoveries(RECOVERIES)
     .skip(
         Check::Twins,
         "Each refusal needs a running server, so tests/serve.rs and tests/sharing.rs pair each refused command line with its admitted twin.",
