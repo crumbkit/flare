@@ -5,16 +5,33 @@
 //! img-parts reads an animation frame's `ANMF` chunk as plain data, so this
 //! module rebuilds each frame itself from its 16-byte header and its `ALPH`,
 //! `VP8 ` and `VP8L` sub-chunks, and drops every other sub-chunk.
+//!
+//! The chunks kept follow the VP8X animation flag: an animated WebP keeps
+//! its `ANIM` and `ANMF` chunks and a still one its image chunks. Of each
+//! id but `ANMF` only the first chunk is kept, and VP8X is cut to its ten
+//! defined bytes with its reserved bits and bytes written as zero.
 
 use super::exif;
 use img_parts::riff::RiffContent;
 use img_parts::webp::{CHUNK_VP8X, WebP};
 use img_parts::{Bytes, ImageEXIF};
 
-/// The chunk ids a stripped WebP keeps.
-const KEPT: [&[u8; 4]; 7] = [
-    b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP",
-];
+/// The chunk ids a stripped still WebP keeps.
+const STILL: [&[u8; 4]; 5] = [b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ICCP"];
+
+/// The chunk ids a stripped animated WebP keeps.
+const ANIMATED: [&[u8; 4]; 4] = [b"VP8X", b"ANIM", b"ANMF", b"ICCP"];
+
+/// The length of a VP8X chunk: a flag byte, three reserved bytes and the
+/// canvas width and height.
+const VP8X_LENGTH: usize = 10;
+
+/// The VP8X flag bits that the format defines: ICC profile, alpha, EXIF,
+/// XMP and animation. The other three are reserved and written as zero.
+const VP8X_FLAGS: u8 = 0b0011_1110;
+
+/// The VP8X flag bit of an animated WebP.
+const ANIMATION_FLAG: u8 = 0b0000_0010;
 
 /// The sub-chunk ids a stripped animation frame keeps, in the orders the
 /// WebP format allows: a lossless image alone, a lossy image alone, or an
@@ -29,8 +46,10 @@ const FRAME_HEADER: usize = 16;
 /// disposal. The other six are reserved and written as zero.
 const FRAME_FLAGS: u8 = 0b0000_0011;
 
-/// The VP8X flag bits of an EXIF chunk and an XMP chunk.
+/// The VP8X flag bit of an EXIF chunk.
 const EXIF_FLAG: u8 = 0b0000_1000;
+
+/// The VP8X flag bit of an XMP chunk.
 const XMP_FLAG: u8 = 0b0000_0100;
 
 /// The data of an `ANMF` chunk with its header, its reserved flag bits
@@ -71,15 +90,30 @@ pub(super) fn frame(data: &[u8]) -> Option<Vec<u8>> {
     shaped.then_some(kept)
 }
 
-/// `bytes` with every chunk but the allowlist's dropped, each animation
-/// frame rebuilt by [`frame`], a new EXIF chunk holding only the
-/// orientation when the original held one, and the VP8X flags saying so;
-/// `None` when it does not parse or a frame is refused.
+/// `bytes` with only the first chunk of each id that [`STILL`] or
+/// [`ANIMATED`] names, as the VP8X animation flag says, and every `ANMF`
+/// chunk, each animation frame rebuilt by [`frame`], a new EXIF chunk
+/// holding only the orientation when the original held one, and VP8X cut
+/// to its defined bytes and flags; `None` when it does not parse, VP8X is
+/// short or a frame is refused.
 pub(super) fn strip(bytes: &[u8]) -> Option<Vec<u8>> {
     let mut webp = WebP::from_bytes(Bytes::copy_from_slice(bytes)).ok()?;
     let orientation = webp.exif().and_then(|tiff| exif::orientation(&tiff));
-    webp.chunks_mut()
-        .retain(|chunk| KEPT.iter().any(|id| **id == chunk.id()));
+    let animated = match webp.chunk_by_id(CHUNK_VP8X) {
+        Some(vp8x) => {
+            let data = vp8x.content().data()?.get(..VP8X_LENGTH)?;
+            data.first()? & ANIMATION_FLAG != 0
+        }
+        None => false,
+    };
+    let kept: &[&[u8; 4]] = if animated { &ANIMATED } else { &STILL };
+    let mut seen = Vec::new();
+    webp.chunks_mut().retain(|chunk| {
+        let id = chunk.id();
+        let first = id == *b"ANMF" || !seen.contains(&id);
+        seen.push(id);
+        first && kept.iter().any(|kept_id| **kept_id == id)
+    });
     for chunk in webp.chunks_mut() {
         if chunk.id() != *b"ANMF" {
             continue;
@@ -95,11 +129,11 @@ pub(super) fn strip(bytes: &[u8]) -> Option<Vec<u8>> {
             continue;
         }
         if let RiffContent::Data(data) = chunk.content_mut() {
-            let mut flags = data.to_vec();
-            if let Some(first) = flags.first_mut() {
-                *first = (*first & !(EXIF_FLAG | XMP_FLAG)) | exif_flag;
-            }
-            *data = Bytes::from(flags);
+            let mut vp8x = data.get(..VP8X_LENGTH)?.to_vec();
+            let (flags, rest) = vp8x.split_first_mut()?;
+            *flags = (*flags & VP8X_FLAGS & !(EXIF_FLAG | XMP_FLAG)) | exif_flag;
+            rest.get_mut(..3)?.fill(0);
+            *data = Bytes::from(vp8x);
         }
     }
     Some(webp.encoder().bytes().to_vec())

@@ -1,6 +1,7 @@
-//! Tests of the frames of an animated WebP: each frame keeps its header and
+//! Tests of the chunks of a WebP: each animation frame keeps its header and
 //! its image sub-chunks in an order the format allows, with their padding,
-//! and loses every other sub-chunk.
+//! and loses every other sub-chunk; the chunks kept follow the animation
+//! flag, one of each id, and VP8X keeps only its defined bytes.
 
 use super::fixtures::{holds, webp_chunks};
 use crate::images::webp::frame;
@@ -56,19 +57,36 @@ fn anmf(sub_chunks: &[u8]) -> Vec<u8> {
     sub_chunk(b"ANMF", &[header.as_slice(), sub_chunks].concat(), 0)
 }
 
-/// An animated 16 by 12 WebP whose frames are `frames`, each an `ANMF`.
-fn animated(frames: &[Vec<u8>]) -> Vec<u8> {
-    let mut vp8x = vec![0b0000_0010, 0, 0, 0];
-    vp8x.extend_from_slice(&15_u32.to_le_bytes()[..3]);
-    vp8x.extend_from_slice(&11_u32.to_le_bytes()[..3]);
-    let body = [
-        sub_chunk(b"VP8X", &vp8x, 0),
-        sub_chunk(b"ANIM", &[0, 0, 0, 0, 0, 0], 0),
-        frames.concat(),
-    ]
-    .concat();
+/// The data of a VP8X chunk of a 16 by 12 canvas with `flags`.
+fn vp8x(flags: u8) -> Vec<u8> {
+    let mut data = vec![flags, 0, 0, 0];
+    data.extend_from_slice(&15_u32.to_le_bytes()[..3]);
+    data.extend_from_slice(&11_u32.to_le_bytes()[..3]);
+    data
+}
+
+/// The data of an `ANIM` chunk: a background colour and a loop count.
+const ANIM: [u8; 6] = [0; 6];
+
+/// A WebP whose chunks are `chunks`.
+fn riff(chunks: &[Vec<u8>]) -> Vec<u8> {
+    let body = chunks.concat();
     let size = u32::try_from(body.len() + 4).unwrap().to_le_bytes();
     [b"RIFF".as_slice(), &size, b"WEBP", &body].concat()
+}
+
+/// An animated 16 by 12 WebP whose frames are `frames`, each an `ANMF`.
+fn animated(frames: &[Vec<u8>]) -> Vec<u8> {
+    let head = [
+        sub_chunk(b"VP8X", &vp8x(0b0000_0010), 0),
+        sub_chunk(b"ANIM", &ANIM, 0),
+    ];
+    riff(&[head.as_slice(), frames].concat())
+}
+
+/// The ids of the top-level chunks of a WebP.
+fn ids(webp: &[u8]) -> Vec<[u8; 4]> {
+    webp_chunks(webp).into_iter().map(|(id, _)| id).collect()
 }
 
 /// The RGBA buffers of each frame of an animated WebP.
@@ -111,22 +129,14 @@ fn an_animated_webp_frame_loses_an_unknown_sub_chunk_and_decodes_to_the_same_fra
         anmf(&sub_chunk(b"VP8L", &first, 0)),
         anmf(&sub_chunk(b"VP8L", &second, 0)),
     ]);
-    let tagged = animated(&[
-        anmf(
-            &[
-                sub_chunk(b"VP8L", &first, 0),
-                sub_chunk(b"XTRA", FRAME_WORD, 0),
-            ]
-            .concat(),
-        ),
-        anmf(
-            &[
-                sub_chunk(b"VP8L", &second, 0),
-                sub_chunk(b"XTRA", FRAME_WORD, 0),
-            ]
-            .concat(),
-        ),
-    ]);
+    let tag = |image: &[u8]| {
+        let parts = [
+            sub_chunk(b"VP8L", image, 0),
+            sub_chunk(b"XTRA", FRAME_WORD, 0),
+        ];
+        anmf(&parts.concat())
+    };
+    let tagged = animated(&[tag(&first), tag(&second)]);
     assert!(holds(&tagged, FRAME_WORD));
     let cleaned = clean(&tagged).unwrap().bytes;
     assert!(!holds(&cleaned, FRAME_WORD));
@@ -144,9 +154,8 @@ fn an_animated_webp_frame_loses_an_unknown_sub_chunk_and_decodes_to_the_same_fra
 }
 
 #[test]
-fn odd_sized_sub_chunks_in_a_frame_keep_a_zero_pad_byte_and_reserved_flag_bits_are_cleared() {
-    let mut header = vec![7; 15];
-    header.push(0xFF);
+fn odd_sized_sub_chunks_in_a_frame_keep_their_padding() {
+    let header = [7_u8; 16];
     let alpha = [&[0_u8][..], &[255; 192]].concat();
     let lossy = [1_u8, 2, 3, 4, 5];
     let data = [
@@ -156,23 +165,47 @@ fn odd_sized_sub_chunks_in_a_frame_keep_a_zero_pad_byte_and_reserved_flag_bits_a
         &sub_chunk(b"VP8 ", &lossy, 0xAA),
     ]
     .concat();
-    let mut expected = vec![7; 15];
-    expected.push(0b0000_0011);
-    expected.extend(sub_chunk(b"ALPH", &alpha, 0));
-    expected.extend(sub_chunk(b"VP8 ", &lossy, 0));
-    assert_eq!(frame(&data), Some(expected));
+    let kept = frame(&data).unwrap();
+    let found = sub_chunks(&kept);
+    let ids: Vec<_> = found.iter().map(|(id, _)| *id).collect();
+    assert_eq!(ids, [*b"ALPH", *b"VP8 "]);
+    for (_, at) in &found {
+        assert_eq!(at % 2, 0, "each sub-chunk starts at an even offset");
+    }
+    let alpha_end = 16 + 8 + alpha.len();
+    assert_eq!(&kept[24..alpha_end], alpha.as_slice());
+    assert_eq!(kept[alpha_end], 0, "the pad byte is zero");
+    assert_eq!(kept.last(), Some(&0), "the last pad byte is zero");
 }
 
 #[test]
-fn a_frame_with_a_second_image_sub_chunk_or_alpha_after_its_image_is_refused() {
-    let first = sub_chunk(b"VP8L", &vp8l(64), 0);
-    for extra in [
-        sub_chunk(b"VP8L", FRAME_WORD, 0),
-        sub_chunk(b"VP8 ", FRAME_WORD, 0),
-        sub_chunk(b"ALPH", FRAME_WORD, 0),
-    ] {
-        let tagged = animated(&[anmf(&[first.as_slice(), &extra].concat())]);
-        assert_eq!(clean(&tagged), Err(Refused::Unreadable));
+fn reserved_flag_bits_of_a_frame_are_written_as_zero() {
+    let mut data = vec![7_u8; 15];
+    data.push(0xFF);
+    data.extend(sub_chunk(b"VP8L", &vp8l(64), 0));
+    let kept = frame(&data).unwrap();
+    assert_eq!(kept[15], 0b0000_0011);
+    assert_eq!(&kept[16..], &data[16..]);
+}
+
+#[test]
+fn each_sub_chunk_order_the_format_does_not_allow_is_refused() {
+    let image = sub_chunk(b"VP8L", &[1, 2, 3], 0);
+    let lossy = sub_chunk(b"VP8 ", &[1, 2, 3], 0);
+    let alpha = sub_chunk(b"ALPH", &[1, 2, 3], 0);
+    let orders: [&[&Vec<u8>]; 8] = [
+        &[],
+        &[&alpha],
+        &[&alpha, &image],
+        &[&lossy, &alpha],
+        &[&image, &alpha],
+        &[&image, &image],
+        &[&lossy, &image],
+        &[&alpha, &alpha, &lossy],
+    ];
+    for order in orders {
+        let parts: Vec<u8> = order.iter().flat_map(|part| part.iter().copied()).collect();
+        assert_eq!(frame(&[[0_u8; 16].as_slice(), &parts].concat()), None);
     }
 }
 
@@ -196,4 +229,90 @@ fn a_frame_with_no_image_sub_chunk_is_refused() {
         clean(&animated(&[anmf(&only_extra)])),
         Err(Refused::Unreadable)
     );
+}
+
+#[test]
+fn a_refused_second_frame_refuses_the_image() {
+    let good = anmf(&sub_chunk(b"VP8L", &vp8l(64), 0));
+    let bad = anmf(
+        &[
+            sub_chunk(b"VP8L", &vp8l(64), 0),
+            sub_chunk(b"VP8L", FRAME_WORD, 0),
+        ]
+        .concat(),
+    );
+    assert!(clean(&animated(&[good.clone(), good.clone()])).is_ok());
+    assert_eq!(clean(&animated(&[good, bad])), Err(Refused::Unreadable));
+}
+
+#[test]
+fn a_still_webp_loses_anim_and_anmf_chunks() {
+    let image = sub_chunk(b"VP8L", &vp8l(64), 0);
+    let still = riff(&[
+        sub_chunk(b"VP8X", &vp8x(0), 0),
+        sub_chunk(b"ANIM", FRAME_WORD, 0),
+        image.clone(),
+        anmf(&[image.as_slice(), &sub_chunk(b"XTRA", ODD_WORD, 0)].concat()),
+    ]);
+    let cleaned = clean(&still).unwrap().bytes;
+    assert!(!holds(&cleaned, FRAME_WORD));
+    assert!(!holds(&cleaned, ODD_WORD));
+    assert!(
+        !ids(&cleaned)
+            .iter()
+            .any(|id| id == b"ANIM" || id == b"ANMF")
+    );
+    assert!(ids(&cleaned).contains(b"VP8L"));
+}
+
+#[test]
+fn an_animated_webp_loses_its_top_level_image_chunks() {
+    let frame = anmf(&sub_chunk(b"VP8L", &vp8l(64), 0));
+    let tagged = riff(&[
+        sub_chunk(b"VP8X", &vp8x(0b0000_0010), 0),
+        sub_chunk(b"ANIM", &ANIM, 0),
+        sub_chunk(b"VP8L", FRAME_WORD, 0),
+        sub_chunk(b"ALPH", ODD_WORD, 0),
+        frame,
+    ]);
+    let cleaned = clean(&tagged).unwrap().bytes;
+    assert!(!holds(&cleaned, FRAME_WORD));
+    assert!(!holds(&cleaned, ODD_WORD));
+    assert_eq!(ids(&cleaned), [*b"VP8X", *b"ANIM", *b"ANMF"]);
+}
+
+#[test]
+fn only_the_first_chunk_of_each_id_is_kept() {
+    let frame = anmf(&sub_chunk(b"VP8L", &vp8l(64), 0));
+    let tagged = riff(&[
+        sub_chunk(b"VP8X", &vp8x(0b0000_0010), 0),
+        sub_chunk(b"VP8X", FRAME_WORD, 0),
+        sub_chunk(b"ANIM", &ANIM, 0),
+        sub_chunk(b"ANIM", ODD_WORD, 0),
+        frame.clone(),
+        frame,
+    ]);
+    let cleaned = clean(&tagged).unwrap().bytes;
+    assert!(!holds(&cleaned, FRAME_WORD));
+    assert!(!holds(&cleaned, ODD_WORD));
+    assert_eq!(ids(&cleaned), [*b"VP8X", *b"ANIM", *b"ANMF", *b"ANMF"]);
+}
+
+#[test]
+fn vp8x_keeps_its_ten_defined_bytes_with_reserved_fields_zeroed_or_is_refused() {
+    let mut long = vp8x(0b1100_0011);
+    long[1..4].copy_from_slice(&[0xAA; 3]);
+    long.extend_from_slice(FRAME_WORD);
+    let frame = anmf(&sub_chunk(b"VP8L", &vp8l(64), 0));
+    let with = |vp8x: &[u8]| {
+        riff(&[
+            sub_chunk(b"VP8X", vp8x, 0),
+            sub_chunk(b"ANIM", &ANIM, 0),
+            frame.clone(),
+        ])
+    };
+    let cleaned = clean(&with(&long)).unwrap().bytes;
+    assert!(!holds(&cleaned, FRAME_WORD));
+    assert_eq!(webp_chunks(&cleaned)[0], (*b"VP8X", vp8x(0b0000_0010)));
+    assert_eq!(clean(&with(&long[..9])), Err(Refused::Unreadable));
 }
