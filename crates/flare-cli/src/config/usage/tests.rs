@@ -165,3 +165,37 @@ fn readers_signed_in_on_a_site_that_admits_a_list_of_addresses_is_admitted() {
         Some(UsageReaders::SignedIn)
     );
 }
+
+/// The hosted section of [`HOSTED`] with `extra` in it.
+fn section(extra: &str) -> crate::config::HostedSection {
+    let file: serde_json::Value = serde_json::from_str(&hosted_with(extra)).unwrap();
+    serde_json::from_value(file["hosted"].clone()).unwrap()
+}
+
+#[test]
+fn readers_signed_in_is_refused_under_the_parsed_anyone_rule_and_admitted_under_a_list_or_domain() {
+    use flare_auth_oidc::{Admit, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
+    use flare_core::{IdentityKind, PrincipalId};
+    let section = section(r#""usage":{"readers":"signed in"}"#);
+    let kind = IdentityKind::Email;
+    let refused = super::usage(&section, &Admit::Anyone, kind).map(|_| ());
+    assert_eq!(
+        refused,
+        Err("hosted.usage readers \"signed in\" would show the usage page to anyone, because admit is anyone; set readers to \"admins\".".to_owned())
+    );
+    let ana = AllowEntry::new(
+        kind.person("ana@example.com").unwrap(),
+        PrincipalId::try_from("google:ana").unwrap(),
+    );
+    let domain = DomainRule::new(WorkspaceDomain::try_from("example.com").unwrap());
+    for admit in [
+        Admit::Emails(AllowList::new(vec![ana]).unwrap()),
+        Admit::Domain(domain),
+    ] {
+        let readers = super::usage(&section, &admit, kind).unwrap();
+        assert_eq!(
+            readers.map(|readers| *readers),
+            Some(UsageReaders::SignedIn)
+        );
+    }
+}
