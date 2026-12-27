@@ -306,15 +306,14 @@ fn initials_come_from_the_first_two_words_of_the_local_part() {
 }
 
 #[test]
-fn a_date_shows_its_day_month_and_year() {
-    assert_eq!(
-        date(1_795_219_200),
-        (
-            String::from("21 Nov 2026"),
-            String::from("2026-11-21T00:00:00Z")
-        )
+fn the_line_names_the_date_of_the_version_as_a_short_time_element() {
+    let mut late = reading();
+    late.published = 1_795_303_800;
+    let html = page(&late, "Text.\n", None);
+    assert!(
+        html.contains(" \u{b7} <time datetime=\"2026-11-21T23:30:00Z\" data-form=\"short\">21 Nov 2026</time></span></div>"),
+        "{html}"
     );
-    assert_eq!(date(0).0, "1 Jan 1970");
 }
 
 /// The page's foot, from its opening tag to its closing one.

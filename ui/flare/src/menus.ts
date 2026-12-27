@@ -6,7 +6,10 @@
 // as a Tab past its last item, closes it, and so does a press outside it.
 // Focus leaving for no element is not enough: Safari does not focus a
 // pressed button, so the focus leaves the menu as its button is pressed,
-// and closing then would hide the button before the click lands.
+// and closing then would hide the button before the click lands. The entry
+// also shows each server date in the reader's time zone (dates.ts).
+
+import { showDates } from "./dates.ts";
 
 /** The header menus in `root`. */
 function headerMenus(root: Document): HTMLDetailsElement[] {
@@ -57,4 +60,7 @@ export function watchMenus(root: Document): () => void {
   };
 }
 
-if (typeof document !== "undefined") watchMenus(document);
+if (typeof document !== "undefined") {
+  watchMenus(document);
+  showDates(document);
+}

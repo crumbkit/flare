@@ -116,8 +116,8 @@ fn a_row_links_the_title_and_names_the_format_the_latest_version_and_the_first_s
         title: String::from("On-call handbook"),
         html: false,
         version: 7,
-        // 8 December 2026, 10:00 UTC.
-        shared: 1_796_724_000,
+        // 21 November 2026, 23:30 UTC.
+        shared: 1_795_303_800,
     };
     let page = OwnedRow {
         id: String::from("fedcba9876543210fedcba9876543210"),
@@ -133,7 +133,7 @@ fn a_row_links_the_title_and_names_the_format_the_latest_version_and_the_first_s
         ("/mine", None),
     );
     assert!(
-        html.contains("<li class=\"item\"><div class=\"item-main\"><a class=\"item-title\" href=\"/s/0123456789abcdef0123456789abcdef\">On-call handbook</a><div class=\"item-meta\"><span class=\"chip\">Markdown</span><span>version 7</span></div></div><div class=\"item-side\">first shared <time datetime=\"2026-12-08T10:00:00Z\">8 Dec 2026</time></div></li>"),
+        html.contains("<li class=\"item\"><div class=\"item-main\"><a class=\"item-title\" href=\"/s/0123456789abcdef0123456789abcdef\">On-call handbook</a><div class=\"item-meta\"><span class=\"chip\">Markdown</span><span>version 7</span></div></div><div class=\"item-side\">first shared <time datetime=\"2026-11-21T23:30:00Z\" data-form=\"short\">21 Nov 2026</time></div></li>"),
         "{html}"
     );
     assert!(

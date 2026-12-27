@@ -134,9 +134,7 @@ where
         .await
         .map_err(|_| Code::SharesUnavailable)?;
     let src = format!("{}/v/{token}", host.origin().as_str());
-    let (date, _) = reading::date(reading.published);
-    let caption = format!("Version {}, {date}", reading.version);
-    let frame = frame::uploaded(&src, &caption);
+    let frame = frame::uploaded(&src, reading.version, reading.published);
     let reader = admitted.principal.email().map_or_else(
         || admitted.principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),

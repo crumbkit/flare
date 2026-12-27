@@ -8,6 +8,8 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- Every date a reader sees on a flare page shows in the reader's time
+  zone; the usage page keeps UTC.
 - The sharing dialog marks and names a person or team that a share
   refuses, and draws initials by the rule that the comments use.
 - When a team's directory id changes while a grant to it is written, that

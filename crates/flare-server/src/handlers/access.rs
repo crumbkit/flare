@@ -25,6 +25,7 @@ use super::Ctx;
 use crate::appearance::Look;
 use crate::assets;
 use crate::auth::Admitted;
+use crate::dates::{self, Form};
 use crate::docs::escape;
 use crate::header::header;
 use crate::metrics::{Event, Limit};
@@ -61,22 +62,6 @@ body.access { background: var(--app); color: var(--fg); font-family: var(--font-
 /// The header's links to the Inbox and Shared by me.
 pub(crate) const NAV: &str = "<a href=\"/inbox\">Inbox</a><a href=\"/mine\">Shared by me</a>";
 
-/// The months, as the page names them in full.
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
 /// What the no-access page says under its line.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Gate {
@@ -89,24 +74,6 @@ pub(crate) enum Gate {
     /// The person made the most new requests one person makes in one UTC
     /// day: the ask-tomorrow message and no button.
     Limit,
-}
-
-/// The date of `seconds` since 1970, such as "13 December 2026", and as an
-/// RFC 3339 time.
-pub(crate) fn long_date(seconds: u64) -> (String, String) {
-    let stamp = flare_contract::utc(seconds);
-    let mut parts = stamp.get(..10).unwrap_or_default().split('-');
-    let (Some(year), Some(month), Some(day)) = (parts.next(), parts.next(), parts.next()) else {
-        return (stamp.clone(), stamp);
-    };
-    let month = month
-        .parse::<usize>()
-        .ok()
-        .and_then(|month| MONTHS.get(month.wrapping_sub(1)))
-        .copied()
-        .unwrap_or(month);
-    let day = day.trim_start_matches('0');
-    (format!("{day} {month} {year}"), stamp)
 }
 
 /// The no-access page of share `id` for `reader`, drawn with `look`,
@@ -125,14 +92,10 @@ pub(crate) fn document(
     );
     let under = match gate {
         Gate::Ask => button,
-        Gate::Asked(seconds) => {
-            let (shown, stamp) = long_date(seconds);
-            format!(
-                "<p class=\"msg good\" role=\"status\">Your request for access was sent on <time datetime=\"{stamp}\">{shown}</time>.</p>",
-                stamp = escape(&stamp),
-                shown = escape(&shown),
-            )
-        }
+        Gate::Asked(seconds) => format!(
+            "<p class=\"msg good\" role=\"status\">Your request for access was sent on {}.</p>",
+            dates::element(seconds, Form::Long),
+        ),
         Gate::Failed => format!(
             "<p class=\"msg bad\" role=\"alert\">Your request may not have been sent. Try again.</p>{button}"
         ),

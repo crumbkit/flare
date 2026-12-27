@@ -62,6 +62,12 @@ fn the_page_shows_seven_counts_the_chart_the_table_and_the_foot() {
 }
 
 #[test]
+fn the_usage_page_keeps_its_times_in_utc_for_every_reader() {
+    let page = html(&plain(), "robin@example.org", &counted(), true, None);
+    assert!(!page.contains("data-form"), "{page}");
+}
+
+#[test]
 fn a_page_without_teams_leaves_the_teams_tile_and_json_value_out() {
     let page = html(&plain(), "robin@example.org", &counted(), false, None);
     assert_eq!(page.matches("class=\"stat\"").count(), 6);
