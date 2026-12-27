@@ -118,7 +118,8 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
 }
 
 /// A revoke that names a directory id leaves a grant that records another
-/// id and answers `Changed` with its role, and ends one that records it.
+/// id or none and answers `Changed` with its role, and ends one that
+/// records it.
 ///
 /// # Errors
 ///
@@ -159,5 +160,18 @@ pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantSt
     let answer = store.revoke(named(&held_id)).await;
     ensure(answer == Ok(()), clause, || format!("same id: {answer:?}"))?;
     let read = unexpected(store.get(&shared, &team).await)?;
-    ensure(read.is_none(), clause, || format!("after revoke {read:?}"))
+    ensure(read.is_none(), clause, || format!("after revoke {read:?}"))?;
+    let written = write(
+        &shared,
+        &team,
+        Role::Reader,
+        None,
+        contract_fixture.by_owner(),
+        6,
+    );
+    unexpected(store.grant(written).await)?;
+    let answer = store.revoke(named(&held_id)).await;
+    ensure(answer == changed, clause, || format!("no id: {answer:?}"))?;
+    let read = unexpected(store.get(&shared, &team).await)?;
+    ensure(read.is_some(), clause, || format!("no id kept {read:?}"))
 }

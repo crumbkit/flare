@@ -72,7 +72,8 @@ says.
   with `flare revoke`.
 - When a team's `id` changes while a grant to it is written, that grant
   removes itself and answers `flare::teams::not_found`. A grant to the same
-  share that another request made with the new `id` stays.
+  share that another request wrote with the new `id` after that grant
+  stays.
 - A grant made before grants recorded an `id` records none, so it opens
   nothing and shows as `dormant` until the owner grants the team again.
 
