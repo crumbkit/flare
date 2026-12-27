@@ -6,7 +6,7 @@ use crate::codes::Failed;
 use crate::documents::{GrantRow, RevokedOut};
 use crate::env::Snapshot;
 use crumbkit::Listing;
-use flare_contract::{GrantEntry, GrantRole, GrantState, GranteeKind, RevokeRequest, Revoked};
+use flare_contract::{GrantEntry, GrantState, RevokeRequest, Revoked};
 use reqwest::Method;
 use serde::Deserialize;
 
@@ -57,22 +57,9 @@ pub(crate) async fn grants(args: &GrantsArgs, env: &Snapshot) -> Result<Listing<
         .into_iter()
         .map(|entry| GrantRow {
             grantee: entry.grantee,
-            kind: match entry.kind {
-                GranteeKind::Person => "person",
-                GranteeKind::Team => "team",
-                GranteeKind::Everyone => "everyone",
-            }
-            .to_owned(),
-            role: match entry.role {
-                GrantRole::Admin => "admin",
-                GrantRole::Reader => "reader",
-            }
-            .to_owned(),
-            state: match entry.state {
-                GrantState::Active => "active",
-                GrantState::Dormant => "dormant",
-            }
-            .to_owned(),
+            kind: entry.kind,
+            role: entry.role,
+            state: entry.state,
             granted_by: entry.granted_by,
             created: entry.created,
             audience: entry.audience,

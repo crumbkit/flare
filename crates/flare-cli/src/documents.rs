@@ -12,6 +12,7 @@ pub(crate) use metrics::{METRICS, MetricRow, MetricTotal, MetricTotals};
 pub(crate) use shares::{GRANT, SHARE, SHOW, ShareOut, SharedOut, Shown};
 
 use crumbkit::{Document, Listing, Row};
+use flare_contract::Role;
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -89,7 +90,7 @@ pub(crate) struct ShareRow {
     pub(crate) owner: String,
     /// The caller's role: `owner`, `admin` or `reader`.
     #[row(column)]
-    pub(crate) role: String,
+    pub(crate) role: Role,
     /// The latest version.
     #[row(column)]
     pub(crate) version: u32,
@@ -124,6 +125,22 @@ pub(crate) const SHARES: Document<Listing<ShareRow, SharesNext>> = Document::new
 )
 .when_empty("No shares.");
 
+/// What happened in one item of `flare activity`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub(crate) enum ActivityKind {
+    /// A flare responds to the flare.
+    Response,
+    /// A comment was written on the flare.
+    Comment,
+    /// A reply to a comment was written.
+    Reply,
+    /// A comment or reply was edited.
+    Edited,
+    /// A comment or reply was deleted.
+    Deleted,
+}
+
 /// One response in `flare activity`.
 #[derive(Debug, Serialize, JsonSchema, Row)]
 pub(crate) struct ActivityRow {
@@ -132,7 +149,7 @@ pub(crate) struct ActivityRow {
     pub(crate) flare: String,
     /// What happened: `response`, `comment`, `reply`, `edited` or `deleted`.
     #[row(column)]
-    pub(crate) kind: String,
+    pub(crate) kind: ActivityKind,
     /// The id of the response, the flare that answers `flare`, for a response.
     #[row(column)]
     pub(crate) response: Option<String>,

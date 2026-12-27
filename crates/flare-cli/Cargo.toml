@@ -25,7 +25,10 @@ clap.workspace = true
 crumbkit.workspace = true
 # crumbkit-durable replaces the saved login file whole (DUR-1).
 crumbkit-durable.workspace = true
-crumbkit-process.workspace = true
+# The `forward` feature stops the token command, the opener and the
+# Keychain run when Ctrl-C ends any command but `flare serve`, and writes
+# the usage line first (KIT-PROC-1).
+crumbkit-process = { workspace = true, features = ["forward"] }
 # `flare skills` writes the embedded skill into agent skills directories.
 crumbkit-skills.workspace = true
 crumbkit-usage.workspace = true

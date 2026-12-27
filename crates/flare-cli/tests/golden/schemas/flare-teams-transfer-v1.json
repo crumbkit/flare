@@ -21,6 +21,36 @@
     "data"
   ],
   "$defs": {
+    "ManagedBy": {
+      "description": "Who keeps a team.",
+      "oneOf": [
+        {
+          "description": "flare keeps the team, and its owner changes it.",
+          "type": "string",
+          "const": "flare"
+        },
+        {
+          "description": "Your organisation's directory keeps the team, and flare cannot change it.",
+          "type": "string",
+          "const": "directory"
+        }
+      ]
+    },
+    "TeamRole": {
+      "description": "What the caller is to a team.",
+      "oneOf": [
+        {
+          "description": "The caller owns the team and alone manages it.",
+          "type": "string",
+          "const": "owner"
+        },
+        {
+          "description": "The caller is a member.",
+          "type": "string",
+          "const": "member"
+        }
+      ]
+    },
     "TeamRow": {
       "description": "One team.",
       "type": "object",
@@ -34,7 +64,7 @@
         },
         "managed_by": {
           "description": "Who keeps the team: `flare`, or `directory` for a team that your organisation's directory keeps and flare cannot change.",
-          "type": "string"
+          "$ref": "#/$defs/ManagedBy"
         },
         "members": {
           "description": "How many members the team has, its owner included.",
@@ -55,7 +85,7 @@
         },
         "role": {
           "description": "What you are to the team: `owner` or `member`.",
-          "type": "string"
+          "$ref": "#/$defs/TeamRole"
         }
       },
       "required": [

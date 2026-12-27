@@ -1168,7 +1168,7 @@
         },
         {
           "const": "dormant",
-          "description": "The grant is to a team that is being deleted, or to a name no team\nhas, and opens nothing. The team's delete removes it, and the\nshare's owner may remove it with `flare revoke`.",
+          "description": "The grant is to a team and opens nothing: its team is being\ndeleted, and the delete removes the grant; or its directory team is\nmissing from the teams document, is listed there under another id,\nor was granted before grants recorded ids, and the share's owner\ngrants the team again or removes the grant with `flare revoke`.",
           "type": "string"
         }
       ]

@@ -7,12 +7,9 @@ use crate::documents::{ACTIVITY, GRANT, GRANTS, REVOKE, SHARE, SHARES};
 use clap::Args;
 use crumbkit::help::{Effects, Example, Leaf};
 use crumbkit::{DryRun, Page, Yes};
-use flare_core::CursorName;
+use flare_core::{CursorName, MAX_FLARES};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
-
-/// The most flares one `flare activity` names.
-const MAX_FLARES: usize = 16;
 
 /// The arguments of `flare login`.
 #[derive(Debug, Args)]

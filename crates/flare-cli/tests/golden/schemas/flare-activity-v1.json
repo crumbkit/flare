@@ -111,6 +111,36 @@
     "summary"
   ],
   "$defs": {
+    "ActivityKind": {
+      "description": "What happened in one item of `flare activity`.",
+      "oneOf": [
+        {
+          "description": "A flare responds to the flare.",
+          "type": "string",
+          "const": "response"
+        },
+        {
+          "description": "A comment was written on the flare.",
+          "type": "string",
+          "const": "comment"
+        },
+        {
+          "description": "A reply to a comment was written.",
+          "type": "string",
+          "const": "reply"
+        },
+        {
+          "description": "A comment or reply was edited.",
+          "type": "string",
+          "const": "edited"
+        },
+        {
+          "description": "A comment or reply was deleted.",
+          "type": "string",
+          "const": "deleted"
+        }
+      ]
+    },
     "ActivityRow": {
       "description": "One response in `flare activity`.",
       "type": "object",
@@ -150,7 +180,7 @@
         },
         "kind": {
           "description": "What happened: `response`, `comment`, `reply`, `edited` or `deleted`.",
-          "type": "string"
+          "$ref": "#/$defs/ActivityKind"
         },
         "parent": {
           "description": "The comment a reply answers, or an edited or deleted reply is on.",

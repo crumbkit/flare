@@ -62,6 +62,21 @@ impl TryFrom<&str> for Cursor {
     }
 }
 
+/// A cursor is written as its text, and text that is not a cursor is
+/// refused when it is read.
+impl serde::Serialize for Cursor {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(self)
+    }
+}
+
+impl<'de> serde::Deserialize<'de> for Cursor {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        Self::try_from(text.as_str()).map_err(serde::de::Error::custom)
+    }
+}
+
 /// The version prefix of every share cursor this contract writes. A
 /// change to the order of a share list takes a new prefix.
 const SHARE_PREFIX: &str = "fs1.";

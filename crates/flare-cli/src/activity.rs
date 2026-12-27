@@ -7,7 +7,7 @@ use crate::client::Api;
 use crate::codes::sharing::activity_call;
 use crate::codes::{Failed, NextRun, Refused, SharingFailed};
 use crate::cursors;
-use crate::documents::{ActivityRow, Next};
+use crate::documents::{ActivityKind, ActivityRow, Next};
 use crate::env::Snapshot;
 use crate::sharing::{body, session, share_id};
 use crumbkit::{Listing, Step};
@@ -20,8 +20,8 @@ use reqwest::Method;
 const MAX_RESPONSES: usize = 100;
 
 fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
-    let row = |kind: &str, flare, comment, parent, by, body, at| ActivityRow {
-        kind: kind.to_owned(),
+    let row = |kind, flare, comment, parent, by, body, at| ActivityRow {
+        kind,
         flare,
         response: None,
         title: None,
@@ -48,7 +48,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             title: Some(title),
             version: Some(version),
             also: also.into_iter().map(|other| other.id).collect(),
-            ..row("response", flare, None, None, owner, None, at)
+            ..row(ActivityKind::Response, flare, None, None, owner, None, at)
         }),
         ActivityItem::Comment {
             flare,
@@ -57,7 +57,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             body,
             at,
         } => Some(row(
-            "comment",
+            ActivityKind::Comment,
             flare,
             Some(comment),
             None,
@@ -73,7 +73,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             body,
             at,
         } => Some(row(
-            "reply",
+            ActivityKind::Reply,
             flare,
             Some(comment),
             Some(parent),
@@ -89,7 +89,7 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             body,
             at,
         } => Some(row(
-            "edited",
+            ActivityKind::Edited,
             flare,
             Some(comment),
             parent,
@@ -103,7 +103,15 @@ fn activity_row(item: ActivityItem) -> Option<ActivityRow> {
             parent,
             by,
             at,
-        } => Some(row("deleted", flare, Some(comment), parent, by, None, at)),
+        } => Some(row(
+            ActivityKind::Deleted,
+            flare,
+            Some(comment),
+            parent,
+            by,
+            None,
+            at,
+        )),
         // An item of a kind a newer server sends is left out.
         _ => None,
     }
@@ -177,7 +185,7 @@ pub(crate) async fn activity(
         None => None,
     };
     let kept = match &name {
-        Some(name) => cursors::read(env, api.origin(), name.as_str())?,
+        Some(name) => cursors::read(env, api.origin(), name)?,
         None => None,
     };
     let mut since = given.max(kept).map(|cursor| cursor.to_string());
@@ -232,7 +240,7 @@ async fn save(
     cursor: Cursor,
     next: &mut Next,
 ) -> Result<Option<String>, Failed> {
-    cursors::save(env, api.origin(), name.as_str(), cursor)?;
+    cursors::save(env, api.origin(), name, cursor)?;
     next.saved_as = Some(name.to_string());
     let request = NamedCursor {
         cursor: cursor.to_string(),

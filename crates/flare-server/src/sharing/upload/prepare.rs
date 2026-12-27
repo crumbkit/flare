@@ -4,10 +4,11 @@
 //! one image at a time across the server.
 
 use super::ImagePart;
-use crate::images::{self, Format, MAX_IMAGE_BYTES, Refused};
+use crate::images::{self, Format, Refused};
 use crate::sharing::Refusal;
 use crate::tasks;
 use flare_contract::ApiCode;
+use flare_core::MAX_IMAGE_BYTES;
 use flare_core::{ImagePath, MAX_IMAGES};
 use tokio::sync::Semaphore;
 

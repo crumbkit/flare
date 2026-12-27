@@ -21,6 +21,41 @@
     "data"
   ],
   "$defs": {
+    "Format": {
+      "description": "The markup of a share's content.",
+      "oneOf": [
+        {
+          "description": "Markdown, which every deployment serves.",
+          "type": "string",
+          "const": "markdown"
+        },
+        {
+          "description": "An uploaded HTML file, which a deployment with a content host serves\nin a sandboxed frame. It travels as a multipart upload, never as the\nJSON `content` field.",
+          "type": "string",
+          "const": "html"
+        }
+      ]
+    },
+    "Role": {
+      "description": "What the caller is to a share.",
+      "oneOf": [
+        {
+          "description": "The caller owns it.",
+          "type": "string",
+          "const": "owner"
+        },
+        {
+          "description": "The caller holds an Admin grant.",
+          "type": "string",
+          "const": "admin"
+        },
+        {
+          "description": "The caller holds a Reader grant.",
+          "type": "string",
+          "const": "reader"
+        }
+      ]
+    },
     "Shown": {
       "description": "One version of a share that `flare show` read.",
       "type": "object",
@@ -31,7 +66,7 @@
         },
         "format": {
           "description": "The share's markup: `markdown`, or `html` for an uploaded HTML file.",
-          "type": "string"
+          "$ref": "#/$defs/Format"
         },
         "id": {
           "description": "The share's id.",
@@ -49,7 +84,7 @@
         },
         "role": {
           "description": "The caller's role: `owner`, `admin` or `reader`.",
-          "type": "string"
+          "$ref": "#/$defs/Role"
         },
         "title": {
           "description": "The share's title.",

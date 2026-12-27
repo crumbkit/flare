@@ -4,7 +4,8 @@
 //! The client follows no redirect, so the token never goes to another
 //! origin. A refusal's problem document becomes [`Refused`] with the
 //! server's [`ApiCode`]; any other answer that is not the expected JSON is
-//! [`SharingFailed::BadAnswer`]. A share sent with its
+//! [`SharingFailed::BadAnswer`]. The client reads at most 80 MiB of an
+//! answer and refuses a longer one as a bad answer. A share sent with its
 //! images goes as a `multipart/form-data` body that [`form`] writes.
 
 use crate::codes::{Failed, NextRun, Refused, SharingFailed};
@@ -19,6 +20,30 @@ use std::time::Duration;
 
 /// How long one request may take.
 const DEADLINE: Duration = Duration::from_secs(30);
+
+/// The most bytes of one answer that the client reads: 80 MiB. The largest
+/// answer of the share API is a flare's whole comment thread, which
+/// `GET /api/comments` sends in one answer: up to
+/// [`flare_core::MAX_COMMENTS_PER_FLARE`] comments and replies, each of up
+/// to [`flare_core::MAX_COMMENT_CHARS`] characters that UTF-8 may spell in
+/// four bytes, about 71 MB with their ids, authors and quoted text. The
+/// limit is above it. What the limit misses: it caps only the bytes of the
+/// body, so a server may still hold the connection open until the
+/// 30-second deadline.
+const MAX_ANSWER: usize = 80 * MIB;
+
+/// One mebibyte, in bytes.
+const MIB: usize = 1024 * 1024;
+
+/// The words that refuse an answer longer than `most` bytes, such as
+/// `the answer is longer than 80 MiB`.
+fn longer_than(most: usize) -> String {
+    if most.is_multiple_of(MIB) {
+        format!("the answer is longer than {} MiB", most / MIB)
+    } else {
+        format!("the answer is longer than {most} bytes")
+    }
+}
 
 /// A client of one server's share API.
 pub(crate) struct Api {
@@ -144,6 +169,32 @@ impl Api {
         }
     }
 
+    /// The body of `reply`, read chunk by chunk, at most `most` bytes.
+    async fn body(
+        &self,
+        status: StatusCode,
+        mut reply: reqwest::Response,
+        most: usize,
+    ) -> Result<Vec<u8>, Failed> {
+        let longer = || self.bad(status, longer_than(most));
+        let declared = reply.content_length().unwrap_or(0);
+        if usize::try_from(declared).map_or(true, |declared| declared > most) {
+            return Err(longer());
+        }
+        let mut bytes = Vec::new();
+        while let Some(chunk) = reply
+            .chunk()
+            .await
+            .map_err(|_| self.bad(status, "the answer was cut short"))?
+        {
+            if bytes.len().saturating_add(chunk.len()) > most {
+                return Err(longer());
+            }
+            bytes.extend_from_slice(&chunk);
+        }
+        Ok(bytes)
+    }
+
     /// Sends `request` and reads its JSON answer.
     async fn answer<T: DeserializeOwned>(
         &self,
@@ -163,10 +214,7 @@ impl Api {
             })
         })?;
         let status = reply.status();
-        let bytes = reply
-            .bytes()
-            .await
-            .map_err(|_| self.bad(status, "the answer was cut short"))?;
+        let bytes = self.body(status, reply, MAX_ANSWER).await?;
         if status.is_success() {
             if bytes.is_empty() || status == StatusCode::NO_CONTENT {
                 return Ok(None);

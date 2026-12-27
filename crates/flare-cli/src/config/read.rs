@@ -3,9 +3,9 @@
 //! `parse` reads.
 
 use super::{Config, Problem, parse};
+use crate::bounded;
 use crate::codes::Failed;
 use crate::env::{Snapshot, Var};
-use std::io::Read as _;
 use std::path::{Path, PathBuf};
 
 /// The config file's path: `given`, else under `XDG_CONFIG_HOME`, else
@@ -48,20 +48,15 @@ pub(crate) fn load(given: Option<&Path>, env: &Snapshot) -> Result<Config, Faile
         path: shown.clone(),
         problem,
     };
-    let file = match std::fs::File::open(&path) {
-        Ok(file) => file,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound && given.is_none() => {
+    let text = match bounded::text(&path, MAX_BYTES) {
+        Ok(text) => text,
+        Err(bounded::Error::Io(error))
+            if error.kind() == std::io::ErrorKind::NotFound && given.is_none() =>
+        {
             return Ok(empty());
         }
         Err(error) => return Err(unreadable(error.to_string())),
     };
-    let mut text = String::new();
-    file.take(MAX_BYTES + 1)
-        .read_to_string(&mut text)
-        .map_err(|error| unreadable(error.to_string()))?;
-    if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_BYTES {
-        return Err(unreadable(format!("it is longer than {MAX_BYTES} bytes")));
-    }
     parse(&text).map_err(|problem: Problem| Failed::ConfigInvalid {
         path: shown.clone(),
         problem: problem.to_string(),

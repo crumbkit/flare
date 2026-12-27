@@ -275,15 +275,6 @@ impl StateFile {
         }
         Ok(())
     }
-
-    /// [`Failed::StateFileRefused`] for a value in the file that is not
-    /// what flare wrote there.
-    pub(crate) fn bad_value(self, env: &Snapshot, problem: impl std::fmt::Display) -> Failed {
-        match self.path(env) {
-            Ok(path) => self.refused(&path, problem),
-            Err(failed) => failed,
-        }
-    }
 }
 
 /// The text of `file` at `path`, at most its limit in bytes, or `None`

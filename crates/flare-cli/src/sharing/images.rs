@@ -12,8 +12,7 @@
 
 use crate::codes::{Failed, Refused, SharingFailed};
 use flare_contract::{ApiCode, Format};
-use flare_core::{ImageKind, ImagePath, MAX_IMAGES, SNIFF_BYTES};
-use std::io::Read as _;
+use flare_core::{ImageKind, ImagePath, MAX_IMAGE_BYTES, MAX_IMAGES, SNIFF_BYTES};
 use std::path::Path;
 
 /// The form part a [`LocalPart`] travels as.
@@ -52,13 +51,19 @@ pub(crate) struct LocalPart {
     pub(crate) bytes: Vec<u8>,
 }
 
-/// The most bytes of one image that `flare share` sends. The server
-/// refuses a larger image with `flare::images::too_large`.
-const MAX_IMAGE: u64 = 5 * 1024 * 1024;
-
 /// The refusal `code` that the server would send for `image`.
 fn refused(code: ApiCode, image: &str, problem: &str) -> Failed {
     Refused::new(code, Some(format!("the image {image} {problem}")), "").into()
+}
+
+/// The refusal of `image`, which grew past `limit` bytes after its length
+/// was checked.
+fn longer(image: &str, limit: u64) -> Failed {
+    refused(
+        ApiCode::ImageTooLarge,
+        image,
+        &format!("is longer than {limit} bytes"),
+    )
 }
 
 /// The images that the Markdown `content` of `file` shows, read from the
@@ -97,6 +102,9 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
     let root = folder
         .canonicalize()
         .map_err(|error| unreadable(folder, error))?;
+    // The most bytes of one image that `flare share` sends: flare-core's
+    // `MAX_IMAGE_BYTES`, which the server also checks.
+    let most = u64::try_from(MAX_IMAGE_BYTES).unwrap_or(u64::MAX);
     let mut images = Vec::with_capacity(paths.len());
     for path in paths {
         let joined = folder.join(&path);
@@ -120,17 +128,18 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
         let length = std::fs::metadata(&real)
             .map_err(|error| unreadable(&joined, error))?
             .len();
-        if length > MAX_IMAGE {
+        if length > most {
             return Err(refused(
                 ApiCode::ImageTooLarge,
                 &path,
                 &format!("is {length} bytes"),
             ));
         }
-        let mut bytes = Vec::new();
-        std::fs::File::open(&real)
-            .and_then(|opened| opened.take(MAX_IMAGE).read_to_end(&mut bytes))
-            .map_err(|error| unreadable(&joined, error))?;
+        let bytes = match crate::bounded::bytes(&real, most) {
+            Ok(bytes) => bytes,
+            Err(crate::bounded::Error::Io(error)) => return Err(unreadable(&joined, error)),
+            Err(crate::bounded::Error::Longer { limit }) => return Err(longer(&path, limit)),
+        };
         let head = bytes.get(..SNIFF_BYTES).unwrap_or(&bytes);
         if ImageKind::sniff(head).is_none() {
             return Err(refused(
@@ -147,3 +156,6 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
     }
     Ok(images)
 }
+
+#[cfg(test)]
+mod tests;

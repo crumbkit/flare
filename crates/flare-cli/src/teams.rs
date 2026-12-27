@@ -4,13 +4,15 @@
 use crate::cli::ListTeamsArgs;
 use crate::client::Api;
 use crate::codes::Failed;
-use crate::documents::teams::{MembersOut, ShownTeam, TeamDeletedRow, TeamMember, TeamRow};
+use crate::documents::teams::{
+    ManagedBy, MembersOut, ShownTeam, TeamDeletedRow, TeamMember, TeamRow,
+};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
 use crumbkit::{Batch, Call, Listing, Step};
 use flare_contract::{
     ApiCode, MembersChanged, MembersRequest, TeamDeleted, TeamList, TeamManagedBy, TeamRequest,
-    TeamRole, TeamShown, TeamSummary, TransferRequest,
+    TeamShown, TeamSummary, TransferRequest,
 };
 use flare_core::TeamName;
 use reqwest::Method;
@@ -25,18 +27,14 @@ const DIRECTORY_NOTE: &str = "A team with no owner is managed by your directory:
 
 fn row(team: TeamSummary) -> TeamRow {
     let (owner, managed_by, created) = match team.managed_by {
-        TeamManagedBy::Flare { owner, created } => (Some(owner), "flare", Some(created)),
-        TeamManagedBy::Directory => (None, "directory", None),
+        TeamManagedBy::Flare { owner, created } => (Some(owner), ManagedBy::Flare, Some(created)),
+        TeamManagedBy::Directory => (None, ManagedBy::Directory, None),
     };
     TeamRow {
         name: team.name,
         owner,
-        managed_by: managed_by.to_owned(),
-        role: match team.role {
-            TeamRole::Owner => "owner",
-            TeamRole::Member => "member",
-        }
-        .to_owned(),
+        managed_by,
+        role: team.role,
         members: team.members,
         created,
     }
@@ -99,7 +97,9 @@ pub(crate) async fn list(args: &ListTeamsArgs, env: &Snapshot) -> Result<Listing
     let api = session(env)?;
     let answer: Option<TeamList> = api.send(Method::GET, "/api/teams", None::<&()>).await?;
     let rows: Vec<TeamRow> = body(&api, answer)?.items.into_iter().map(row).collect();
-    let directory = rows.iter().any(|row| row.managed_by == "directory");
+    let directory = rows
+        .iter()
+        .any(|row| row.managed_by == ManagedBy::Directory);
     let listing = Listing::from_all(rows, args.page.limit()).described("teams");
     Ok(if directory {
         listing.note(DIRECTORY_NOTE)

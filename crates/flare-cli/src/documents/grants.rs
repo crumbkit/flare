@@ -1,6 +1,7 @@
 //! The documents that `flare revoke` and `flare grants` print.
 
 use crumbkit::{Document, Listing, Row};
+use flare_contract::{GrantRole, GrantState, GranteeKind};
 use schemars::JsonSchema;
 use serde::Serialize;
 
@@ -31,13 +32,13 @@ pub(crate) struct GrantRow {
     pub(crate) grantee: String,
     /// Who the grant is to: `person`, `team` or `everyone`.
     #[row(column)]
-    pub(crate) kind: String,
+    pub(crate) kind: GranteeKind,
     /// The grant's role: `admin` or `reader`.
     #[row(column)]
-    pub(crate) role: String,
+    pub(crate) role: GrantRole,
     /// `active`, or `dormant` for a team grant that opens nothing: its team is being deleted, and the delete removes the grant; or its directory team is missing from the teams document, is listed there under another id, or was granted before grants recorded ids, and nothing removes the grant, so the owner grants the team again or revokes it.
-    #[row(column, warning_by = |row: &Self| row.state == "dormant")]
-    pub(crate) state: String,
+    #[row(column, warning_by = |row: &Self| row.state == GrantState::Dormant)]
+    pub(crate) state: GrantState,
     /// Who wrote the grant's current role.
     #[row(long)]
     pub(crate) granted_by: String,

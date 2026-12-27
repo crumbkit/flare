@@ -29,13 +29,12 @@ use crate::codes::{Failed, NextRun, Refused, SharingFailed};
 use crate::documents::{ShareOut, SharedOut, Shown};
 use crate::env::Snapshot;
 use crate::login::saved;
-use crate::{config, keychain, token_command};
+use crate::{bounded, config, keychain, token_command};
 use flare_contract::{
-    ApiCode, Format, GrantRequest, OpenedShare, Role, ShareSummary, Shared, VersionRequest,
+    ApiCode, Format, GrantRequest, OpenedShare, ShareSummary, Shared, VersionRequest,
 };
 use flare_core::{MAX_UPLOAD_BYTES, ShareId};
 use reqwest::Method;
-use std::io::Read as _;
 use std::path::Path;
 
 /// The largest file `flare share` reads, in bytes. The server takes far
@@ -164,12 +163,7 @@ fn read_bytes(path: &Path, limit: usize) -> Result<Vec<u8>, Failed> {
         }
         .into()
     };
-    let file = std::fs::File::open(path).map_err(unreadable)?;
-    let mut bytes = Vec::new();
-    file.take(u64::try_from(limit).unwrap_or(u64::MAX) + 1)
-        .read_to_end(&mut bytes)
-        .map_err(unreadable)?;
-    Ok(bytes)
+    bounded::up_to(path, u64::try_from(limit).unwrap_or(u64::MAX)).map_err(unreadable)
 }
 
 pub(crate) fn read_file(path: &Path, limit: u64) -> Result<String, Failed> {
@@ -180,15 +174,7 @@ pub(crate) fn read_file(path: &Path, limit: u64) -> Result<String, Failed> {
         }
         .into()
     };
-    let file = std::fs::File::open(path).map_err(|error| unreadable(error.to_string()))?;
-    let mut text = String::new();
-    file.take(limit + 1)
-        .read_to_string(&mut text)
-        .map_err(|error| unreadable(error.to_string()))?;
-    if u64::try_from(text.len()).unwrap_or(u64::MAX) > limit {
-        return Err(unreadable(format!("it is longer than {limit} bytes")));
-    }
-    Ok(text)
+    bounded::text(path, limit).map_err(|error| unreadable(error.to_string()))
 }
 
 /// Runs `flare share`. A dry run checks and renders the file, and reads
@@ -296,29 +282,12 @@ pub(crate) async fn show(args: &ShowArgs, env: &Snapshot) -> Result<Shown, Faile
         id: opened.share.id,
         title: opened.share.title,
         owner: opened.share.owner,
-        role: role_name(opened.share.role).to_owned(),
+        role: opened.share.role,
         version: opened.version,
         latest: opened.share.version,
-        format: format_name(opened.share.format).to_owned(),
+        format: opened.share.format,
         content: opened.content,
     })
-}
-
-/// The name of `format` as `flare show` prints it.
-const fn format_name(format: Format) -> &'static str {
-    match format {
-        Format::Markdown => "markdown",
-        Format::Html => "html",
-    }
-}
-
-/// The name of `role` as the commands print it.
-pub(crate) fn role_name(role: Role) -> &'static str {
-    match role {
-        Role::Owner => "owner",
-        Role::Admin => "admin",
-        Role::Reader => "reader",
-    }
 }
 
 /// Runs `flare grant`.
