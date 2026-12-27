@@ -16,26 +16,33 @@ const KEPT: [&[u8; 4]; 7] = [
     b"VP8 ", b"VP8L", b"VP8X", b"ALPH", b"ANIM", b"ANMF", b"ICCP",
 ];
 
-/// The sub-chunk ids a stripped animation frame keeps, and the ones among
-/// them that hold the frame's image.
-const FRAME_KEPT: [&[u8; 4]; 3] = [b"ALPH", b"VP8 ", b"VP8L"];
-const FRAME_IMAGE: [&[u8; 4]; 2] = [b"VP8 ", b"VP8L"];
+/// The sub-chunk ids a stripped animation frame keeps, in the orders the
+/// WebP format allows: a lossless image alone, a lossy image alone, or an
+/// alpha sub-chunk followed by a lossy image.
+const FRAME_SHAPES: [&[&[u8; 4]]; 3] = [&[b"VP8L"], &[b"VP8 "], &[b"ALPH", b"VP8 "]];
 
 /// The length of an `ANMF` frame's header: its position, size, duration
 /// and flags.
 const FRAME_HEADER: usize = 16;
 
+/// The bits of the last header byte that the format defines: blending and
+/// disposal. The other six are reserved and written as zero.
+const FRAME_FLAGS: u8 = 0b0000_0011;
+
 /// The VP8X flag bits of an EXIF chunk and an XMP chunk.
 const EXIF_FLAG: u8 = 0b0000_1000;
 const XMP_FLAG: u8 = 0b0000_0100;
 
-/// The data of an `ANMF` chunk with its header and only the sub-chunks
-/// [`FRAME_KEPT`] names, each odd-sized one followed by a zero pad byte;
-/// `None` when the header is short, a sub-chunk's size runs past the end,
-/// or no sub-chunk holds the frame's image.
-fn frame(data: &[u8]) -> Option<Vec<u8>> {
+/// The data of an `ANMF` chunk with its header, its reserved flag bits
+/// cleared, and its `ALPH`, `VP8 ` and `VP8L` sub-chunks, each odd-sized
+/// one followed by a zero pad byte; `None` when the header is short, a
+/// sub-chunk's size runs past the end, or those sub-chunks are not in one
+/// of the [`FRAME_SHAPES`].
+pub(super) fn frame(data: &[u8]) -> Option<Vec<u8>> {
     let mut kept = data.get(..FRAME_HEADER)?.to_vec();
-    let mut has_image = false;
+    let flags = kept.last_mut()?;
+    *flags &= FRAME_FLAGS;
+    let mut ids = Vec::new();
     let mut at = FRAME_HEADER;
     while at < data.len() {
         let start = at.checked_add(8)?;
@@ -45,8 +52,8 @@ fn frame(data: &[u8]) -> Option<Vec<u8>> {
         let end = start.checked_add(size)?;
         let body = data.get(start..end)?;
         at = end.checked_add(size % 2)?;
-        if FRAME_KEPT.iter().any(|kept_id| kept_id.as_slice() == id) {
-            has_image |= FRAME_IMAGE.iter().any(|image| image.as_slice() == id);
+        if matches!(id, b"ALPH" | b"VP8 " | b"VP8L") {
+            ids.push(id);
             kept.extend_from_slice(header);
             kept.extend_from_slice(body);
             if size % 2 == 1 {
@@ -54,7 +61,14 @@ fn frame(data: &[u8]) -> Option<Vec<u8>> {
             }
         }
     }
-    has_image.then_some(kept)
+    let shaped = FRAME_SHAPES.iter().any(|shape| {
+        shape.len() == ids.len()
+            && shape
+                .iter()
+                .zip(&ids)
+                .all(|(want, id)| want.as_slice() == *id)
+    });
+    shaped.then_some(kept)
 }
 
 /// `bytes` with every chunk but the allowlist's dropped, each animation

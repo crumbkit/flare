@@ -1,15 +1,18 @@
 //! Tests of the frames of an animated WebP: each frame keeps its header and
-//! its image sub-chunks, with their padding, and loses every other
-//! sub-chunk.
+//! its image sub-chunks in an order the format allows, with their padding,
+//! and loses every other sub-chunk.
 
 use super::fixtures::{holds, webp_chunks};
+use crate::images::webp::frame;
 use crate::images::{Refused, clean};
 use image::codecs::webp::{WebPDecoder, WebPEncoder};
 use image::{AnimationDecoder, RgbaImage};
 use std::io::Cursor;
 
-/// The words an unknown sub-chunk of a frame holds.
+/// The word an unknown sub-chunk of a frame holds.
 const FRAME_WORD: &[u8] = b"FRAMEMARKER";
+
+/// The word an odd-sized unknown sub-chunk of a frame holds.
 const ODD_WORD: &[u8] = b"ODDMARKER";
 
 /// `id` and its little-endian size, `data` and a pad byte of `pad` when
@@ -141,35 +144,41 @@ fn an_animated_webp_frame_loses_an_unknown_sub_chunk_and_decodes_to_the_same_fra
 }
 
 #[test]
-fn odd_sized_sub_chunks_in_a_frame_keep_their_padding() {
+fn odd_sized_sub_chunks_in_a_frame_keep_a_zero_pad_byte_and_reserved_flag_bits_are_cleared() {
+    let mut header = vec![7; 15];
+    header.push(0xFF);
     let alpha = [&[0_u8][..], &[255; 192]].concat();
-    assert_eq!(alpha.len() % 2, 1);
-    let frame = [
-        sub_chunk(b"VP8L", &vp8l(64), 0),
-        sub_chunk(b"ALPH", &alpha, 0xAA),
-        sub_chunk(b"XTRA", ODD_WORD, 0xAA),
+    let lossy = [1_u8, 2, 3, 4, 5];
+    let data = [
+        header.as_slice(),
+        &sub_chunk(b"ALPH", &alpha, 0xAA),
+        &sub_chunk(b"XTRA", ODD_WORD, 0xAA),
+        &sub_chunk(b"VP8 ", &lossy, 0xAA),
     ]
     .concat();
-    let cleaned = clean(&animated(&[anmf(&frame)])).unwrap().bytes;
-    assert!(!holds(&cleaned, ODD_WORD));
-    assert_eq!(riff_size(&cleaned), cleaned.len() - 8);
-    let (_, frame) = webp_chunks(&cleaned)
-        .into_iter()
-        .find(|(id, _)| id == b"ANMF")
-        .unwrap();
-    let found = sub_chunks(&frame);
-    let ids: Vec<_> = found.iter().map(|(id, _)| *id).collect();
-    assert_eq!(ids, [*b"VP8L", *b"ALPH"]);
-    for (_, at) in &found {
-        assert_eq!(at % 2, 0, "each sub-chunk starts at an even offset");
+    let mut expected = vec![7; 15];
+    expected.push(0b0000_0011);
+    expected.extend(sub_chunk(b"ALPH", &alpha, 0));
+    expected.extend(sub_chunk(b"VP8 ", &lossy, 0));
+    assert_eq!(frame(&data), Some(expected));
+}
+
+#[test]
+fn a_frame_with_a_second_image_sub_chunk_or_alpha_after_its_image_is_refused() {
+    let first = sub_chunk(b"VP8L", &vp8l(64), 0);
+    for extra in [
+        sub_chunk(b"VP8L", FRAME_WORD, 0),
+        sub_chunk(b"VP8 ", FRAME_WORD, 0),
+        sub_chunk(b"ALPH", FRAME_WORD, 0),
+    ] {
+        let tagged = animated(&[anmf(&[first.as_slice(), &extra].concat())]);
+        assert_eq!(clean(&tagged), Err(Refused::Unreadable));
     }
-    let (_, alph_at) = found[1];
-    assert_eq!(
-        &frame[alph_at + 8..alph_at + 8 + alpha.len()],
-        alpha.as_slice()
-    );
-    assert_eq!(frame[alph_at + 8 + alpha.len()], 0, "the pad byte is zero");
-    assert_eq!(frames(&cleaned).len(), 1);
+}
+
+#[test]
+fn a_frame_shorter_than_its_header_is_refused() {
+    assert_eq!(frame(&[0; 15]), None);
 }
 
 #[test]
