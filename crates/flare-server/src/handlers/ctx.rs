@@ -140,7 +140,7 @@ where
                 Problem::with_help(Code::NotAdmitted, Help::SignOut(out.map(str::to_owned)))
             }
             HostedRefusal::Unavailable => Code::AuthUnavailable.into(),
-            _ => self.sign_in_needed(),
+            HostedRefusal::SignInNeeded => self.sign_in_needed(),
         }
     }
 }

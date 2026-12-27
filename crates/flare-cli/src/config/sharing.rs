@@ -31,6 +31,7 @@
 //! access and keeps each request in the table for 30 days.
 
 use super::teams::{TeamsSection, TeamsSource, teams as teams_from};
+use flare_auth_oidc::Admit;
 use flare_aws::HostedConfig;
 use flare_core::{
     AllAdmitted, CreatorDomain, CreatorList, Creators, CreatorsError, IdentityKind,
@@ -167,13 +168,18 @@ pub(crate) struct Keys<'a> {
     pub(crate) no_access: Option<NoAccessSection>,
 }
 
-/// The share API's settings from the hosted section's keys, for an admit
-/// rule that admits anyone when `anyone` is set, naming people of `kind`.
+/// The share API's settings from the hosted section's keys, under the
+/// site's parsed `admit` rule, naming people of `kind`.
 ///
 /// # Errors
 ///
 /// Returns the problem, naming the key.
-pub(crate) fn sharing(keys: Keys<'_>, anyone: bool, kind: IdentityKind) -> Result<Sharing, String> {
+pub(crate) fn sharing(
+    keys: Keys<'_>,
+    admit: &Admit,
+    kind: IdentityKind,
+) -> Result<Sharing, String> {
+    let anyone = matches!(admit, Admit::Anyone);
     let Keys {
         stores,
         creators,

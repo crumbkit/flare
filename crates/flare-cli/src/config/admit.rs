@@ -86,17 +86,6 @@ impl Listed {
     }
 }
 
-impl AdmitSection {
-    /// Whether the rule admits anyone. An `anyone` key of false admits no
-    /// one: [`admit`] refuses it, naming the rule.
-    pub(super) fn is_anyone(&self) -> bool {
-        matches!(
-            (&self.emails, &self.usernames, &self.domain, self.anyone),
-            (None, None, None, Some(true))
-        )
-    }
-}
-
 /// The refusal of the list that `section` does not take when it takes
 /// `listed`, naming the list to use.
 fn other_list(section: Section, listed: Listed) -> String {
@@ -108,13 +97,15 @@ fn other_list(section: Section, listed: Listed) -> String {
 }
 
 /// The rule that `admit`, the `admit` key of `section`, gives, where the
-/// section takes the list `listed`. Each problem names its key.
+/// section takes the list `listed`. Each problem names its key. The
+/// hosted section reads this rule before its other keys, and its guards
+/// for a rule of anyone ask the [`Admit`] this returns.
 ///
 /// # Errors
 ///
 /// Returns the problem.
 pub(super) fn admit(
-    admit: AdmitSection,
+    admit: &AdmitSection,
     section: Section,
     listed: Listed,
 ) -> Result<Admit, String> {
@@ -131,15 +122,15 @@ pub(super) fn admit(
             listed.list()
         ));
     }
-    let entries = match (admit.emails, admit.usernames, listed) {
+    let entries = match (&admit.emails, &admit.usernames, listed) {
         (Some(list), None, Listed::Addresses) => Some(
-            list.into_iter()
-                .map(|entry| (entry.email, entry.principal))
+            list.iter()
+                .map(|entry| (entry.email.as_str(), entry.principal.as_str()))
                 .collect::<Vec<_>>(),
         ),
         (None, Some(list), Listed::Usernames) => Some(
-            list.into_iter()
-                .map(|entry| (entry.username, entry.principal))
+            list.iter()
+                .map(|entry| (entry.username.as_str(), entry.principal.as_str()))
                 .collect(),
         ),
         (None, None, _) => None,
@@ -151,7 +142,7 @@ pub(super) fn admit(
             .map(Admit::Emails)
             .map_err(|problem| format!("{list}: {problem}"));
     }
-    Ok(match (admit.domain, admit.anyone) {
+    Ok(match (&admit.domain, admit.anyone) {
         (Some(domain), _) => {
             let domain = WorkspaceDomain::try_from(domain.as_str())
                 .map_err(|error| format!("{key}.admit.domain: {error}"))?;
@@ -168,13 +159,11 @@ pub(super) fn admit(
 }
 
 /// The allow-list of `entries`, each a person of `kind` and a principal.
-fn allow_list(entries: Vec<(String, String)>, kind: IdentityKind) -> Result<AllowList, String> {
+fn allow_list(entries: Vec<(&str, &str)>, kind: IdentityKind) -> Result<AllowList, String> {
     let mut allowed = Vec::new();
     for (person, principal) in entries {
-        let person = kind
-            .person(person.as_str())
-            .map_err(|error| error.to_string())?;
-        let principal = PrincipalId::try_from(principal.as_str())
+        let person = kind.person(person).map_err(|error| error.to_string())?;
+        let principal = PrincipalId::try_from(principal)
             .map_err(|error| format!("a principal is not valid: {error}"))?;
         allowed.push(AllowEntry::new(person, principal));
     }

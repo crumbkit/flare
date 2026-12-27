@@ -13,6 +13,7 @@
 //! usernames under the username kind.
 
 use super::HostedSection;
+use flare_auth_oidc::Admit;
 use flare_core::{IdentityKind, Person};
 use flare_server::{MAX_ADMINS, UsageReaders};
 use serde::Deserialize;
@@ -60,15 +61,15 @@ pub(super) enum AdminsSection {
 }
 
 /// The readers that the hosted section's `usage` names, checking its
-/// `admins` as people of `kind`, for an admit rule that admits anyone when
-/// `anyone` is set. `None` when the page is off.
+/// `admins` as people of `kind`, under the site's parsed `admit` rule.
+/// `None` when the page is off.
 ///
 /// # Errors
 ///
 /// Returns the refusal, naming the key. No refusal repeats a value.
 pub(super) fn usage(
     section: &HostedSection,
-    anyone: bool,
+    admit: &Admit,
     kind: IdentityKind,
 ) -> Result<Option<Box<UsageReaders>>, String> {
     let admins = section
@@ -84,7 +85,7 @@ pub(super) fn usage(
         UsageSection::Other(_) => None,
     };
     match (readers, admins) {
-        (Some(Readers::SignedIn), _) if anyone => Err(
+        (Some(Readers::SignedIn), _) if matches!(admit, Admit::Anyone) => Err(
             "hosted.usage readers \"signed in\" would show the usage page to anyone, because admit is anyone; set readers to \"admins\"."
                 .to_owned(),
         ),

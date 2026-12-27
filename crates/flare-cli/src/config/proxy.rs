@@ -4,9 +4,10 @@
 
 use super::admit::{AdmitSection, Listed, Section, admit};
 use flare_auth_oidc::{
-    Audience, CookieName, Identity, IdentityClaim, KeySetUrl, ProxyAlgorithm, ProxyAlgorithms,
-    ProxyConfig, ProxyIssuer, ProxyLink,
+    Admit, Audience, CookieName, Identity, IdentityClaim, KeySetUrl, ProxyAlgorithm,
+    ProxyAlgorithms, ProxyConfig, ProxyIssuer, ProxyLink,
 };
+use flare_core::IdentityKind;
 use serde::Deserialize;
 
 #[derive(Deserialize)]
@@ -24,9 +25,9 @@ pub(super) struct ProxySection {
 }
 
 impl ProxySection {
-    /// Whether the admit rule admits anyone.
-    pub(super) fn admits_anyone(&self) -> bool {
-        self.admit.is_anyone()
+    /// The admit rule, which lists people of `kind`.
+    pub(super) fn admit(&self, kind: IdentityKind) -> Result<Admit, String> {
+        admit(&self.admit, Section::Proxy, Listed::from(kind))
     }
 }
 
@@ -35,14 +36,18 @@ fn at<T, E: std::fmt::Display>(key: &str, result: Result<T, E>) -> Result<T, Str
     result.map_err(|error| format!("proxy.{key} is not valid: {error}"))
 }
 
-/// The proxy sign-in's settings from the section, naming people as
-/// `identity` says. Under the username kind the admit rule lists
-/// `usernames`, and under the email kind `emails`.
+/// The proxy sign-in's settings from the section and its parsed `admit`
+/// rule, naming people as `identity` says. Under the username kind the
+/// admit rule lists `usernames`, and under the email kind `emails`.
 ///
 /// # Errors
 ///
 /// Returns the problem, naming the key.
-pub(super) fn proxy(section: ProxySection, identity: Identity) -> Result<ProxyConfig, String> {
+pub(super) fn proxy(
+    section: ProxySection,
+    identity: Identity,
+    admit: Admit,
+) -> Result<ProxyConfig, String> {
     if matches!(identity, Identity::Username(_)) && section.identity_claim.is_some() {
         return Err(
             "proxy.identity_claim cannot be set beside hosted.identity's username_claim, which names the claim that holds the username"
@@ -58,7 +63,6 @@ pub(super) fn proxy(section: ProxySection, identity: Identity) -> Result<ProxyCo
         "algorithms",
         listed.and_then(|listed| ProxyAlgorithms::new(&listed)),
     )?;
-    let admit = admit(section.admit, Section::Proxy, Listed::from(identity.kind()))?;
     let mut config = ProxyConfig::new(
         at("issuer", ProxyIssuer::try_from(section.issuer.as_str()))?,
         at("audience", Audience::try_from(section.audience.as_str()))?,

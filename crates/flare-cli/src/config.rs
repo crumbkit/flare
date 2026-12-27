@@ -25,7 +25,7 @@
 //! the file `client_secret_file` names. A refusal names the key, and no message
 //! repeats a value from the file.
 
-use flare_auth_oidc::{ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
+use flare_auth_oidc::{Admit, ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
 use flare_server::PublicOrigin;
 use serde::Deserialize;
 use serde_json::Value;
@@ -39,6 +39,7 @@ mod identity;
 mod proxy;
 mod read;
 mod repeated;
+mod shape;
 mod sharing;
 mod sign_in;
 mod teams;
@@ -184,7 +185,7 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
     if holds_client_secret(&value) {
         return Err(Problem::ClientSecret);
     }
-    let file: File = serde_json::from_value(value).map_err(|error| invalid(&error.to_string()))?;
+    let file: File = shape::read(value).map_err(Problem::Invalid)?;
     let metrics = file.log.is_some_and(|log| log.metrics);
     let client = file
         .client
@@ -250,11 +251,11 @@ fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, S
             .to_owned()
     })?;
     let identity = identity::identity(section.identity.as_ref())?;
-    let anyone = match &sign_in {
-        HostedSignIn::Oidc(oidc) => oidc.admit.is_anyone(),
-        HostedSignIn::Proxy(proxy) => proxy.admits_anyone(),
+    let admit = match &sign_in {
+        HostedSignIn::Oidc(oidc) => admit(&oidc.admit, Section::Oidc, Listed::Addresses)?,
+        HostedSignIn::Proxy(proxy) => proxy.admit(identity.kind())?,
     };
-    let usage = usage::usage(&section, anyone, identity.kind())?;
+    let usage = usage::usage(&section, &admit, identity.kind())?;
     let brand = Box::new(brand::brand(section.brand.as_ref())?);
     let sharing = sharing::sharing(
         sharing::Keys {
@@ -268,13 +269,13 @@ fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, S
             teams: section.teams,
             no_access: section.no_access,
         },
-        anyone,
+        &admit,
         identity.kind(),
     )
     .map(Box::new)?;
     let sign_in = match sign_in {
-        HostedSignIn::Oidc(oidc_section) => hosted_oidc(&origin, oidc_section, identity)?,
-        HostedSignIn::Proxy(proxy) => SignIn::Proxy(proxy::proxy(proxy, identity)?),
+        HostedSignIn::Oidc(oidc_section) => hosted_oidc(&origin, oidc_section, identity, admit)?,
+        HostedSignIn::Proxy(proxy) => SignIn::Proxy(proxy::proxy(proxy, identity, admit)?),
     };
     Ok(Hosted {
         origin,
@@ -287,11 +288,13 @@ fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, S
 }
 
 /// The hosted site's OpenID Connect sign-in, which reads its client secret
-/// from a file and names people as `identity` says.
+/// from a file, admits people as `admit` says and names them as `identity`
+/// says.
 fn hosted_oidc(
     origin: &PublicOrigin,
     section: OidcSection,
     identity: Identity,
+    admit: Admit,
 ) -> Result<SignIn, String> {
     let secret_file = match &section.client_secret_file {
         Some(text) => secret_file(text)?,
@@ -305,7 +308,7 @@ fn hosted_oidc(
     let redirect =
         RedirectUri::try_from(origin.redirect_uri().as_str()).map_err(|error| error.to_string())?;
     Ok(SignIn::Oidc {
-        config: oidc(section, redirect, identity)?,
+        config: oidc(&section, redirect, identity, admit)?,
         secret_file,
     })
 }
@@ -321,16 +324,17 @@ fn holds_client_secret(value: &Value) -> bool {
     }
 }
 
-/// The OpenID Connect settings. Its admit rule judges the verified email
-/// under either kind, so its list entries are addresses.
+/// The OpenID Connect settings with the parsed `admit` rule, which judges
+/// the verified email under either kind, so its list entries are
+/// addresses.
 fn oidc(
-    section: OidcSection,
+    section: &OidcSection,
     redirect: RedirectUri,
     identity: Identity,
+    admit: Admit,
 ) -> Result<OidcConfig, String> {
     let issuer = IssuerUrl::try_from(section.issuer.as_str()).map_err(|error| error.to_string())?;
     let client =
         ClientId::try_from(section.client_id.as_str()).map_err(|error| error.to_string())?;
-    let admit = admit(section.admit, Section::Oidc, Listed::Addresses)?;
     Ok(OidcConfig::new(issuer, client, redirect, admit).with_identity(identity))
 }
