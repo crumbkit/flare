@@ -419,11 +419,14 @@ fn a_lock_held_past_the_wait_fails_as_busy_and_asks_for_the_command_again() {
     let busy = remember_label(&env, &origin("https://flare.example"), &good("label")).unwrap_err();
     let labels = flare.join("labels.json");
     assert_eq!(busy.code().as_str(), "flare::state::busy");
-    assert_eq!(busy.recovery(), Recovery::Retry);
+    assert_eq!(
+        busy.recovery(),
+        Recovery::after("wait for the other flare command to finish", Then::Retry)
+    );
     assert_eq!(
         busy.to_string(),
         format!(
-            "another flare command is changing the login labels file {} and did not finish within 5 seconds; run this command again when it finishes",
+            "another flare command is changing the login labels file {} and did not finish within 5 seconds",
             labels.display()
         )
     );

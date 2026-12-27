@@ -159,7 +159,11 @@ fn flare_metrics_refuses_a_file_it_cannot_read_and_reads_one_it_can() {
     );
     assert_eq!(
         printed["alternatives"],
-        json!([{"kind": "hint", "text": "pipe the log to flare metrics on standard input"}]),
+        json!([{
+            "kind": "after",
+            "repair": "pipe the log on standard input",
+            "then": {"kind": "run", "call": "flare metrics"},
+        }]),
         "{}",
         json.all()
     );
