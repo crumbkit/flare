@@ -222,3 +222,45 @@ fn a_hosted_section_without_origin_is_refused_naming_the_section_and_the_key() {
         "hosted: missing field `origin`"
     );
 }
+
+#[test]
+fn a_negative_deadline_is_refused_as_a_whole_number_of_0_or_more_and_20_is_admitted() {
+    let mut site = oidc_site();
+    site["client"]["token_deadline_seconds"] = json!(-5);
+    let message = parse(&site.to_string())
+        .err()
+        .map(|problem| problem.to_string());
+    assert_eq!(
+        message.as_deref(),
+        Some("client.token_deadline_seconds must be a whole number of 0 or more")
+    );
+    assert!(parse(&oidc_site().to_string()).is_ok());
+}
+
+#[test]
+fn a_stores_refusal_keeps_flare_aws_words_after_the_key_path() {
+    let mut site = oidc_site();
+    site["hosted"]["stores"]["region"] = json!(NUMBER);
+    let message = parse(&site.to_string())
+        .err()
+        .map(|problem| problem.to_string());
+    assert_eq!(
+        message.as_deref(),
+        Some("hosted.stores.region: the hosted config's region must be text")
+    );
+}
+
+#[test]
+fn a_config_that_is_not_an_object_is_refused_naming_the_config() {
+    let message = parse("5").err().map(|problem| problem.to_string());
+    assert_eq!(message.as_deref(), Some("the config must be an object"));
+    assert!(parse("{}").is_ok());
+}
+
+#[test]
+fn a_key_with_a_quote_is_quoted_and_escaped_in_the_key_path() {
+    assert_eq!(
+        hosted_refusal("names", Some(json!({"a\"b": 5}))),
+        r#"hosted.names["a\"b"] must be text"#
+    );
+}

@@ -47,8 +47,8 @@ pub(crate) struct TokenCommand {
 ///
 /// Returns the problem, naming the key.
 pub(super) fn client(section: ClientSection) -> Result<Client, String> {
-    let server =
-        crate::login::origin(&section.server).map_err(|error| format!("client.server: {error}"))?;
+    let server = ServerOrigin::parse(&section.server)
+        .map_err(|problem| format!("client.server is not a flare server's origin: {problem}"))?;
     let mut parts = section.token_command.into_iter();
     let program = parts.next().filter(|program| !program.is_empty()).ok_or_else(|| {
         "client.token_command must be a list whose first item names the program, such as [\"/usr/local/bin/sso-token\", \"--audience\", \"flare\"]".to_owned()

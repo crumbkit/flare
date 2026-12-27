@@ -116,8 +116,8 @@ fn kind(expected: &str) -> Option<String> {
         "a string" => "text",
         "a sequence" => "a list",
         "a map" => "an object",
-        "u8" | "u16" | "u32" | "u64" | "u128" | "usize" | "i8" | "i16" | "i32" | "i64" | "i128"
-        | "isize" => "a whole number",
+        "u8" | "u16" | "u32" | "u64" | "u128" | "usize" => "a whole number of 0 or more",
+        "i8" | "i16" | "i32" | "i64" | "i128" | "isize" => "a whole number",
         "f32" | "f64" => "a number",
         _ if expected.starts_with("struct ") || expected.starts_with("a table ") => "an object",
         _ if variants(expected) => return Some(expected.to_owned()),

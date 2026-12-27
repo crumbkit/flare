@@ -68,6 +68,10 @@ fn a_server_that_is_not_an_https_origin_is_refused() {
         1,
     );
     assert!(refusal(&path).contains("client.server"));
+    for text in [text, path] {
+        let message = refusal(&text);
+        assert!(!message.contains("flare.example.com"), "{message}");
+    }
 }
 
 #[test]
