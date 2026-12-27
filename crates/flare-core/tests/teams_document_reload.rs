@@ -4,6 +4,7 @@
 //! Invented values only.
 #![cfg(test)]
 
+use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
@@ -17,7 +18,7 @@ use flare_core::{
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// A teams document that answers each read with the next queued text, and
 /// keeps answering the last one.
@@ -50,7 +51,7 @@ impl TeamsDocument for Queue {
 /// A clock that moves `step` seconds on each reading.
 #[derive(Clone)]
 struct Clock {
-    base: Instant,
+    base: Moment,
     at: Arc<AtomicU64>,
     step: Arc<AtomicU64>,
 }
@@ -58,7 +59,7 @@ struct Clock {
 impl Clock {
     fn new() -> Self {
         Self {
-            base: flare_core::clock::instant(),
+            base: Moment::now(),
             at: Arc::new(AtomicU64::new(0)),
             step: Arc::new(AtomicU64::new(0)),
         }
@@ -71,7 +72,7 @@ impl Clock {
         self.step.store(61, Ordering::SeqCst);
     }
 
-    fn reader(&self) -> impl Fn() -> Instant + Send + Sync + use<> {
+    fn reader(&self) -> impl Fn() -> Moment + Send + Sync + use<> {
         let clock = self.clone();
         move || {
             let secs = clock
@@ -230,7 +231,7 @@ impl TeamsDocument for Written {
 /// `base + DOCUMENT_MAX_AGE` from then on.
 #[derive(Default)]
 struct Steps {
-    base: Option<Instant>,
+    base: Option<Moment>,
     armed: bool,
     fresh: usize,
     calls: usize,
@@ -249,7 +250,7 @@ const BEFORE: &[u8] = br#"{"teams": {"design": {"id": "g-old", "members": ["alic
 fn carol_opens_with_reload_after(fresh: usize) -> Result<(), ShareError> {
     let sync = Written(Arc::new(Mutex::new(RECYCLED)));
     let steps = Arc::new(Mutex::new(Steps {
-        base: Some(flare_core::clock::instant()),
+        base: Some(Moment::now()),
         ..Steps::default()
     }));
     let clock = Arc::clone(&steps);

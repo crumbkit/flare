@@ -80,10 +80,7 @@ fn key_set(kids: &[&str]) -> Vec<u8> {
 /// The time the cache's first set was fetched, the same at every call.
 fn start() -> Moment {
     static START: LazyLock<Instant> = LazyLock::new(flare_core::clock::instant);
-    Moment {
-        instant: *START,
-        wall: UNIX_EPOCH + Duration::from_secs(1_800_000_000),
-    }
+    Moment::new(*START, UNIX_EPOCH + Duration::from_secs(1_800_000_000))
 }
 
 /// A cache that holds the key `old`, fetched at [`start`], and keeps its
