@@ -137,6 +137,35 @@ fn a_helper_that_exits_3_fails_with_token_command_failed_naming_it_and_its_statu
 }
 
 #[test]
+fn a_helper_that_exits_3_asks_for_a_working_token_command_then_the_same_command() {
+    let api = FakeApi::start();
+    let (home, _helper) = with_helper(&api, "exit 3\n", None);
+    let ran = home.sharing(&["shares", "--json"]);
+    ran.assert_failed("flare::login::token_command_failed");
+    let printed: Value = serde_json::from_str(ran.stdout.trim())
+        .unwrap_or_else(|error| panic!("{error}: {}", ran.all()));
+    assert_eq!(
+        printed["recovery"],
+        json!({
+            "kind": "after",
+            "repair": "make the token command exit 0 with a token on its first line",
+            "then": {"kind": "retry"},
+        }),
+        "{}",
+        ran.all()
+    );
+    assert_eq!(
+        printed["alternatives"],
+        json!([{
+            "kind": "hint",
+            "text": "name a working token command in client.token_command of flare's config file",
+        }]),
+        "{}",
+        ran.all()
+    );
+}
+
+#[test]
 fn a_helper_that_does_not_exist_fails_with_token_command_failed() {
     let api = FakeApi::start();
     let home = Home::new();

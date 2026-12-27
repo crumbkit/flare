@@ -155,7 +155,6 @@ fn a_full_share_a_changed_kind_and_a_full_comment_thread_run_flare_share_for_a_n
         ApiCode::TooManyVersions,
         ApiCode::VersionKindChanged,
         ApiCode::TooManyComments,
-        ApiCode::TooManyYourComments,
     ] {
         assert_eq!(
             Refused::new(code, None, SERVER).recovery(),
@@ -164,6 +163,23 @@ fn a_full_share_a_changed_kind_and_a_full_comment_thread_run_flare_share_for_a_n
             code.text()
         );
     }
+}
+
+#[test]
+fn a_person_at_their_comment_limit_edits_a_comment_or_asks_the_owner_for_a_new_flare() {
+    let refused = Refused::new(ApiCode::TooManyYourComments, None, SERVER);
+    let edit = Call::new(&["comment-edit"]).arg("comment").arg("body");
+    assert_eq!(refused.recovery(), Recovery::Run(edit.clone()));
+    let line = edit
+        .render(&mut Cli::command())
+        .expect("flare comment-edit renders");
+    assert_eq!(line, "flare comment-edit <COMMENT> --body <TEXT>");
+    assert_eq!(
+        refused.alternatives(),
+        vec![Recovery::hint(
+            "ask the flare's owner to share the file again as a new flare"
+        )]
+    );
 }
 
 #[test]

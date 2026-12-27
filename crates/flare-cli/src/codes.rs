@@ -2,7 +2,7 @@
 //! step it names (CLI-3). No message holds a token, a login code, a launch
 //! host, a launch URL or a client secret.
 
-use crumbkit::{Call, Failure, Recovery};
+use crumbkit::{Call, Failure, Recovery, Then};
 
 mod all;
 pub mod search;
@@ -150,9 +150,13 @@ pub enum Failed {
     /// this command waits. Nothing is wrong with the file, so the command
     /// runs again once the other one finishes.
     #[error(
-        "another flare command is changing {file} {path} and did not finish within {seconds} seconds; run this command again when it finishes"
+        "another flare command is changing {file} {path} and did not finish within {seconds} seconds"
     )]
-    #[failure(code = STATE_BUSY, recovery = Recovery::Retry, field(path = path))]
+    #[failure(
+        code = STATE_BUSY,
+        recovery = Recovery::after("wait for the other flare command to finish", Then::Retry),
+        field(path = path)
+    )]
     StateBusy {
         /// What the message calls the file, such as "the login labels file".
         file: &'static str,
@@ -282,7 +286,10 @@ pub enum Failed {
     #[failure(
         code = METRICS_UNREADABLE,
         hint = "pass a readable log file",
-        alternative = Recovery::hint("pipe the log to flare metrics on standard input"),
+        alternative = Recovery::after(
+            "pipe the log on standard input",
+            Then::Run(Call::new(&["metrics"]))
+        ),
         field(path = path)
     )]
     MetricsUnreadable {

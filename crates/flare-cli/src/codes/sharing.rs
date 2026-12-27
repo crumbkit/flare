@@ -122,8 +122,14 @@ pub enum SharingFailed {
     #[error("the token command {program} {problem}")]
     #[failure(
         code = LOGIN_TOKEN_COMMAND_FAILED,
-        hint = "run the token command yourself to see why it fails, or fix client.token_command in flare's config file",
-        field(program = program)
+        recovery = Recovery::after(
+            "make the token command exit 0 with a token on its first line",
+            Then::Retry
+        ),
+        field(program = program),
+        alternative = Recovery::hint(
+            "name a working token command in client.token_command of flare's config file"
+        )
     )]
     TokenCommandFailed {
         /// The program that client.token_command names.
