@@ -989,6 +989,7 @@ flare people sign-out ana@content.example --config /etc/flare/config.json --yes
 ### Columns
 
 - `sessions_ended`: The sessions of the person that it deleted, live or expired.
+- `signed_in_during`: Whether the person signed in again during the wait, so that their account still passes sign-in.
 - `tokens_revoked`: The unrevoked tokens of the person that it revoked.
 
 Effects: destructive, idempotent, open-world.

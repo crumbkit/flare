@@ -123,3 +123,26 @@ fn the_labels_hint_names_each_step_in_order() {
         )
     );
 }
+
+#[test]
+fn a_sign_out_on_a_table_of_the_other_kind_says_nothing_was_ended_and_names_no_person() {
+    let changed = Failed::SignOutIdentityChanged {
+        recorded: "username".to_owned(),
+        configured: "email".to_owned(),
+    };
+    assert_eq!(
+        shown(&changed),
+        (
+            "the share API's table names people by username, and hosted.identity names them by email, so flare people sign-out ended no session and revoked no token"
+                .to_owned(),
+            vec![Field::new("recorded", "username")]
+        )
+    );
+    assert_eq!(changed.code().as_str(), "flare::config::identity_changed");
+    assert_eq!(
+        changed.recovery(),
+        Recovery::hint(
+            "run flare people sign-out with the config that flare serve runs with, whose hosted.identity names people as the table does"
+        )
+    );
+}

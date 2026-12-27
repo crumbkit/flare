@@ -253,8 +253,9 @@ section must have `stores`.
   the stores bucket, which the template's managed policy lets flare read
   and nothing else under `teams/`. The deployment's own sync job writes the
   document, such as an export of its directory, giving each team its
-  directory id and members as [teams.md](teams.md) shows, and flare only
-  reads it:
+  directory id and members as [teams.md](teams.md) shows. The sync job
+  replaces the object with a plain put, which the template's bucket policy
+  allows under `teams/`. flare only reads the document:
   every team change then answers 403 `flare::teams::managed_elsewhere`.
   `flare serve` reads the document before it listens and exits with
   `flare::teams::document_refused` when it cannot read or use it. A bad
@@ -869,7 +870,8 @@ The command runs these steps:
    suspended lands.
 3. It ends the person's sessions again. When it finds one, it warns that
    the account still passes sign-in: check that it is suspended and run
-   the command again.
+   the command again. Its result then holds `"signed_in_during": true`,
+   and the command still exits 0.
 4. It deletes every login code of the person, used or not.
 5. It revokes every unrevoked token of the person, whatever its expiry.
 
@@ -879,13 +881,20 @@ step. So once step 1 has ended a session it issues no code, and once
 step 4 has deleted a code it buys no token. A `flare login` that the
 person runs during the command fails.
 
+Before step 1 the command reads which kind of name the table records,
+addresses or usernames, without writing it. When the config names the
+other kind, it stops with `flare::config::identity_changed`, ends no
+session and revokes no token; run it with the config of `flare serve`.
+With `--yes`, nothing the command prints names the person.
+
 The command prints how many sessions it ended and how many tokens it
 revoked. The person's next page asks them to sign in, and their next
 `flare` command fails with 401 `flare::tokens::sign_in_needed`. The
 command acts on the table that `--config` names, so run it once for each
 site. When a store does not answer, it stops with
-`flare::stores::unavailable`; run it again, and it finishes the work and
-counts only what it changed.
+`flare::stores::unavailable`, whose fields `sessions_ended`,
+`signed_in_during` and `tokens_revoked` say what it did before the stop;
+run it again, and it finishes the work and counts only what it changed.
 
 The 61-second wait covers the server's default request limits: 30
 seconds for a request (`Limits::request_time`), and 10 more for a

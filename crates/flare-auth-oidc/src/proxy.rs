@@ -12,7 +12,7 @@ pub use config::{
     ProxyConfigError, ProxyIssuer, ProxyLink,
 };
 
-use crate::clock::{Clock, Moment, SystemClock};
+use crate::clock::{Clock, SystemClock, moment_of};
 use crate::keys::{KeyCache, KeyError, KeySet};
 use crate::provider;
 use crate::refusal::{ProxyConnectError, ProxyRefusal};
@@ -61,7 +61,7 @@ impl<C: Clock> ProxyAuthenticator<C> {
         let rule = config.algorithms.key_rule();
         let keys = KeySet::parse_under(&body, rule).ok_or(ProxyConnectError::Unusable)?;
         Ok(Self {
-            keys: KeyCache::under(keys, Moment::of(&clock), rule),
+            keys: KeyCache::under(keys, moment_of(&clock), rule),
             config,
             client,
             clock,
@@ -94,7 +94,7 @@ impl<C: Clock> ProxyAuthenticator<C> {
         let url = self.config.jwks_url.url();
         let key = self
             .keys
-            .key_with(&kid, Moment::of(&self.clock), || {
+            .key_with(&kid, moment_of(&self.clock), || {
                 provider::fetch(&self.client, url.clone())
             })
             .await

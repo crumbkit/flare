@@ -4,6 +4,7 @@
 //! grant that records no id opens nothing.
 #![cfg(test)]
 
+use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
@@ -269,7 +270,7 @@ const NO_DESIGN: &[u8] =
 #[test]
 fn granting_a_team_whose_grant_is_dormant_because_the_team_is_missing_answers_team_not_found() {
     let written = Written(Arc::new(Mutex::new(DESIGN)));
-    let base = flare_core::clock::instant();
+    let base = Moment::now();
     let seconds = Arc::new(AtomicU64::new(0));
     let clock = Arc::clone(&seconds);
     let teams = block_on(DocumentTeams::load(written.clone(), IdentityKind::Email))

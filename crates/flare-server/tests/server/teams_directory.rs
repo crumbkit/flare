@@ -5,12 +5,12 @@
 //! when the share was granted.
 
 use crate::api::Api;
+use flare_core::clock::Moment;
 use flare_core::{
     DOCUMENT_MAX_AGE, DocumentTeams, DocumentUnreadable, IdentityKind, TeamsDocument,
 };
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
-use std::time::Instant;
 
 fn code(body: &Value) -> &str {
     body["code"].as_str().unwrap_or_default()
@@ -34,11 +34,12 @@ impl TeamsDocument for Sync {
 
 /// The clock that ages the copy of the document.
 #[derive(Clone)]
-struct Clock(Arc<Mutex<Instant>>);
+struct Clock(Arc<Mutex<Moment>>);
 
 impl Clock {
     fn pass_max_age(&self) {
-        *flare_core::lock::recovered(&self.0) += DOCUMENT_MAX_AGE;
+        let mut now = flare_core::lock::recovered(&self.0);
+        *now = *now + DOCUMENT_MAX_AGE;
     }
 }
 
@@ -86,7 +87,7 @@ async fn shared_with(api: &Api, token: &str) -> Vec<String> {
 /// the document, its clock and the tokens of alice, bob and carol.
 async fn directory_site() -> (Api, Sync, Clock, [String; 3]) {
     let sync = Sync(Arc::new(Mutex::new(design_with(&["alice", "bob"]))));
-    let clock = Clock(Arc::new(Mutex::new(flare_core::clock::instant())));
+    let clock = Clock(Arc::new(Mutex::new(Moment::now())));
     let ticks = Arc::clone(&clock.0);
     let teams = DocumentTeams::load(sync.clone(), IdentityKind::Email)
         .await

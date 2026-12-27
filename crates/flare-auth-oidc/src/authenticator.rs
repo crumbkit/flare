@@ -1,7 +1,7 @@
 //! [`OidcAuthenticator`]: connect, start and complete a sign-in, sign out,
 //! and the [`Authenticator`] implementation.
 
-use crate::clock::{Clock, Moment, SystemClock};
+use crate::clock::{Clock, SystemClock, moment_of};
 use crate::config::OidcConfig;
 use crate::flow::{Callback, KeptState, Outcome, ReturnTo, SignInStart, begin};
 use crate::keys::{KeyCache, KeyError, KeySet};
@@ -113,7 +113,7 @@ impl<C: Clock> OidcAuthenticator<C> {
             .map_err(|_| ConnectError::Keys)?;
         let keys = KeySet::parse(&body).ok_or(ConnectError::Keys)?;
         Ok(Self {
-            keys: KeyCache::new(keys, Moment::of(&clock)),
+            keys: KeyCache::new(keys, moment_of(&clock)),
             config,
             secret,
             provider,
@@ -187,7 +187,7 @@ impl<C: Clock> OidcAuthenticator<C> {
         let now = self.clock.now();
         let key = self
             .keys
-            .key_for(&kid, &self.provider, Moment::of(&self.clock))
+            .key_for(&kid, &self.provider, moment_of(&self.clock))
             .await
             .map_err(|error| match error {
                 KeyError::Unknown => SignInRefusal::TokenRejected(TokenFault::UnknownKey),

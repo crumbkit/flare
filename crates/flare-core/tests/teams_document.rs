@@ -4,6 +4,7 @@
 //! again.
 #![cfg(test)]
 
+use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::{
     DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable,
@@ -15,7 +16,7 @@ use std::future::Future as _;
 use std::pin::pin;
 use std::sync::{Arc, Mutex};
 use std::task::{Context, Poll, Waker};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 /// What the next read of a [`Sync`] answers: the bytes, or why it fails.
 type Next = Option<Result<Vec<u8>, String>>;
@@ -107,23 +108,43 @@ impl TeamsDocument for Slow {
     }
 }
 
-/// A clock that a test moves forward.
+/// A clock that a test moves: its monotonic time and its wall-clock time.
 #[derive(Clone)]
-struct Clock(Arc<Mutex<Instant>>);
+struct Clock(Arc<Mutex<(Instant, SystemTime)>>);
 
 impl Clock {
     fn new() -> Self {
-        Self(Arc::new(Mutex::new(flare_core::clock::instant())))
+        Self(Arc::new(Mutex::new((
+            flare_core::clock::instant(),
+            flare_core::clock::wall(),
+        ))))
     }
 
+    /// Moves both times forward by `by`.
     fn advance(&self, by: Duration) {
         let mut now = flare_core::lock::recovered(&self.0);
-        *now += by;
+        now.0 += by;
+        now.1 += by;
     }
 
-    fn reader(&self) -> impl Fn() -> Instant + Send + std::marker::Sync + 'static + use<> {
+    /// Moves the wall-clock time forward by `by` and leaves the monotonic
+    /// time, as when a platform freezes the process or the host sleeps.
+    fn suspend(&self, by: Duration) {
+        flare_core::lock::recovered(&self.0).1 += by;
+    }
+
+    /// Moves the wall-clock time back by `by`, as when the system clock is
+    /// set back.
+    fn step_back(&self, by: Duration) {
+        flare_core::lock::recovered(&self.0).1 -= by;
+    }
+
+    fn reader(&self) -> impl Fn() -> Moment + Send + std::marker::Sync + 'static + use<> {
         let held = Arc::clone(&self.0);
-        move || *flare_core::lock::recovered(&held)
+        move || {
+            let (instant, wall) = *flare_core::lock::recovered(&held);
+            Moment::new(instant, wall)
+        }
     }
 }
 
@@ -409,6 +430,35 @@ fn a_copy_younger_than_the_max_age_is_kept_and_an_older_one_is_read_again() {
 }
 
 #[test]
+fn a_copy_is_read_again_on_the_first_call_after_the_wall_clock_moved_while_the_monotonic_clock_stood_still()
+ {
+    let (teams, sync) = loaded(&design());
+    let clock = Clock::new();
+    let teams = teams.with_clock(clock.reader());
+    let reads = sync.reads();
+    sync.write(&design_of_ana());
+    clock.suspend(Duration::from_secs(6 * 60 * 60));
+    assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 1);
+    assert_eq!(sync.reads(), reads + 1);
+}
+
+#[test]
+fn a_wall_clock_set_back_still_lets_the_copy_age_by_the_monotonic_time() {
+    let (teams, sync) = loaded(&design());
+    let clock = Clock::new();
+    let teams = teams.with_clock(clock.reader());
+    let reads = sync.reads();
+    sync.write(&design_of_ana());
+    clock.step_back(Duration::from_secs(60 * 60));
+    clock.advance(DOCUMENT_MAX_AGE - Duration::from_secs(1));
+    assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 2);
+    assert_eq!(sync.reads(), reads);
+    clock.advance(Duration::from_secs(1));
+    assert_eq!(block_on(teams.members(&team("design"))).unwrap().len(), 1);
+    assert_eq!(sync.reads(), reads + 1);
+}
+
+#[test]
 fn a_refused_reread_keeps_the_last_good_copy_and_reports_why() {
     let (teams, sync) = loaded(&design());
     let clock = Clock::new();
@@ -474,7 +524,7 @@ fn a_document_that_names_one_team_twice_is_refused_as_malformed() {
 /// Teams over a [`Slow`] document holding [`design`], aged by a clock that
 /// a test moves.
 fn slow() -> (
-    DocumentTeams<Slow, impl Fn() -> Instant + Send + std::marker::Sync>,
+    DocumentTeams<Slow, impl Fn() -> Moment + Send + std::marker::Sync>,
     Slow,
     Clock,
 ) {

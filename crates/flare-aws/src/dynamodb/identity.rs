@@ -166,3 +166,19 @@ pub(crate) async fn settle(table: &Table, kind: IdentityKind) -> Result<(), Iden
         Err(IdentityError::Changed { recorded })
     }
 }
+
+/// The kind the table names people by, read without writing: the kind its
+/// marker records, the email kind for a table that holds items and no
+/// marker, as [`settle`] would record, and `None` for a table that holds
+/// nothing.
+pub(crate) async fn recorded(table: &Table) -> Result<Option<IdentityKind>, IdentityError> {
+    match read_marker(table).await {
+        Ok(Some(kind)) => Ok(Some(kind)),
+        Ok(None) => match holds_items(table).await {
+            Ok(true) => Ok(Some(IdentityKind::Email)),
+            Ok(false) => Ok(None),
+            Err(()) => Err(IdentityError::Unavailable),
+        },
+        Err(()) => Err(IdentityError::Unavailable),
+    }
+}

@@ -23,16 +23,20 @@ use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
 use super::listing::{JoinedTeam, TeamListing};
 use super::names::{DirectoryTeamId, TeamName};
 use super::{Teams, TeamsError};
+use crate::clock::Moment;
 use crate::person::{IdentityKind, Person};
 use crate::time::Timestamp;
 use std::fmt;
 use std::future::Future;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// How old the copy in memory may be before a call reads the document
-/// again. Two processes of one deployment may disagree for up to this long
-/// after the document changes.
+/// again. The age is the larger of the monotonic time and the wall-clock
+/// time elapsed, as [`Moment::since`] counts it, so a process that a
+/// platform froze for longer than this reads the document on its first
+/// call after it wakes. Two processes of one deployment may disagree for up
+/// to this long after the document changes.
 pub const DOCUMENT_MAX_AGE: Duration = Duration::from_secs(60);
 
 /// Where a teams document is read from, such as a file or an object.
@@ -54,7 +58,7 @@ type Report = Box<dyn Fn(&DocumentRefused) + Send + Sync>;
 /// The copy in memory and when it was read.
 struct Held {
     copy: Arc<Directory>,
-    read_at: Instant,
+    read_at: Moment,
     reading: bool,
 }
 
@@ -62,9 +66,9 @@ struct Held {
 /// change answers [`TeamsError::ManagedElsewhere`]. A member reads a team
 /// and its members; anyone else gets [`TeamsError::NotFound`].
 ///
-/// `N` is the clock that ages the copy, [`Instant::now`] unless a test sets
+/// `N` is the clock that ages the copy, [`Moment::now`] unless a test sets
 /// another with [`DocumentTeams::with_clock`].
-pub struct DocumentTeams<D, N = fn() -> Instant> {
+pub struct DocumentTeams<D, N = fn() -> Moment> {
     document: D,
     kind: IdentityKind,
     now: N,
@@ -102,10 +106,10 @@ impl<D: TeamsDocument> DocumentTeams<D> {
         Ok(Self {
             document,
             kind,
-            now: crate::clock::instant,
+            now: Moment::now,
             held: Mutex::new(Held {
                 copy: Arc::new(copy),
-                read_at: crate::clock::instant(),
+                read_at: Moment::now(),
                 reading: false,
             }),
             report: None,
@@ -113,11 +117,11 @@ impl<D: TeamsDocument> DocumentTeams<D> {
     }
 }
 
-impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
+impl<D: TeamsDocument, N: Fn() -> Moment + Send + Sync> DocumentTeams<D, N> {
     /// The same teams aged by the clock `now`, with the copy counted as
     /// read at `now()`.
     #[must_use]
-    pub fn with_clock<M: Fn() -> Instant + Send + Sync>(self, now: M) -> DocumentTeams<D, M> {
+    pub fn with_clock<M: Fn() -> Moment + Send + Sync>(self, now: M) -> DocumentTeams<D, M> {
         let Self {
             document,
             kind,
@@ -153,8 +157,7 @@ impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> DocumentTeams<D, N> {
         let (copy, stale) = {
             let mut held = crate::lock::held(&self.held).map_err(|_| TeamsError::Unavailable)?;
             let now = (self.now)();
-            let stale =
-                !held.reading && now.saturating_duration_since(held.read_at) >= DOCUMENT_MAX_AGE;
+            let stale = !held.reading && now.since(held.read_at) >= DOCUMENT_MAX_AGE;
             if stale {
                 held.reading = true;
             }
@@ -202,7 +205,7 @@ impl Drop for Reading<'_> {
     }
 }
 
-impl<D: TeamsDocument, N: Fn() -> Instant + Send + Sync> Teams for DocumentTeams<D, N> {
+impl<D: TeamsDocument, N: Fn() -> Moment + Send + Sync> Teams for DocumentTeams<D, N> {
     async fn teams_of(&self, person: &Person) -> Result<Vec<TeamName>, TeamsError> {
         Ok(self.current().await?.teams_of(person))
     }

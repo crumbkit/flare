@@ -83,7 +83,7 @@
               "Effect": "Deny",
               "Principal": "*",
               "Action": "s3:PutObject",
-              "Resource": { "Fn::Sub": "${FilesBucket.Arn}/*" },
+              "Resource": { "Fn::Sub": "${FilesBucket.Arn}/files/*" },
               "Condition": { "Null": { "s3:if-none-match": "true" } }
             }
           ]

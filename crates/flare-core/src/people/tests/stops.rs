@@ -4,7 +4,7 @@
 use super::{Stepped, code_for, person, sign_in, stores, tokens_for, unrevoked};
 use crate::contract::block_on;
 use crate::memory::{MemorySessionStore, MemoryTokenStore};
-use crate::people::sign_out;
+use crate::people::{SignOutError, sign_out};
 use crate::session::{NewSession, SessionRule};
 use crate::{
     Digest, LoginCode, NewToken, Person, Principal, PrincipalId, SessionStore, SessionStoreError,
@@ -218,4 +218,66 @@ fn a_rerun_after_a_stop_at_each_call_finishes_the_work_and_counts_only_what_it_c
         .unwrap();
         assert_eq!((third.sessions_ended(), third.tokens_revoked()), (0, 0));
     }
+}
+
+#[test]
+fn a_sign_out_that_stops_while_it_revokes_reports_what_it_ended_and_the_sign_in_during_the_wait() {
+    let run = |stopping: &Stop| {
+        let (sessions, tokens) = stores();
+        sign_in(&sessions, "ana", 1, 1);
+        tokens_for(&tokens, "ana", 1, &["studio", "laptop"]);
+        let clock = Stepped::new(|| sign_in(&sessions, "ana", 2, 1));
+        block_on(sign_out(
+            &Sessions(&sessions, stopping),
+            &Tokens(&tokens, stopping),
+            &person("ana"),
+            &clock,
+        ))
+    };
+    let counted = Stop::new(usize::MAX);
+    run(&counted).unwrap();
+    // The last call of a full run revokes the second token.
+    let stopping = Stop::new(counted.calls.load(Ordering::SeqCst) - 1);
+
+    let stopped = run(&stopping).unwrap_err();
+
+    assert!(
+        matches!(stopped, SignOutError::Tokens { .. }),
+        "{stopped:?}"
+    );
+    let done = stopped.done();
+    assert_eq!(done.sessions_ended(), 2);
+    assert!(done.signed_in_during(), "the sign-in during the wait");
+    assert_eq!(done.tokens_revoked(), 1);
+}
+
+#[test]
+fn a_sign_out_that_stops_after_the_wait_reports_the_sessions_it_ended_before_it() {
+    let (sessions, tokens) = stores();
+    sign_in(&sessions, "ana", 1, 2);
+    // Calls 0 to 2 read and end the two sessions; call 3, the read after
+    // the wait, fails.
+    let stopping = Stop::new(3);
+
+    let stopped = block_on(sign_out(
+        &Sessions(&sessions, &stopping),
+        &Tokens(&tokens, &stopping),
+        &person("ana"),
+        &Stepped::new(|| {}),
+    ))
+    .unwrap_err();
+
+    assert!(
+        matches!(stopped, SignOutError::Sessions { .. }),
+        "{stopped:?}"
+    );
+    let done = stopped.done();
+    assert_eq!(
+        (
+            done.sessions_ended(),
+            done.signed_in_during(),
+            done.tokens_revoked()
+        ),
+        (2, false, 0)
+    );
 }

@@ -8,6 +8,15 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare people sign-out` reads which kind of name the table records and
+  stops with `flare::config::identity_changed` when the config names the
+  other kind. Its result holds `signed_in_during`, and a stop says how
+  many sessions it ended and tokens it revoked before it stopped. With
+  `--yes` nothing it prints names the person.
+- A teams document copy in memory ages by wall-clock time as well as
+  running time, so a process frozen for over a minute reads the document
+  again on its next call. The stores template lets a sync job replace a
+  teams document under `teams/`.
 - A flare token can revoke itself with `DELETE /api/tokens/{id}` whether
   or not the admit rule still lists its owner. After an operator takes a
   person off the rule, that person's `flare logout` revokes the token on
