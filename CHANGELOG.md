@@ -30,7 +30,7 @@ This file records the notable changes to flare. The format follows
   schemas show` lists the allowed values of grant, team, share and
   activity fields.
 - Sign-in refuses an address that starts with `team:` in any case. A
-  stored record that names such an address, and a grant item of a shape
+  stored person id that starts with `team:`, and a grant item of a shape
   flare never writes, read as malformed.
 
 ## [0.1.0] - 2026-12-27
