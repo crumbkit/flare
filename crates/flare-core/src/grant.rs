@@ -298,7 +298,7 @@ impl fmt::Debug for GrantRevoke {
             .field("grantee", &HiddenPrincipal)
             .field("expected", &self.expected)
             .field("by", &self.by)
-            .field("team_id", &self.team_id)
+            .field("team_id", &self.team_id.as_ref().map(|_| HiddenPrincipal))
             .finish()
     }
 }

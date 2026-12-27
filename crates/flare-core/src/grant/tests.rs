@@ -66,7 +66,7 @@ fn a_granter_and_a_revoker_name_the_person_they_act_for() {
 }
 
 #[test]
-fn the_debug_output_of_a_team_grant_and_its_write_holds_no_team_name_or_directory_id() {
+fn the_debug_output_of_a_team_grant_its_write_and_its_revoke_holds_no_team_name_or_directory_id() {
     let share = ShareId::from_random([2; 16]);
     let at = Timestamp::from_secs(1_700_000_000);
     let team = Grantee::Team {
@@ -80,16 +80,19 @@ fn the_debug_output_of_a_team_grant_and_its_write_holds_no_team_name_or_director
         at,
     );
     let write = GrantWrite::new(
-        share,
+        share.clone(),
         team.clone(),
         None,
         Granter::Owner(person_id("alice@example.com")),
         at,
     );
+    let revoke = GrantRevoke::new(share, team.reader(), Role::Reader, Revoker::Grantee)
+        .with_team_id(team.team_id().cloned());
     for debug in [
         format!("{grant:?}"),
         format!("{write:?}"),
         format!("{team:?}"),
+        format!("{revoke:?}"),
     ] {
         assert!(!debug.contains("design"), "{debug}");
         assert!(!debug.contains("02abc9x"), "{debug}");
