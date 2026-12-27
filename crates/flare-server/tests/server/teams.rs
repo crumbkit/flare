@@ -692,4 +692,16 @@ async fn a_refused_team_or_address_is_named_as_sent_and_a_missing_team_answers_l
         answers.push(refused);
     }
     assert_eq!(answers[0], answers[1]);
+    let own = api.share(&carol, "Own", &[], &[]).await;
+    let own_grants = format!("/api/grants/{own}");
+    let mut granted = Vec::new();
+    for team in ["team:design", "team:nobody"] {
+        let body = json!({"with": [team]});
+        let (status, mut refused) = api.json("POST", &own_grants, Some(&carol), body).await;
+        assert_eq!(status, 404, "{refused}");
+        assert_eq!(refused["recipient"], team);
+        refused.as_object_mut().unwrap().remove("recipient");
+        granted.push(refused);
+    }
+    assert_eq!(granted[0], granted[1]);
 }
