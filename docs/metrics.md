@@ -165,12 +165,12 @@ cat flare.log | flare metrics
 
 `flare metrics` prints the count of each metric on each day in UTC, then
 the total of each metric. It lists the newest day first, its text prints
-the totals and at most 20 day rows unless `--limit` or `--all` asks for
-more, and `--json` holds up to 10,000 rows. It reads every line of every file it is given,
-or standard input without a file, and skips each line that is not a Flare
-EMF line, such as the `served` lines, a truncated line or a line of
-another namespace. It reports how many lines it read and how many it
-skipped. When a log file was rotated, pass every file that covers the
+the totals and at most 20 rows of daily counts unless `--limit` or `--all`
+asks for more, and `--json` holds up to 10,000 rows. It reads every line
+of every file it is given, or standard input without a file, and skips
+each line that is not a Flare EMF line, such as the `served` lines, a
+truncated line or a line of another namespace. It reports how many lines
+it read and how many it skipped. When a log file was rotated, pass every file that covers the
 period.
 
 The totals of `flare metrics` and of CloudWatch come from the same lines,

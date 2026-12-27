@@ -190,19 +190,20 @@ fn grants_requests_and_comments_keep_every_row_in_json_and_stop_text_at_twenty()
 }
 
 #[test]
-fn grants_requests_and_comments_take_at_most_the_servers_own_limit() {
+fn grants_requests_and_comments_take_the_servers_own_limit_and_refuse_one_more() {
     for (words, limit) in [
         (&["grants", FLARE][..], flare_core::MAX_GRANTS),
         (&["requests"][..], flare_core::MAX_LISTED_REQUESTS),
         (&["comments", FLARE][..], flare_core::MAX_COMMENTS_PER_FLARE),
     ] {
         let home = Home::new();
-        let over = (limit + 1).to_string();
-        let args: Vec<&str> = words
-            .iter()
-            .copied()
-            .chain(["--limit", over.as_str()])
-            .collect();
-        home.run(&args).assert_refused_naming("--limit");
+        let with = |limit: usize| {
+            let limit = limit.to_string();
+            let args: Vec<&str> = words.iter().copied().chain(["--limit", &limit]).collect();
+            home.run(&args)
+        };
+        // The command line passes parsing and stops only for the missing login.
+        with(limit).assert_failed("flare::login::needed");
+        with(limit + 1).assert_refused_naming("--limit");
     }
 }
