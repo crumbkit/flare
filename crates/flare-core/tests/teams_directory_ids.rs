@@ -5,7 +5,10 @@
 #![cfg(test)]
 
 #[path = "support/sharing_stores.rs"]
-#[allow(dead_code)]
+#[expect(
+    dead_code,
+    reason = "this file uses only the shared-store handle and the interleaving grant store"
+)]
 mod sharing_stores;
 
 use flare_core::clock::Moment;

@@ -146,17 +146,19 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let team_id = mark.as_ref().and_then(|mark| mark.id().cloned());
         let write = GrantWrite::new(id.clone(), grantee.clone(), Role::Reader, current, by, at)
             .with_audience(audience)
-            .with_team_id(team_id);
+            .with_team_id(team_id.clone());
         let granted = self.grants.grant(write).await?;
         if self.team_mark(group).await? == mark {
             return Ok(granted);
         }
-        let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee);
-        self.grants
-            .revoke(revoke)
-            .await
-            .map_err(|_| ShareError::Unavailable)?;
-        Err(ShareError::TeamNotFound)
+        // The undo ends only a grant that still records the id this call
+        // wrote, so a grant another request wrote since stays.
+        let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee)
+            .with_team_id(team_id);
+        match self.grants.revoke(revoke).await {
+            Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(ShareError::TeamNotFound),
+            Err(_) => Err(ShareError::Unavailable),
+        }
     }
 
     /// When the team of `group` was created and its directory id, from one

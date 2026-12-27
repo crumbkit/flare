@@ -98,10 +98,12 @@ impl GrantStore for MemoryGrantStore {
         let mut state = locked(&self.state).ok_or(GrantStoreError::Unavailable)?;
         let share = state.get(revoke.share());
         check_admin(share, revoke.by().admin())?;
-        let current = share
-            .and_then(|grants| grants.get(revoke.grantee()))
-            .map(Grant::role);
-        if current != Some(revoke.expected()) {
+        let held = share.and_then(|grants| grants.get(revoke.grantee()));
+        let current = held.map(Grant::role);
+        let other_id = revoke
+            .team_id()
+            .is_some_and(|team_id| held.and_then(Grant::team_id) != Some(team_id));
+        if current != Some(revoke.expected()) || other_id {
             return Err(GrantStoreError::Changed { current });
         }
         if let Some(grants) = state.get_mut(revoke.share()) {

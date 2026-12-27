@@ -208,6 +208,7 @@ pub(crate) struct RevokeOp<'a> {
     pub(crate) grantee: PrincipalId,
     pub(crate) expected: Role,
     pub(crate) by: Revoker,
+    pub(crate) team_id: Option<DirectoryTeamId>,
 }
 
 impl RevokeOp<'_> {
@@ -227,7 +228,13 @@ impl Attempt for RevokeOp<'_> {
             .map_err(|_| Sent::Unavailable)?;
         let current = held.as_ref().map(|held| held.grant.role());
         let folded_stale = self.folded() && current != Some(Role::Admin);
-        let Some(held) = held.filter(|_| current == Some(self.expected) && !folded_stale) else {
+        // A revoke that names a directory id leaves a grant that records
+        // another. The transaction writes at the `rev` read here, so a grant
+        // written in between cancels it and the retry reads the new id.
+        let other_id = self.team_id.is_some()
+            && held.as_ref().and_then(|held| held.grant.team_id()) != self.team_id.as_ref();
+        let matches = current == Some(self.expected) && !folded_stale && !other_id;
+        let Some(held) = held.filter(|_| matches) else {
             let admin = self.by.admin();
             return Err(mismatch(self.table, &self.share, &self.grantee, admin, current).await);
         };
@@ -286,6 +293,7 @@ impl GrantStore for DynamoGrantStore {
             grantee: revoke.grantee().clone(),
             expected: revoke.expected(),
             by: revoke.by().clone(),
+            team_id: revoke.team_id().cloned(),
         };
         run(self.table.policy(), &op)
             .await

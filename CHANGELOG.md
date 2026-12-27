@@ -6,6 +6,12 @@ This file records the notable changes to flare. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- When the directory gives a team a new id while two grants of one share
+  to that team are written, the grant made with the new id stays, and the
+  other answers `flare::teams::not_found`.
+
 ## [0.1.0] - 2026-12-27
 
 The first release.
