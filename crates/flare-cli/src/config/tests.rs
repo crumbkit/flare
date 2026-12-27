@@ -846,3 +846,6 @@ fn an_admit_rule_with_two_rules_or_none_is_refused_naming_oidc_admit_and_one_rul
     }
     assert!(parse(&site.replace("RULE", r#"{"anyone":true}"#)).is_ok());
 }
+
+mod admit_guards;
+mod refusal_text;
