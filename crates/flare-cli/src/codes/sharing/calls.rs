@@ -40,9 +40,10 @@ impl super::Refused {
     /// who cannot leave a flare reads it, after the warning that leaving the
     /// team ends the reader's access to everything else shared with it. A
     /// file the server refuses as too large, too slow to arrive or not UTF-8
-    /// makes its repair and then runs the same command again, and a share or
+    /// makes its repair and then runs the same command again, a share or
     /// comment thread that is full moves to a new `flare share`, where the
-    /// API's hints say "share again" in prose. A server that lacks the
+    /// API's hints say "share again" in prose, and a person at their own
+    /// comment limit edits one of their comments with `flare comment-edit`. A server that lacks the
     /// command's path or method is checked first, and after a passed
     /// deadline or a fault the same command runs again, unless
     /// `Failed::after_a_write` or `Failed::after_a_keyed_write` marked it as
@@ -95,12 +96,12 @@ impl super::Refused {
             )),
             ApiCode::ServerDeadline | ApiCode::ServerFault => Some(Recovery::Retry),
             ApiCode::HtmlNotUtf8 => Some(Recovery::after("save the file as UTF-8", Then::Retry)),
-            ApiCode::TooManyVersions
-            | ApiCode::VersionKindChanged
-            | ApiCode::TooManyComments
-            | ApiCode::TooManyYourComments => {
+            ApiCode::TooManyVersions | ApiCode::VersionKindChanged | ApiCode::TooManyComments => {
                 Some(Recovery::Run(Call::new(&["share"]).arg("file")))
             }
+            ApiCode::TooManyYourComments => Some(Recovery::Run(
+                Call::new(&["comment-edit"]).arg("comment").arg("body"),
+            )),
             _ => None,
         }
     }

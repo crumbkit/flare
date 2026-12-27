@@ -16,6 +16,9 @@ This file records the notable changes to flare. The format follows
   says what the key must be when the value has the wrong type, such as
   `hosted.everyone_signed_in must be true or false`, and repeats no value
   from the file.
+- A person at their comment limit on a flare is told to run `flare
+  comment-edit`, and the busy, unreadable-log and failed token command
+  failures each name one repair.
 
 ## [0.1.0] - 2026-12-27
 
