@@ -931,6 +931,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "crumbkit-value"
+version = "0.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d1e57eace8b1b85e301476057eadd99ad7c89199cb15734be6032c2333517505"
+
+[[package]]
 name = "crypto-common"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1113,6 +1119,7 @@ dependencies = [
  "aws-sdk-dynamodb",
  "aws-sdk-s3",
  "crumbkit-clock",
+ "crumbkit-value",
  "flare-aws",
  "flare-core",
  "proptest",
@@ -1186,6 +1193,7 @@ name = "flare-core"
 version = "0.1.0"
 dependencies = [
  "crumbkit-clock",
+ "crumbkit-value",
  "flare-core",
  "flare-query",
  "proptest",

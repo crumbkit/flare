@@ -6,11 +6,21 @@ This file records the notable changes to flare. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- flare-core's `PageName`, `SlotName`, `FieldName` and `PrincipalId`, and
+  flare-aws's `Region`, `TableName` and `BucketName`, implement `FromStr`,
+  `TryFrom<String>` and `From<Name> for String`, and the three flare-aws
+  names implement `Display`. Each name accepts and refuses the same text
+  as before, with the same refusal.
+
 ### Changed
 
 - flare's crates read the time through crumbkit-clock. flare-server and
   flare-auth-oidc take its `Clock` trait, whose `now` gives the monotonic
-  time and `wall` the wall-clock time.
+  time and `wall` the wall-clock time. The `flare_core::clock` module is
+  removed, and a clock given to `App::with_clock`, `Listeners::serve` or
+  a `HostedSignIn` implementation must implement `Debug` and be `'static`.
 - flare's tests and CI keep no browser traces and print no test token,
   view token or reply body.
 - Every date a reader sees on a flare page shows in the reader's time

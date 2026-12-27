@@ -86,32 +86,6 @@ impl Rule {
     }
 }
 
-/// Defines a name type that only its checking constructor builds.
-macro_rules! name_type {
-    ($(#[$meta:meta])* $name:ident, $rule:expr) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-        pub struct $name(String);
-
-        impl $name {
-            /// The name as text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
-
-        impl TryFrom<&str> for $name {
-            type Error = ConfigError;
-
-            fn try_from(text: &str) -> Result<Self, ConfigError> {
-                $rule.check(text)?;
-                Ok(Self(text.to_owned()))
-            }
-        }
-    };
-}
-
 fn lower_digit_hyphen(byte: u8) -> bool {
     byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'
 }
@@ -151,31 +125,30 @@ const BUCKET: Rule = Rule {
     edge: lower_or_digit,
 };
 
-name_type!(
-    /// An AWS region, such as `eu-west-1`: 1 to 32 lower-case letters,
-    /// digits and hyphens, starting and ending with a letter or digit.
-    ///
-    /// Shortcut: the type checks the characters and the length and not that
-    /// the region exists. A region that does not exist fails at the first
-    /// call, and `Stores::check` makes one before a server listens.
-    Region,
-    REGION
-);
-name_type!(
-    /// A DynamoDB table name: 3 to 255 letters, digits, `_`, `-` and `.`.
-    TableName,
-    TABLE
-);
-name_type!(
-    /// An S3 bucket name: 3 to 63 lower-case letters, digits and hyphens,
-    /// starting and ending with a letter or digit.
-    ///
-    /// Shortcut: the type admits no dot, so it refuses the dotted names that
-    /// S3 allows, and it does not check S3's reserved prefixes and suffixes.
-    /// Bucket creation refuses those.
-    BucketName,
-    BUCKET
-);
+/// An AWS region, such as `eu-west-1`: 1 to 32 lower-case letters,
+/// digits and hyphens, starting and ending with a letter or digit.
+///
+/// Shortcut: the type checks the characters and the length and not that
+/// the region exists. A region that does not exist fails at the first
+/// call, and `Stores::check` makes one before a server listens.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct Region(String);
+crumbkit_value::text_type!(pub Region, ConfigError, |text| REGION.check(text));
+
+/// A DynamoDB table name: 3 to 255 letters, digits, `_`, `-` and `.`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct TableName(String);
+crumbkit_value::text_type!(pub TableName, ConfigError, |text| TABLE.check(text));
+
+/// An S3 bucket name: 3 to 63 lower-case letters, digits and hyphens,
+/// starting and ending with a letter or digit.
+///
+/// Shortcut: the type admits no dot, so it refuses the dotted names that
+/// S3 allows, and it does not check S3's reserved prefixes and suffixes.
+/// Bucket creation refuses those.
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+pub struct BucketName(String);
+crumbkit_value::text_type!(pub BucketName, ConfigError, |text| BUCKET.check(text));
 
 /// Where a hosted flare keeps its shares, grants and files: the region,
 /// the DynamoDB table and the S3 bucket.

@@ -134,3 +134,29 @@ fn the_error_type_names_no_value_in_its_debug_output() {
     assert!(matches!(error, ConfigError::Malformed { .. }));
     assert!(!format!("{error:?} {error}").contains("Secret-Region"));
 }
+
+#[test]
+fn every_name_parses_from_str_and_from_string_and_displays_its_text() {
+    for text in ["eu-west-1", "flare_shares", "", "Eu-West-1", "-ab"] {
+        let borrowed = Region::try_from(text);
+        assert_eq!(text.parse::<Region>(), borrowed, "{text:?}");
+        assert_eq!(Region::try_from(text.to_owned()), borrowed, "{text:?}");
+        let borrowed = TableName::try_from(text);
+        assert_eq!(text.parse::<TableName>(), borrowed, "{text:?}");
+        assert_eq!(TableName::try_from(text.to_owned()), borrowed, "{text:?}");
+        let borrowed = BucketName::try_from(text);
+        assert_eq!(text.parse::<BucketName>(), borrowed, "{text:?}");
+        assert_eq!(BucketName::try_from(text.to_owned()), borrowed, "{text:?}");
+    }
+    let bucket = BucketName::try_from("flare-files").unwrap();
+    assert_eq!(bucket.to_string(), "flare-files");
+    assert_eq!(String::from(bucket), "flare-files");
+    assert_eq!(
+        Region::try_from("eu-west-1").unwrap().to_string(),
+        "eu-west-1"
+    );
+    assert_eq!(
+        String::from(TableName::try_from("flare-shares").unwrap()),
+        "flare-shares"
+    );
+}
