@@ -50,7 +50,7 @@ impl MemoryFileStore {
         let set = locked(&self.time).and_then(|slot| *slot);
         set.unwrap_or_else(|| {
             Timestamp::from_secs(
-                crate::clock::wall()
+                crumbkit_clock::wall()
                     .duration_since(UNIX_EPOCH)
                     .map_or(0, |since| since.as_secs()),
             )

@@ -90,7 +90,7 @@ fn tell(line: &str) {
 
 impl SignOutClock for Wall {
     fn now(&self) -> Timestamp {
-        let now = flare_core::clock::wall()
+        let now = crumbkit_clock::wall()
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs());
         Timestamp::from_secs(now)

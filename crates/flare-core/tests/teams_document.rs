@@ -4,8 +4,8 @@
 //! again.
 #![cfg(test)]
 
-use flare_core::clock::Moment;
 use flare_core::contract::block_on;
+use flare_core::moment::Moment;
 use flare_core::{
     DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable,
     EntryProblem, IdentityKind, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES,
@@ -115,8 +115,8 @@ struct Clock(Arc<Mutex<(Instant, SystemTime)>>);
 impl Clock {
     fn new() -> Self {
         Self(Arc::new(Mutex::new((
-            flare_core::clock::instant(),
-            flare_core::clock::wall(),
+            crumbkit_clock::now(),
+            crumbkit_clock::wall(),
         ))))
     }
 

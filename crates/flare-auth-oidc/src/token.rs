@@ -1,9 +1,9 @@
 //! The code exchange and the ID token checks.
 
-use crate::clock::unix_seconds;
 use crate::config::OidcConfig;
 use crate::provider::{Provider, send};
 use crate::refusal::{SignInRefusal, TokenFault};
+use crate::time::unix_seconds;
 use aws_lc_rs::constant_time;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

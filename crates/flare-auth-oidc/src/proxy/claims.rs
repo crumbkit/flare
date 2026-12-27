@@ -3,9 +3,9 @@
 //! give.
 
 use super::config::{ProxyAlgorithm, ProxyConfig};
-use crate::clock::unix_seconds;
 use crate::identity::Identity;
 use crate::refusal::ProxyRefusal;
+use crate::time::unix_seconds;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use flare_core::{Email, Principal};

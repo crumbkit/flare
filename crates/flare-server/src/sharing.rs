@@ -66,7 +66,7 @@ pub(crate) use search::search_call;
 pub(crate) use tokens::{LoginRedirect, LoginState, bearer_of};
 pub(crate) use upload::{ImagePart, Upload, Uploaded};
 
-use crate::clock::Clock;
+use crumbkit_clock::Clock;
 use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{

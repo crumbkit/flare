@@ -102,7 +102,7 @@ impl Listeners {
         shutdown: impl Future<Output = ()>,
     ) -> Result<Stopped, ServeError>
     where
-        K: OidcClock,
+        K: OidcClock + 'static,
         H: HostedSignIn<K>,
     {
         let listener = runtime_listener(self.primary)?;

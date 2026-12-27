@@ -4,12 +4,12 @@
 //! Invented values only.
 #![cfg(test)]
 
-use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
     MemoryShareStore,
 };
+use flare_core::moment::Moment;
 use flare_core::{
     Admission, AllAdmitted, DOCUMENT_MAX_AGE, DocumentTeams, DocumentText, DocumentUnreadable,
     Flares, Group, IdentityKind, MailDomain, NewFlare, Person, Principal, PrincipalId,

@@ -138,7 +138,7 @@ pub fn weeks() -> Weeks {
 
 /// A budget that no clause reaches.
 fn ample() -> Budget {
-    Budget::new(crate::clock::instant() + Duration::from_secs(60), 1_000_000)
+    Budget::new(crumbkit_clock::now() + Duration::from_secs(60), 1_000_000)
 }
 
 /// Writes two shares of Ana in the last complete week, one on Sunday at
@@ -341,9 +341,9 @@ where
     U: UsageCounts,
 {
     seed(stores, people).await?;
-    let late = Budget::new(crate::clock::instant(), 1_000_000);
+    let late = Budget::new(crumbkit_clock::now(), 1_000_000);
     let deadline = stores.usage.count(&weeks(), &late).await;
-    let small = Budget::new(crate::clock::instant() + Duration::from_secs(60), 3);
+    let small = Budget::new(crumbkit_clock::now() + Duration::from_secs(60), 3);
     let capped = stores.usage.count(&weeks(), &small).await;
     ensure(
         deadline == Err(UsageError::Deadline) && capped == Err(UsageError::TooManyItems),

@@ -162,7 +162,7 @@ impl Stall {
         let limit = self.limit;
         let timer = self.timer.get_or_insert_with(|| {
             Box::pin(tokio::time::sleep_until(
-                TokioInstant::from_std(flare_core::clock::instant()) + limit,
+                TokioInstant::from_std(crumbkit_clock::now()) + limit,
             ))
         });
         timer.as_mut().poll(cx).is_ready()

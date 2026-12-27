@@ -221,7 +221,7 @@ async fn a_key_set_over_an_hour_old_keeps_its_keys_while_its_address_is_down_and
 /// A token that every check accepts at the time `clock` reads.
 fn token_at(fake: &FakeProxy, clock: &TestClock) -> String {
     let now = clock
-        .now()
+        .wall()
         .duration_since(UNIX_EPOCH)
         .expect("a time after 1970")
         .as_secs();

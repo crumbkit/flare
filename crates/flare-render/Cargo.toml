@@ -8,6 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Reads the time (BASE-5).
+crumbkit-clock.workspace = true
 flare-core.workspace = true
 limu.workspace = true
 mustache2.workspace = true

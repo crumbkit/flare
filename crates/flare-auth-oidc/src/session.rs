@@ -1,10 +1,10 @@
 //! Sessions: the store of live sessions, keyed by the hash of their secret,
 //! and what a finished sign-in returns.
 
-use crate::clock::unix_seconds;
 use crate::flow::{ReturnTo, hash, random_secret};
 use crate::refusal::SignInRefusal;
 use crate::stores::DynSessions;
+use crate::time::unix_seconds;
 use flare_core::{
     AuthError, Credential, Digest, NewSession, Principal, SessionRule, SessionStoreError, Timestamp,
 };

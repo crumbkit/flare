@@ -56,7 +56,7 @@ impl Attempt for Scripted {
         flare_core::lock::recovered(&self.tokens).push((
             *built,
             token.as_str().to_owned(),
-            flare_core::clock::instant(),
+            crumbkit_clock::now(),
         ));
         let next = flare_core::lock::recovered(&self.sends).pop_front();
         next.or_else(|| self.then.clone())
@@ -320,7 +320,7 @@ async fn a_call_inside_a_request_stops_at_the_requests_deadline_and_one_outside_
         attempt
     };
     let attempt = never();
-    let started = flare_core::clock::instant();
+    let started = crumbkit_clock::now();
     let deadline = started + Duration::from_millis(150);
     // The policy's own deadline is an hour, so a call that ignored the
     // request's deadline would run until the test runner stops it.
@@ -329,9 +329,9 @@ async fn a_call_inside_a_request_stops_at_the_requests_deadline_and_one_outside_
     // The twin: outside any request the call runs to the policy's own
     // deadline.
     let attempt = never();
-    let started = flare_core::clock::instant();
+    let started = crumbkit_clock::now();
     assert_eq!(run(&quick(600), &attempt).await, Final::Unavailable);
-    assert!(flare_core::clock::elapsed(started) >= Duration::from_millis(600));
+    assert!(crumbkit_clock::since(started) >= Duration::from_millis(600));
 }
 
 #[tokio::test]
@@ -344,13 +344,13 @@ async fn a_read_inside_a_request_whose_deadline_passed_answers_a_timeout_and_one
             .ok();
         Ok(1)
     };
-    let passed = flare_core::clock::instant();
+    let passed = crumbkit_clock::now();
     let answer: Answer = flare_core::deadline::serving(passed, bounded(slow)).await;
     assert!(matches!(
         answer,
         Err(aws_sdk_dynamodb::error::SdkError::TimeoutError(_))
     ));
-    let later = flare_core::clock::instant() + Duration::from_secs(5);
+    let later = crumbkit_clock::now() + Duration::from_secs(5);
     let quick_read = async { Ok(2) };
     let answer: Answer = flare_core::deadline::serving(later, bounded(quick_read)).await;
     assert_eq!(answer.ok(), Some(2));

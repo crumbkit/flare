@@ -2,7 +2,6 @@
 //! every request shares.
 
 use crate::brand::{Brand, Branding};
-use crate::clock::{Clock, SystemClock};
 use crate::content::ContentHost;
 use crate::handlers;
 use crate::limits::Limits;
@@ -16,6 +15,7 @@ use crate::sign_in::HostedSignIn;
 use crate::site::Site;
 use crate::tasks;
 use bytes_alias::Body;
+use crumbkit_clock::{Clock, SystemClock};
 use flare_auth_oidc::{Clock as OidcClock, OidcAuthenticator, SystemClock as OidcSystemClock};
 use flare_core::SealingKeys;
 use flare_core::{
@@ -149,7 +149,7 @@ where
     /// The same app reading time from `clock`. Call it before cloning the
     /// app; on a cloned app it changes nothing.
     #[must_use]
-    pub fn with_clock(mut self, clock: impl Clock) -> Self {
+    pub fn with_clock(mut self, clock: impl Clock + 'static) -> Self {
         if let Some(shared) = Arc::get_mut(&mut self.shared) {
             shared.clock = Arc::new(clock);
         }
@@ -247,7 +247,7 @@ where
     /// Answers one request.
     pub(crate) async fn respond(&self, request: Request<Incoming>) -> Response<Body> {
         let id = self.touch();
-        let started = flare_core::clock::instant();
+        let started = crumbkit_clock::now();
         let method = request.method().clone();
         let headers = request.headers().clone();
         let uri = request.uri().clone();
@@ -272,7 +272,7 @@ where
                 let handled = handlers::handle(shared, &slot, request).instrument(span);
                 // Each store call takes its time from what remains of the
                 // request's own limit (SVC-7).
-                let deadline = flare_core::clock::instant() + shared.limits.request_time;
+                let deadline = crumbkit_clock::now() + shared.limits.request_time;
                 let work = tasks::caught(flare_core::deadline::serving(deadline, handled));
                 match tasks::within(shared.limits.request_time, work).await {
                     Some(Ok(answer)) => answer,
@@ -284,8 +284,7 @@ where
                 }
             }
         };
-        let millis =
-            u64::try_from(flare_core::clock::elapsed(started).as_millis()).unwrap_or(u64::MAX);
+        let millis = u64::try_from(crumbkit_clock::since(started).as_millis()).unwrap_or(u64::MAX);
         tracing::info!(
             request = id,
             method = %method,

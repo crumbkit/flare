@@ -14,6 +14,8 @@ form_urlencoded.workspace = true
 percent-encoding.workspace = true
 # The share API's request, response and problem types.
 flare-contract.workspace = true
+# Reads the time (BASE-5).
+crumbkit-clock.workspace = true
 flare-auth-oidc.workspace = true
 flare-core.workspace = true
 # Parses the text of `GET /api/search` before any store is read.

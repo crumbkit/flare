@@ -298,11 +298,27 @@ fn locked_crumbkit_crates() -> Vec<(String, String)> {
         .collect()
 }
 
+/// crumbkit-clock first shipped in crumbkit 0.9, after the release that
+/// crumbkit-standards.toml adopts, so Cargo.lock holds a later version of
+/// it. It has no profile in crumbkit's standard; BASE-5 of the Rust
+/// standards names it as the clock's owner.
+const NEWER_THAN_THE_ADOPTED_RELEASE: &[&str] = &["crumbkit-clock"];
+
 #[test]
 fn cargo_lock_holds_the_crumbkit_version_that_crumbkit_standards_toml_names() {
     let map = table("crumbkit-standards.toml");
     let version = string(map_standards(&map), "version");
-    for (name, locked) in locked_crumbkit_crates() {
+    let locked = locked_crumbkit_crates();
+    for newer in NEWER_THAN_THE_ADOPTED_RELEASE {
+        assert!(
+            locked.iter().any(|(name, _)| name == newer),
+            "the workspace names no {newer}; drop it from NEWER_THAN_THE_ADOPTED_RELEASE"
+        );
+    }
+    for (name, locked) in locked
+        .into_iter()
+        .filter(|(name, _)| !NEWER_THAN_THE_ADOPTED_RELEASE.contains(&name.as_str()))
+    {
         assert_eq!(
             locked, version,
             "Cargo.lock holds {name} {locked}, and crumbkit-standards.toml adopts crumbkit \
@@ -992,7 +1008,7 @@ fn the_base_5_binding_lists_exactly_the_files_that_read_the_clock() {
         owners_of("BASE-5"),
         "BASE-5: a file reads the clock and is not the owner that the BASE-5 binding in \
          rust-standards.toml lists, or an owner no longer reads it. Read the time through \
-         flare_core::clock"
+         crumbkit_clock"
     );
 }
 

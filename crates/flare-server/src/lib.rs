@@ -159,7 +159,6 @@ mod assets;
 mod auth;
 mod brand;
 mod checks;
-mod clock;
 mod content;
 mod cookies;
 mod dates;
@@ -192,8 +191,8 @@ pub use brand::{
     Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal, MAX_LINKS, MAX_LOGO_BYTES,
     NotAccent, NotBrandName, TooManyLinks,
 };
-pub use clock::{Clock, SystemClock};
 pub use content::ContentHost;
+pub use crumbkit_clock::{Clock, SystemClock};
 pub use limits::Limits;
 pub use listen::{BindError, Listeners, ServeError, Stopped};
 pub use metrics::{METRICS_TARGET, Metrics, Totals};

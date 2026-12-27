@@ -1,7 +1,6 @@
 //! [`OidcAuthenticator`]: connect, start and complete a sign-in, sign out,
 //! and the [`Authenticator`] implementation.
 
-use crate::clock::{Clock, SystemClock, moment_of};
 use crate::config::OidcConfig;
 use crate::flow::{Callback, KeptState, Outcome, ReturnTo, SignInStart, begin};
 use crate::keys::{KeyCache, KeyError, KeySet};
@@ -12,7 +11,9 @@ use crate::secret::ClientSecretSource;
 use crate::session::{Sessions, SignedIn};
 use crate::stores::{DynKeys, DynSessions};
 use crate::token::{self, Expected};
+use crumbkit_clock::{Clock, SystemClock};
 use flare_core::memory::{MemorySealingKeys, MemorySessionStore};
+use flare_core::moment::Moment;
 use flare_core::{
     AuthError, Authenticator, Credential, Person, Principal, SealingKeys, SessionStore,
 };
@@ -113,7 +114,7 @@ impl<C: Clock> OidcAuthenticator<C> {
             .map_err(|_| ConnectError::Keys)?;
         let keys = KeySet::parse(&body).ok_or(ConnectError::Keys)?;
         Ok(Self {
-            keys: KeyCache::new(keys, moment_of(&clock)),
+            keys: KeyCache::new(keys, Moment::of(&clock)),
             config,
             secret,
             provider,
@@ -137,7 +138,7 @@ impl<C: Clock> OidcAuthenticator<C> {
             &self.config,
             &self.sealer,
             return_to,
-            self.clock.now(),
+            self.clock.wall(),
         )
         .await
     }
@@ -168,7 +169,7 @@ impl<C: Clock> OidcAuthenticator<C> {
     ) -> Result<SignedIn, SignInRefusal> {
         let callback = Callback::parse(query)?;
         let kept = kept.ok_or(SignInRefusal::NoKeptState)?;
-        let pending = self.sealer.open(kept, self.clock.now()).await?;
+        let pending = self.sealer.open(kept, self.clock.wall()).await?;
         if !pending.matches(&callback.state) {
             return Err(SignInRefusal::WrongState);
         }
@@ -184,10 +185,10 @@ impl<C: Clock> OidcAuthenticator<C> {
         )
         .await?;
         let kid = token::key_id(&id_token).map_err(SignInRefusal::TokenRejected)?;
-        let now = self.clock.now();
+        let now = self.clock.wall();
         let key = self
             .keys
-            .key_for(&kid, &self.provider, moment_of(&self.clock))
+            .key_for(&kid, &self.provider, Moment::of(&self.clock))
             .await
             .map_err(|error| match error {
                 KeyError::Unknown => SignInRefusal::TokenRejected(TokenFault::UnknownKey),
@@ -214,7 +215,7 @@ impl<C: Clock> OidcAuthenticator<C> {
             None => admitted,
         };
         self.sessions
-            .create(principal, pending.return_to, self.clock.now(), old)
+            .create(principal, pending.return_to, self.clock.wall(), old)
             .await
     }
 
@@ -241,7 +242,7 @@ impl<C: Clock> Authenticator for OidcAuthenticator<C> {
             return Err(AuthError::Rejected);
         };
         self.sessions
-            .principal(secret, self.clock.now())
+            .principal(secret, self.clock.wall())
             .await?
             .ok_or(AuthError::Rejected)
     }

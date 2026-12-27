@@ -252,7 +252,7 @@ impl StateFile {
             std::fs::create_dir_all(directory)
                 .map_err(|error| directory_uncreatable(directory, error))?;
         }
-        let _held = PathLock::acquire(&lock, flare_core::clock::instant() + LOCK_WAIT).map_err(
+        let _held = PathLock::acquire(&lock, crumbkit_clock::now() + LOCK_WAIT).map_err(
             |error| match error {
                 LockError::Busy { .. } => Failed::StateBusy {
                     file: self.name(),

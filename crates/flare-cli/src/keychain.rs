@@ -90,7 +90,7 @@ fn run(
     let program = program(env);
     let mut command = Command::new(&program);
     command.args(args).env_clear();
-    let deadline = flare_core::clock::instant()
+    let deadline = crumbkit_clock::now()
         .checked_add(DEADLINE)
         .ok_or_else(|| failed(action, "the deadline is too far away"))?;
     let stdout = if capture {

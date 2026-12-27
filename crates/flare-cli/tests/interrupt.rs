@@ -65,8 +65,8 @@ fn usage(home: &Home) -> Vec<Value> {
     reason = "the test polls a process and a file that another process changes, which no signal reports"
 )]
 fn within(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
-    let started = flare_core::clock::instant();
-    while flare_core::clock::elapsed(started) < limit {
+    let started = crumbkit_clock::now();
+    while crumbkit_clock::since(started) < limit {
         if done() {
             return true;
         }

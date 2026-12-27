@@ -84,7 +84,7 @@ fn b64(bytes: &[u8]) -> String {
 }
 
 fn now_seconds() -> u64 {
-    flare_core::clock::wall()
+    crumbkit_clock::wall()
         .duration_since(UNIX_EPOCH)
         .expect("a time after 1970")
         .as_secs()
