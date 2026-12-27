@@ -3,9 +3,12 @@
 //! that the `flare` command prints, in crumbkit's JSON shape.
 
 use crate::search::SearchError;
-use schemars::{JsonSchema, Schema, SchemaGenerator, json_schema};
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::borrow::Cow;
+
+mod schema;
+
+pub(crate) use schema::SentCode;
 
 /// Defines [`ApiCode`] with its spelling, status, title and recovery.
 macro_rules! codes {
@@ -243,55 +246,6 @@ codes! {
         |_| hint("name the person with from:me, an email address or a name this server knows")),
 }
 
-/// The schema lists every code's spelling with its title, so a caller reads
-/// from the published schema which codes a refusal may hold.
-impl JsonSchema for ApiCode {
-    fn schema_name() -> Cow<'static, str> {
-        "ApiCode".into()
-    }
-
-    fn json_schema(_: &mut SchemaGenerator) -> Schema {
-        let codes: Vec<Schema> = Self::ALL
-            .iter()
-            .map(|code| {
-                json_schema!({
-                    "type": "string",
-                    "const": code.text(),
-                    "description": code.title(),
-                })
-            })
-            .collect();
-        json_schema!({
-            "description": "The codes of the JSON API's refusals.",
-            "oneOf": codes,
-        })
-    }
-}
-
-/// The schema of a field that holds an [`ApiCode`]: each known code, or any
-/// other text, so a later release can add a code and its answers still match
-/// this release's schema.
-pub(crate) enum SentCode {}
-
-impl JsonSchema for SentCode {
-    fn inline_schema() -> bool {
-        true
-    }
-
-    fn schema_name() -> Cow<'static, str> {
-        "SentCode".into()
-    }
-
-    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
-        json_schema!({
-            "anyOf": [
-                generator.subschema_for::<ApiCode>(),
-                {"type": "string", "description": "A code that a newer server added."},
-            ],
-        })
-    }
-}
-
 /// What the caller does next, in the shape of crumbkit's JSON failure
 /// document: an object tagged by `kind`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -344,6 +298,10 @@ pub struct ProblemDocument {
     /// A repeat of the same change is safe: it changes only the others.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub changed: Vec<String>,
+    /// The `with` identifier that a refusal of one recipient refused,
+    /// exactly as the request sent it, such as `team:design` or `an`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient: Option<String>,
 }
 
 impl ProblemDocument {
@@ -360,6 +318,7 @@ impl ProblemDocument {
             flare: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         }
     }
 
@@ -382,6 +341,14 @@ impl ProblemDocument {
     #[must_use]
     pub fn with_changed(mut self, changed: Vec<String>) -> Self {
         self.changed = changed;
+        self
+    }
+
+    /// The same document naming the refused recipient as the request sent
+    /// it.
+    #[must_use]
+    pub fn with_recipient(mut self, recipient: impl Into<String>) -> Self {
+        self.recipient = Some(recipient.into());
         self
     }
 

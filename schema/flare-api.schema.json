@@ -1513,6 +1513,13 @@
             "null"
           ]
         },
+        "recipient": {
+          "description": "The `with` identifier that a refusal of one recipient refused,\nexactly as the request sent it, such as `team:design` or `an`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "recovery": {
           "anyOf": [
             {

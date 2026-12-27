@@ -2,7 +2,7 @@
 //! and groups, granting, listing and revoking.
 
 use super::call::share_id;
-use super::convert::{flare_error, grant_entry, recipient_error, share_error};
+use super::convert::{flare_error, grant_entry, recipient_error, share_error, team_not_found};
 use super::run::{json, shared};
 use super::{Answer, Refusal, Sharing, admission};
 use flare_contract::{
@@ -21,6 +21,7 @@ fn nobody() -> Refusal {
         share: None,
         errors: Vec::new(),
         changed: Vec::new(),
+        recipient: None,
     }
 }
 
@@ -60,7 +61,8 @@ where
     /// `team:<name>` names a team and `everyone` names everyone signed
     /// in; the directory resolves every other
     /// identifier to a person. A malformed team name answers the same
-    /// refusal as a team the caller is not in.
+    /// refusal as a team the caller is not in, and each refusal names the
+    /// identifier it refused.
     pub(super) async fn named(
         &self,
         with: &[String],
@@ -70,7 +72,7 @@ where
         for identifier in with {
             match Group::parse(identifier) {
                 Some(Ok(group)) => groups.push(group),
-                Some(Err(_)) => return Err(ApiCode::TeamNotFound.into()),
+                Some(Err(_)) => return Err(team_not_found(identifier)),
                 None => people.push(
                     self.recipients
                         .resolve(identifier)

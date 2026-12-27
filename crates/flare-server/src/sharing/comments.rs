@@ -31,6 +31,7 @@ fn invalid(detail: impl ToString) -> Refusal {
         share: None,
         errors: Vec::new(),
         changed: Vec::new(),
+        recipient: None,
     }
 }
 
@@ -41,6 +42,7 @@ fn anchor_invalid(detail: impl ToString) -> Refusal {
         share: None,
         errors: Vec::new(),
         changed: Vec::new(),
+        recipient: None,
     }
 }
 

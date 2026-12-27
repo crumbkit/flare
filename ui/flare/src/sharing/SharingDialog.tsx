@@ -10,17 +10,12 @@ import { type SharingDialogOptions, useSharingDialog } from "@flare/react/useSha
 import { useState } from "react";
 import { writeClipboard } from "../clipboard.ts";
 import { now as clockNow } from "../clock.ts";
+import { initials } from "../initials.ts";
 import type { ShareButtonProps } from "./ShareButton.tsx";
 
 /** The class names that are not false, joined by spaces. */
 function classes(...names: readonly (string | false)[]): string {
   return names.filter(Boolean).join(" ");
-}
-
-/** Up to two letters for an avatar, such as AN for ana@example.org. */
-function initials(name: string): string {
-  const letters = name.replace(/^team:/, "").replace(/[^A-Za-z]/g, "");
-  return letters.slice(0, 2).toUpperCase() || "?";
 }
 
 /** The avatar text of a grant's row: ALL for everyone, ? for a team the caller is not in. */

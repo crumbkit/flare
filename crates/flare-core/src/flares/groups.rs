@@ -101,6 +101,16 @@ impl<
             let held = |grantee: crate::PrincipalId| {
                 current.iter().any(|grant| grant.grantee() == &grantee)
             };
+            // A team the grant would newly name is checked before the first
+            // write, so a team the caller is not in writes none of the others.
+            for group in groups {
+                if matches!(group, Group::Team(_)) && !held(group.principal_id()) {
+                    self.shares
+                        .check_group(who, group)
+                        .await
+                        .map_err(FlareError::Share)?;
+                }
+            }
             for person in &named {
                 if held(person.principal_id()) || opened.share.owner() == &person.principal_id() {
                     continue;

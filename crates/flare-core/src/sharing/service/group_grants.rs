@@ -34,6 +34,16 @@ use crate::store::{GrantStore, GrantStoreError, ListKey, ShareStore};
 use crate::teams::{Audience, Group, JoinedTeam, TeamListing, Teams};
 use crate::time::Timestamp;
 
+/// The refusal of the team that `group` names, holding the name the caller
+/// sent. Everyone names no team; a grant to everyone never reaches a team
+/// check, so it answers `Unavailable` if it ever did.
+fn team_not_found(group: &Group) -> ShareError {
+    match group {
+        Group::Team(name) => ShareError::TeamNotFound(name.clone()),
+        Group::Everyone => ShareError::Unavailable,
+    }
+}
+
 impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     /// The authority under which `actor` grants or revokes on the share.
     async fn authority(
@@ -69,7 +79,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         mine.into_iter()
             .find(|team| team.name() == name)
             .map(Some)
-            .ok_or(ShareError::TeamNotFound)
+            .ok_or_else(|| ShareError::TeamNotFound(name.clone()))
     }
 
     /// The audience a new grant to `group` records.
@@ -84,8 +94,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
     }
 
-    /// Checks, before a share exists, that the caller as its owner could
-    /// grant it to `group`.
+    /// Checks, before a share exists or before a grant's first write, that
+    /// the caller as the share's owner could grant it to `group`.
     ///
     /// # Errors
     ///
@@ -130,7 +140,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         if let Some(team) = &joined
             && mark.as_ref().map(TeamListing::id) != Some(team.id())
         {
-            return Err(ShareError::TeamNotFound);
+            return Err(team_not_found(group));
         }
         let grantee = group.principal_id();
         let current = self
@@ -156,7 +166,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee)
             .with_team_id(team_id);
         match self.grants.revoke(revoke).await {
-            Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(ShareError::TeamNotFound),
+            Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(team_not_found(group)),
             Err(_) => Err(ShareError::Unavailable),
         }
     }

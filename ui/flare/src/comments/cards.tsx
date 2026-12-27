@@ -8,8 +8,9 @@ import { deletedText } from "@flare/headless/comments/a11y";
 import type { Card } from "@flare/headless/comments/margin";
 import { commentedOn, movedNote, outdatedNote, quoteText } from "@flare/headless/comments/passage";
 import type { Comment, LiveComment, Reply } from "@flare/headless/comments/thread";
+import { initials } from "../initials.ts";
 import { ReplyField } from "./fields.tsx";
-import { initials, shownTime } from "./format.ts";
+import { shownTime } from "./format.ts";
 
 export interface Clock {
   /** The time now, in milliseconds since 1970. */

@@ -656,3 +656,52 @@ async fn a_direct_reader_leaves_a_share_as_before() {
         .await;
     assert_eq!(status, 404);
 }
+
+#[tokio::test]
+async fn a_refused_team_or_address_is_named_as_sent_and_a_missing_team_answers_like_one_the_caller_is_not_in()
+ {
+    let (api, alice, _bob, carol) = with_design().await;
+    let flare = api.share(&alice, "Plan", &[], &[]).await;
+    let grants = format!("/api/grants/{flare}");
+    let typo = json!({"with": ["team:design", "team:desgin"]});
+    let (status, refused) = api.json("POST", &grants, Some(&alice), typo).await;
+    assert_eq!(status, 404, "{refused}");
+    assert_eq!(code(&refused), "flare::teams::not_found");
+    assert_eq!(refused["recipient"], "team:desgin");
+    for (with, status, sent) in [
+        ("team:Design Review", 404, "team:Design Review"),
+        ("an", 400, "an"),
+    ] {
+        let body = json!({"with": ["team:design", with]});
+        let (answered, refused) = api.json("POST", &grants, Some(&alice), body).await;
+        assert_eq!(answered, status, "{refused}");
+        assert_eq!(refused["recipient"], sent, "{refused}");
+    }
+    let (_, listed) = api.read("GET", &grants, Some(&alice)).await;
+    assert_eq!(listed["items"], json!([]), "a refused grant writes nothing");
+    let corrected = json!({"with": ["team:design"]});
+    let (status, granted) = api.json("POST", &grants, Some(&alice), corrected).await;
+    assert_eq!(status, 200, "{granted}");
+    let mut answers = Vec::new();
+    for team in ["team:design", "team:nobody"] {
+        let body = share_body("Plan", &[team], &[]);
+        let (status, mut refused) = api.json("POST", "/api/shares", Some(&carol), body).await;
+        assert_eq!(status, 404, "{refused}");
+        assert_eq!(refused["recipient"], team);
+        refused.as_object_mut().unwrap().remove("recipient");
+        answers.push(refused);
+    }
+    assert_eq!(answers[0], answers[1]);
+    let own = api.share(&carol, "Own", &[], &[]).await;
+    let own_grants = format!("/api/grants/{own}");
+    let mut granted = Vec::new();
+    for team in ["team:design", "team:nobody"] {
+        let body = json!({"with": [team]});
+        let (status, mut refused) = api.json("POST", &own_grants, Some(&carol), body).await;
+        assert_eq!(status, 404, "{refused}");
+        assert_eq!(refused["recipient"], team);
+        refused.as_object_mut().unwrap().remove("recipient");
+        granted.push(refused);
+    }
+    assert_eq!(granted[0], granted[1]);
+}

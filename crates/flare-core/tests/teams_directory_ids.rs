@@ -227,7 +227,12 @@ fn a_team_grant_whose_directory_id_changes_while_it_is_written_removes_itself() 
             .shares()
             .grant_group(&person("alice"), &id(1), &design(), at),
     );
-    assert_eq!(refused.err(), Some(ShareError::TeamNotFound));
+    assert_eq!(
+        refused.err(),
+        Some(ShareError::TeamNotFound(
+            TeamName::try_from("design").unwrap()
+        ))
+    );
     let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();
     assert!(listed.is_empty(), "{listed:?}");
     let opened = block_on(flares.shares().open(&person("bob"), &id(1), None));
@@ -284,7 +289,12 @@ fn a_team_grant_undo_leaves_the_grant_another_request_wrote_for_the_new_id() {
         });
     });
     let refused = block_on(alices.grant_group(&person("alice"), &id(1), &design(), at));
-    assert_eq!(refused.err(), Some(ShareError::TeamNotFound));
+    assert_eq!(
+        refused.err(),
+        Some(ShareError::TeamNotFound(
+            TeamName::try_from("design").unwrap()
+        ))
+    );
     assert!(
         ran.load(Ordering::SeqCst),
         "the second grant ran before the undo"
@@ -359,7 +369,7 @@ fn granting_a_team_whose_grant_is_dormant_because_the_team_is_missing_answers_te
     assert!(listed[0].dormant);
     let granted = block_on(flares.grant_all(&person("alice"), &id(1), &[], &[design()], &[], at));
     assert!(
-        matches!(granted, Err(FlareError::Share(ShareError::TeamNotFound))),
+        matches!(granted, Err(FlareError::Share(ShareError::TeamNotFound(_)))),
         "{granted:?}"
     );
     let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();

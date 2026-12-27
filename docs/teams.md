@@ -213,6 +213,13 @@ says.
   `flare::teams::not_found` (404). The CLI's recovery is
   `flare teams list`, and its alternative is to ask the team's owner to add
   the caller.
+- A share or a grant checks every team it newly names before its first
+  write, so one team that the caller is not in, that is missing or whose
+  name is malformed answers `flare::teams::not_found` and writes no grant.
+  That refusal, and a refusal of a person's address or username, holds a
+  `recipient` member with the `with` identifier exactly as the request
+  sent it, such as `team:desgin`. A team that is missing and one that the
+  caller is not in give the same answer.
 - The owner who tries to leave their own team gets
   `flare::teams::owner_cannot_leave` (409). The owner transfers the team
   to another member first, or deletes the team. The CLI's recovery is

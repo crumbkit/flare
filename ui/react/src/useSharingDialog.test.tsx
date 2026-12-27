@@ -442,7 +442,7 @@ describe("useSharingDialog", () => {
           grant: async () => ({
             kind: "refused",
             code: "flare::recipients::not_an_address",
-            detail: "an is not an email address",
+            recipient: "an",
           }),
         })}
       />,
@@ -469,7 +469,7 @@ describe("useSharingDialog", () => {
           grant: async () => ({
             kind: "refused",
             code: "flare::recipients::not_a_username",
-            detail: "sam@example.org is not a username",
+            recipient: "sam@example.org",
           }),
         })}
       />,
@@ -479,6 +479,34 @@ describe("useSharingDialog", () => {
     await user.click(screen.getByRole("button", { name: "Share with 2" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Each name is a username on this deployment.",
+    );
+  });
+
+  it("draws state 7: a refused team's chip turns bad and the alert names the team", async () => {
+    const user = userEvent.setup();
+    render(
+      <Dialog
+        given={options({
+          grant: async () => ({
+            kind: "refused",
+            code: "flare::teams::not_found",
+            recipient: "team:desgin",
+          }),
+        })}
+      />,
+    );
+    await user.type(screen.getByRole("combobox"), "team:design{Enter}team:desgin{Enter}");
+    await user.click(screen.getByRole("button", { name: "Share with 2" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent('You are not in a team called "desgin".');
+    expect(alert).toHaveTextContent("flare::teams::not_found");
+    expect(screen.getByText("team:desgin").closest("[data-bad]")).toHaveAttribute(
+      "data-bad",
+      "true",
+    );
+    expect(screen.getByText("team:design").closest("[data-bad]")).toHaveAttribute(
+      "data-bad",
+      "false",
     );
   });
 

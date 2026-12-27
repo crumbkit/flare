@@ -310,11 +310,11 @@ fn a_person_outside_a_team_cannot_name_it_and_a_missing_team_answers_the_same() 
     ));
     assert_eq!(
         outside.err(),
-        Some(FlareError::Share(ShareError::TeamNotFound))
+        Some(FlareError::Share(ShareError::TeamNotFound(team("ops"))))
     );
     assert_eq!(
         missing.err(),
-        Some(FlareError::Share(ShareError::TeamNotFound))
+        Some(FlareError::Share(ShareError::TeamNotFound(team("nobody"))))
     );
     assert_eq!(
         block_on(flares.shares().open(&alice(), &id(1), None)).map(|_| ()),
@@ -675,4 +675,47 @@ fn a_direct_reader_who_is_also_in_the_team_leaves_their_own_grant_as_before() {
         block_on(flares.shares().revoke(&bob(), &id(1), &bob_address)),
         Err(ShareError::HeldThroughGroup)
     );
+}
+
+#[test]
+fn checking_a_team_before_a_share_names_the_team_it_refused() {
+    let flares = with_design();
+    let refused = block_on(
+        flares
+            .shares()
+            .check_group(&alice(), &Group::Team(team("desgin"))),
+    );
+    assert_eq!(refused, Err(ShareError::TeamNotFound(team("desgin"))));
+    let admitted = block_on(flares.shares().check_group(&alice(), &design()));
+    assert_eq!(admitted, Ok(()));
+}
+
+#[test]
+fn a_grant_that_names_a_team_the_caller_is_not_in_writes_none_of_its_other_grants() {
+    let flares = with_design();
+    block_on(flares.share(&alice(), flare(1, &[], vec![]), at(2))).unwrap();
+    let refused = block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[design(), Group::Team(team("desgin"))],
+        &[],
+        at(3),
+    ));
+    assert_eq!(
+        refused.err(),
+        Some(FlareError::Share(ShareError::TeamNotFound(team("desgin"))))
+    );
+    let grants = block_on(flares.shares().grants(&alice(), &id(1))).unwrap();
+    assert!(grants.is_empty(), "{grants:?}");
+    let corrected = block_on(flares.grant_all(
+        &alice(),
+        &id(1),
+        &[email("carol@example.com")],
+        &[design()],
+        &[],
+        at(4),
+    ))
+    .unwrap();
+    assert_eq!(corrected.groups, vec![design()]);
 }
