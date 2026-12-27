@@ -1,10 +1,13 @@
 //! The clauses about group grants: a grant to a group keeps the audience it
-//! was written with, and a grant to a team keeps the directory id it was
-//! written with.
+//! was written with, a grant to a team keeps the directory id it was
+//! written with, and a revoke that names a directory id ends only a grant
+//! that records it.
 
-use super::{GrantFixture, share, write};
+use super::{GrantFixture, revoke, share, write};
 use crate::contract::{Clause, Violation, ensure, fixture, unexpected};
-use crate::{Audience, DirectoryTeamId, GrantStore, Group, Role, TeamName};
+use crate::{
+    Audience, DirectoryTeamId, GrantStore, GrantStoreError, Group, Revoker, Role, TeamName,
+};
 
 /// A group grant reads back with its audience from every read.
 ///
@@ -112,4 +115,49 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
     ensure(kept == Some(&team_id), clause, || {
         format!("granted_to {:?}", granted.items())
     })
+}
+
+/// A revoke that names a directory id leaves a grant that records another
+/// id and answers `Changed` with its role, and ends one that records it.
+///
+/// # Errors
+///
+/// Returns a [`Violation`] of
+/// [`Clause::ARevokeNamingATeamIdLeavesAGrantWithAnotherId`].
+pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantStore>(
+    store: &G,
+    contract_fixture: &GrantFixture,
+) -> Result<(), Violation> {
+    let clause = Clause::ARevokeNamingATeamIdLeavesAGrantWithAnotherId;
+    let shared = share(10, 2);
+    let team = Group::Team(fixture(TeamName::try_from("design"))?).principal_id();
+    let held_id = fixture(DirectoryTeamId::try_from("g-new"))?;
+    let other_id = fixture(DirectoryTeamId::try_from("g-design"))?;
+    let written = write(
+        &shared,
+        &team,
+        Role::Reader,
+        None,
+        contract_fixture.by_owner(),
+        5,
+    )
+    .with_team_id(Some(held_id.clone()));
+    unexpected(store.grant(written).await)?;
+    let named = |id: &DirectoryTeamId| {
+        revoke(&shared, &team, Role::Reader, Revoker::Grantee).with_team_id(Some(id.clone()))
+    };
+    let answer = store.revoke(named(&other_id)).await;
+    let changed = Err(GrantStoreError::Changed {
+        current: Some(Role::Reader),
+    });
+    ensure(answer == changed, clause, || {
+        format!("other id: {answer:?}")
+    })?;
+    let read = unexpected(store.get(&shared, &team).await)?;
+    let kept = read.as_ref().and_then(|grant| grant.team_id());
+    ensure(kept == Some(&held_id), clause, || format!("get {read:?}"))?;
+    let answer = store.revoke(named(&held_id)).await;
+    ensure(answer == Ok(()), clause, || format!("same id: {answer:?}"))?;
+    let read = unexpected(store.get(&shared, &team).await)?;
+    ensure(read.is_none(), clause, || format!("after revoke {read:?}"))
 }

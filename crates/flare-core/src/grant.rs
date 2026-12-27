@@ -267,13 +267,15 @@ impl fmt::Debug for GrantWrite {
 }
 
 /// A grant to end: remove `grantee`'s grant on `share`, if its role is still
-/// `expected`. Only this crate builds one.
+/// `expected` and, when the revoke names a directory id, the grant still
+/// records that id. Only this crate builds one.
 #[derive(Clone, PartialEq, Eq)]
 pub struct GrantRevoke {
     share: ShareId,
     grantee: PrincipalId,
     expected: Role,
     by: Revoker,
+    team_id: Option<DirectoryTeamId>,
 }
 
 impl GrantRevoke {
@@ -283,7 +285,22 @@ impl GrantRevoke {
             grantee,
             expected,
             by,
+            team_id: None,
         }
+    }
+
+    /// The same revoke, ending the grant only while it records `team_id`.
+    #[must_use]
+    pub(crate) fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
+        self.team_id = team_id;
+        self
+    }
+
+    /// The directory id the grant must still record, or `None` when the
+    /// revoke checks the role alone.
+    #[must_use]
+    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+        self.team_id.as_ref()
     }
 
     /// The share.
@@ -319,6 +336,7 @@ impl fmt::Debug for GrantRevoke {
             .field("grantee", &HiddenPrincipal)
             .field("expected", &self.expected)
             .field("by", &self.by)
+            .field("team_id", &self.team_id)
             .finish()
     }
 }
