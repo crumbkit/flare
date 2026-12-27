@@ -2,11 +2,17 @@
 
 use crate::requests::REQUESTS;
 use clap::Args;
+use crumbkit::Page;
 use crumbkit::help::{Effects, Example, Leaf};
+use flare_core::MAX_LISTED_REQUESTS;
 
-/// The arguments of `flare requests`, which takes none.
+/// The arguments of `flare requests`.
 #[derive(Debug, Args)]
-pub(crate) struct RequestsArgs {}
+pub(crate) struct RequestsArgs {
+    /// How many requests to print; the server lists at most its limit.
+    #[command(flatten)]
+    pub(crate) page: Page<MAX_LISTED_REQUESTS, MAX_LISTED_REQUESTS>,
+}
 
 /// The help of `flare requests`.
 pub(super) const LEAF: Leaf = Leaf::new(&["requests"])

@@ -5,6 +5,14 @@ A request lives 30 days. The list holds the 100 newest, and each request is foll
 Usage: flare requests [OPTIONS]
 
 Options:
+      --limit <N>
+          Print at most this many rows, up to 100; without it, text prints at most 20
+          
+          [default: 100]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 

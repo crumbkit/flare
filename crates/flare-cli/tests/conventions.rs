@@ -14,6 +14,10 @@ use flare_cli::{Cli, TOOL};
 /// `self figures list` and `self runs list`.
 const DAILY: &str = "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.";
 
+/// The reason that the example checks skip the examples of the list
+/// commands that need a flare server.
+const SERVER: &str = "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.";
+
 /// flare's opt-outs from crumbkit's conventions, which every check reads.
 /// The tool record declares the root verbs `serve`, `login`, `logout`,
 /// `share`, `grant`, `shares`, `activity`,
@@ -24,6 +28,19 @@ const ALLOW: &[Allow] = &[
     Allow::new(Rule::Examples, "self usage", DAILY),
     Allow::new(Rule::Examples, "self figures list", DAILY),
     Allow::new(Rule::Examples, "self runs list", DAILY),
+    Allow::new(Rule::Examples, "grants", SERVER),
+    Allow::new(Rule::Examples, "requests", SERVER),
+    Allow::new(Rule::Examples, "teams list", SERVER),
+    Allow::new(Rule::Examples, "recipients list", SERVER),
+    Allow::new(Rule::Examples, "shares", SERVER),
+    Allow::new(Rule::Examples, "activity", SERVER),
+    Allow::new(Rule::Examples, "comments", SERVER),
+    Allow::new(Rule::Examples, "search", SERVER),
+    Allow::new(
+        Rule::OneScreen,
+        "teams delete",
+        "teams delete reports the one team that the caller named, so it prints one row.",
+    ),
     Allow::new(
         Rule::ShowIds,
         "show",

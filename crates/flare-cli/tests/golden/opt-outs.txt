@@ -1,4 +1,4 @@
-flare has 7 opt-outs from the conventions and sets 2 budgets.
+flare has 16 opt-outs from the conventions and sets 2 budgets.
 
 examples/run: flare self usage
   Reason: The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.
@@ -14,6 +14,51 @@ examples/run: flare self runs list
   Reason: The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.
   Cost: The examples are not run, so help can show an example that fails.
   Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare grants
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare requests
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare teams list
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare recipients list
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare shares
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare activity
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare comments
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare search
+  Reason: Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+screen/one-screen: flare teams delete
+  Reason: teams delete reports the one team that the caller named, so it prints one row.
+  Cost: A person at an 80 by 24 terminal must scroll back to read the start of the output.
+  Cost: An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent.
 
 listings/show-ids: flare show
   Reason: flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id

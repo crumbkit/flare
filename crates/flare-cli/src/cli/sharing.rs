@@ -7,7 +7,7 @@ use crate::documents::{ACTIVITY, GRANT, GRANTS, REVOKE, SHARE, SHARES};
 use clap::Args;
 use crumbkit::help::{Effects, Example, Leaf};
 use crumbkit::{DryRun, Page, Yes};
-use flare_core::{CursorName, MAX_FLARES};
+use flare_core::{CursorName, MAX_FLARES, MAX_GRANTS};
 use std::num::NonZeroU32;
 use std::path::PathBuf;
 
@@ -141,6 +141,9 @@ pub(crate) struct GrantsArgs {
     /// The share whose grants to list; you must own it or hold Admin on it
     #[arg(value_name = "ID")]
     pub(crate) id: String,
+    /// How many grants to print; a share holds at most the server's limit.
+    #[command(flatten)]
+    pub(crate) page: Page<MAX_GRANTS, MAX_GRANTS>,
 }
 
 /// The help of `flare share`.

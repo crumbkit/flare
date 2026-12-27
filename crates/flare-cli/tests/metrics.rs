@@ -86,7 +86,7 @@ fn totals(document: &Value) -> Vec<(String, u64)> {
 }
 
 #[test]
-fn flare_metrics_totals_each_metric_by_day_and_reports_the_lines_it_skipped() {
+fn flare_metrics_totals_each_metric_by_day_newest_first_and_reports_the_lines_it_skipped() {
     let home = Home::new();
     let file = home.path().join("flare.log");
     run::write(&file, &log_text());
@@ -95,10 +95,10 @@ fn flare_metrics_totals_each_metric_by_day_and_reports_the_lines_it_skipped() {
     assert_eq!(
         printed["data"],
         json!([
-            {"day": "2026-11-23", "metric": "PagesViewed", "count": 2},
-            {"day": "2026-11-23", "metric": "SignIns", "count": 1},
             {"day": "2026-11-24", "metric": "PagesViewed", "count": 1},
             {"day": "2026-11-24", "metric": "SharesCreated", "count": 1},
+            {"day": "2026-11-23", "metric": "PagesViewed", "count": 2},
+            {"day": "2026-11-23", "metric": "SignIns", "count": 1},
         ]),
         "{printed}"
     );
@@ -118,6 +118,42 @@ fn flare_metrics_totals_each_metric_by_day_and_reports_the_lines_it_skipped() {
     assert!(text.stdout.contains("2026-11-24"), "{}", text.all());
     assert!(text.stdout.contains("PagesViewed"), "{}", text.all());
     assert!(text.all().contains("skipped 4"), "{}", text.all());
+}
+
+#[test]
+fn flare_metrics_with_a_limit_prints_the_newest_days_every_total_and_the_count_line() {
+    let home = Home::new();
+    let file = home.path().join("flare.log");
+    run::write(&file, &log_text());
+    let path = file.to_str().unwrap();
+    let text = home.run(&["metrics", path, "--limit", "1"]);
+    text.assert_ok();
+    for total in ["PagesViewed: 3", "SharesCreated: 1", "SignIns: 1"] {
+        assert!(text.stdout.contains(total), "{total}: {}", text.all());
+    }
+    assert!(text.stdout.contains("2026-11-24"), "{}", text.all());
+    assert!(!text.stdout.contains("2026-11-23"), "{}", text.all());
+    let all = format!("1 of 4 metric counts; `flare metrics {path} --all` prints every one");
+    assert!(text.stderr.starts_with(&all), "{}", text.all());
+}
+
+#[test]
+fn flare_metrics_json_keeps_up_to_ten_thousand_rows_without_all() {
+    let home = Home::new();
+    let lines: Vec<String> = (0..10_001_u64)
+        .map(|day| emf("PagesViewed", MONDAY + day * 86_400_000))
+        .collect();
+    let file = home.path().join("flare.log");
+    run::write(&file, &(lines.join("\n") + "\n"));
+    let printed = document(&home.run(&["metrics", file.to_str().unwrap(), "--json"]));
+    assert_eq!(
+        printed["data"].as_array().unwrap().len(),
+        10_000,
+        "{}",
+        printed["total"]
+    );
+    assert_eq!(printed["total"], 10_001);
+    assert_eq!(printed["truncated"], true);
 }
 
 #[test]

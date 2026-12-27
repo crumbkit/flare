@@ -6,7 +6,9 @@ Arguments:
   <FLARE>  The flare whose comments to list
 
 Options:
-  -h, --help  Print help (see more with '--help')
+      --limit <N>  Print at most this many rows, up to 2000; without it, text prints at most 20 [default: 2000]
+      --all        Print every row
+  -h, --help       Print help (see more with '--help')
 
 Examples:
   flare comments 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6

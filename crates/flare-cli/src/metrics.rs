@@ -46,7 +46,7 @@ pub(crate) fn run(args: &MetricsArgs) -> Result<Listing<MetricRow, MetricTotals>
         })?;
         read(BufReader::new(opened), &shown, &mut totals)?;
     }
-    let rows: Vec<MetricRow> = totals
+    let mut rows: Vec<MetricRow> = totals
         .by_day()
         .map(|(day, metric, count)| MetricRow {
             day: day.to_owned(),
@@ -65,8 +65,10 @@ pub(crate) fn run(args: &MetricsArgs) -> Result<Listing<MetricRow, MetricTotals>
         lines: totals.lines(),
         skipped: totals.skipped(),
     };
-    let total = rows.len();
-    Ok(Listing::new(rows, total)
+    // Newest day first, so a shortened text shows the latest days; the sort
+    // is stable, so each day keeps its metrics in name order.
+    rows.sort_by(|a, b| b.day.cmp(&a.day));
+    Ok(Listing::from_all(rows, args.page.limit())
         .described("metric counts")
         .summary(summary))
 }

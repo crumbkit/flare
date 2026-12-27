@@ -6,7 +6,9 @@ Arguments:
   [FILE]...  The log files to read, oldest first; without them, standard input
 
 Options:
-  -h, --help  Print help (see more with '--help')
+      --limit <N>  Print at most this many rows; without it, text prints at most 20 [default: 10000]
+      --all        Print every row
+  -h, --help       Print help (see more with '--help')
 
 Examples:
   flare metrics flare.log

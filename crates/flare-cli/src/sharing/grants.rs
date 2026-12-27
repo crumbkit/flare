@@ -65,5 +65,5 @@ pub(crate) async fn grants(args: &GrantsArgs, env: &Snapshot) -> Result<Listing<
             audience: entry.audience,
         })
         .collect();
-    Ok(Listing::from_all(rows, None).described("grants"))
+    Ok(Listing::from_all(rows, args.page.limit()).described("grants"))
 }

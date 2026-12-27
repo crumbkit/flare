@@ -134,8 +134,8 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             let result = block_on(false, sharing::grants(&args, &env));
             crumbkit::finish(run, documents::GRANTS, result)
         }
-        Verb::Requests(_) => {
-            let result = block_on(false, requests::requests(&env));
+        Verb::Requests(args) => {
+            let result = block_on(false, requests::requests(&args, &env));
             crumbkit::finish(run, requests::REQUESTS, result)
         }
         Verb::Teams { command } => run_teams(run, command, &env),

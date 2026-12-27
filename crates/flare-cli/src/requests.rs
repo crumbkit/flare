@@ -2,7 +2,7 @@
 //! owns, read from `GET /api/access-requests`, each with the `flare grant`
 //! command that answers it.
 
-use crate::cli::Cli;
+use crate::cli::{Cli, RequestsArgs};
 use crate::codes::{Failed, NextRun, SharingFailed};
 use crate::env::Snapshot;
 use crate::sharing::{body, session};
@@ -90,6 +90,7 @@ pub(crate) const REQUESTS: Document<Listing<RequestRow, RequestsSummary>> = Docu
 ///
 /// Returns the failure that stopped it.
 pub(crate) async fn requests(
+    args: &RequestsArgs,
     env: &Snapshot,
 ) -> Result<Listing<RequestRow, RequestsSummary>, Failed> {
     let api = session(env)?;
@@ -110,7 +111,7 @@ pub(crate) async fn requests(
     };
     // The server lists the 100 newest and says whether older ones exist,
     // so with more the listing counts only what it read.
-    Ok(Listing::from_all(rows, None)
+    Ok(Listing::from_all(rows, args.page.limit())
         .capped(list.more)
         .described("requests")
         .summary(summary))

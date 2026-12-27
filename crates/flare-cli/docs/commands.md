@@ -294,6 +294,8 @@ List grants
 ### Arguments
 
 - `<ID>`: The share whose grants to list; you must own it or hold Admin on it. Required.
+- `--limit <N>`: Print at most this many rows, up to 256; without it, text prints at most 20. Default: `256`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -323,6 +325,11 @@ Effects: read-only, open-world.
 List the requests for access to the flares you own
 
 A request lives 30 days. The list holds the 100 newest, and each request is followed by the flare grant command that answers it.
+
+### Arguments
+
+- `--limit <N>`: Print at most this many rows, up to 100; without it, text prints at most 20. Default: `100`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -722,6 +729,8 @@ List a flare's comments and replies
 ### Arguments
 
 - `<FLARE>`: The flare whose comments to list. Required.
+- `--limit <N>`: Print at most this many rows, up to 2000; without it, text prints at most 20. Default: `2000`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -1003,6 +1012,8 @@ The counts come from the metric lines that flare serve writes on standard error 
 ### Arguments
 
 - `<FILE>`: The log files to read, oldest first; without them, standard input. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `10000`.
+- `--all`: Print every row
 
 ### Examples
 

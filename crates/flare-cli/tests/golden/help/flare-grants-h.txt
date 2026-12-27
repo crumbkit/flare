@@ -6,7 +6,9 @@ Arguments:
   <ID>  The share whose grants to list; you must own it or hold Admin on it
 
 Options:
-  -h, --help  Print help (see more with '--help')
+      --limit <N>  Print at most this many rows, up to 256; without it, text prints at most 20 [default: 256]
+      --all        Print every row
+  -h, --help       Print help (see more with '--help')
 
 Examples:
   flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6

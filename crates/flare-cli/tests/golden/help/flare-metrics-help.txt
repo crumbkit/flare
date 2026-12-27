@@ -9,6 +9,14 @@ Arguments:
           The log files to read, oldest first; without them, standard input
 
 Options:
+      --limit <N>
+          Print at most this many rows; without it, text prints at most 20
+          
+          [default: 10000]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 
