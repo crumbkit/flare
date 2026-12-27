@@ -78,9 +78,11 @@ impl JsonSchema for Audience {
 pub enum GrantState {
     /// The grant opens the share to its grantee.
     Active,
-    /// The grant is to a team that is being deleted, or to a name no team
-    /// has, and opens nothing. The team's delete removes it, and the
-    /// share's owner may remove it with `flare revoke`.
+    /// The grant is to a team and opens nothing: its team is being
+    /// deleted, and the delete removes the grant; or its directory team is
+    /// missing from the teams document, is listed there under another id,
+    /// or was granted before grants recorded ids, and the share's owner
+    /// grants the team again or removes the grant with `flare revoke`.
     Dormant,
 }
 

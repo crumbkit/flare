@@ -96,7 +96,7 @@ fn refused_without(refused: &crate::codes::Failed, bad: &str) {
 /// a file that holds text that is not a cursor under another name is
 /// refused and changes nothing; its twin, a file of cursors only, saves.
 #[test]
-fn cursors_save_reads_the_file_once() {
+fn a_save_over_a_file_with_a_bad_cursor_under_another_name_writes_nothing() {
     let scratch = home("save");
     let env = state(&scratch);
     let file = put(&scratch, "fc1.AAAAAAAAAAE", BAD);
