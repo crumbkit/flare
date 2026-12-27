@@ -70,6 +70,12 @@ says.
   `dormant` and open to no one. The share's owner grants `team:<name>`
   again with `flare grant`, which records the new `id`, or revokes it
   with `flare revoke`.
+- When a team's `id` changes while a grant to it is written, that grant
+  removes itself and answers `flare::teams::not_found`. A grant to the same
+  share that another request wrote with the new `id` after that grant
+  stays. When the stores cannot answer after the write, the grant answers
+  `flare::shares::unavailable` and may stay; it records the old `id`, so
+  it opens only if the team gets that `id` back.
 - A grant made before grants recorded an `id` records none, so it opens
   nothing and shows as `dormant` until the owner grants the team again.
 

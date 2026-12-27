@@ -53,6 +53,7 @@ fn revoke<'a>(
         grantee: person(grantee),
         expected,
         by,
+        team_id: None,
     }
 }
 

@@ -4,6 +4,13 @@
 //! grant that records no id opens nothing.
 #![cfg(test)]
 
+#[path = "support/sharing_stores.rs"]
+#[expect(
+    dead_code,
+    reason = "this file uses only the shared-store handle and the interleaving grant store"
+)]
+mod sharing_stores;
+
 use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::memory::{
@@ -14,9 +21,10 @@ use flare_core::{
     Admission, AllAdmitted, DirectoryTeamId, DocumentTeams, DocumentText, DocumentUnreadable,
     FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Group,
     IdentityKind, ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId,
-    ShareContent, ShareError, ShareId, ShareTitle, TeamName, Teams, TeamsDocument, TeamsError,
-    Timestamp,
+    ShareContent, ShareError, ShareId, ShareTitle, Shares, TeamName, Teams, TeamsDocument,
+    TeamsError, Timestamp,
 };
+use sharing_stores::{InterleavingGrants, Shared};
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -208,10 +216,12 @@ fn a_team_grant_whose_directory_id_changes_while_it_is_written_removes_itself() 
     let flares = service(MemoryGrantStore::new(), shifting());
     let at = Timestamp::from_secs(5);
     block_on(flares.share(&person("alice"), flare(1, Vec::new()), at)).unwrap();
+    // The grant reads design's id twice before its write and once after
+    // it, and the read after the write answers the new id.
     let teams = flares.shares().teams();
     teams
         .shift_at
-        .store(teams.reads.load(Ordering::SeqCst) + 2, Ordering::SeqCst);
+        .store(teams.reads.load(Ordering::SeqCst) + 3, Ordering::SeqCst);
     let refused = block_on(
         flares
             .shares()
@@ -222,6 +232,70 @@ fn a_team_grant_whose_directory_id_changes_while_it_is_written_removes_itself() 
     assert!(listed.is_empty(), "{listed:?}");
     let opened = block_on(flares.shares().open(&person("bob"), &id(1), None));
     assert_eq!(opened.err(), Some(ShareError::NotFound));
+}
+
+type Interleaving = Shared<InterleavingGrants<Shared<MemoryGrantStore>>>;
+
+/// A `Shares` over `grants` and the shared share store, reading teams
+/// through `teams`.
+fn shares<G: GrantStore>(
+    store: &Shared<MemoryShareStore>,
+    grants: G,
+    teams: Shifting,
+) -> Shares<Shared<MemoryShareStore>, G, Shifting> {
+    Shares::new(store.clone(), grants)
+        .with_teams(teams)
+        .admitting(
+            Admission::Domain(MailDomain::try_from("example.com").unwrap()),
+            false,
+        )
+}
+
+#[test]
+fn a_team_grant_undo_leaves_the_grant_another_request_wrote_for_the_new_id() {
+    let share_store = Shared(Arc::new(MemoryShareStore::new()));
+    let grant_store = Shared(Arc::new(MemoryGrantStore::new()));
+    let interleaving: Interleaving = Shared(Arc::new(InterleavingGrants::new(grant_store.clone())));
+    let alices = shares(&share_store, interleaving.clone(), shifting());
+    let moved = shifting();
+    moved.shift_at.store(1, Ordering::SeqCst);
+    let second = Arc::new(shares(&share_store, grant_store.clone(), moved));
+    let at = Timestamp::from_secs(5);
+    let content = ShareContent::Document(DocumentText::try_from("# Notes\n").unwrap());
+    let title = ShareTitle::try_from("Plan").unwrap();
+    block_on(alices.create(&person("alice"), id(1), title, content, at)).unwrap();
+    // Alice's grant reads design's id twice before its write and once
+    // after it; the third read answers the new id. A second request of
+    // hers, which reads the new id, lands between that write and the undo.
+    let teams = alices.teams();
+    teams
+        .shift_at
+        .store(teams.reads.load(Ordering::SeqCst) + 3, Ordering::SeqCst);
+    let ran = Arc::new(AtomicBool::new(false));
+    let (arming, racing, done) = (interleaving.clone(), Arc::clone(&second), Arc::clone(&ran));
+    interleaving.0.arm(move || {
+        arming.0.arm(move || {
+            let granted = block_on(racing.grant_group(&person("alice"), &id(1), &design(), at));
+            assert_eq!(
+                granted.unwrap().team_id().map(DirectoryTeamId::as_str),
+                Some("g-new")
+            );
+            done.store(true, Ordering::SeqCst);
+        });
+    });
+    let refused = block_on(alices.grant_group(&person("alice"), &id(1), &design(), at));
+    assert_eq!(refused.err(), Some(ShareError::TeamNotFound));
+    assert!(
+        ran.load(Ordering::SeqCst),
+        "the second grant ran before the undo"
+    );
+    let kept = block_on(grant_store.get(&id(1), &design().principal_id())).unwrap();
+    let kept_id = kept
+        .as_ref()
+        .and_then(Grant::team_id)
+        .map(DirectoryTeamId::as_str);
+    assert_eq!(kept_id, Some("g-new"), "{kept:?}");
+    assert!(block_on(second.open(&person("bob"), &id(1), None)).is_ok());
 }
 
 #[test]

@@ -72,7 +72,9 @@ pub trait GrantStore: Send + Sync {
     /// revoke under [`Revoker::Admin`](crate::Revoker::Admin) applies only
     /// while that person holds an Admin grant on the share, and one under
     /// [`Revoker::Grantee`](crate::Revoker::Grantee) checks the expected
-    /// role alone.
+    /// role alone. A revoke that names a directory id, as
+    /// [`GrantRevoke::team_id`] gives, applies only while the grant records
+    /// that id, and otherwise answers `Changed` with the grant's role.
     ///
     /// # Errors
     ///
