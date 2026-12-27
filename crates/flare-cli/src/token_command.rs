@@ -71,8 +71,11 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
         .into()
     };
     let mut command = Command::new(program);
+    // The run's trace context replaces the caller's, so the token command's
+    // trace names this run as its parent.
     env.hand_to(command.args(args))
-        .env("FLARE_SERVER", client.server.as_str());
+        .env("FLARE_SERVER", client.server.as_str())
+        .envs(crumbkit::trace::child_env());
     let until = crumbkit_clock::now()
         .checked_add(*deadline)
         .ok_or_else(|| failed("has a deadline too far away".to_owned()))?;

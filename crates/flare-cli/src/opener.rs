@@ -61,7 +61,8 @@ pub(crate) fn open(target: impl AsRef<OsStr>, env: &Snapshot) -> Result<(), Fail
         reason = "opener.rs is one of the flare command's three process modules (PROC-1)"
     )]
     let mut command = Command::new(&program);
-    command.arg(target);
+    // The browser opener's trace names this run as its parent.
+    command.arg(target).envs(crumbkit::trace::child_env());
     let deadline = crumbkit_clock::now()
         .checked_add(DEADLINE)
         .ok_or_else(|| failed(None, "the deadline is too far away".to_owned()))?;
