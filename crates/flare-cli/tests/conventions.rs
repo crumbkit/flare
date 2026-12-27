@@ -66,7 +66,7 @@ const EXAMPLES: Examples<'_> = Examples::new(env!("CARGO_BIN_EXE_flare"), "tests
 const PATHS: PathBudgets<'_> = PathBudgets::new("tests/golden/examples").nodes(&[Budget::new(
     "skills print",
     9_500,
-    "It prints the 6,014-byte skill.",
+    "It prints the 6,165-byte skill.",
 )]);
 
 /// The budgets of flare's `-h` pages: crumbkit's default for every page

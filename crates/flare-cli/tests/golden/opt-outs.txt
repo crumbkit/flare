@@ -83,7 +83,7 @@ help-budget/root: flare
 
 path-budget/command: flare skills print
   Budget: 9500 bytes, where the default is 8000 bytes.
-  Reason: It prints the 6,014-byte skill.
+  Reason: It prints the 6,165-byte skill.
   Cost: An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens.
 
 flare has 52 declarations.

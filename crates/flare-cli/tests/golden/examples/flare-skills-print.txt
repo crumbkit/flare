@@ -106,8 +106,11 @@ responses wait past this page.
 
 ## Comments
 
-The command line does not read or write comments. People read and write
-comments on the share's page in the browser.
+`flare comments <flare>` lists a flare's comments and replies,
+`flare comment <flare> --body '<text>'` comments on it, and
+`flare reply <comment> --flare <flare> --body '<text>'` replies to a
+comment. People read and write comments on the share's page in the
+browser.
 
 ## Keep this skill current
 
