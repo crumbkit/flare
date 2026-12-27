@@ -90,15 +90,6 @@ impl Group {
         PrincipalId::of_group(self.to_string())
     }
 
-    /// The group whose grantee id is `id`, or `None` for a person's id.
-    #[must_use]
-    pub fn of_grantee(id: &PrincipalId) -> Option<Self> {
-        match Self::parse(id.as_str()) {
-            Some(Ok(group)) => Some(group),
-            _ => None,
-        }
-    }
-
     /// The group that a `--with` identifier names: `everyone`, or
     /// `team:<name>`. Any other identifier names a person and answers
     /// `None`; a `team:` identifier with a malformed name answers the

@@ -5,7 +5,7 @@
 
 use flare_core::{
     FileCursor, FileId, FilePage, FileStore, FileStoreError, Grant, GrantRevoke, GrantStore,
-    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PrincipalId,
+    GrantStoreError, GrantWrite, ListKey, Listing, NewFile, NewShare, NewVersion, PersonId, Reader,
     Share, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion, StoredFile,
 };
 use std::sync::{Arc, Mutex};
@@ -44,7 +44,7 @@ impl<T: ShareStore> ShareStore for Shared<T> {
         self.0.version(id, number).await
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.0.owned_by(owner).await
     }
 }
@@ -61,7 +61,7 @@ impl<T: GrantStore> GrantStore for Shared<T> {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         GrantStore::get(&*self.0, share, grantee).await
     }
@@ -72,7 +72,7 @@ impl<T: GrantStore> GrantStore for Shared<T> {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -126,7 +126,7 @@ impl<G: GrantStore> GrantStore for InterleavingGrants<G> {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         self.inner.get(share, grantee).await
     }
@@ -137,7 +137,7 @@ impl<G: GrantStore> GrantStore for InterleavingGrants<G> {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -173,7 +173,7 @@ impl ShareStore for BrokenShares {
         Err(ShareStoreError::Unavailable)
     }
 
-    async fn owned_by(&self, _owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, _owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         Err(ShareStoreError::Unavailable)
     }
 }
@@ -207,7 +207,7 @@ impl<S: ShareStore> ShareStore for VersionlessShares<S> {
         Err(ShareStoreError::Unavailable)
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.0.owned_by(owner).await
     }
 }
@@ -227,7 +227,7 @@ impl GrantStore for BrokenGrants {
     async fn get(
         &self,
         _share: &ShareId,
-        _grantee: &PrincipalId,
+        _grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         Err(GrantStoreError::Unavailable)
     }
@@ -238,7 +238,7 @@ impl GrantStore for BrokenGrants {
 
     async fn granted_page(
         &self,
-        _grantee: &PrincipalId,
+        _grantee: &Reader,
         _after: Option<&ListKey>,
         _limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {

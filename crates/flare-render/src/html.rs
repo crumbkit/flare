@@ -38,11 +38,6 @@ impl Html {
     pub fn into_string(self) -> String {
         self.0
     }
-
-    /// Appends other markup.
-    pub fn push(&mut self, other: &Html) {
-        self.0.push_str(&other.0);
-    }
 }
 
 impl fmt::Display for Html {

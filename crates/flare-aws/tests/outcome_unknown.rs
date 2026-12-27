@@ -21,10 +21,10 @@ use flare_aws::{Fault, HostedConfig, Stores};
 use flare_core::contract::token_store::spent_code;
 use flare_core::{
     Digest, DocumentText, Email, FileBytes, FileId, FileStore, FileStoreError, GrantStore,
-    LoginCode, MediaType, NewFile, NewLink, NewToken, Person, Position, Principal, ResponseStore,
-    ResponseStoreError, Role, ShareContent, ShareError, ShareId, ShareStore, ShareStoreError,
-    ShareTitle, ShareVersion, Shares, Timestamp, TokenId, TokenLabel, TokenStore, TokenStoreError,
-    UsedCode,
+    LoginCode, MediaType, NewFile, NewLink, NewToken, Person, Position, Principal, Reader,
+    ResponseStore, ResponseStoreError, Role, ShareContent, ShareError, ShareId, ShareStore,
+    ShareStoreError, ShareTitle, ShareVersion, Shares, Timestamp, TokenId, TokenLabel, TokenStore,
+    TokenStoreError, UsedCode,
 };
 use stand_in::{endpoints, fresh_config, s3_client};
 
@@ -102,11 +102,21 @@ async fn a_grant_and_a_revoke_whose_answers_are_lost_answer_success() {
         .grant(&owner, &id, &bob, Role::Reader, Timestamp::from_secs(6))
         .await;
     assert!(granted.is_ok(), "{granted:?}");
-    let held = reader.grants.get(&id, &bob.principal_id()).await.unwrap();
+    let held = reader
+        .grants
+        .get(&id, &Reader::Person(bob.principal_id()))
+        .await
+        .unwrap();
     assert_eq!(held.map(|grant| grant.role()), Some(Role::Reader));
     let revoked = shares.revoke(&owner, &id, &bob).await;
     assert_eq!(revoked, Ok(()));
-    assert_eq!(reader.grants.get(&id, &bob.principal_id()).await, Ok(None));
+    assert_eq!(
+        reader
+            .grants
+            .get(&id, &Reader::Person(bob.principal_id()))
+            .await,
+        Ok(None)
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -133,7 +143,11 @@ async fn a_lost_grant_answer_is_settled_by_the_grants_rev_and_leaves_one_grant()
     let grants = reader.grants.of_share(&id).await.unwrap();
     assert_eq!(grants.len(), 1);
     assert_eq!(grants[0].role(), Role::Admin);
-    let listed = reader.grants.granted_to(&bob.principal_id()).await.unwrap();
+    let listed = reader
+        .grants
+        .granted_to(&Reader::Person(bob.principal_id()))
+        .await
+        .unwrap();
     assert_eq!(listed.items().len(), 1);
 }
 
@@ -300,7 +314,13 @@ async fn a_lost_revoke_by_an_admin_whose_role_ends_meanwhile_does_not_answer_suc
     });
     assert_eq!(revoked, Err(ShareError::Unavailable));
     let reader = Stores::connect_at(&config, &endpoints());
-    assert_eq!(reader.grants.get(&id, &bob.principal_id()).await, Ok(None));
+    assert_eq!(
+        reader
+            .grants
+            .get(&id, &Reader::Person(bob.principal_id()))
+            .await,
+        Ok(None)
+    );
 }
 
 fn login_code(owner: &Person, byte: u8) -> LoginCode {

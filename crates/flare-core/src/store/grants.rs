@@ -2,7 +2,7 @@
 
 use super::ListKey;
 use crate::grant::{Grant, GrantRevoke, GrantWrite, Role};
-use crate::name::PrincipalId;
+use crate::response::Reader;
 use crate::share::{Listing, ShareId};
 use std::future::Future;
 
@@ -94,7 +94,7 @@ pub trait GrantStore: Send + Sync {
     fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> impl Future<Output = Result<Option<Grant>, GrantStoreError>> + Send;
 
     /// Every grant of one share, ordered by time of first grant and then by
@@ -124,7 +124,7 @@ pub trait GrantStore: Send + Sync {
     /// Returns [`GrantStoreError::Unavailable`] when the store cannot answer.
     fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> impl Future<Output = Result<Listing<Grant>, GrantStoreError>> + Send;
@@ -137,7 +137,7 @@ pub trait GrantStore: Send + Sync {
     /// Returns [`GrantStoreError::Unavailable`] when the store cannot answer.
     fn granted_to(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> impl Future<Output = Result<Listing<Grant>, GrantStoreError>> + Send {
         self.granted_page(grantee, None, crate::MAX_LISTED)
     }

@@ -85,10 +85,6 @@ pub enum ConnectError {
     /// The key set could not be fetched or holds no usable RS256 key.
     #[error("the provider's key set could not be fetched or holds no usable RS256 signing key")]
     Keys,
-    /// The system gave no random bytes for the key that seals pending
-    /// sign-ins.
-    #[error("no random bytes were available for the sign-in sealing key")]
-    NoRandomness,
 }
 
 /// Which check an ID token failed.

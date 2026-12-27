@@ -18,7 +18,7 @@ use flare_core::contract::cursor_store::{self, CursorFixture};
 use flare_core::contract::seen_store::{self, SeenFixture};
 use flare_core::{
     Added, CommentBody, CommentId, CommentKey, CommentStore, CommentStoreError, CursorName,
-    CursorStore, NewComment, NewLink, Position, PrincipalId, ResponseStore, ShareId, ShareVersion,
+    CursorStore, NewComment, NewLink, PersonId, Position, ResponseStore, ShareId, ShareVersion,
     Timestamp,
 };
 use stand_in::{Joined, endpoints, fresh, fresh_config};
@@ -131,7 +131,7 @@ fn new_comment(tag: u8, key: &str) -> NewComment {
         CommentId::from_random([tag; 16]),
         flare(),
         None,
-        PrincipalId::try_from("ana@example.org").unwrap(),
+        PersonId::try_from("ana@example.org").unwrap(),
         CommentBody::try_from("words").unwrap(),
         CommentKey::try_from(key).unwrap(),
         Timestamp::from_secs(10),
@@ -192,7 +192,7 @@ async fn a_second_store_on_the_same_table_sees_a_comment_its_edit_and_a_cursor()
     let seen = two.comments.get(&comment.id).await.unwrap();
     assert_eq!(seen.body.as_ref().map(CommentBody::as_str), Some("edited"));
     assert_eq!(two.comments.of_flare(&flare()).await.unwrap().len(), 1);
-    let owner = PrincipalId::try_from("ana@example.org").unwrap();
+    let owner = PersonId::try_from("ana@example.org").unwrap();
     let name = CursorName::try_from("inbox").unwrap();
     one.cursors
         .advance(&owner, &name, Position::new(4))
@@ -233,7 +233,7 @@ async fn a_comment_edit_delete_and_cursor_whose_answers_are_lost_answer_success(
     assert!(deleted.is_deleted());
     // One create, one edit and one delete took three positions, once each.
     assert_eq!(healthy.responses.head().await.unwrap(), Position::new(3));
-    let owner = PrincipalId::try_from("ana@example.org").unwrap();
+    let owner = PersonId::try_from("ana@example.org").unwrap();
     let name = CursorName::try_from("inbox").unwrap();
     let held = faulty
         .cursors

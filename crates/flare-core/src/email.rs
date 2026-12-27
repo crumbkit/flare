@@ -2,6 +2,7 @@
 
 use crate::error::{ParseError, Subject};
 use crate::name::PrincipalId;
+use crate::person::names_a_group;
 use std::fmt;
 
 /// The longest address, in bytes.
@@ -10,7 +11,8 @@ const MAX_EMAIL: usize = 254;
 /// An email address of visible ASCII characters other than a comma, held
 /// in lower case. A comma is refused because `flare grant --with` splits
 /// its value on commas, so a line that names such an address would grant
-/// each piece, such as `everyone`.
+/// each piece, such as `everyone`. An address that starts with `team:` in
+/// any case is refused, because a person's id is never a group's id.
 ///
 /// Shortcut: the parser checks only that the address has one `@` between a
 /// non-empty local part and a non-empty domain, at most 254 bytes and only
@@ -54,12 +56,13 @@ impl TryFrom<&str> for Email {
         let clean = text
             .bytes()
             .all(|byte| byte.is_ascii_graphic() && byte != b',');
-        if local.is_empty() || domain.is_empty() || !clean {
+        let lower = text.to_ascii_lowercase();
+        if local.is_empty() || domain.is_empty() || !clean || names_a_group(&lower) {
             return Err(malformed);
         }
         // An address of at most 254 visible ASCII bytes is always a valid
         // principal id, whose rule is 1 to 256 of them.
-        PrincipalId::try_from(text.to_ascii_lowercase().as_str())
+        PrincipalId::try_from(lower.as_str())
             .map(Self)
             .map_err(|_| malformed)
     }

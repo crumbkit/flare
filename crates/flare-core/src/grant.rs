@@ -3,15 +3,18 @@
 //! The owner of a share is a field of the share and has no grant. Every
 //! other person who may open it holds one grant with a [`Role`].
 
-use crate::name::PrincipalId;
+use crate::person::PersonId;
+use crate::response::Reader;
 use crate::share::{HiddenPrincipal, ShareId};
 use crate::teams::{Audience, DirectoryTeamId};
 use crate::time::Timestamp;
 use std::fmt;
 
 mod authority;
+mod grantee;
 
 pub use authority::{Granter, Revoker};
+pub use grantee::Grantee;
 
 /// The most grants one share has. A grant to a new person on a share that
 /// has this many answers [`GrantStoreError::TooMany`](crate::GrantStoreError)
@@ -29,58 +32,31 @@ pub enum Role {
     Admin,
 }
 
-/// One grant on one share, to a person or to a group. A group's grantee
-/// is its [`Group::principal_id`](crate::Group::principal_id).
+/// One grant on one share, to a person or to a group.
 #[derive(Clone, PartialEq, Eq)]
 pub struct Grant {
     share: ShareId,
-    grantee: PrincipalId,
-    role: Role,
-    granted_by: PrincipalId,
+    grantee: Grantee,
+    granted_by: PersonId,
     created: Timestamp,
-    audience: Option<Audience>,
-    team_id: Option<DirectoryTeamId>,
 }
 
 impl Grant {
     /// Builds a grant as a store read it back.
     #[must_use]
-    pub fn new(
-        share: ShareId,
-        grantee: PrincipalId,
-        role: Role,
-        granted_by: PrincipalId,
-        created: Timestamp,
-    ) -> Self {
+    pub fn new(share: ShareId, grantee: Grantee, granted_by: PersonId, created: Timestamp) -> Self {
         Self {
             share,
             grantee,
-            role,
             granted_by,
             created,
-            audience: None,
-            team_id: None,
         }
-    }
-
-    /// The same grant with the audience that an everyone grant recorded.
-    #[must_use]
-    pub fn with_audience(mut self, audience: Option<Audience>) -> Self {
-        self.audience = audience;
-        self
     }
 
     /// The audience of an everyone grant, or `None` for any other grant.
     #[must_use]
     pub fn audience(&self) -> Option<&Audience> {
-        self.audience.as_ref()
-    }
-
-    /// The same grant with the directory id that a team grant recorded.
-    #[must_use]
-    pub fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
-        self.team_id = team_id;
-        self
+        self.grantee.audience()
     }
 
     /// The directory id of the team when a grant to a directory team was
@@ -88,7 +64,7 @@ impl Grant {
     /// the team still has this id.
     #[must_use]
     pub fn team_id(&self) -> Option<&DirectoryTeamId> {
-        self.team_id.as_ref()
+        self.grantee.team_id()
     }
 
     /// The share.
@@ -97,21 +73,27 @@ impl Grant {
         &self.share
     }
 
-    /// The person who holds the grant.
+    /// The person or group who holds the grant.
     #[must_use]
-    pub fn grantee(&self) -> &PrincipalId {
+    pub fn grantee(&self) -> &Grantee {
         &self.grantee
     }
 
-    /// The role.
+    /// The reader the grant opens the share to.
+    #[must_use]
+    pub fn reader(&self) -> Reader {
+        self.grantee.reader()
+    }
+
+    /// The role: a person's role, and Reader for a group.
     #[must_use]
     pub fn role(&self) -> Role {
-        self.role
+        self.grantee.role()
     }
 
     /// The person who wrote the grant's current role.
     #[must_use]
-    pub fn granted_by(&self) -> &PrincipalId {
+    pub fn granted_by(&self) -> &PersonId {
         &self.granted_by
     }
 
@@ -128,34 +110,29 @@ impl fmt::Debug for Grant {
             .debug_struct("Grant")
             .field("share", &self.share)
             .field("grantee", &HiddenPrincipal)
-            .field("role", &self.role)
+            .field("role", &self.grantee.role())
+            .field("audience", &self.grantee.audience())
             .field("granted_by", &HiddenPrincipal)
             .field("created", &self.created)
-            .field("audience", &self.audience)
-            .field("team_id", &self.team_id)
             .finish()
     }
 }
 
-/// A grant to write: give `grantee` the role `role` on `share`, if the
-/// grantee's role is still `expected`. Only this crate builds one.
+/// A grant to write: give `grantee` its role on `share`, if the grantee's
+/// role is still `expected`. Only this crate builds one.
 #[derive(Clone, PartialEq, Eq)]
 pub struct GrantWrite {
     share: ShareId,
-    grantee: PrincipalId,
-    role: Role,
+    grantee: Grantee,
     expected: Option<Role>,
     by: Granter,
     created: Timestamp,
-    audience: Option<Audience>,
-    team_id: Option<DirectoryTeamId>,
 }
 
 impl GrantWrite {
     pub(crate) fn new(
         share: ShareId,
-        grantee: PrincipalId,
-        role: Role,
+        grantee: Grantee,
         expected: Option<Role>,
         by: Granter,
         created: Timestamp,
@@ -163,39 +140,22 @@ impl GrantWrite {
         Self {
             share,
             grantee,
-            role,
             expected,
             by,
             created,
-            audience: None,
-            team_id: None,
         }
-    }
-
-    /// The same write, recording `audience` on an everyone grant.
-    #[must_use]
-    pub(crate) fn with_audience(mut self, audience: Option<Audience>) -> Self {
-        self.audience = audience;
-        self
     }
 
     /// The audience the write records, for an everyone grant.
     #[must_use]
     pub fn audience(&self) -> Option<&Audience> {
-        self.audience.as_ref()
-    }
-
-    /// The same write, recording the directory id of a team grant's team.
-    #[must_use]
-    pub(crate) fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
-        self.team_id = team_id;
-        self
+        self.grantee.audience()
     }
 
     /// The directory id the write records, for a grant to a directory team.
     #[must_use]
     pub fn team_id(&self) -> Option<&DirectoryTeamId> {
-        self.team_id.as_ref()
+        self.grantee.team_id()
     }
 
     /// The share.
@@ -204,16 +164,22 @@ impl GrantWrite {
         &self.share
     }
 
-    /// The person the grant is for.
+    /// The person or group the grant is for.
     #[must_use]
-    pub fn grantee(&self) -> &PrincipalId {
+    pub fn grantee(&self) -> &Grantee {
         &self.grantee
+    }
+
+    /// The reader the grant opens the share to.
+    #[must_use]
+    pub fn reader(&self) -> Reader {
+        self.grantee.reader()
     }
 
     /// The role to give.
     #[must_use]
     pub fn role(&self) -> Role {
-        self.role
+        self.grantee.role()
     }
 
     /// The role the writer saw, or `None` when the grantee held no grant.
@@ -241,12 +207,9 @@ impl GrantWrite {
         Grant::new(
             self.share.clone(),
             self.grantee.clone(),
-            self.role,
             self.by.principal().clone(),
             kept.map_or(self.created, Grant::created),
         )
-        .with_audience(self.audience.clone())
-        .with_team_id(self.team_id.clone())
     }
 }
 
@@ -256,12 +219,11 @@ impl fmt::Debug for GrantWrite {
             .debug_struct("GrantWrite")
             .field("share", &self.share)
             .field("grantee", &HiddenPrincipal)
-            .field("role", &self.role)
+            .field("role", &self.grantee.role())
+            .field("audience", &self.grantee.audience())
             .field("expected", &self.expected)
             .field("by", &self.by)
             .field("created", &self.created)
-            .field("audience", &self.audience)
-            .field("team_id", &self.team_id)
             .finish()
     }
 }
@@ -272,14 +234,14 @@ impl fmt::Debug for GrantWrite {
 #[derive(Clone, PartialEq, Eq)]
 pub struct GrantRevoke {
     share: ShareId,
-    grantee: PrincipalId,
+    grantee: Reader,
     expected: Role,
     by: Revoker,
     team_id: Option<DirectoryTeamId>,
 }
 
 impl GrantRevoke {
-    pub(crate) fn new(share: ShareId, grantee: PrincipalId, expected: Role, by: Revoker) -> Self {
+    pub(crate) fn new(share: ShareId, grantee: Reader, expected: Role, by: Revoker) -> Self {
         Self {
             share,
             grantee,
@@ -309,9 +271,9 @@ impl GrantRevoke {
         &self.share
     }
 
-    /// The person whose grant ends.
+    /// The person or group whose grant ends.
     #[must_use]
-    pub fn grantee(&self) -> &PrincipalId {
+    pub fn grantee(&self) -> &Reader {
         &self.grantee
     }
 
@@ -336,7 +298,7 @@ impl fmt::Debug for GrantRevoke {
             .field("grantee", &HiddenPrincipal)
             .field("expected", &self.expected)
             .field("by", &self.by)
-            .field("team_id", &self.team_id)
+            .field("team_id", &self.team_id.as_ref().map(|_| HiddenPrincipal))
             .finish()
     }
 }

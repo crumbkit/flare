@@ -1,6 +1,6 @@
 //! The [`SeenStore`] trait and its error.
 
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::seen::SeenMark;
 use crate::share::ShareId;
 use std::future::Future;
@@ -32,7 +32,7 @@ pub trait SeenStore: Send + Sync {
     /// Returns [`SeenStoreError::Unavailable`].
     fn mark(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flare: &ShareId,
         mark: SeenMark,
     ) -> impl Future<Output = Result<SeenMark, SeenStoreError>> + Send;
@@ -48,7 +48,7 @@ pub trait SeenStore: Send + Sync {
     /// never answers part of the list.
     fn get_many(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flares: &[ShareId],
     ) -> impl Future<Output = Result<Vec<Option<SeenMark>>, SeenStoreError>> + Send;
 }

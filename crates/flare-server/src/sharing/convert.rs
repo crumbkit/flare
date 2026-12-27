@@ -8,9 +8,9 @@ use flare_contract::{
     TeamManagedBy, TeamRole, TeamSummary, utc,
 };
 use flare_core::{
-    ActivityItem, FlareError, Flared, Group, IdentityKind, ListKey, ListedGrant, ManagedBy,
-    ParseError, Person, RecipientError, ResponseActivity, Role, Share, ShareError, ShareId,
-    ShareKind, Standing, TeamView, TeamsError, Timestamp,
+    ActivityItem, FlareError, Flared, Grantee, Group, IdentityKind, ListKey, ListedGrant,
+    ManagedBy, ParseError, Person, RecipientError, ResponseActivity, Role, Share, ShareError,
+    ShareId, ShareKind, Standing, TeamView, TeamsError, Timestamp,
 };
 
 /// The contract's format of the content that `share` holds.
@@ -276,12 +276,12 @@ pub(super) fn grant_entry(listed: &ListedGrant) -> GrantEntry {
     let grantee = if listed.hidden {
         HIDDEN_TEAM.to_owned()
     } else {
-        grant.grantee().as_str().to_owned()
+        grant.grantee().principal_id().as_str().to_owned()
     };
-    let kind = match Group::of_grantee(grant.grantee()) {
-        Some(Group::Team(_)) => GranteeKind::Team,
-        Some(Group::Everyone) => GranteeKind::Everyone,
-        None => GranteeKind::Person,
+    let kind = match grant.grantee() {
+        Grantee::Team { .. } => GranteeKind::Team,
+        Grantee::Everyone { .. } => GranteeKind::Everyone,
+        Grantee::Person { .. } => GranteeKind::Person,
     };
     GrantEntry {
         grantee,

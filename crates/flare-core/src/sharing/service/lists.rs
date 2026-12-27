@@ -4,7 +4,8 @@
 use super::groups::{CallerTeams, rank, team_opens};
 use super::{Actor, OwnedPage, SharedWithMe, Shares, allowed};
 use crate::auth::Principal;
-use crate::grant::Grant;
+use crate::grant::{Grant, Grantee};
+use crate::response::Reader;
 use crate::share::{Listing, MAX_LISTED, Share, ShareId};
 use crate::sharing::error::ShareError;
 use crate::sharing::{ShareAction, Standing, decide_actor};
@@ -172,14 +173,14 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         } = self.actor(who)?;
         let limit = limit.clamp(1, MAX_LISTED);
         let teams = self.active_teams(person).await?;
-        let mut lists = vec![actor.clone()];
+        let mut lists = vec![Reader::Person(actor.clone())];
         lists.extend(
             teams
                 .iter()
-                .map(|team| Group::Team(team.name().clone()).principal_id()),
+                .map(|team| Reader::Group(Group::Team(team.name().clone()))),
         );
         if everyone {
-            lists.push(Group::Everyone.principal_id());
+            lists.push(Reader::Group(Group::Everyone));
         }
         let mut grants: Vec<Grant> = Vec::new();
         let mut more = false;
@@ -200,13 +201,16 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let next = more.then(|| grants.last().map(ListKey::of_grant)).flatten();
         let mut order: Vec<ShareId> = Vec::with_capacity(grants.len());
         let mut best: HashMap<ShareId, Reached> = HashMap::new();
-        let opens = |grant: &Grant| match Group::of_grantee(grant.grantee()) {
-            Some(Group::Everyone) => self.everyone_opens(grant, who),
-            Some(Group::Team(name)) => team_opens(&teams, &name, grant),
-            None => true,
+        let opens = |grant: &Grant| match grant.grantee() {
+            Grantee::Everyone { .. } => self.everyone_opens(grant, who),
+            Grantee::Team { name, .. } => team_opens(&teams, name, grant),
+            Grantee::Person { .. } => true,
         };
         for grant in grants.into_iter().filter(opens) {
-            let group = Group::of_grantee(grant.grantee());
+            let group = match grant.reader() {
+                Reader::Group(group) => Some(group),
+                Reader::Person(_) => None,
+            };
             match best.get_mut(grant.share()) {
                 None => {
                     order.push(grant.share().clone());

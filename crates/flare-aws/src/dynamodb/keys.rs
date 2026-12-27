@@ -10,8 +10,8 @@
 //! sort in position order.
 
 use flare_core::{
-    Digest, Group, KeyId, Person, Position, PrincipalId, Reader, ShareId, ShareVersion, Timestamp,
-    TokenId, TokenLabel,
+    Digest, Group, KeyId, Person, PersonId, Position, PrincipalId, Reader, ShareId, ShareVersion,
+    Timestamp, TokenId, TokenLabel,
 };
 
 /// The sort key prefix of an owner or grantee entry. A list is a query of
@@ -79,7 +79,7 @@ impl Key {
         Self::new(share_partition(id), format!("V#{:010}", number.get()))
     }
 
-    /// One person's grant on a share.
+    /// One person's or group's grant on a share, by the grantee's id.
     pub(crate) fn grant(id: &ShareId, grantee: &PrincipalId) -> Self {
         Self::new(
             share_partition(id),
@@ -93,17 +93,17 @@ impl Key {
     }
 
     /// The number of shares of an owner.
-    pub(crate) fn share_count(owner: &PrincipalId) -> Self {
+    pub(crate) fn share_count(owner: &PersonId) -> Self {
         Self::new(owner_partition(owner), "N#shares")
     }
 
     /// A share's entry in its owner's list.
-    pub(crate) fn owner_entry(owner: &PrincipalId, created: Timestamp, id: &ShareId) -> Self {
+    pub(crate) fn owner_entry(owner: &PersonId, created: Timestamp, id: &ShareId) -> Self {
         Self::new(owner_partition(owner), entry_sort_key(created, id))
     }
 
     /// A grant's entry in its grantee's list.
-    pub(crate) fn grantee_entry(grantee: &PrincipalId, created: Timestamp, id: &ShareId) -> Self {
+    pub(crate) fn grantee_entry(grantee: &Reader, created: Timestamp, id: &ShareId) -> Self {
         Self::new(grantee_partition(grantee), entry_sort_key(created, id))
     }
 }
@@ -208,7 +208,7 @@ impl Key {
     }
 
     /// A past recipient in a granter's list: `RCPT#<granter>` / `R#<recipient>`.
-    pub(crate) fn recipient(granter: &PrincipalId, recipient: &PrincipalId) -> Self {
+    pub(crate) fn recipient(granter: &PersonId, recipient: &PersonId) -> Self {
         Self::new(
             super::recipients::recipients_partition(granter),
             format!("R#{}", recipient.as_str()),
@@ -216,7 +216,7 @@ impl Key {
     }
 
     /// A reader's seen marker on a flare: `SEEN#<reader>` / `F#<flare>`.
-    pub(crate) fn seen(reader: &PrincipalId, flare: &ShareId) -> Self {
+    pub(crate) fn seen(reader: &PersonId, flare: &ShareId) -> Self {
         Self::new(
             format!("SEEN#{}", reader.as_str()),
             format!("F#{}", flare.as_str()),
@@ -239,7 +239,7 @@ pub(crate) fn comment_partition(flare: &ShareId) -> String {
 }
 
 /// The partition of a person's cursors and their count.
-pub(crate) fn cursor_partition(owner: &PrincipalId) -> String {
+pub(crate) fn cursor_partition(owner: &PersonId) -> String {
     format!("CUR#{}", owner.as_str())
 }
 
@@ -305,17 +305,17 @@ pub(crate) fn share_from_partition(partition: &str) -> Option<ShareId> {
 }
 
 /// The partition of an owner's entries and share count.
-pub(crate) fn owner_partition(owner: &PrincipalId) -> String {
+pub(crate) fn owner_partition(owner: &PersonId) -> String {
     format!("OWN#{}", owner.as_str())
 }
 
 /// The partition of a grantee's entries: a person's own, the team's
 /// partition for a team, or the one partition of everyone grants.
-pub(crate) fn grantee_partition(grantee: &PrincipalId) -> String {
-    match Group::of_grantee(grantee) {
-        Some(Group::Team(team)) => team_partition(&team),
-        Some(Group::Everyone) => "EVERYONE".to_owned(),
-        None => format!("TO#{}", grantee.as_str()),
+pub(crate) fn grantee_partition(grantee: &Reader) -> String {
+    match grantee {
+        Reader::Group(Group::Team(team)) => team_partition(team),
+        Reader::Group(Group::Everyone) => "EVERYONE".to_owned(),
+        Reader::Person(person) => format!("TO#{}", person.as_str()),
     }
 }
 

@@ -49,15 +49,15 @@ fn rsa_key() -> (KeyPair, DecodingKey) {
 }
 
 /// An RS256 token signed with `key` for the client `client`, with the nonce
-/// `nonce` and the `iss` claim `iss`.
-fn token_from(key: &KeyPair, iss: &str) -> SecretString {
+/// `nonce`, the `iss` claim `iss` and the verified address `email`.
+fn token_from(key: &KeyPair, iss: &str, email: &str) -> SecretString {
     let header = json!({ "alg": "RS256", "kid": "key-1", "typ": "JWT" });
     let claims = json!({
         "iss": iss,
         "aud": "client",
         "exp": 1_900_000_000_u64,
         "nonce": "nonce",
-        "email": "ada@example.com",
+        "email": email,
         "email_verified": true,
     });
     let signed = format!(
@@ -77,6 +77,10 @@ fn token_from(key: &KeyPair, iss: &str) -> SecretString {
 }
 
 fn check_issuer(configured: &str, iss: &str) -> Result<Verified, SignInRefusal> {
+    check_token(configured, iss, "ada@example.com")
+}
+
+fn check_token(configured: &str, iss: &str, email: &str) -> Result<Verified, SignInRefusal> {
     let (key, decoding) = rsa_key();
     let config = config_for(configured);
     let nonce = SecretString::from("nonce");
@@ -85,15 +89,15 @@ fn check_issuer(configured: &str, iss: &str) -> Result<Verified, SignInRefusal> 
         nonce: &nonce,
         now: UNIX_EPOCH + Duration::from_secs(1_800_000_000),
     };
-    check(&token_from(&key, iss), &decoding, &expected)
+    check(&token_from(&key, iss, email), &decoding, &expected)
 }
 
 #[test]
 fn check_accepts_a_token_from_accounts_google_com_when_the_issuer_is_https_accounts_google_com() {
     let verified = check_issuer("https://accounts.google.com", "accounts.google.com");
     assert_eq!(
-        verified.map(|verified| verified.email).ok(),
-        Some("ada@example.com".to_owned())
+        verified.ok().and_then(|verified| verified.email),
+        Some(Email::try_from("ada@example.com").unwrap())
     );
 }
 
@@ -111,4 +115,15 @@ fn check_refuses_a_token_whose_issuer_differs_from_the_configured_one() {
         refused,
         Some(SignInRefusal::TokenRejected(TokenFault::Issuer))
     );
+}
+
+#[test]
+fn a_sign_in_whose_verified_address_starts_with_team_is_not_allowed() {
+    let google = "https://accounts.google.com";
+    for email in ["team:ana@example.com", "Team:Ana@Example.com"] {
+        let verified = check_token(google, google, email).unwrap();
+        assert_eq!(verified.email, None, "{email}");
+        let answer = Admit::Anyone.principal(verified.email.as_ref(), &verified.hd);
+        assert_eq!(answer.err(), Some(SignInRefusal::NotAllowed), "{email}");
+    }
 }

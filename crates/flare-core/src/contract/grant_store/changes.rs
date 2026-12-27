@@ -1,7 +1,7 @@
 //! The grant store clauses about changing a role, granting again after a
 //! revoke, and leaving.
 
-use super::{GrantFixture, grant_new, held, revoke, share, write};
+use super::{GrantFixture, grant_new, held, reader, revoke, share, write};
 use crate::contract::{Clause, Violation, ensure, unexpected};
 use crate::{Grant, GrantStore, GrantStoreError, Granter, Revoker, Role, Timestamp};
 
@@ -23,7 +23,7 @@ pub async fn a_role_change_keeps_the_first_grant_time<G: GrantStore>(
             .grant(write(&id, bob, Role::Admin, Some(Role::Reader), by, 20))
             .await,
     )?;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let first = Timestamp::from_secs(10);
     ensure(
         changed.created() == first && read.is_some_and(|grant| grant.created() == first),
@@ -53,10 +53,13 @@ pub async fn a_revoke_and_a_regrant_leave_no_stale_entry<G: GrantStore>(
         .grant(write(&id, bob, Role::Reader, None, by, 20))
         .await;
     let expected = held(&id, bob, Role::Reader, admin, 20);
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob).await)?;
-    let in_share: Vec<&Grant> = of_share.iter().filter(|g| g.grantee() == bob).collect();
+    let granted = unexpected(store.granted_to(&reader(bob)).await)?;
+    let in_share: Vec<&Grant> = of_share
+        .iter()
+        .filter(|g| g.reader() == reader(bob))
+        .collect();
     ensure(
         regrant.as_ref() == Ok(&expected)
             && read.as_ref() == Some(&expected)

@@ -5,7 +5,7 @@
 use super::{
     CURSOR_PREFIX, Key, comment_partition, comment_sort_key, cursor_partition, event_sort_key,
 };
-use flare_core::{CommentId, CommentKey, CursorName, Position, PrincipalId, ShareId};
+use flare_core::{CommentId, CommentKey, CursorName, PersonId, Position, ShareId};
 
 impl Key {
     /// The item that says which flare and position hold a comment.
@@ -26,7 +26,7 @@ impl Key {
 
     /// The slot that names the comment one author sent with one key. The
     /// key, which holds no `#`, is the sort key's variable last part.
-    pub(crate) fn comment_key(flare: &ShareId, author: &PrincipalId, key: &CommentKey) -> Self {
+    pub(crate) fn comment_key(flare: &ShareId, author: &PersonId, key: &CommentKey) -> Self {
         Self::new(
             comment_partition(flare),
             format!("K#{}#{}", author.as_str(), key.as_str()),
@@ -40,14 +40,14 @@ impl Key {
 
     /// The number of comments and replies one author wrote on a flare:
     /// `CMTF#<flare>` / `N#<author>`.
-    pub(crate) fn comment_author_count(flare: &ShareId, author: &PrincipalId) -> Self {
+    pub(crate) fn comment_author_count(flare: &ShareId, author: &PersonId) -> Self {
         Self::new(comment_partition(flare), format!("N#{}", author.as_str()))
     }
 
     /// The number of new access requests one person made on the UTC day
     /// `day`, counted in days since 1970: `ASKBY#<requester>` /
     /// `D#<yyyymmdd>`.
-    pub(crate) fn asks_by(requester: &PrincipalId, day: u64) -> Self {
+    pub(crate) fn asks_by(requester: &PersonId, day: u64) -> Self {
         Self::new(
             format!("ASKBY#{}", requester.as_str()),
             format!("D#{}", yyyymmdd(day)),
@@ -55,7 +55,7 @@ impl Key {
     }
 
     /// A person's cursor.
-    pub(crate) fn cursor(owner: &PrincipalId, name: &CursorName) -> Self {
+    pub(crate) fn cursor(owner: &PersonId, name: &CursorName) -> Self {
         Self::new(
             cursor_partition(owner),
             format!("{CURSOR_PREFIX}{}", name.as_str()),
@@ -63,7 +63,7 @@ impl Key {
     }
 
     /// The number of a person's cursors.
-    pub(crate) fn cursor_count(owner: &PrincipalId) -> Self {
+    pub(crate) fn cursor_count(owner: &PersonId) -> Self {
         Self::new(cursor_partition(owner), "COUNT")
     }
 }

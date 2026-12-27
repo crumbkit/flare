@@ -15,9 +15,9 @@ use flare_core::memory::{
 };
 use flare_core::{
     AllAdmitted, CommentBody, CommentDraft, CommentId, CommentKey, DocumentText, FlareError,
-    FlareTeams, Flares, Fresh, Group, Inbox, InboxRow, MAX_LISTED, NewFlare, Person, Position,
-    Principal, PrincipalId, SeenMark, SeenStore, SeenStoreError, ShareContent, ShareId, ShareTitle,
-    ShareVersion, TeamName, Teams, Timestamp,
+    FlareTeams, Flares, Fresh, Group, Inbox, InboxRow, MAX_LISTED, NewFlare, Person, PersonId,
+    Position, Principal, PrincipalId, SeenMark, SeenStore, SeenStoreError, ShareContent, ShareId,
+    ShareTitle, ShareVersion, TeamName, Teams, Timestamp,
 };
 use flare_core::{IndexEntry, NewEntry, NewLink, Reader, ResponseStore};
 
@@ -368,7 +368,7 @@ fn a_mark_on_a_flare_the_reader_cannot_open_is_not_found_and_writes_nothing() {
     let missing = block_on(flares.mark_seen(&bob(), &id(9), Position::new(1), first, &seen, at(2)));
     assert_eq!(refused.unwrap_err(), FlareError::NotFound);
     assert_eq!(missing.unwrap_err(), FlareError::NotFound);
-    let carol_id = PrincipalId::try_from("carol@example.com").unwrap();
+    let carol_id = PersonId::try_from("carol@example.com").unwrap();
     assert_eq!(
         block_on(seen.get_many(&carol_id, &[id(1)])).unwrap(),
         [None]
@@ -384,7 +384,7 @@ struct DownSeen;
 impl SeenStore for DownSeen {
     async fn mark(
         &self,
-        _reader: &PrincipalId,
+        _reader: &PersonId,
         _flare: &ShareId,
         _mark: SeenMark,
     ) -> Result<SeenMark, SeenStoreError> {
@@ -393,7 +393,7 @@ impl SeenStore for DownSeen {
 
     async fn get_many(
         &self,
-        _reader: &PrincipalId,
+        _reader: &PersonId,
         _flares: &[ShareId],
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         Err(SeenStoreError::Unavailable)
@@ -465,7 +465,12 @@ fn counted_share_twice(flares: &Counting, who: &Principal, flare: NewFlare, seco
 /// that lists it, as an entry left behind after the reader lost the
 /// response would be.
 fn stale_entry(flares: &Counting, reader: &Principal, response: &ShareId, flare: &ShareId) {
-    stale_entry_of(flares, Reader::Person(reader.id().clone()), response, flare);
+    stale_entry_of(
+        flares,
+        Reader::Person(PersonId::try_from(reader.id().as_str()).unwrap()),
+        response,
+        flare,
+    );
 }
 
 fn stale_entry_of(flares: &Counting, reader: Reader, response: &ShareId, flare: &ShareId) {
@@ -480,7 +485,7 @@ fn stale_entry_of(flares: &Counting, reader: Reader, response: &ShareId, flare: 
 }
 
 fn entries_of(flares: &Counting, reader: &Principal, flare: &ShareId) -> Vec<IndexEntry> {
-    let reader = Reader::Person(reader.id().clone());
+    let reader = Reader::Person(PersonId::try_from(reader.id().as_str()).unwrap());
     block_on(flares.responses().latest_visible(&reader, flare, 100)).unwrap()
 }
 
@@ -677,7 +682,7 @@ fn a_marker_written_before_a_revoke_is_left_unused_and_the_inbox_lists_nothing()
     );
     open(&flares, &bob(), &id(1), &seen, 2);
     block_on(flares.revoke(&alice(), &id(1), &[email("bob@example.com")], &[])).unwrap();
-    let bob_id = PrincipalId::try_from("bob@example.com").unwrap();
+    let bob_id = PersonId::try_from("bob@example.com").unwrap();
     assert!(block_on(seen.get_many(&bob_id, &[id(1)])).unwrap()[0].is_some());
     assert!(inbox(&flares, &bob(), &seen).rows.is_empty());
 }

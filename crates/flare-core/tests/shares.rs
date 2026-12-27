@@ -441,7 +441,7 @@ fn an_admin_demoted_between_read_and_revoke_is_refused_and_the_readers_grant_rem
     let bob = block_on(other.grants(&alice(), &id(1)))
         .unwrap()
         .into_iter()
-        .find(|grant| grant.grantee().as_str() == "bob@example.com")
+        .find(|grant| grant.grantee().principal_id().as_str() == "bob@example.com")
         .map(|grant| grant.role());
     assert_eq!(bob, Some(Role::Reader));
 }

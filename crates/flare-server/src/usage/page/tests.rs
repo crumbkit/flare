@@ -2,7 +2,7 @@ use super::{grouped, html, json, stamp, week_label};
 use crate::appearance::{Look, Theme, plain};
 use crate::usage::Counted;
 use flare_contract::UsageReport;
-use flare_core::{Budget, PrincipalId, Tally, Timestamp, Weeks};
+use flare_core::{Budget, PersonId, Tally, Timestamp, Weeks};
 use std::time::Duration;
 
 /// Sunday 13 December 2026, 21:05 UTC.
@@ -15,7 +15,7 @@ fn counted() -> Counted {
         1_000,
     );
     let mut tally = Tally::new(&weeks, &budget);
-    let owner = PrincipalId::try_from("sam@example.org").unwrap();
+    let owner = PersonId::try_from("sam@example.org").unwrap();
     tally.share(&owner, Timestamp::from_secs(NOW - 8 * 24 * 3_600));
     tally.versions(1_186);
     tally.team();

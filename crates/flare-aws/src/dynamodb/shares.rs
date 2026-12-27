@@ -8,8 +8,8 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, ItemRole, Transaction};
 use flare_core::{
-    Listing, MAX_LISTED, MAX_VERSIONS, NewShare, NewVersion, PrincipalId, Share, ShareId,
-    ShareStore, ShareStoreError, ShareVersion, SharedVersion,
+    Listing, MAX_LISTED, MAX_VERSIONS, NewShare, NewVersion, PersonId, Share, ShareId, ShareStore,
+    ShareStoreError, ShareVersion, SharedVersion,
 };
 
 /// Keeps shares and their versions in the table.
@@ -197,7 +197,7 @@ impl ShareStore for DynamoShareStore {
         })
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         // One entry more than a listing holds tells whether more exist.
         let items = self
             .table

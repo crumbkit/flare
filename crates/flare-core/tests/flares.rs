@@ -249,7 +249,12 @@ fn grants_on(flares: &Memory, who: &Principal, share: u8) -> Vec<(String, Role)>
     let mut grants: Vec<_> = block_on(flares.shares().grants(who, &id(share)))
         .unwrap()
         .iter()
-        .map(|grant| (grant.grantee().as_str().to_owned(), grant.role()))
+        .map(|grant| {
+            (
+                grant.grantee().principal_id().as_str().to_owned(),
+                grant.role(),
+            )
+        })
         .collect();
     grants.sort_by(|a, b| a.0.cmp(&b.0));
     grants
@@ -516,7 +521,7 @@ fn granting_a_flare_does_not_demote_an_admin() {
     let grants = block_on(flares.shares().grants(&alice(), &id(1))).unwrap();
     let carol = grants
         .iter()
-        .find(|grant| grant.grantee().as_str() == "carol@example.com")
+        .find(|grant| grant.grantee().principal_id().as_str() == "carol@example.com")
         .unwrap();
     assert_eq!(carol.role(), Role::Admin);
 }

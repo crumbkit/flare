@@ -1,6 +1,6 @@
 //! The grant store clauses about writes that act under an admin.
 
-use super::{GrantFixture, grant_new, revoke, share, write};
+use super::{GrantFixture, grant_new, reader, revoke, share, write};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{GrantStore, GrantStoreError, Granter, Revoker, Role};
 
@@ -37,7 +37,7 @@ pub async fn a_grant_under_a_stale_admin_is_refused<G: GrantStore>(
                 .await,
         );
     }
-    let carol_now = unexpected(store.get(&id, carol).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         answers
             .iter()
@@ -92,7 +92,7 @@ pub async fn a_revoke_under_a_stale_admin_is_refused<G: GrantStore>(
     unexpected(store.revoke(revoke(&id, admin, Role::Admin, owner)).await)?;
     let by = Revoker::Admin(admin.clone());
     let answer = store.revoke(revoke(&id, carol, Role::Reader, by)).await;
-    let carol_now = unexpected(store.get(&id, carol).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         answer == Err(GrantStoreError::StaleAuthority) && carol_now == Some(kept),
         Clause::ARevokeUnderAStaleAdminIsRefused,
@@ -154,7 +154,7 @@ pub async fn an_admins_grant_never_lands_after_their_revoke<G: GrantStore>(
         let late = store
             .grant(write(&id, &after, Role::Reader, None, by.clone(), 40))
             .await;
-        let late_now = unexpected(store.get(&id, &after).await)?;
+        let late_now = unexpected(store.get(&id, &reader(&after)).await)?;
         ensure(
             revoked.is_ok()
                 && matches!(granted, Ok(_) | Err(GrantStoreError::StaleAuthority))
@@ -207,7 +207,7 @@ pub async fn stale_authority_comes_before_changed<G: GrantStore>(
             20,
         ))
         .await;
-    let carol_now = unexpected(store.get(&id, carol).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         revoked == Err(GrantStoreError::StaleAuthority)
             && granted == Err(GrantStoreError::StaleAuthority)

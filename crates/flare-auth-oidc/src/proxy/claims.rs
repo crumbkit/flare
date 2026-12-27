@@ -2,7 +2,7 @@
 //! looked up, then its signature and claims in the order the crate docs
 //! give.
 
-use super::config::ProxyConfig;
+use super::config::{ProxyAlgorithm, ProxyConfig};
 use crate::clock::unix_seconds;
 use crate::identity::Identity;
 use crate::refusal::ProxyRefusal;
@@ -46,12 +46,13 @@ pub(super) fn header(
         .decode(header)
         .map_err(|_| ProxyRefusal::Malformed)?;
     let header: Header = serde_json::from_slice(&header).map_err(|_| ProxyRefusal::Malformed)?;
-    if !config.algorithms.lists(&header.alg) {
-        return Err(ProxyRefusal::Algorithm);
-    }
-    let algorithm = match header.alg.as_str() {
-        "ES256" => Algorithm::ES256,
-        _ => Algorithm::RS256,
+    let listed = ProxyAlgorithm::try_from(header.alg.as_str())
+        .ok()
+        .filter(|algorithm| config.algorithms.lists(*algorithm))
+        .ok_or(ProxyRefusal::Algorithm)?;
+    let algorithm = match listed {
+        ProxyAlgorithm::Rs256 => Algorithm::RS256,
+        ProxyAlgorithm::Es256 => Algorithm::ES256,
     };
     let kid = header.kid.ok_or(ProxyRefusal::UnknownKey)?;
     Ok((algorithm, kid))

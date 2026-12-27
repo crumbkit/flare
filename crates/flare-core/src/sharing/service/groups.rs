@@ -10,8 +10,9 @@
 
 use super::{Actor, ListedGrant, Shares};
 use crate::auth::Principal;
-use crate::grant::{Grant, Role};
+use crate::grant::{Grant, Grantee, Role};
 use crate::person::Person;
+use crate::response::Reader;
 use crate::share::{Share, ShareId};
 use crate::sharing::error::ShareError;
 use crate::sharing::{ShareAction, Standing};
@@ -68,7 +69,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         let grant = self
             .grants
-            .get(share.id(), &actor.id)
+            .get(share.id(), &Reader::Person(actor.id.clone()))
             .await
             .map_err(|_| ShareError::Unavailable)?;
         Ok(match grant.map(|grant| grant.role()) {
@@ -101,12 +102,12 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     ///
     /// Returns [`ShareError::Unavailable`].
     pub(crate) async fn records_current_id(&self, grant: &Grant) -> Result<bool, ShareError> {
-        let Some(Group::Team(name)) = Group::of_grantee(grant.grantee()) else {
+        let Grantee::Team { name, .. } = grant.grantee() else {
             return Ok(true);
         };
         let id = self
             .teams
-            .directory_id(&name)
+            .directory_id(name)
             .await
             .map_err(|_| ShareError::Unavailable)?;
         Ok(id.as_ref() == grant.team_id())
@@ -136,20 +137,20 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .map_err(|_| ShareError::Unavailable)?;
         let mut read: Option<Vec<JoinedTeam>> = None;
         for grant in &grants {
-            match Group::of_grantee(grant.grantee()) {
-                Some(Group::Everyone) if self.everyone_opens(grant, actor.who) => {
+            match grant.grantee() {
+                Grantee::Everyone { .. } if self.everyone_opens(grant, actor.who) => {
                     return Ok(true);
                 }
-                Some(Group::Team(name)) => {
+                Grantee::Team { name, .. } => {
                     if known.is_none() && read.is_none() {
                         read = Some(self.active_teams(actor.person).await?);
                     }
                     let teams = known.map_or(read.as_deref(), |known| Some(known.0.as_slice()));
-                    if teams.is_some_and(|teams| team_opens(teams, &name, grant)) {
+                    if teams.is_some_and(|teams| team_opens(teams, name, grant)) {
                         return Ok(true);
                     }
                 }
-                _ => {}
+                Grantee::Person { .. } | Grantee::Everyone { .. } => {}
             }
         }
         Ok(false)
@@ -178,22 +179,22 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let mut teams: Option<Vec<JoinedTeam>> = None;
         let mut groups = Vec::new();
         for grant in &grants {
-            match Group::of_grantee(grant.grantee()) {
-                Some(Group::Everyone) if self.everyone_opens(grant, who) => {
+            match grant.grantee() {
+                Grantee::Everyone { .. } if self.everyone_opens(grant, who) => {
                     groups.push(Group::Everyone);
                 }
-                Some(Group::Team(name)) => {
+                Grantee::Team { name, .. } => {
                     if teams.is_none() {
                         teams = Some(self.active_teams(person).await?);
                     }
                     if teams
                         .as_ref()
-                        .is_some_and(|teams| team_opens(teams, &name, grant))
+                        .is_some_and(|teams| team_opens(teams, name, grant))
                     {
-                        groups.push(Group::Team(name));
+                        groups.push(Group::Team(name.clone()));
                     }
                 }
-                _ => {}
+                Grantee::Person { .. } | Grantee::Everyone { .. } => {}
             }
         }
         Ok(groups)
@@ -245,22 +246,22 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .map_err(|_| ShareError::Unavailable)?;
         let mut listed = Vec::with_capacity(grants.len());
         for grant in grants {
-            let (dormant, hidden) = match Group::of_grantee(grant.grantee()) {
-                Some(Group::Team(name)) => {
+            let (dormant, hidden) = match grant.grantee() {
+                Grantee::Team { name, .. } => {
                     // Whether the team is active and its id come from one
                     // read, so the mark never joins two copies.
                     let listing = self
                         .teams
-                        .listing(&name)
+                        .listing(name)
                         .await
                         .map_err(|_| ShareError::Unavailable)?;
                     let dormant = listing.is_none_or(|listing| listing.id() != grant.team_id());
                     let hidden = mine
                         .as_ref()
-                        .is_some_and(|mine| !mine.iter().any(|team| team.name() == &name));
+                        .is_some_and(|mine| !mine.iter().any(|team| team.name() == name));
                     (dormant, hidden)
                 }
-                _ => (false, false),
+                Grantee::Person { .. } | Grantee::Everyone { .. } => (false, false),
             };
             listed.push(ListedGrant {
                 grant,

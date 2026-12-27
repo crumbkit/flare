@@ -4,9 +4,7 @@ use super::locked;
 use crate::share::{MAX_SHARES_PER_OWNER, MAX_VERSIONS};
 use crate::store::{ShareStore, ShareStoreError};
 use crate::usage::{Tally, UsageError};
-use crate::{
-    Listing, NewShare, NewVersion, PrincipalId, Share, ShareId, ShareVersion, SharedVersion,
-};
+use crate::{Listing, NewShare, NewVersion, PersonId, Share, ShareId, ShareVersion, SharedVersion};
 use std::cmp::Reverse;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -121,7 +119,7 @@ impl ShareStore for MemoryShareStore {
             .ok_or(ShareStoreError::NotFound)
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         let shares = locked(&self.state).ok_or(ShareStoreError::Unavailable)?;
         let mut owned: Vec<Share> = shares
             .values()

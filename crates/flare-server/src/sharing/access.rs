@@ -11,7 +11,7 @@ use super::{Answer, Sharing};
 use flare_contract::{AccessRequestList, AccessRequestRow, ApiCode, utc};
 use flare_core::{
     AccessRequest, AccessRequests, AccessRequestsError, Asked, CommentStore, Creators, CursorStore,
-    GrantStore, Principal, PrincipalId, Reach, RequestList, ResponseStore, ShareError, ShareId,
+    GrantStore, PersonId, Principal, Reach, RequestList, ResponseStore, ShareError, ShareId,
     ShareStore, Teams, Timestamp,
 };
 use std::collections::HashMap;
@@ -31,7 +31,7 @@ impl AccessRequests for NoAccessRequests {
     async fn get(
         &self,
         _flare: &ShareId,
-        _requester: &PrincipalId,
+        _requester: &PersonId,
         _now: Timestamp,
     ) -> Result<Option<AccessRequest>, AccessRequestsError> {
         Err(AccessRequestsError::Unavailable)
@@ -40,7 +40,7 @@ impl AccessRequests for NoAccessRequests {
     async fn on_flare(
         &self,
         _flare: &ShareId,
-        _owner: &PrincipalId,
+        _owner: &PersonId,
         _now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         Err(AccessRequestsError::Unavailable)
@@ -48,7 +48,7 @@ impl AccessRequests for NoAccessRequests {
 
     async fn of_owner(
         &self,
-        _owner: &PrincipalId,
+        _owner: &PersonId,
         _now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         Err(AccessRequestsError::Unavailable)
@@ -133,7 +133,7 @@ where
     }
 
     /// The caller's id, as their request names them.
-    fn requester(&self, who: &Principal) -> Result<PrincipalId, AskRefusal> {
+    fn requester(&self, who: &Principal) -> Result<PersonId, AskRefusal> {
         self.flares
             .shares()
             .person(who)
@@ -202,7 +202,7 @@ where
     pub(super) async fn asked_for(
         &self,
         id: &ShareId,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> Vec<String> {
         if !self.ask_owner {

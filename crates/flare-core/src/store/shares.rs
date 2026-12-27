@@ -1,6 +1,6 @@
 //! The [`ShareStore`] trait and its error.
 
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::{Listing, NewShare, NewVersion, Share, ShareId, ShareVersion, SharedVersion};
 use std::future::Future;
 
@@ -90,6 +90,6 @@ pub trait ShareStore: Send + Sync {
     /// Returns [`ShareStoreError::Unavailable`] when the store cannot answer.
     fn owned_by(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
     ) -> impl Future<Output = Result<Listing<Share>, ShareStoreError>> + Send;
 }

@@ -12,7 +12,7 @@
 //! and answers [`Asked::LimitReached`]. A repeat of a live request is not a
 //! new request, so it does not count.
 
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::ShareId;
 use crate::time::Timestamp;
 
@@ -37,9 +37,9 @@ pub struct AccessRequest {
     /// The flare asked for.
     pub flare: ShareId,
     /// The flare's owner, whose list holds the request.
-    pub owner: PrincipalId,
+    pub owner: PersonId,
     /// The person who asked.
-    pub requester: PrincipalId,
+    pub requester: PersonId,
     /// When the person asked.
     pub asked: Timestamp,
 }
@@ -48,12 +48,7 @@ impl AccessRequest {
     /// A request of `requester` for `flare`, which `owner` owns, made at
     /// `asked`.
     #[must_use]
-    pub fn new(
-        flare: ShareId,
-        owner: PrincipalId,
-        requester: PrincipalId,
-        asked: Timestamp,
-    ) -> Self {
+    pub fn new(flare: ShareId, owner: PersonId, requester: PersonId, asked: Timestamp) -> Self {
         Self {
             flare,
             owner,

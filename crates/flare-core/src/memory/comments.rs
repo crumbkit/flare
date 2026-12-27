@@ -5,7 +5,7 @@ use crate::comment::{
     Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentKey, CursorName,
     MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_PERSON, MAX_CURSORS_PER_PERSON, NewComment,
 };
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::Position;
 use crate::share::ShareId;
 use crate::store::{Added, CommentStore, CommentStoreError, CursorStore};
@@ -18,7 +18,7 @@ use std::sync::{Arc, Mutex};
 struct State {
     comments: Vec<Comment>,
     events: Vec<CommentEvent>,
-    keys: HashMap<(PrincipalId, ShareId, CommentKey), CommentId>,
+    keys: HashMap<(PersonId, ShareId, CommentKey), CommentId>,
 }
 
 /// A [`CommentStore`] that keeps its comments in memory. Every operation is
@@ -241,7 +241,7 @@ impl CommentStore for MemoryCommentStore {
 
 /// A [`CursorStore`] that keeps its cursors in memory.
 pub struct MemoryCursorStore {
-    cursors: Mutex<HashMap<(PrincipalId, CursorName), Position>>,
+    cursors: Mutex<HashMap<(PersonId, CursorName), Position>>,
     limit: usize,
 }
 
@@ -281,7 +281,7 @@ impl MemoryCursorStore {
 impl CursorStore for MemoryCursorStore {
     async fn get(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
     ) -> Result<Option<Position>, CommentStoreError> {
         let cursors = locked(&self.cursors).ok_or(CommentStoreError::Unavailable)?;
@@ -290,7 +290,7 @@ impl CursorStore for MemoryCursorStore {
 
     async fn advance(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         name: &CursorName,
         to: Position,
     ) -> Result<Position, CommentStoreError> {

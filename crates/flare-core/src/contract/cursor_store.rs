@@ -2,14 +2,14 @@
 //! it needs, so the caller passes a new, empty store.
 
 use super::{Clause, Violation, ensure, fixture, unexpected};
-use crate::{CommentStoreError, CursorName, CursorStore, Position, PrincipalId};
+use crate::{CommentStoreError, CursorName, CursorStore, PersonId, Position};
 
 /// The people and names that the suite uses.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct CursorFixture {
-    ana: PrincipalId,
-    jo: PrincipalId,
+    ana: PersonId,
+    jo: PersonId,
 }
 
 impl CursorFixture {
@@ -21,8 +21,8 @@ impl CursorFixture {
     /// its type, which means this crate is broken.
     pub fn standard() -> Result<Self, Violation> {
         Ok(Self {
-            ana: fixture(PrincipalId::try_from("ana@example.org"))?,
-            jo: fixture(PrincipalId::try_from("jo@example.org"))?,
+            ana: fixture(PersonId::try_from("ana@example.org"))?,
+            jo: fixture(PersonId::try_from("jo@example.org"))?,
         })
     }
 }

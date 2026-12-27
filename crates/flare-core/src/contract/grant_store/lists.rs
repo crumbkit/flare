@@ -1,8 +1,8 @@
 //! The grant store clauses about the share list and the person list.
 
-use super::{GrantFixture, grant_new, person, revoke, share};
+use super::{GrantFixture, grant_new, person, reader, revoke, share};
 use crate::contract::{Clause, Violation, ensure, unexpected};
-use crate::{GrantStore, ListKey, MAX_LISTED, PrincipalId, Revoker, Role, ShareId};
+use crate::{Grant, GrantStore, ListKey, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId};
 
 /// A share's list holds only that share's grants, and a grant on one share
 /// is not visible on another, through `get` or the list.
@@ -20,7 +20,7 @@ pub async fn a_share_list_holds_only_its_grants<G: GrantStore>(
     let carols = grant_new(store, contract_fixture, &second, carol, Role::Admin, 10).await?;
     let first_list = unexpected(store.of_share(&first).await)?;
     let second_list = unexpected(store.of_share(&second).await)?;
-    let crossed = unexpected(store.get(&second, bob).await)?;
+    let crossed = unexpected(store.get(&second, &reader(bob)).await)?;
     ensure(
         first_list == [bobs] && second_list == [carols] && crossed.is_none(),
         Clause::AShareListHoldsOnlyItsGrants,
@@ -59,13 +59,16 @@ pub async fn a_persons_list_holds_their_grants_newest_first<G: GrantStore>(
         40,
     )
     .await?;
-    let listed = unexpected(store.granted_to(bob).await)?;
+    let listed = unexpected(store.granted_to(&reader(bob)).await)?;
     let shares: Vec<&ShareId> = listed.items().iter().map(|grant| grant.share()).collect();
     let expected = [share(41, 1), share(41, 2), share(41, 0)];
     ensure(
         shares == expected.iter().collect::<Vec<_>>()
             && !listed.truncated()
-            && listed.items().iter().all(|grant| grant.grantee() == bob),
+            && listed
+                .items()
+                .iter()
+                .all(|grant| grant.reader() == reader(bob)),
         Clause::APersonsListHoldsTheirGrantsNewestFirst,
         || format!("bob's list is {:?}", listed.items()),
     )
@@ -92,7 +95,7 @@ pub async fn a_list_shows_its_truncation_and_order<G: GrantStore>(
         let at = u64::try_from(number / 2).unwrap_or_default();
         grant_new(store, contract_fixture, &id, bob, Role::Reader, at).await?;
     }
-    let listed = unexpected(store.granted_to(bob).await)?;
+    let listed = unexpected(store.granted_to(&reader(bob)).await)?;
     let ordered = listed.items().windows(2).all(|pair| match pair {
         [newer, older] => {
             newer.created() > older.created()
@@ -116,16 +119,16 @@ pub async fn a_list_shows_its_truncation_and_order<G: GrantStore>(
         },
     )?;
     let id = share(43, 0);
-    let people: Vec<PrincipalId> = (0..4).map(person).collect::<Result<_, _>>()?;
+    let people: Vec<PersonId> = (0..4).map(person).collect::<Result<_, _>>()?;
     for (grantee, at) in people.iter().rev().zip([5, 5, 1, 9]) {
         grant_new(store, contract_fixture, &id, grantee, Role::Reader, at).await?;
     }
     let of_share = unexpected(store.of_share(&id).await)?;
-    let order: Vec<&PrincipalId> = of_share.iter().map(|grant| grant.grantee()).collect();
+    let order: Vec<Reader> = of_share.iter().map(Grant::reader).collect();
     let [p0, p1, p2, p3] = people.as_slice() else {
         return Err(Violation::new(Clause::FixtureIsUnusable, "four people"));
     };
-    ensure(order == [p1, p2, p3, p0], clause, || {
+    ensure(order == [p1, p2, p3, p0].map(reader), clause, || {
         format!("the share list is {of_share:?}")
     })
 }
@@ -166,7 +169,11 @@ pub async fn a_persons_grants_page_in_order_past_the_listing_limit<G: GrantStore
         )
         .await?;
     }
-    let capped = unexpected(store.granted_page(&grantee, None, MAX_LISTED * 4).await)?;
+    let capped = unexpected(
+        store
+            .granted_page(&reader(&grantee), None, MAX_LISTED * 4)
+            .await,
+    )?;
     ensure(
         capped.items().len() == MAX_LISTED && capped.truncated(),
         clause,
@@ -191,7 +198,7 @@ pub async fn a_persons_grants_page_in_order_past_the_listing_limit<G: GrantStore
     for page_number in 0..MOST_PAGES {
         let page = unexpected(
             store
-                .granted_page(&grantee, after.as_ref(), MAX_LISTED)
+                .granted_page(&reader(&grantee), after.as_ref(), MAX_LISTED)
                 .await,
         )?;
         sizes.push((page.items().len(), page.truncated()));

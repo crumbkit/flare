@@ -127,12 +127,11 @@ clauses! {
     PositionsIncreaseAndTheHeadFollows => "each new link gets a larger position, and the head is the last one given",
     ARepeatedLinkKeepsItsFirstPosition => "a repeated link of one response and flare answers the first link and adds nothing",
     ConcurrentLinksGetDistinctPositions => "two links that run together get two different positions, both at or below the head",
-    AFlaresListHoldsOnlyNewerLinksUpToTheBound => "a flare's list holds the links above the given position and at most the bound",
     AFlaresListHoldsOnlyItsLinks => "a flare's list holds only links to that flare",
     AResponsesListNamesEveryFlare => "a response's list names every flare it links to",
-    TheLimitBoundsAListOldestFirst => "a flare's list holds at most the limit, oldest first",
+    TheLimitBoundsAListNewestFirst => "a flare's list holds at most the limit, newest first",
     TheNewestListHoldsLinksBelowTheBoundNewestFirst => "a flare's newest-first list holds the links below the given position, newest first, at most the limit",
-    TheNewestListAgreesWithTheOldestFirstList => "a flare's newest-first list holds the same links as its oldest-first list, in reverse order, and only that flare's",
+    TheNewestListHoldsEveryLinkOfItsFlare => "a flare's newest-first list holds every link to that flare and only those, each at a lower position than the one before",
     ACreatedTeamReadsBack => "a created team reads back active, with its owner as its only member",
     ATeamNameInUseIsTaken => "a team name is taken while its team is active or deleting, and a refused create writes nothing",
     MemberPairsAgree => "after adds and removes, a team's member list and each person's team list agree",
@@ -156,7 +155,7 @@ clauses! {
     ASessionEndsSevenDaysAfterSignIn => "a session that is used every 11 hours stops sliding at 7 days after sign-in and is unknown from then on",
     APersonHoldsEightSessions => "a person's ninth session ends the one with the earliest expiry and leaves another person's sessions",
     ASignInReplacesTheOldSession => "a sign-in that names the browser's old session ends it in the step that creates the new one",
-    RemovingEndsSessions => "a removed session is unknown, removing an unknown session changes nothing, and removing every session of a person leaves another person's",
+    RemovingEndsSessions => "a removed session is unknown, removing an unknown session changes nothing, and removing one person's session leaves another person's",
     TheSessionsOfAPersonAreFound => "the sessions of a person are each session whose address or person is theirs, live or expired, under any principal id, and no other person's",
     HoldsFollowsLiveSessions => "a person holds a session while one is live and not after the last one expires or is removed",
     TheFirstCallWritesKeyOne => "the first call on an empty key store writes key 1 from its bytes and later calls answer that key",
@@ -295,7 +294,7 @@ impl People {
     }
 
     /// The id of the person `stem` names.
-    pub(crate) fn id(self, stem: &str) -> Result<crate::PrincipalId, Violation> {
+    pub(crate) fn id(self, stem: &str) -> Result<crate::PersonId, Violation> {
         self.person(stem).map(|person| person.principal_id())
     }
 
@@ -307,7 +306,7 @@ impl People {
             format!("{stem}@example.com").as_str(),
         ))?;
         Ok(crate::Principal::with_person(
-            person.principal_id(),
+            person.principal_id().into_principal(),
             person,
             Some(email),
         ))

@@ -33,7 +33,8 @@ where
             return TokenCheck::Refused(ApiCode::SignInNeeded);
         }
         let email = stored.email().cloned();
-        let principal = Principal::with_person(owner.principal_id(), owner.clone(), email);
+        let principal =
+            Principal::with_person(owner.principal_id().into_principal(), owner.clone(), email);
         TokenCheck::Principal(principal.with_admit_domain(stored.admit_domain().cloned()))
     }
 

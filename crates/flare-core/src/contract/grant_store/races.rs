@@ -1,6 +1,6 @@
 //! The grant store clauses about grants and revokes that run together.
 
-use super::{GrantFixture, grant_new, person, revoke, share, write};
+use super::{GrantFixture, grant_new, person, reader, revoke, share, write};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{GrantStore, GrantStoreError, Revoker, Role};
 
@@ -31,7 +31,7 @@ pub async fn concurrent_grants_from_no_grant_give_one_changed<G: GrantStore>(
             )
             .await;
         let (one, two) = unexpected(answers.ok_or("a concurrent grant panicked"))?;
-        let now = unexpected(store.get(&id, &grantee).await)?.map(|grant| grant.role());
+        let now = unexpected(store.get(&id, &reader(&grantee)).await)?.map(|grant| grant.role());
         let winner = match (&one, &two) {
             (Ok(_), Err(GrantStoreError::Changed { current })) => {
                 (*current == Some(Role::Reader)).then_some(Role::Reader)
@@ -88,12 +88,12 @@ pub async fn a_grant_and_a_revoke_together_leave_a_consistent_state<G: GrantStor
             )
             .await;
         let (granted, revoked) = unexpected(answers.ok_or("a concurrent call panicked"))?;
-        let now = unexpected(store.get(&id, &grantee).await)?.map(|grant| grant.role());
+        let now = unexpected(store.get(&id, &reader(&grantee)).await)?.map(|grant| grant.role());
         let in_share = unexpected(store.of_share(&id).await)?
             .iter()
-            .find(|grant| grant.grantee() == &grantee)
+            .find(|grant| grant.reader() == reader(&grantee))
             .map(|grant| grant.role());
-        let in_person = unexpected(store.granted_to(&grantee).await)?
+        let in_person = unexpected(store.granted_to(&reader(&grantee)).await)?
             .items()
             .iter()
             .find(|grant| grant.share() == &id)

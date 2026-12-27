@@ -16,8 +16,8 @@ use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
 use aws_sdk_dynamodb::types::{AttributeValue, Put, TransactWriteItem};
 use flare_core::{
-    MAX_SEEN_BATCH, Position, PrincipalId, SeenMark, SeenStore, SeenStoreError, ShareId,
-    ShareVersion, Timestamp,
+    MAX_SEEN_BATCH, PersonId, Position, SeenMark, SeenStore, SeenStoreError, ShareId, ShareVersion,
+    Timestamp,
 };
 
 /// Keeps each reader's seen markers in the table.
@@ -54,7 +54,7 @@ fn flare_of(item: &Item) -> Option<ShareId> {
 
 async fn read_mark(
     table: &Table,
-    reader: &PrincipalId,
+    reader: &PersonId,
     flare: &ShareId,
 ) -> Result<Option<SeenMark>, ()> {
     let item = table
@@ -85,7 +85,7 @@ fn put_if_held(table: &str, item: Item, held: SeenMark) -> Option<TransactWriteI
 
 struct MarkOp<'a> {
     table: &'a Table,
-    reader: &'a PrincipalId,
+    reader: &'a PersonId,
     flare: &'a ShareId,
     mark: SeenMark,
 }
@@ -155,7 +155,7 @@ pub(super) fn failed<T>(classified: Classified) -> Sent<T, SeenStoreError> {
 impl SeenStore for DynamoSeenStore {
     async fn mark(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flare: &ShareId,
         mark: SeenMark,
     ) -> Result<SeenMark, SeenStoreError> {
@@ -172,7 +172,7 @@ impl SeenStore for DynamoSeenStore {
 
     async fn get_many(
         &self,
-        reader: &PrincipalId,
+        reader: &PersonId,
         flares: &[ShareId],
     ) -> Result<Vec<Option<SeenMark>>, SeenStoreError> {
         let mut found = std::collections::HashMap::with_capacity(flares.len());

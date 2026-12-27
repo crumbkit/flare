@@ -4,15 +4,15 @@
 //! store is checked with addresses and with usernames.
 
 use super::{Clause, People, Violation, ensure, unexpected};
-use crate::{MAX_RECIPIENTS, PastRecipient, Person, PrincipalId, RecipientStore, Timestamp};
+use crate::{MAX_RECIPIENTS, PastRecipient, Person, PersonId, RecipientStore, Timestamp};
 
 /// The granters and recipients that the suite uses.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct RecipientFixture {
     people: People,
-    ana: PrincipalId,
-    jo: PrincipalId,
+    ana: PersonId,
+    jo: PersonId,
 }
 
 impl RecipientFixture {

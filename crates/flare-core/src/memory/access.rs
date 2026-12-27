@@ -2,7 +2,7 @@
 
 use super::locked;
 use crate::access::{AccessRequest, Asked, MAX_NEW_REQUESTS_PER_DAY, RequestList};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::share::ShareId;
 use crate::store::{AccessRequests, AccessRequestsError};
 use crate::time::Timestamp;
@@ -71,7 +71,7 @@ impl MemoryAccessRequests {
     }
 }
 
-fn key(flare: &ShareId, requester: &PrincipalId) -> (ShareId, String) {
+fn key(flare: &ShareId, requester: &PersonId) -> (ShareId, String) {
     (flare.clone(), requester.as_str().to_owned())
 }
 
@@ -98,7 +98,7 @@ impl AccessRequests for MemoryAccessRequests {
     async fn get(
         &self,
         flare: &ShareId,
-        requester: &PrincipalId,
+        requester: &PersonId,
         now: Timestamp,
     ) -> Result<Option<AccessRequest>, AccessRequestsError> {
         let requests = locked(&self.requests).ok_or(AccessRequestsError::Unavailable)?;
@@ -111,7 +111,7 @@ impl AccessRequests for MemoryAccessRequests {
     async fn on_flare(
         &self,
         flare: &ShareId,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         self.list(now, |request| {
@@ -121,7 +121,7 @@ impl AccessRequests for MemoryAccessRequests {
 
     async fn of_owner(
         &self,
-        owner: &PrincipalId,
+        owner: &PersonId,
         now: Timestamp,
     ) -> Result<RequestList, AccessRequestsError> {
         self.list(now, |request| &request.owner == owner)

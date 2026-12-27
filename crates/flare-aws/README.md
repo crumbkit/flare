@@ -151,7 +151,6 @@ first link a repeat answers anyway.
 | no session | `create` | the session and its link exist, the person's guard has a new `rev`, and the old session and the person's earliest-expiring sessions beyond 8 are gone, in one transaction; a guard, link or session that changed since the read reads again | the sign-in |
 | live, 10 minutes of its idle life used | `principal` | one transaction moves the expiry, the TTL attribute and the link; a transaction that fails for another reason is ignored and the call still answers the principal, and one whose condition fails reads the session again and answers none when it is gone | the browser's request |
 | live | `remove` | the session and its link are deleted | the sign-out |
-| any sessions of a person | `remove_all_of` | every link and session it names, and the person's guard, is deleted, expired or not, up to 32 sessions per transaction | the sign-out of every session |
 | any sessions of a person | `sessions_of` | nothing written; a consistent scan of the session items answers each one whose email or person attribute names the person, whatever the person's guard lists | the operator's `flare people sign-out`, which then removes each |
 | no key | `current` or `rotate` | key 1 exists, written only if absent; the loser of a race reads the winner's | any process |
 | the newest key is 30 days old | `rotate` | key `n + 1` exists, written only if absent, and key `n` has its grace end in its TTL | any process |

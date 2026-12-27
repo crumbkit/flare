@@ -78,13 +78,41 @@ async fn an_hs256_token_keyed_with_the_public_key_is_refused() {
 async fn an_algorithm_the_config_does_not_list_is_refused_and_a_listed_one_accepted() {
     let fake = FakeProxy::start().await;
     let rs256_only = ProxyAlgorithms::new(&[ProxyAlgorithm::Rs256]).unwrap();
-    let config = fake
-        .config(Admit::Emails(allow_list()))
-        .with_algorithms(rs256_only);
+    let config = fake.config_with_algorithms(Admit::Emails(allow_list()), rs256_only);
     let (proxy, _clock) = fake.connect_config(config).await;
     let refused = check(&proxy, &fake.token(Sign::Es256)).await;
     assert_eq!(refused, Err(ProxyRefusal::Algorithm));
     assert!(check(&proxy, &fake.token(Sign::Rs256)).await.is_ok());
+}
+
+#[tokio::test]
+async fn every_listed_alg_verifies_with_its_own_algorithm_and_any_other_is_refused() {
+    let fake = FakeProxy::start().await;
+    let listings: [&[ProxyAlgorithm]; 3] = [
+        &[ProxyAlgorithm::Rs256],
+        &[ProxyAlgorithm::Es256],
+        &[ProxyAlgorithm::Rs256, ProxyAlgorithm::Es256],
+    ];
+    for listed in listings {
+        let algorithms = ProxyAlgorithms::new(listed).unwrap();
+        let config = fake.config_with_algorithms(Admit::Emails(allow_list()), algorithms);
+        let (proxy, _clock) = fake.connect_config(config).await;
+        for (sign, algorithm) in [
+            (Sign::Rs256, ProxyAlgorithm::Rs256),
+            (Sign::Es256, ProxyAlgorithm::Es256),
+        ] {
+            let checked = check(&proxy, &fake.token(sign)).await;
+            if listed.contains(&algorithm) {
+                assert!(checked.is_ok(), "{listed:?} {sign:?}: {checked:?}");
+            } else {
+                assert_eq!(checked, Err(ProxyRefusal::Algorithm), "{listed:?} {sign:?}");
+            }
+        }
+        for sign in [Sign::AlgNone, Sign::Hs256WithPublicKey] {
+            let checked = check(&proxy, &fake.token(sign)).await;
+            assert_eq!(checked, Err(ProxyRefusal::Algorithm), "{listed:?} {sign:?}");
+        }
+    }
 }
 
 #[tokio::test]
@@ -436,6 +464,26 @@ async fn the_domain_rule_compares_the_address_domain_exactly() {
             "{outsider}"
         );
     }
+}
+
+#[tokio::test]
+async fn an_address_that_starts_with_team_names_no_person_and_a_colleague_signs_in() {
+    let fake = FakeProxy::start().await;
+    let (proxy, _clock) = fake.connect_config(fake.config(domain_rule())).await;
+    for email in ["team:ana@example.com", "Team:Ana@Example.com"] {
+        let token = fake.token_with(Sign::Rs256, |claims| {
+            claims.insert("email".into(), json!(email));
+        });
+        assert_eq!(
+            check(&proxy, &token).await,
+            Err(ProxyRefusal::NoIdentity),
+            "{email}"
+        );
+    }
+    let colleague = fake.token_with(Sign::Rs256, |claims| {
+        claims.insert("email".into(), json!("ana@example.com"));
+    });
+    assert!(check(&proxy, &colleague).await.is_ok());
 }
 
 #[tokio::test]

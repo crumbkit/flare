@@ -1,6 +1,6 @@
 //! The grant store clauses about the limit on grants per share.
 
-use super::{GrantFixture, person, revoke, share, write};
+use super::{GrantFixture, person, reader, revoke, share, write};
 use crate::contract::{Clause, RunTogether, Violation, ensure, unexpected};
 use crate::{GrantStore, GrantStoreError, MAX_GRANTS, Revoker, Role, ShareId};
 
@@ -49,7 +49,7 @@ pub async fn the_grant_limit_holds<G: GrantStore>(
     let refused = store
         .grant(write(&id, newcomer, Role::Reader, None, by.clone(), 1_000))
         .await;
-    let newcomer_now = unexpected(store.get(&id, newcomer).await)?;
+    let newcomer_now = unexpected(store.get(&id, &reader(newcomer)).await)?;
     ensure(
         refused == Err(GrantStoreError::TooMany) && newcomer_now.is_none(),
         clause,

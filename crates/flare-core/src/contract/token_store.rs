@@ -518,7 +518,7 @@ pub async fn a_fenced_code_needs_its_session<T: TokenStore, S: SessionStore>(
 ) -> Result<(), Violation> {
     let session = Digest::from_bytes([50; 32]);
     let principal = crate::Principal::with_person(
-        contract_fixture.owner.principal_id(),
+        contract_fixture.owner.principal_id().into_principal(),
         contract_fixture.owner.clone(),
         TokenFixture::email_of(&contract_fixture.owner),
     );

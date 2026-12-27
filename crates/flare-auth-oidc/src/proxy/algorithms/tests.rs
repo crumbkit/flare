@@ -20,6 +20,6 @@ fn rs256_and_es256_are_the_only_algorithms() {
 fn an_empty_algorithm_list_is_refused_and_a_repeated_one_kept_once() {
     assert_eq!(ProxyAlgorithms::new(&[]), Err(ProxyConfigError::Algorithm));
     let both = ProxyAlgorithms::new(&[ProxyAlgorithm::Es256, ProxyAlgorithm::Es256]).unwrap();
-    assert!(both.lists("ES256"));
-    assert!(!both.lists("RS256"));
+    assert!(both.lists(ProxyAlgorithm::Es256));
+    assert!(!both.lists(ProxyAlgorithm::Rs256));
 }

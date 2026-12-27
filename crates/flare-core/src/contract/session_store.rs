@@ -86,7 +86,7 @@ pub async fn a_session_lives_twelve_hours_from_sign_in<S: SessionStore>(
             .principal(&digest(1), &rule(), at(START + 5 * MINUTE))
             .await,
     )?;
-    let last = unexpected(store.expiry(&digest(1), at(START + SESSION_IDLE - 1)).await)?;
+    let last = expires_at(store, contract_fixture, START + SESSION_IDLE).await?;
     let end = unexpected(
         store
             .principal(&digest(1), &rule(), at(START + SESSION_IDLE))
@@ -96,11 +96,11 @@ pub async fn a_session_lives_twelve_hours_from_sign_in<S: SessionStore>(
     ensure(
         expires == at(START + SESSION_IDLE)
             && early.as_ref() == Some(&contract_fixture.person)
-            && last == Some(at(START + SESSION_IDLE))
+            && last
             && end.is_none()
             && unknown.is_none(),
         Clause::ASessionLivesTwelveHoursFromSignIn,
-        || format!("expires {expires:?}, early {early:?}, last {last:?}, end {end:?}"),
+        || format!("expires {expires:?}, early {early:?}, last {last}, end {end:?}"),
     )
 }
 
@@ -126,25 +126,45 @@ pub async fn a_request_slides_the_expiry_at_most_every_ten_minutes<S: SessionSto
             .principal(&digest(1), &rule(), at(START + 9 * MINUTE))
             .await,
     )?;
-    let inside = unexpected(store.expiry(&digest(1), at(START + 9 * MINUTE)).await)?;
+    let inside = expires_at(store, contract_fixture, START + SESSION_IDLE).await?;
     unexpected(
         store
             .principal(&digest(1), &rule(), at(START + 11 * MINUTE))
             .await,
     )?;
-    let after = unexpected(store.expiry(&digest(1), at(START + 11 * MINUTE)).await)?;
+    let after = expires_at(store, contract_fixture, START + 11 * MINUTE + SESSION_IDLE).await?;
     let idle = unexpected(
         store
             .principal(&digest(1), &rule(), at(START + 11 * MINUTE + SESSION_IDLE))
             .await,
     )?;
     ensure(
-        inside == Some(at(START + SESSION_IDLE))
-            && after == Some(at(START + 11 * MINUTE + SESSION_IDLE))
-            && idle.is_none(),
+        inside && after && idle.is_none(),
         Clause::ARequestSlidesTheExpiryAtMostEveryTenMinutes,
-        || format!("inside {inside:?}, after {after:?}, idle {idle:?}"),
+        || format!("inside {inside}, after {after}, idle {idle:?}"),
     )
+}
+
+/// Whether the person's only session, `digest(1)`, expires at `expires`:
+/// the person holds it and it reads back one second before, and the person
+/// holds it no longer at it. The probe extends nothing:
+/// [`SessionStore::holds`] only reads, and a rule with no idle life never
+/// extends a live session. It does not read the session at `expires`,
+/// because a store may delete an expired session it reads; each clause
+/// reads it then as its last step.
+async fn expires_at<S: SessionStore>(
+    store: &S,
+    contract_fixture: &SessionFixture,
+    expires: u64,
+) -> Result<bool, Violation> {
+    let person = contract_fixture.person.id();
+    let before = unexpected(store.holds(person, at(expires - 1)).await)?;
+    let read = store
+        .principal(&digest(1), &SessionRule::new(0), at(expires - 1))
+        .await;
+    let record = unexpected(read)?.is_some();
+    let at_expiry = unexpected(store.holds(person, at(expires)).await)?;
+    Ok(before && record && !at_expiry)
 }
 
 /// A session used every 11 hours stops sliding at 7 days after sign-in,
@@ -167,7 +187,7 @@ pub async fn a_session_ends_seven_days_after_sign_in<S: SessionStore>(
         now += 11 * HOUR;
         unexpected(store.principal(&digest(1), &rule(), at(now)).await)?;
     }
-    let expiry = unexpected(store.expiry(&digest(1), at(now)).await)?;
+    let expiry = expires_at(store, contract_fixture, START + SESSION_CAP).await?;
     let before = unexpected(
         store
             .principal(&digest(1), &rule(), at(START + SESSION_CAP - 1))
@@ -179,9 +199,9 @@ pub async fn a_session_ends_seven_days_after_sign_in<S: SessionStore>(
             .await,
     )?;
     ensure(
-        expiry == Some(at(START + SESSION_CAP)) && before.is_some() && end.is_none(),
+        expiry && before.is_some() && end.is_none(),
         Clause::ASessionEndsSevenDaysAfterSignIn,
-        || format!("expiry {expiry:?}, before {before:?}, end {end:?}"),
+        || format!("expiry {expiry}, before {before:?}, end {end:?}"),
     )
 }
 
@@ -255,7 +275,7 @@ pub async fn a_sign_in_replaces_the_old_session<S: SessionStore>(
 }
 
 /// A removed session is unknown, a removal of an unknown session changes
-/// nothing, and removing every session of one person leaves another's.
+/// nothing, and removing one person's session leaves another's.
 ///
 /// # Errors
 ///
@@ -278,13 +298,11 @@ pub async fn removing_ends_sessions<S: SessionStore>(
     unexpected(store.remove(&digest(55)).await)?;
     let one = unexpected(store.principal(&digest(1), &rule(), now).await)?;
     let two = unexpected(store.principal(&digest(2), &rule(), now).await)?;
-    unexpected(store.remove_all_of(contract_fixture.person.id()).await)?;
-    let gone = unexpected(store.principal(&digest(2), &rule(), now).await)?;
     let kept = unexpected(store.principal(&digest(100), &rule(), now).await)?;
     ensure(
-        one.is_none() && two.is_some() && gone.is_none() && kept.is_some(),
+        one.is_none() && two.is_some() && kept.is_some(),
         Clause::RemovingEndsSessions,
-        || format!("one {one:?}, two {two:?}, gone {gone:?}, kept {kept:?}"),
+        || format!("one {one:?}, two {two:?}, kept {kept:?}"),
     )
 }
 

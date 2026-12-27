@@ -26,12 +26,12 @@ use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, PRESENT, Transaction, key_map, names, values};
 use aws_sdk_dynamodb::types::{Delete, Put, TransactWriteItem};
 use flare_core::{
-    MAX_RECIPIENTS, PastRecipient, Person, PrincipalId, RecipientStore, RecipientStoreError,
+    MAX_RECIPIENTS, PastRecipient, Person, PersonId, RecipientStore, RecipientStoreError,
     Timestamp, most_recent_first,
 };
 
 /// The partition of a granter's past recipients: `RCPT#<granter>`.
-pub(crate) fn recipients_partition(granter: &PrincipalId) -> String {
+pub(crate) fn recipients_partition(granter: &PersonId) -> String {
     format!("RCPT#{}", granter.as_str())
 }
 
@@ -61,7 +61,7 @@ fn entry_of(item: &Item) -> Result<PastRecipient, Malformed> {
 }
 
 /// Every entry of the list of `granter`, in the store's order.
-async fn read_list(table: &Table, granter: &PrincipalId) -> Result<Vec<PastRecipient>, ()> {
+async fn read_list(table: &Table, granter: &PersonId) -> Result<Vec<PastRecipient>, ()> {
     // One more than the limit, so a list that a race overfilled still
     // reads whole.
     let items = table
@@ -83,7 +83,7 @@ async fn read_list(table: &Table, granter: &PrincipalId) -> Result<Vec<PastRecip
     Ok(list)
 }
 
-fn item_of(granter: &PrincipalId, entry: &PastRecipient) -> Item {
+fn item_of(granter: &PersonId, entry: &PastRecipient) -> Item {
     keyed(
         &Key::recipient(granter, &entry.person.principal_id()),
         [
@@ -122,7 +122,7 @@ fn delete_present(table: &str, key: &Key) -> Option<TransactWriteItem> {
 
 struct RecordOp<'a> {
     table: &'a Table,
-    granter: &'a PrincipalId,
+    granter: &'a PersonId,
     recipient: &'a Person,
     at: Timestamp,
 }
@@ -251,7 +251,7 @@ impl Attempt for ForgetOp<'_> {
 impl RecipientStore for DynamoRecipientStore {
     async fn record(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
         at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
@@ -266,7 +266,7 @@ impl RecipientStore for DynamoRecipientStore {
             .result(RecipientStoreError::Unavailable)
     }
 
-    async fn list(&self, granter: &PrincipalId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         read_list(&self.table, granter)
             .await
             .map_err(|()| RecipientStoreError::Unavailable)
@@ -274,7 +274,7 @@ impl RecipientStore for DynamoRecipientStore {
 
     async fn forget(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         let op = ForgetOp {

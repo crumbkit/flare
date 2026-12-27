@@ -3,8 +3,8 @@ use super::*;
 fn request(asked: u64) -> AccessRequest {
     AccessRequest::new(
         ShareId::from_random([1; 16]),
-        PrincipalId::try_from("ana@example.org").unwrap(),
-        PrincipalId::try_from("jo@example.org").unwrap(),
+        PersonId::try_from("ana@example.org").unwrap(),
+        PersonId::try_from("jo@example.org").unwrap(),
         Timestamp::from_secs(asked),
     )
 }

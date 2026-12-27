@@ -37,18 +37,18 @@ pub use races::{
 
 use super::{Clause, People, Violation, ensure, fixture, unexpected};
 use crate::{
-    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Granter, PrincipalId, Revoker,
-    Role, ShareId, Timestamp,
+    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter, PersonId,
+    Reader, Revoker, Role, ShareId, Timestamp,
 };
 
 /// The people and shares that the suite uses.
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct GrantFixture {
-    owner: PrincipalId,
-    admin: PrincipalId,
-    bob: PrincipalId,
-    carol: PrincipalId,
+    owner: PersonId,
+    admin: PersonId,
+    bob: PersonId,
+    carol: PersonId,
 }
 
 impl GrantFixture {
@@ -94,8 +94,8 @@ fn share(tag: u8, number: u32) -> ShareId {
 }
 
 /// The person numbered `number`.
-fn person(number: usize) -> Result<PrincipalId, Violation> {
-    fixture(PrincipalId::try_from(
+fn person(number: usize) -> Result<PersonId, Violation> {
+    fixture(PersonId::try_from(
         format!("person-{number}@example.com").as_str(),
     ))
 }
@@ -103,7 +103,7 @@ fn person(number: usize) -> Result<PrincipalId, Violation> {
 /// A grant write.
 fn write(
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &PersonId,
     role: Role,
     expected: Option<Role>,
     by: Granter,
@@ -111,25 +111,39 @@ fn write(
 ) -> GrantWrite {
     GrantWrite::new(
         share.clone(),
-        grantee.clone(),
-        role,
+        Grantee::Person {
+            id: grantee.clone(),
+            role,
+        },
         expected,
         by,
         Timestamp::from_secs(at),
     )
 }
 
+/// A grant write to `grantee` from no grant.
+fn write_to(share: &ShareId, grantee: Grantee, by: Granter, at: u64) -> GrantWrite {
+    GrantWrite::new(share.clone(), grantee, None, by, Timestamp::from_secs(at))
+}
+
 /// A revoke.
-fn revoke(share: &ShareId, grantee: &PrincipalId, expected: Role, by: Revoker) -> GrantRevoke {
-    GrantRevoke::new(share.clone(), grantee.clone(), expected, by)
+fn revoke(share: &ShareId, grantee: &PersonId, expected: Role, by: Revoker) -> GrantRevoke {
+    GrantRevoke::new(share.clone(), reader(grantee), expected, by)
+}
+
+/// The reader that names `person`, which keys their grants.
+fn reader(person: &PersonId) -> Reader {
+    Reader::Person(person.clone())
 }
 
 /// The grant that a store should hold.
-fn held(share: &ShareId, grantee: &PrincipalId, role: Role, by: &PrincipalId, at: u64) -> Grant {
+fn held(share: &ShareId, grantee: &PersonId, role: Role, by: &PersonId, at: u64) -> Grant {
     Grant::new(
         share.clone(),
-        grantee.clone(),
-        role,
+        Grantee::Person {
+            id: grantee.clone(),
+            role,
+        },
         by.clone(),
         Timestamp::from_secs(at),
     )
@@ -140,7 +154,7 @@ async fn grant_new<G: GrantStore>(
     store: &G,
     contract_fixture: &GrantFixture,
     share: &ShareId,
-    grantee: &PrincipalId,
+    grantee: &PersonId,
     role: Role,
     at: u64,
 ) -> Result<Grant, Violation> {
@@ -171,7 +185,7 @@ pub async fn a_grant_reads_back<G: GrantStore>(
     let id = share(1, 0);
     let bob = &contract_fixture.bob;
     let written = grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let expected = held(&id, bob, Role::Reader, &contract_fixture.owner, 10);
     ensure(
         written == expected && read.as_ref() == Some(&expected),
@@ -197,9 +211,9 @@ pub async fn a_grant_from_the_current_role_replaces_it<G: GrantStore>(
     let answer = store
         .grant(write(&id, bob, Role::Admin, Some(Role::Reader), by, 20))
         .await;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob).await)?;
+    let granted = unexpected(store.granted_to(&reader(bob)).await)?;
     ensure(
         answer
             .as_ref()
@@ -238,8 +252,8 @@ pub async fn a_grant_from_a_stale_role_is_changed<G: GrantStore>(
     let from_reader = store
         .grant(write(&id, carol, Role::Admin, Some(Role::Reader), by, 20))
         .await;
-    let bob_now = unexpected(store.get(&id, bob).await)?;
-    let carol_now = unexpected(store.get(&id, carol).await)?;
+    let bob_now = unexpected(store.get(&id, &reader(bob)).await)?;
+    let carol_now = unexpected(store.get(&id, &reader(carol)).await)?;
     ensure(
         from_none
             == Err(GrantStoreError::Changed {
@@ -268,9 +282,9 @@ pub async fn a_revoke_is_visible_to_every_read<G: GrantStore>(
     grant_new(store, contract_fixture, &id, bob, Role::Reader, 10).await?;
     let owner = Revoker::Owner(contract_fixture.owner.clone());
     let answer = store.revoke(revoke(&id, bob, Role::Reader, owner)).await;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     let of_share = unexpected(store.of_share(&id).await)?;
-    let granted = unexpected(store.granted_to(bob).await)?;
+    let granted = unexpected(store.granted_to(&reader(bob)).await)?;
     ensure(
         answer.is_ok() && read.is_none() && of_share.is_empty() && granted.items().is_empty(),
         Clause::ARevokeIsVisibleToEveryRead,
@@ -297,7 +311,7 @@ pub async fn a_revoke_from_a_stale_role_is_changed<G: GrantStore>(
         .revoke(revoke(&id, bob, Role::Reader, owner.clone()))
         .await;
     let nobody = store.revoke(revoke(&id, carol, Role::Reader, owner)).await;
-    let read = unexpected(store.get(&id, bob).await)?;
+    let read = unexpected(store.get(&id, &reader(bob)).await)?;
     ensure(
         stale
             == Err(GrantStoreError::Changed {
@@ -323,7 +337,7 @@ pub async fn a_grant_on_an_unseen_share_is_applied<G: GrantStore>(
     let clause = Clause::AGrantOnAnUnseenShareIsApplied;
     let unseen = share(8, 0);
     let bob = &contract_fixture.bob;
-    let empty_get = store.get(&unseen, bob).await;
+    let empty_get = store.get(&unseen, &reader(bob)).await;
     let empty_list = store.of_share(&unseen).await;
     ensure(
         empty_get == Ok(None) && empty_list == Ok(Vec::new()),

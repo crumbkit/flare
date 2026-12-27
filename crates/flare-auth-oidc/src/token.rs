@@ -7,7 +7,7 @@ use crate::refusal::{SignInRefusal, TokenFault};
 use aws_lc_rs::constant_time;
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use flare_core::Username;
+use flare_core::{Email, MailDomain, Username};
 use jsonwebtoken::errors::ErrorKind;
 use jsonwebtoken::{Algorithm, DecodingKey, Validation};
 use secrecy::{ExposeSecret as _, SecretString};
@@ -115,13 +115,38 @@ fn present<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Value>, 
 }
 
 /// What a verified ID token says about the person: the email it marks
-/// verified, its `hd` claim, which Google sets to the domain of the
-/// account's organisation, and under the username kind the username of the
-/// configured claim. It has no `Debug` output, so no value can reach a log.
+/// verified, `None` when that text is not an address, its `hd` claim, which
+/// Google sets to the domain of the account's organisation, and under the
+/// username kind the username of the configured claim. It has no `Debug`
+/// output, so no value can reach a log.
 pub(crate) struct Verified {
-    pub(crate) email: String,
-    pub(crate) hd: Option<Value>,
+    pub(crate) email: Option<Email>,
+    pub(crate) hd: Hd,
     pub(crate) username: Option<Username>,
+}
+
+/// The `hd` claim of a verified ID token.
+pub(crate) enum Hd {
+    /// The token has no `hd` claim.
+    Absent,
+    /// A domain name, in lower case.
+    Domain(MailDomain),
+    /// Any other value: JSON `null`, a number, a list, or text that is not a
+    /// domain name.
+    Other,
+}
+
+impl Hd {
+    /// The claim as the token holds it, `None` when it is absent.
+    pub(crate) fn of(claim: Option<&Value>) -> Self {
+        match claim {
+            None => Self::Absent,
+            Some(Value::String(text)) => {
+                MailDomain::try_from(text.as_str()).map_or(Self::Other, Self::Domain)
+            }
+            Some(_) => Self::Other,
+        }
+    }
 }
 
 /// What a token must say to be accepted.
@@ -217,8 +242,8 @@ pub(crate) fn check(
         Some(username) => Some(username.ok_or(SignInRefusal::NoUsername)?),
     };
     Ok(Verified {
-        email,
-        hd: claims.hd,
+        email: Email::try_from(email.as_str()).ok(),
+        hd: Hd::of(claims.hd.as_ref()),
         username,
     })
 }

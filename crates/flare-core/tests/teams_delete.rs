@@ -11,7 +11,7 @@ use flare_core::memory::{
 use flare_core::{
     Admission, AllAdmitted, DocumentText, Grant, GrantRevoke, GrantStore, GrantStoreError,
     GrantWrite, Group, ListKey, Listing, MAX_SWEPT, MailDomain, NewFlare, Person, Position,
-    Principal, PrincipalId, ShareContent, ShareError, ShareId, ShareTitle, Team, TeamName,
+    Principal, PrincipalId, Reader, ShareContent, ShareError, ShareId, ShareTitle, Team, TeamName,
     TeamView, Teams, TeamsError, Timestamp,
 };
 use flare_core::{FlareTeams, Flares};
@@ -44,7 +44,7 @@ impl GrantStore for RevokesRunOut {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         self.inner.get(share, grantee).await
     }
@@ -55,7 +55,7 @@ impl GrantStore for RevokesRunOut {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -264,7 +264,7 @@ fn grantees(flares: &Service, owner: &str, n: u16) -> Vec<String> {
     let mut found: Vec<String> = block_on(flares.shares().grants(&person(owner), &id(n)))
         .unwrap()
         .iter()
-        .map(|grant| grant.grantee().as_str().to_owned())
+        .map(|grant| grant.grantee().principal_id().as_str().to_owned())
         .collect();
     found.sort();
     found

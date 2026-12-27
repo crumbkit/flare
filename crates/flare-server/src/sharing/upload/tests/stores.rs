@@ -4,7 +4,7 @@ use crate::clock::Clock;
 use flare_core::memory::{MemoryFileStore, MemoryShareStore};
 use flare_core::{
     Creators, CreatorsError, FileCursor, FileId, FilePage, FileStore, FileStoreError, Listing,
-    NewFile, NewShare, NewVersion, Principal, PrincipalId, Share, ShareId, ShareStore,
+    NewFile, NewShare, NewVersion, PersonId, Principal, Share, ShareId, ShareStore,
     ShareStoreError, ShareVersion, SharedVersion, StoredFile,
 };
 use std::collections::VecDeque;
@@ -43,7 +43,7 @@ impl Shares {
     }
 
     /// Every share the store holds for `owner`.
-    pub(super) async fn of(&self, owner: &PrincipalId) -> Vec<Share> {
+    pub(super) async fn of(&self, owner: &PersonId) -> Vec<Share> {
         self.0.store.owned_by(owner).await.unwrap().items().to_vec()
     }
 }
@@ -89,7 +89,7 @@ impl ShareStore for Shares {
         self.0.store.version(id, number).await
     }
 
-    async fn owned_by(&self, owner: &PrincipalId) -> Result<Listing<Share>, ShareStoreError> {
+    async fn owned_by(&self, owner: &PersonId) -> Result<Listing<Share>, ShareStoreError> {
         self.0.store.owned_by(owner).await
     }
 }

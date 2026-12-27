@@ -256,32 +256,6 @@ pub(crate) fn end(table: &str, ended: &Ended) -> Option<Transaction> {
     Some(transaction)
 }
 
-/// The transaction that deletes the sessions at `links`, the links and the
-/// person's guard, whatever they now hold. A sign-in that read the guard
-/// before this fails its condition and reads again.
-pub(crate) fn end_all(
-    table: &str,
-    person: &PrincipalId,
-    links: &[(Timestamp, Digest)],
-) -> Option<Transaction> {
-    let mut transaction = Transaction::default();
-    for (expires, digest) in links {
-        transaction.push(
-            ItemRole::OldSession,
-            delete(table, &Key::session(digest), None)?,
-        );
-        transaction.push(
-            ItemRole::SessionLink,
-            delete(table, &Key::session_link(person, *expires, digest), None)?,
-        );
-    }
-    transaction.push(
-        ItemRole::SessionGuard,
-        delete(table, &Key::session_guard(person), None)?,
-    );
-    Some(transaction)
-}
-
 /// The transaction of an extension from `held` to `next`: the session's
 /// expiry, only from the expiry that was read, and the link under the new
 /// expiry in place of the old.

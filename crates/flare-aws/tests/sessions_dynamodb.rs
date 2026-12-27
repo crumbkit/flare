@@ -1,7 +1,8 @@
 //! What the session and sealing key stores show on a durable table, beyond
 //! the contract suites: a second store on the same table sees every write,
-//! each item carries its expiry in the table's TTL attribute, an end of all
-//! of a person's sessions leaves none of their items behind, sign-ins that run together
+//! each item carries its expiry in the table's TTL attribute, a sign-out
+//! session by session leaves none of a person's sessions or links behind,
+//! sign-ins that run together
 //! keep the person at 8 sessions, and a lost answer or a dropped request
 //! behaves as the stores promise.
 #![cfg(test)]
@@ -15,8 +16,8 @@ pub mod stand_in;
 
 use flare_aws::{Fault, Stores};
 use flare_core::{
-    Digest, Email, KEY_GRACE, KeyBytes, KeyId, MAX_SESSIONS_PER_PERSON, NewSession, Principal,
-    SESSION_IDLE, SealingKeys, SessionRule, SessionStore, SessionStoreError, Timestamp,
+    Digest, Email, KEY_GRACE, KeyBytes, KeyId, MAX_SESSIONS_PER_PERSON, NewSession, Person,
+    Principal, SESSION_IDLE, SealingKeys, SessionRule, SessionStore, SessionStoreError, Timestamp,
 };
 use stand_in::{dynamodb_client, endpoints, fresh_config};
 
@@ -61,6 +62,17 @@ async fn expiring(table: &str) -> Vec<(String, String, String)> {
         .collect();
     found.sort();
     found
+}
+
+/// The expiry that the item of session `tag` carries in the table's TTL
+/// attribute, whether or not it has passed, or `None` with no item.
+async fn stored_expiry(table: &str, tag: u8) -> Option<Timestamp> {
+    let pk = format!("SESS#{}", digest(tag).to_hex());
+    expiring(table)
+        .await
+        .into_iter()
+        .find(|(found, _, _)| *found == pk)
+        .map(|(_, _, ttl)| at(ttl.parse().unwrap()))
 }
 
 async fn items_of(table: &str, prefix: &str) -> usize {
@@ -153,12 +165,7 @@ async fn a_session_and_its_link_carry_the_expiry_in_the_tables_ttl_attribute() {
         .principal(&digest(1), &rule(), later)
         .await
         .unwrap();
-    let moved = stores
-        .sessions
-        .expiry(&digest(1), later)
-        .await
-        .unwrap()
-        .unwrap();
+    let moved = stored_expiry(config.table().as_str(), 1).await.unwrap();
     assert!(moved > expires);
     let found = expiring(config.table().as_str()).await;
     assert_eq!(found.len(), 3, "{found:?}");
@@ -166,7 +173,7 @@ async fn a_session_and_its_link_carry_the_expiry_in_the_tables_ttl_attribute() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn removing_every_session_of_a_person_leaves_no_session_link_or_guard_item() {
+async fn signing_a_person_out_session_by_session_leaves_none_of_their_sessions_or_links() {
     let config = fresh_config().await;
     let stores = Stores::connect_at(&config, &endpoints());
     let ana = person("ana@example.com");
@@ -206,11 +213,19 @@ async fn removing_every_session_of_a_person_leaves_no_session_link_or_guard_item
         )
         .await
         .unwrap();
-    stores.sessions.remove_all_of(ana.id()).await.unwrap();
+    let of_ana = stores
+        .sessions
+        .sessions_of(&Person::try_from("ana@example.com").unwrap())
+        .await
+        .unwrap();
+    assert_eq!(of_ana.len(), 9, "{of_ana:?}");
+    for found in &of_ana {
+        stores.sessions.remove(found).await.unwrap();
+    }
     assert_eq!(stores.sessions.holds(ana.id(), expired).await, Ok(false));
+    let table = config.table().as_str();
     for tag in 1..=9_u8 {
-        let read = stores.sessions.expiry(&digest(tag), at(START)).await;
-        assert_eq!(read, Ok(None), "session {tag}");
+        assert_eq!(stored_expiry(table, tag).await, None, "session {tag}");
     }
     assert_eq!(
         stores
@@ -219,12 +234,12 @@ async fn removing_every_session_of_a_person_leaves_no_session_link_or_guard_item
             .await,
         Ok(Some(ben))
     );
-    let table = config.table().as_str();
-    assert_eq!(
-        items_of(table, "SESSOF#").await,
-        2,
-        "ben's link and ben's guard, and no guard of ana's"
-    );
+    let links: Vec<_> = expiring(table)
+        .await
+        .into_iter()
+        .filter(|(pk, sk, _)| pk.starts_with("SESSOF#") && sk != "GUARD")
+        .collect();
+    assert_eq!(links.len(), 1, "only ben's link: {links:?}");
     assert_eq!(items_of(table, "SESS#").await, 1, "ben's session");
 }
 
@@ -300,12 +315,9 @@ async fn twelve_sign_ins_of_one_person_that_run_together_leave_eight_sessions() 
     assert!(succeeded > 0, "{answers:?}");
     let mut live = 0;
     for tag in 1..=12_u8 {
-        if stores
-            .sessions
-            .expiry(&digest(tag), at(START + 20))
+        if stored_expiry(config.table().as_str(), tag)
             .await
-            .unwrap()
-            .is_some()
+            .is_some_and(|expires| expires > at(START + 20))
         {
             live += 1;
         }
@@ -342,10 +354,7 @@ async fn a_sign_in_whose_answer_is_lost_answers_success_and_one_that_never_arriv
         .create(NewSession::new(digest(2), ana), None, &rule(), at(START))
         .await;
     assert_eq!(never, Err(SessionStoreError::Unavailable));
-    assert_eq!(
-        healthy.sessions.expiry(&digest(2), at(START)).await,
-        Ok(None)
-    );
+    assert_eq!(stored_expiry(config.table().as_str(), 2).await, None);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -368,8 +377,8 @@ async fn a_request_whose_extension_fails_still_answers_the_principal_and_leaves_
     let read = dropped.sessions.principal(&digest(1), &rule(), later).await;
     assert_eq!(read, Ok(Some(ana)));
     assert_eq!(
-        healthy.sessions.expiry(&digest(1), later).await,
-        Ok(Some(expires))
+        stored_expiry(config.table().as_str(), 1).await,
+        Some(expires)
     );
 }
 
@@ -428,7 +437,7 @@ async fn extensions_that_run_together_all_answer_the_principal_and_move_the_expi
             .all(|answer| *answer == Ok(Some(ana.clone()))),
         "{answers:?}"
     );
-    let moved = stores.sessions.expiry(&digest(1), later).await.unwrap();
+    let moved = stored_expiry(config.table().as_str(), 1).await;
     assert!(moved.is_some_and(|moved| moved > expires));
     let found = expiring(config.table().as_str()).await;
     let links = found
@@ -469,8 +478,8 @@ async fn a_session_removed_while_requests_extend_it_stays_removed() {
         // Whatever the race did, the session is gone and stays gone.
         assert_eq!(read().await, Ok(None), "round {round}");
         assert_eq!(
-            stores.sessions.expiry(&digest(tag), later).await,
-            Ok(None),
+            stored_expiry(config.table().as_str(), tag).await,
+            None,
             "round {round}"
         );
     }

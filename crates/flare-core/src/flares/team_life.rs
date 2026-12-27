@@ -23,6 +23,7 @@
 
 use super::{Creators, Flares, Unfinished};
 use crate::auth::Principal;
+use crate::response::Reader;
 use crate::store::{
     CommentStore, CursorStore, GrantStore, ListKey, RecipientStore, ResponseStore, ShareStore,
 };
@@ -134,7 +135,7 @@ impl<
     /// stops leaves every remaining grant listed for the next call.
     async fn sweep(&self, group: &Group) -> Result<(usize, bool), TeamsError> {
         let unavailable = |_| TeamsError::Unavailable;
-        let grantee = group.principal_id();
+        let grantee = Reader::Group(group.clone());
         let mut removed = 0;
         let mut after = None;
         loop {

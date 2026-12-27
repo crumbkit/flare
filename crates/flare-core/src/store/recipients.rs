@@ -1,7 +1,7 @@
 //! The [`RecipientStore`] trait, its error and [`NoRecipients`].
 
-use crate::name::PrincipalId;
 use crate::person::Person;
+use crate::person::PersonId;
 use crate::recipients::PastRecipient;
 use crate::time::Timestamp;
 use std::future::Future;
@@ -33,7 +33,7 @@ pub trait RecipientStore: Send + Sync {
     /// Returns [`RecipientStoreError::Unavailable`].
     fn record(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
         at: Timestamp,
     ) -> impl Future<Output = Result<(), RecipientStoreError>> + Send;
@@ -46,7 +46,7 @@ pub trait RecipientStore: Send + Sync {
     /// Returns [`RecipientStoreError::Unavailable`].
     fn list(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
     ) -> impl Future<Output = Result<Vec<PastRecipient>, RecipientStoreError>> + Send;
 
     /// Removes `recipient` from the list of `granter`, and answers whether
@@ -57,7 +57,7 @@ pub trait RecipientStore: Send + Sync {
     /// Returns [`RecipientStoreError::Unavailable`].
     fn forget(
         &self,
-        granter: &PrincipalId,
+        granter: &PersonId,
         recipient: &Person,
     ) -> impl Future<Output = Result<bool, RecipientStoreError>> + Send;
 }
@@ -72,23 +72,20 @@ pub struct NoRecipients;
 impl RecipientStore for NoRecipients {
     async fn record(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
         _at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
         Ok(())
     }
 
-    async fn list(
-        &self,
-        _granter: &PrincipalId,
-    ) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, _granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         Ok(Vec::new())
     }
 
     async fn forget(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         Ok(false)

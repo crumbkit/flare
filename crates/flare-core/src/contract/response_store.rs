@@ -56,7 +56,7 @@ pub async fn a_link_reads_back_under_its_flare<R: ResponseStore>(
 ) -> Result<(), Violation> {
     let link = contract_fixture.link(2, 1, 30);
     let stored = unexpected(store.link(link.clone()).await)?;
-    let listed = unexpected(store.to_flare(&id(1), Position::new(0), ALL, 10).await)?;
+    let listed = unexpected(store.to_flare_newest(&id(1), ALL, 10).await)?;
     ensure(
         listed == vec![stored.clone()] && stored == link.at_position(stored.position),
         Clause::ALinkReadsBackUnderItsFlare,
@@ -100,7 +100,7 @@ pub async fn a_repeated_link_keeps_its_first_position<R: ResponseStore>(
 ) -> Result<(), Violation> {
     let first = unexpected(store.link(contract_fixture.link(2, 1, 30)).await)?;
     let again = unexpected(store.link(contract_fixture.link(2, 1, 40)).await)?;
-    let listed = unexpected(store.to_flare(&id(1), Position::new(0), ALL, 10).await)?;
+    let listed = unexpected(store.to_flare_newest(&id(1), ALL, 10).await)?;
     ensure(
         again == first && listed.len() == 1,
         Clause::ARepeatedLinkKeepsItsFirstPosition,
@@ -137,38 +137,6 @@ pub async fn concurrent_links_get_distinct_positions<R: ResponseStore>(
     Ok(())
 }
 
-/// A flare's list holds the links above the given position and at most the
-/// bound.
-///
-/// # Errors
-///
-/// Returns [`Clause::AFlaresListHoldsOnlyNewerLinksUpToTheBound`] otherwise.
-pub async fn a_flares_list_holds_only_newer_links_up_to_the_bound<R: ResponseStore>(
-    store: &R,
-    contract_fixture: &ResponseFixture,
-) -> Result<(), Violation> {
-    let mut stored = Vec::new();
-    for response in 2..=5 {
-        stored.push(unexpected(
-            store.link(contract_fixture.link(response, 1, 30)).await,
-        )?);
-    }
-    let positions: Vec<Position> = stored.iter().map(|link| link.position).collect();
-    let (Some(first), Some(third)) = (positions.first(), positions.get(2)) else {
-        return Err(Violation::new(
-            Clause::AFlaresListHoldsOnlyNewerLinksUpToTheBound,
-            "no links",
-        ));
-    };
-    let listed = unexpected(store.to_flare(&id(1), *first, *third, 10).await)?;
-    let got: Vec<Position> = listed.iter().map(|link| link.position).collect();
-    ensure(
-        got == positions.get(1..3).unwrap_or_default(),
-        Clause::AFlaresListHoldsOnlyNewerLinksUpToTheBound,
-        || format!("positions {positions:?}, listed after the first up to the third {got:?}"),
-    )
-}
-
 /// A flare's list holds only links to that flare.
 ///
 /// # Errors
@@ -180,7 +148,7 @@ pub async fn a_flares_list_holds_only_its_links<R: ResponseStore>(
 ) -> Result<(), Violation> {
     unexpected(store.link(contract_fixture.link(2, 1, 30)).await)?;
     unexpected(store.link(contract_fixture.link(3, 4, 30)).await)?;
-    let listed = unexpected(store.to_flare(&id(4), Position::new(0), ALL, 10).await)?;
+    let listed = unexpected(store.to_flare_newest(&id(4), ALL, 10).await)?;
     ensure(
         listed.len() == 1 && listed.iter().all(|link| link.flare == id(4)),
         Clause::AFlaresListHoldsOnlyItsLinks,
@@ -210,23 +178,23 @@ pub async fn a_responses_list_names_every_flare<R: ResponseStore>(
     )
 }
 
-/// A flare's list holds at most the limit, oldest first.
+/// A flare's list holds at most the limit, newest first.
 ///
 /// # Errors
 ///
-/// Returns [`Clause::TheLimitBoundsAListOldestFirst`] otherwise.
-pub async fn the_limit_bounds_a_list_oldest_first<R: ResponseStore>(
+/// Returns [`Clause::TheLimitBoundsAListNewestFirst`] otherwise.
+pub async fn the_limit_bounds_a_list_newest_first<R: ResponseStore>(
     store: &R,
     contract_fixture: &ResponseFixture,
 ) -> Result<(), Violation> {
     for response in 2..=6 {
         unexpected(store.link(contract_fixture.link(response, 1, 30)).await)?;
     }
-    let listed = unexpected(store.to_flare(&id(1), Position::new(0), ALL, 3).await)?;
+    let listed = unexpected(store.to_flare_newest(&id(1), ALL, 3).await)?;
     let responses: Vec<ShareId> = listed.iter().map(|link| link.response.clone()).collect();
     ensure(
-        responses == vec![id(2), id(3), id(4)],
-        Clause::TheLimitBoundsAListOldestFirst,
+        responses == vec![id(6), id(5), id(4)],
+        Clause::TheLimitBoundsAListNewestFirst,
         || format!("{listed:?}"),
     )
 }
@@ -279,13 +247,13 @@ pub async fn the_newest_list_holds_links_below_the_bound_newest_first<R: Respons
     )
 }
 
-/// A flare's newest-first list holds the same links as its oldest-first
-/// list, in reverse order, and only that flare's.
+/// A flare's newest-first list holds every link to that flare and only
+/// those, each at a lower position than the one before.
 ///
 /// # Errors
 ///
-/// Returns [`Clause::TheNewestListAgreesWithTheOldestFirstList`] otherwise.
-pub async fn the_newest_list_agrees_with_the_oldest_first_list<R: ResponseStore>(
+/// Returns [`Clause::TheNewestListHoldsEveryLinkOfItsFlare`] otherwise.
+pub async fn the_newest_list_holds_every_link_of_its_flare<R: ResponseStore>(
     store: &R,
     contract_fixture: &ResponseFixture,
 ) -> Result<(), Violation> {
@@ -293,12 +261,17 @@ pub async fn the_newest_list_agrees_with_the_oldest_first_list<R: ResponseStore>
         unexpected(store.link(contract_fixture.link(response, 1, 30)).await)?;
         unexpected(store.link(contract_fixture.link(response, 7, 30)).await)?;
     }
-    let oldest = unexpected(store.to_flare(&id(1), Position::new(0), ALL, 10).await)?;
-    let mut newest = unexpected(store.to_flare_newest(&id(1), ALL, 10).await)?;
-    newest.reverse();
+    let newest = unexpected(store.to_flare_newest(&id(1), ALL, 10).await)?;
+    let mut responses: Vec<ShareId> = newest.iter().map(|link| link.response.clone()).collect();
+    responses.sort();
+    let falling = newest
+        .windows(2)
+        .all(|pair| matches!(pair, [later, earlier] if later.position > earlier.position));
     ensure(
-        newest == oldest && newest.len() == 4 && newest.iter().all(|link| link.flare == id(1)),
-        Clause::TheNewestListAgreesWithTheOldestFirstList,
-        || format!("oldest first {oldest:?}, newest first reversed {newest:?}"),
+        responses == vec![id(2), id(3), id(4), id(5)]
+            && falling
+            && newest.iter().all(|link| link.flare == id(1)),
+        Clause::TheNewestListHoldsEveryLinkOfItsFlare,
+        || format!("newest first {newest:?}"),
     )
 }

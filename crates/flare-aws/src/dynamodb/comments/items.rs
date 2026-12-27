@@ -18,8 +18,8 @@ use crate::dynamodb::transact::{
 };
 use aws_sdk_dynamodb::types::{AttributeValue, TransactWriteItem, Update};
 use flare_core::{
-    Anchor, Comment, CommentAction, CommentBody, CommentEvent, CommentId, NewComment, Position,
-    PrincipalId, Quote, QuoteContext, ShareId, ShareVersion, Timestamp,
+    Anchor, Comment, CommentAction, CommentBody, CommentEvent, CommentId, NewComment, PersonId,
+    Position, Quote, QuoteContext, ShareId, ShareVersion, Timestamp,
 };
 use std::collections::HashMap;
 
@@ -39,8 +39,8 @@ fn read_flare(item: &Item, kind: ItemKind) -> Result<ShareId, Malformed> {
     ShareId::try_from(read_text(item, attr::FLARE, kind)?).map_err(|_| Malformed(kind))
 }
 
-fn read_author(item: &Item, kind: ItemKind) -> Result<PrincipalId, Malformed> {
-    PrincipalId::try_from(read_text(item, attr::AUTHOR, kind)?).map_err(|_| Malformed(kind))
+fn read_author(item: &Item, kind: ItemKind) -> Result<PersonId, Malformed> {
+    PersonId::try_from(read_text(item, attr::AUTHOR, kind)?).map_err(|_| Malformed(kind))
 }
 
 fn read_parent(item: &Item, kind: ItemKind) -> Result<Option<CommentId>, Malformed> {
@@ -331,3 +331,6 @@ pub(crate) fn change(
 pub(crate) fn slot_key(new: &NewComment) -> Key {
     Key::comment_key(&new.flare, &new.author, &new.key)
 }
+
+#[cfg(test)]
+mod tests;

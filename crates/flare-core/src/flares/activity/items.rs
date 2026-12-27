@@ -2,7 +2,7 @@
 //! answers.
 
 use crate::comment::{CommentAction, CommentBody, CommentId};
-use crate::name::PrincipalId;
+use crate::person::PersonId;
 use crate::response::Position;
 use crate::share::{Share, ShareId, ShareVersion};
 use crate::time::Timestamp;
@@ -41,7 +41,7 @@ pub struct CommentActivity {
     /// The comment it replies to, or `None` for a comment on the flare.
     pub parent: Option<CommentId>,
     /// The comment's author.
-    pub by: PrincipalId,
+    pub by: PersonId,
     /// The comment's text now, or `None` once the author deleted it.
     pub body: Option<CommentBody>,
     /// When it happened.

@@ -10,7 +10,7 @@ use flare_core::memory::{
 };
 use flare_core::{
     Admission, AllAdmitted, DocumentText, FlareError, Flares, Group, IdentityKind, MailDomain,
-    NewFlare, NoTeams, PastRecipient, Person, Principal, PrincipalId, RecipientStore,
+    NewFlare, NoTeams, PastRecipient, Person, PersonId, Principal, PrincipalId, RecipientStore,
     RecipientStoreError, ShareContent, ShareError, ShareId, ShareTitle, Timestamp,
 };
 
@@ -31,23 +31,20 @@ struct Broken;
 impl RecipientStore for Broken {
     async fn record(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
         _at: Timestamp,
     ) -> Result<(), RecipientStoreError> {
         Err(RecipientStoreError::Unavailable)
     }
 
-    async fn list(
-        &self,
-        _granter: &PrincipalId,
-    ) -> Result<Vec<PastRecipient>, RecipientStoreError> {
+    async fn list(&self, _granter: &PersonId) -> Result<Vec<PastRecipient>, RecipientStoreError> {
         Err(RecipientStoreError::Unavailable)
     }
 
     async fn forget(
         &self,
-        _granter: &PrincipalId,
+        _granter: &PersonId,
         _recipient: &Person,
     ) -> Result<bool, RecipientStoreError> {
         Err(RecipientStoreError::Unavailable)

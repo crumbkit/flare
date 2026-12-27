@@ -1,5 +1,5 @@
 use super::{Budget, Tally, UsageError, Weeks};
-use crate::{PrincipalId, ShareId, Timestamp};
+use crate::{PersonId, ShareId, Timestamp};
 use std::time::Duration;
 
 const DAY: u64 = 24 * 60 * 60;
@@ -7,8 +7,8 @@ const DAY: u64 = 24 * 60 * 60;
 /// Monday 7 December 2026, 00:00 UTC.
 const MONDAY: u64 = 1_796_601_600;
 
-fn owner(text: &str) -> PrincipalId {
-    PrincipalId::try_from(text).unwrap()
+fn owner(text: &str) -> PersonId {
+    PersonId::try_from(text).unwrap()
 }
 
 fn later() -> Budget {

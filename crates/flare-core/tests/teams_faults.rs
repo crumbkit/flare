@@ -11,7 +11,7 @@ use flare_core::memory::{
 use flare_core::{
     Admission, CreatorList, DocumentText, FlareError, FlareTeams, Flares, Grant, GrantRevoke,
     GrantStore, GrantStoreError, GrantWrite, Group, ListKey, Listing, MailDomain, NewFlare, Person,
-    Principal, PrincipalId, ShareContent, ShareError, ShareId, ShareTitle, Standing, Team,
+    Principal, PrincipalId, Reader, ShareContent, ShareError, ShareId, ShareTitle, Standing, Team,
     TeamName, TeamStore, TeamStoreError, Teams, TeamsError, Timestamp,
 };
 use std::sync::Arc;
@@ -77,7 +77,7 @@ struct GroupGrantsFail {
 
 impl GrantStore for GroupGrantsFail {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
-        let group = !write.grantee().as_str().contains('@');
+        let group = matches!(write.reader(), Reader::Group(_));
         if group && self.fail.load(Ordering::SeqCst) {
             return Err(GrantStoreError::Unavailable);
         }
@@ -91,7 +91,7 @@ impl GrantStore for GroupGrantsFail {
     async fn get(
         &self,
         share: &ShareId,
-        grantee: &PrincipalId,
+        grantee: &Reader,
     ) -> Result<Option<Grant>, GrantStoreError> {
         self.inner.get(share, grantee).await
     }
@@ -102,7 +102,7 @@ impl GrantStore for GroupGrantsFail {
 
     async fn granted_page(
         &self,
-        grantee: &PrincipalId,
+        grantee: &Reader,
         after: Option<&ListKey>,
         limit: usize,
     ) -> Result<Listing<Grant>, GrantStoreError> {
@@ -159,7 +159,7 @@ fn a_team_grant_that_fails_after_the_share_exists_answers_partly_shared_and_a_re
     let grantees: Vec<String> = block_on(flares.shares().grants(&alice(), &id(1)))
         .unwrap()
         .iter()
-        .map(|grant| grant.grantee().as_str().to_owned())
+        .map(|grant| grant.grantee().principal_id().as_str().to_owned())
         .collect();
     assert_eq!(grantees.len(), 2);
     assert!(grantees.contains(&"team:design".to_owned()));

@@ -7,7 +7,7 @@
 use crate::dynamodb::keys::{Key, entry_of, grantee_of};
 use aws_sdk_dynamodb::types::AttributeValue;
 use flare_core::{
-    DocumentText, FileId, Grant, HtmlFile, MailDomain, PrincipalId, Role, Share, ShareContent,
+    DocumentText, FileId, Grant, HtmlFile, MailDomain, PersonId, Reader, Role, Share, ShareContent,
     ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion, Timestamp,
 };
 use std::collections::HashMap;
@@ -16,7 +16,7 @@ mod audience;
 mod images;
 mod names;
 
-use audience::{read_recorded, with_recorded};
+use audience::{read_grantee, with_recorded};
 use images::{read_images, with_images};
 pub(crate) use names::{ItemKind, attr};
 
@@ -158,8 +158,9 @@ pub(crate) fn read_number(item: &Item, name: &str, kind: ItemKind) -> Result<u64
     }
 }
 
-fn read_principal(item: &Item, name: &str, kind: ItemKind) -> Result<PrincipalId, Malformed> {
-    PrincipalId::try_from(read_text(item, name, kind)?).map_err(|_| Malformed(kind))
+/// A person's id: any principal id that is not a group's.
+fn read_person(item: &Item, name: &str, kind: ItemKind) -> Result<PersonId, Malformed> {
+    PersonId::try_from(read_text(item, name, kind)?).map_err(|_| Malformed(kind))
 }
 
 fn read_time(item: &Item, kind: ItemKind) -> Result<Timestamp, Malformed> {
@@ -218,7 +219,7 @@ pub(crate) fn share_from(item: &Item, id: &ShareId) -> Result<Share, Malformed> 
     let kind = ItemKind::Share;
     Ok(Share::new(
         id.clone(),
-        read_principal(item, attr::OWNER, kind)?,
+        read_person(item, attr::OWNER, kind)?,
         read_kind(item, kind)?,
         read_title(item, kind)?,
         read_time(item, kind)?,
@@ -282,7 +283,7 @@ pub(crate) fn version_from(
         id.clone(),
         number,
         content,
-        read_principal(item, attr::PUBLISHED_BY, kind)?,
+        read_person(item, attr::PUBLISHED_BY, kind)?,
         read_time(item, kind)?,
     )
     .with_images(read_images(item)?))
@@ -303,7 +304,7 @@ pub(crate) fn owner_entry_item(share: &Share) -> Option<Item> {
 }
 
 /// The share that an entry in `owner`'s list holds.
-pub(crate) fn owner_entry_from(item: &Item, owner: &PrincipalId) -> Result<Share, Malformed> {
+pub(crate) fn owner_entry_from(item: &Item, owner: &PersonId) -> Result<Share, Malformed> {
     let kind = ItemKind::OwnerEntry;
     let (created, id) = entry_of(read_text(item, attr::SK, kind)?).ok_or(Malformed(kind))?;
     Ok(Share::new(
@@ -319,7 +320,7 @@ pub(crate) fn owner_entry_from(item: &Item, owner: &PrincipalId) -> Result<Share
 /// A grant's item, with its `rev`.
 pub(crate) fn grant_item(grant: &Grant, rev: &Rev) -> Item {
     let item = keyed(
-        &Key::grant(grant.share(), grant.grantee()),
+        &Key::grant(grant.share(), &grant.grantee().principal_id()),
         [
             (attr::ROLE, text(role_name(grant.role()))),
             (attr::GRANTED_BY, text(grant.granted_by().as_str())),
@@ -336,12 +337,10 @@ pub(crate) fn grant_from(item: &Item, id: &ShareId) -> Result<Held, Malformed> {
     let grantee = grantee_of(read_text(item, attr::SK, kind)?).ok_or(Malformed(kind))?;
     let grant = Grant::new(
         id.clone(),
-        grantee,
-        read_role(item, kind)?,
-        read_principal(item, attr::GRANTED_BY, kind)?,
+        read_grantee(&grantee, read_role(item, kind)?, item, kind)?,
+        read_person(item, attr::GRANTED_BY, kind)?,
         read_time(item, kind)?,
     );
-    let grant = read_recorded(grant, item, kind)?;
     let rev = Rev(read_text(item, attr::REV, kind)?.to_owned());
     Ok(Held { grant, rev })
 }
@@ -349,7 +348,7 @@ pub(crate) fn grant_from(item: &Item, id: &ShareId) -> Result<Held, Malformed> {
 /// A grant's entry in its grantee's list.
 pub(crate) fn grantee_entry_item(grant: &Grant) -> Item {
     let item = keyed(
-        &Key::grantee_entry(grant.grantee(), grant.created(), grant.share()),
+        &Key::grantee_entry(&grant.reader(), grant.created(), grant.share()),
         [
             (attr::ROLE, text(role_name(grant.role()))),
             (attr::GRANTED_BY, text(grant.granted_by().as_str())),
@@ -360,17 +359,15 @@ pub(crate) fn grantee_entry_item(grant: &Grant) -> Item {
 }
 
 /// The grant that an entry in `grantee`'s list holds.
-pub(crate) fn grantee_entry_from(item: &Item, grantee: &PrincipalId) -> Result<Grant, Malformed> {
+pub(crate) fn grantee_entry_from(item: &Item, grantee: &Reader) -> Result<Grant, Malformed> {
     let kind = ItemKind::GranteeEntry;
     let (created, id) = entry_of(read_text(item, attr::SK, kind)?).ok_or(Malformed(kind))?;
-    let grant = Grant::new(
+    Ok(Grant::new(
         id,
-        grantee.clone(),
-        read_role(item, kind)?,
-        read_principal(item, attr::GRANTED_BY, kind)?,
+        read_grantee(&grantee.grantee(), read_role(item, kind)?, item, kind)?,
+        read_person(item, attr::GRANTED_BY, kind)?,
         created,
-    );
-    read_recorded(grant, item, kind)
+    ))
 }
 
 /// The `rev` in a grant item, or `None` when it has none.

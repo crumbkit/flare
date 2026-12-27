@@ -10,7 +10,6 @@
 //! `now` first, so a session that the table's TTL has not deleted yet is
 //! still expired.
 
-mod end_all;
 mod items;
 
 use crate::dynamodb::Table;
@@ -22,7 +21,6 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::scan::partitions_holding;
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ItemRole, Transaction};
-use end_all::RemoveAllOp;
 use flare_core::{
     Digest, MAX_SESSIONS_PER_PERSON, NewSession, Person, Principal, PrincipalId, SessionRule,
     SessionStore, SessionStoreError, Timestamp,
@@ -248,10 +246,6 @@ impl Attempt for RemoveOp<'_> {
     }
 }
 
-/// How many passes an end of all of a person's sessions makes, each of
-/// which ends up to [`LINK_READ`] of them.
-const END_ALL_PASSES: usize = 8;
-
 impl SessionStore for DynamoSessionStore {
     async fn create(
         &self,
@@ -306,21 +300,12 @@ impl SessionStore for DynamoSessionStore {
         Ok(Some(held.principal))
     }
 
-    async fn expiry(
+    async fn holds(
         &self,
-        digest: &Digest,
+        sign_in: &PrincipalId,
         now: Timestamp,
-    ) -> Result<Option<Timestamp>, SessionStoreError> {
-        let held = read_session(&self.table, digest)
-            .await
-            .map_err(|()| SessionStoreError::Unavailable)?;
-        Ok(held
-            .map(|held| held.expires)
-            .filter(|expires| *expires > now))
-    }
-
-    async fn holds(&self, person: &PrincipalId, now: Timestamp) -> Result<bool, SessionStoreError> {
-        let live = live_of(&self.table, person, now)
+    ) -> Result<bool, SessionStoreError> {
+        let live = live_of(&self.table, sign_in, now)
             .await
             .map_err(|()| SessionStoreError::Unavailable)?;
         Ok(!live.is_empty())
@@ -334,23 +319,6 @@ impl SessionStore for DynamoSessionStore {
         run(self.table.policy(), &op)
             .await
             .result(SessionStoreError::Unavailable)
-    }
-
-    async fn remove_all_of(&self, person: &PrincipalId) -> Result<(), SessionStoreError> {
-        let op = RemoveAllOp {
-            table: &self.table,
-            person,
-        };
-        for _ in 0..END_ALL_PASSES {
-            if run(self.table.policy(), &op)
-                .await
-                .result(SessionStoreError::Unavailable)?
-                == 0
-            {
-                return Ok(());
-            }
-        }
-        Err(SessionStoreError::Unavailable)
     }
 
     async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {

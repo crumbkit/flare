@@ -1,7 +1,8 @@
 use super::{Counted, kind_of};
 use crate::dynamodb::keys::Key;
 use flare_core::{
-    CommentId, Group, KeyId, Position, PrincipalId, ShareId, ShareVersion, TeamName, Timestamp,
+    CommentId, Group, KeyId, PersonId, Position, PrincipalId, ShareId, ShareVersion, TeamName,
+    Timestamp,
 };
 
 fn sorted(key: &Key) -> Counted {
@@ -36,7 +37,7 @@ fn a_comment_counts_and_its_pointer_event_and_count_do_not() {
         Counted::Other
     );
     assert_eq!(sorted(&Key::comment_count(&share())), Counted::Other);
-    let author = PrincipalId::try_from("ana@example.org").unwrap();
+    let author = PersonId::try_from("ana@example.org").unwrap();
     assert_eq!(
         sorted(&Key::comment_author_count(&share(), &author)),
         Counted::Other
@@ -64,7 +65,7 @@ fn a_teams_item_counts_and_a_sealing_key_or_entry_is_other() {
     assert_eq!(sorted(&Key::team(&team)), Counted::Team);
     let sealing = Key::sealing_key(KeyId::FIRST);
     assert_eq!(sorted(&sealing), Counted::Other);
-    let owner = PrincipalId::try_from("ana@example.org").unwrap();
+    let owner = PersonId::try_from("ana@example.org").unwrap();
     let entry = Key::owner_entry(&owner, Timestamp::from_secs(1), &share());
     assert_eq!(sorted(&entry), Counted::Other);
 }

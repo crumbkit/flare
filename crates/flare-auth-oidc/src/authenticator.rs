@@ -203,7 +203,7 @@ impl<C: Clock> OidcAuthenticator<C> {
         let admitted = self
             .config
             .admit
-            .principal(&verified.email, verified.hd.as_ref())?;
+            .principal(verified.email.as_ref(), &verified.hd)?;
         let principal = match verified.username {
             Some(username) => Principal::with_person(
                 admitted.id().clone(),

@@ -12,8 +12,8 @@ pub mod stand_in;
 
 use flare_aws::Stores;
 use flare_core::{
-    DocumentText, Email, GrantStore, GrantStoreError, Principal, Role, ShareContent, ShareError,
-    ShareId, ShareStore, ShareStoreError, ShareTitle, Shares, Timestamp,
+    DocumentText, Email, GrantStore, GrantStoreError, Person, Principal, Reader, Role,
+    ShareContent, ShareError, ShareId, ShareStore, ShareStoreError, ShareTitle, Shares, Timestamp,
 };
 use stand_in::{endpoints, unmade_config};
 use std::io::Write;
@@ -59,11 +59,19 @@ async fn a_failing_call_logs_its_operation_and_code_and_no_personal_data() {
     let who = Principal::with_email(owner.principal_id(), owner.clone());
     let grantee = Email::try_from("private.grantee@example.com").unwrap();
 
-    let listed = stores.shares.owned_by(&owner.principal_id()).await;
+    let listed = stores
+        .shares
+        .owned_by(&Person::Email(owner.clone()).principal_id())
+        .await;
     assert_eq!(listed, Err(ShareStoreError::Unavailable));
     let got = stores.shares.get(&id).await;
     assert_eq!(got, Err(ShareStoreError::Unavailable));
-    let granted_to = stores.grants.granted_to(&grantee.principal_id()).await;
+    let granted_to = stores
+        .grants
+        .granted_to(&Reader::Person(
+            Person::Email(grantee.clone()).principal_id(),
+        ))
+        .await;
     assert_eq!(granted_to, Err(GrantStoreError::Unavailable));
     let of_share = stores.grants.of_share(&id).await;
     assert_eq!(of_share, Err(GrantStoreError::Unavailable));

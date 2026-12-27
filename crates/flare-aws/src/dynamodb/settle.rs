@@ -10,7 +10,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, Rev, rev_of, share_from, version_from};
 use crate::dynamodb::keys::Key;
 use crate::dynamodb::retry::Settled;
-use flare_core::{Grant, PrincipalId, Share, ShareId, ShareVersion, SharedVersion};
+use flare_core::{Grant, Reader, Share, ShareId, ShareVersion, SharedVersion};
 
 /// Logs an item that the store cannot read, by its kind alone.
 pub(crate) fn malformed(Malformed(kind): Malformed) {
@@ -61,7 +61,7 @@ pub(crate) async fn published(table: &Table, version: &SharedVersion) -> Settled
 
 /// Whether the table holds the grant item that a grant with `rev` writes.
 pub(crate) async fn granted(table: &Table, grant: &Grant, rev: &Rev) -> Settled<Grant> {
-    let key = Key::grant(grant.share(), grant.grantee());
+    let key = Key::grant(grant.share(), &grant.grantee().principal_id());
     compare(table, &key, ItemKind::Grant, |item| {
         let same = item.and_then(rev_of) == Some(rev.as_str());
         Ok(same.then(|| grant.clone()))
@@ -71,8 +71,8 @@ pub(crate) async fn granted(table: &Table, grant: &Grant, rev: &Rev) -> Settled<
 
 /// Whether the table holds no grant of `grantee` on `share`, as a revoke
 /// leaves it.
-pub(crate) async fn revoked(table: &Table, share: &ShareId, grantee: &PrincipalId) -> Settled<()> {
-    let key = Key::grant(share, grantee);
+pub(crate) async fn revoked(table: &Table, share: &ShareId, grantee: &Reader) -> Settled<()> {
+    let key = Key::grant(share, &grantee.grantee());
     compare(table, &key, ItemKind::Grant, |item| {
         Ok(item.is_none().then_some(()))
     })

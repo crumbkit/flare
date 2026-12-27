@@ -4,12 +4,12 @@
 //! reads.
 
 use super::{Clause, Violation, ensure, fixture, unexpected};
-use crate::teams::{Group, Team, TeamName, TeamState, TeamStore};
+use crate::teams::{Audience, Team, TeamName, TeamState, TeamStore};
 use crate::usage::{Budget, Usage, UsageCounts, UsageError, Weeks};
 use crate::{
     CommentBody, CommentId, CommentKey, CommentStore, DocumentText, GrantStore, GrantWrite,
-    Granter, NewComment, NewLink, NewShare, NewVersion, Person, PrincipalId, ResponseStore, Role,
-    ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
+    Grantee, Granter, NewComment, NewLink, NewShare, NewVersion, Person, PersonId, ResponseStore,
+    Role, ShareContent, ShareId, ShareStore, ShareTitle, ShareVersion, Timestamp,
 };
 use std::time::Duration;
 
@@ -63,8 +63,8 @@ impl<'a, S, G, C, R, T, U> UsageStores<'a, S, G, C, R, T, U> {
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub struct UsageFixture {
-    ana: PrincipalId,
-    jo: PrincipalId,
+    ana: PersonId,
+    jo: PersonId,
     team_owner: Person,
     title: ShareTitle,
     content: ShareContent,
@@ -79,15 +79,15 @@ impl UsageFixture {
     /// its type, which means this crate is broken.
     pub fn standard() -> Result<Self, Violation> {
         Ok(Self {
-            ana: fixture(PrincipalId::try_from("ana@example.org"))?,
-            jo: fixture(PrincipalId::try_from("jo@example.org"))?,
+            ana: fixture(PersonId::try_from("ana@example.org"))?,
+            jo: fixture(PersonId::try_from("jo@example.org"))?,
             team_owner: fixture(Person::try_from("ana@example.org"))?,
             title: fixture(ShareTitle::try_from("Usage notes"))?,
             content: ShareContent::Document(fixture(DocumentText::try_from("# Notes\n"))?),
         })
     }
 
-    fn share(&self, tag: u8, owner: &PrincipalId, at: u64) -> NewShare {
+    fn share(&self, tag: u8, owner: &PersonId, at: u64) -> NewShare {
         NewShare::new(
             id(tag),
             owner.clone(),
@@ -172,12 +172,25 @@ where
         Timestamp::from_secs(MONDAY - DAY),
     );
     unexpected(stores.shares.publish(&id(1), version).await)?;
-    let grants = [(Group::Everyone.principal_id(), 1), (people.jo.clone(), 2)];
+    let grants = [
+        (
+            Grantee::Everyone {
+                audience: Audience::Admitted,
+            },
+            1,
+        ),
+        (
+            Grantee::Person {
+                id: people.jo.clone(),
+                role: Role::Reader,
+            },
+            2,
+        ),
+    ];
     for (grantee, share) in grants {
         let write = GrantWrite::new(
             id(share),
             grantee,
-            Role::Reader,
             None,
             Granter::Owner(people.ana.clone()),
             Timestamp::from_secs(MONDAY - DAY),

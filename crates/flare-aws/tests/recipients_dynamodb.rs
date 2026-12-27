@@ -14,7 +14,7 @@ pub mod stand_in;
 use flare_aws::Stores;
 use flare_core::contract::People;
 use flare_core::contract::recipient_store::{self, RecipientFixture};
-use flare_core::{Person, PrincipalId, RecipientStore, Timestamp};
+use flare_core::{Person, PersonId, RecipientStore, Timestamp};
 use stand_in::{endpoints, fresh, fresh_config};
 
 macro_rules! people_suite {
@@ -44,7 +44,7 @@ async fn a_second_store_on_the_same_table_reads_the_list_the_first_wrote() {
     let config = fresh_config().await;
     let first = Stores::connect_at(&config, &endpoints());
     let second = Stores::connect_at(&config, &endpoints());
-    let granter = PrincipalId::try_from("ana@example.org").unwrap();
+    let granter = PersonId::try_from("ana@example.org").unwrap();
     let ben = Person::try_from("ben@example.org").unwrap();
     first
         .recipients

@@ -35,7 +35,7 @@
 //! written before the grant are affected.
 
 use super::Flares;
-use crate::name::PrincipalId;
+use crate::grant::Grant;
 use crate::response::{NewEntry, Reader, ResponseLink};
 use crate::share::ShareId;
 use crate::store::{
@@ -60,7 +60,7 @@ impl<
 {
     /// The people who can open `share`: its owner and each grantee, or
     /// `None` when the share does not exist.
-    async fn openers(&self, share: &ShareId) -> Result<Option<Vec<PrincipalId>>, Unfinished> {
+    async fn openers(&self, share: &ShareId) -> Result<Option<Vec<Reader>>, Unfinished> {
         let owner = match self.shares.share_store().get(share).await {
             Ok(found) => found.owner().clone(),
             Err(ShareStoreError::NotFound) => return Ok(None),
@@ -73,15 +73,15 @@ impl<
             .await
             .map_err(|_| Unfinished)?;
         let mut people = Vec::with_capacity(grants.len().saturating_add(1));
-        people.push(owner);
-        people.extend(grants.iter().map(|grant| grant.grantee().clone()));
+        people.push(Reader::Person(owner));
+        people.extend(grants.iter().map(Grant::reader));
         Ok(Some(people))
     }
 
     /// Whether `person` owns `share` or holds a grant on it.
-    async fn can_open(&self, person: &PrincipalId, share: &ShareId) -> Result<bool, Unfinished> {
+    async fn can_open(&self, person: &Reader, share: &ShareId) -> Result<bool, Unfinished> {
         match self.shares.share_store().get(share).await {
-            Ok(found) if found.owner() == person => return Ok(true),
+            Ok(found) if *person == Reader::Person(found.owner().clone()) => return Ok(true),
             Ok(_) => {}
             Err(ShareStoreError::NotFound) => return Ok(false),
             Err(_) => return Err(Unfinished),
@@ -107,15 +107,15 @@ impl<
         let entries = readers
             .into_iter()
             .filter(|person| flare_readers.contains(person))
-            .map(|person| NewEntry::new(Reader::of_grantee(person), link.clone()))
+            .map(|reader| NewEntry::new(reader, link.clone()))
             .collect();
         self.write_entries(entries).await
     }
 
     /// Writes the entries that a grant of `person` on `share`, already
     /// stored, makes possible, with `share` as a response and as a flare.
-    async fn index_grant(&self, person: &PrincipalId, share: &ShareId) -> Result<(), Unfinished> {
-        let reader = Reader::of_grantee(person.clone());
+    async fn index_grant(&self, person: &Reader, share: &ShareId) -> Result<(), Unfinished> {
+        let reader = person.clone();
         let mut entries = Vec::new();
         let links = self
             .responses
@@ -149,8 +149,8 @@ impl<
     /// the response takes a new position and shows as new.
     pub(super) async fn reindex(
         &self,
-        named: &[PrincipalId],
-        granted: &[PrincipalId],
+        named: &[Reader],
+        granted: &[Reader],
         share: &ShareId,
     ) -> Result<(), Unfinished> {
         for id in named {
@@ -169,24 +169,25 @@ impl<
     /// who holds more than 500 grants is not indexed for the older ones on
     /// a grant of a flare. Reading every grant needs a paged list, which
     /// the grant store does not offer; docs/activity.md states the limit.
-    async fn held(&self, person: &PrincipalId) -> Result<Vec<ShareId>, Unfinished> {
-        let owned = self
-            .shares
-            .share_store()
-            .owned_by(person)
-            .await
-            .map_err(|_| Unfinished)?;
+    async fn held(&self, person: &Reader) -> Result<Vec<ShareId>, Unfinished> {
+        // A group owns nothing.
+        let owned = match person {
+            Reader::Person(owner) => self
+                .shares
+                .share_store()
+                .owned_by(owner)
+                .await
+                .map_err(|_| Unfinished)?
+                .into_items(),
+            Reader::Group(_) => Vec::new(),
+        };
         let granted = self
             .shares
             .grant_store()
             .granted_to(person)
             .await
             .map_err(|_| Unfinished)?;
-        let mut held: Vec<ShareId> = owned
-            .into_items()
-            .into_iter()
-            .map(|share| share.id().clone())
-            .collect();
+        let mut held: Vec<ShareId> = owned.into_iter().map(|share| share.id().clone()).collect();
         held.extend(
             granted
                 .into_items()
@@ -200,11 +201,11 @@ impl<
     /// `response`.
     pub(super) async fn unindex(
         &self,
-        person: PrincipalId,
+        person: Reader,
         response: &ShareId,
     ) -> Result<(), Unfinished> {
         self.responses
-            .unindex(&Reader::of_grantee(person), response)
+            .unindex(&person, response)
             .await
             .map_err(|_| Unfinished)
     }

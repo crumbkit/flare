@@ -3,7 +3,11 @@
 
 use super::*;
 use flare_core::{Email, Person};
-use serde_json::json;
+use serde_json::{Value, json};
+
+fn address(text: &str) -> Email {
+    Email::try_from(text).unwrap()
+}
 
 fn entry(email: &str, principal: &str) -> AllowEntry {
     AllowEntry::new(
@@ -94,7 +98,7 @@ fn a_workspace_domain_that_is_not_a_dns_name_of_two_labels_is_refused() {
 fn an_allow_list_sign_in_builds_its_principal_with_the_verified_email_in_lower_case() {
     let allow = AllowList::new(vec![entry("ada@example.com", "google:ada")]).unwrap();
     let principal = Admit::Emails(allow)
-        .principal("Ada@Example.com", None)
+        .principal(Some(&address("Ada@Example.com")), &Hd::Absent)
         .unwrap();
     assert_eq!(principal.id().as_str(), "google:ada");
     assert_eq!(
@@ -107,21 +111,25 @@ fn an_allow_list_sign_in_builds_its_principal_with_the_verified_email_in_lower_c
 fn an_entry_that_maps_one_address_to_another_address_shaped_principal_keeps_the_first_address() {
     let allow = AllowList::new(vec![entry("mallory@x.com", "bob@y.com")]).unwrap();
     let principal = Admit::Emails(allow)
-        .principal("mallory@x.com", None)
+        .principal(Some(&address("mallory@x.com")), &Hd::Absent)
         .unwrap();
     assert_eq!(principal.id().as_str(), "bob@y.com");
     assert_eq!(principal.email().map(Email::as_str), Some("mallory@x.com"));
     // The admitted twin: an address off the list is refused.
     let allow = AllowList::new(vec![entry("mallory@x.com", "bob@y.com")]).unwrap();
-    assert!(Admit::Emails(allow).principal("bob@y.com", None).is_err());
+    assert!(
+        Admit::Emails(allow)
+            .principal(Some(&address("bob@y.com")), &Hd::Absent)
+            .is_err()
+    );
 }
 
 #[test]
 fn a_domain_sign_in_builds_its_principal_with_the_verified_email_in_lower_case() {
     let rule = DomainRule::new(WorkspaceDomain::try_from("example.com").unwrap());
-    let hd = json!("example.com");
+    let hd = Hd::Domain(MailDomain::try_from("example.com").unwrap());
     let principal = Admit::Domain(rule)
-        .principal("Ada@Example.com", Some(&hd))
+        .principal(Some(&address("Ada@Example.com")), &hd)
         .unwrap();
     assert_eq!(principal.id().as_str(), "ada@example.com");
     assert_eq!(
@@ -130,14 +138,71 @@ fn a_domain_sign_in_builds_its_principal_with_the_verified_email_in_lower_case()
     );
 }
 
+/// A sign-in under the domain rule of example.com by a verified `email`
+/// whose ID token carries the `hd` claim `hd`, or none.
+fn domain_sign_in(email: &str, hd: Option<Value>) -> Result<Principal, SignInRefusal> {
+    let rule = DomainRule::new(WorkspaceDomain::try_from("example.com").unwrap());
+    let email = Email::try_from(email).ok();
+    Admit::Domain(rule).principal(email.as_ref(), &Hd::of(hd.as_ref()))
+}
+
+#[test]
+fn the_domain_rule_names_hd_before_the_address() {
+    let bad = "not an address";
+    let refused = [
+        (None, bad, SignInRefusal::NoHostedDomain),
+        (
+            Some(json!("other.example")),
+            bad,
+            SignInRefusal::OtherHostedDomain,
+        ),
+        (Some(json!("example.com")), bad, SignInRefusal::NotAllowed),
+        (Some(json!(null)), bad, SignInRefusal::OtherHostedDomain),
+        (Some(json!(7)), bad, SignInRefusal::OtherHostedDomain),
+        (
+            Some(json!(["example.com"])),
+            bad,
+            SignInRefusal::OtherHostedDomain,
+        ),
+        (
+            Some(json!(null)),
+            "ada@example.com",
+            SignInRefusal::OtherHostedDomain,
+        ),
+        (
+            Some(json!(" example.com")),
+            "ada@example.com",
+            SignInRefusal::OtherHostedDomain,
+        ),
+    ];
+    for (hd, email, refusal) in refused {
+        let answer = domain_sign_in(email, hd.clone()).map(|principal| principal.id().clone());
+        assert_eq!(answer, Err(refusal), "hd {hd:?}, email {email}");
+    }
+    let admitted = domain_sign_in("ada@example.com", Some(json!("Example.COM"))).unwrap();
+    assert_eq!(admitted.id().as_str(), "ada@example.com");
+    // U+212A KELVIN SIGN lower-cases to k under Unicode rules, so an hd
+    // that holds it in place of k must not match the domain work.example.
+    let rule = DomainRule::new(WorkspaceDomain::try_from("work.example").unwrap());
+    let kelvin = json!("wor\u{212A}.example");
+    let email = Email::try_from("ada@work.example").ok();
+    let answer = Admit::Domain(rule).principal(email.as_ref(), &Hd::of(Some(&kelvin)));
+    assert_eq!(
+        answer.map(|principal| principal.id().clone()),
+        Err(SignInRefusal::OtherHostedDomain)
+    );
+}
+
 #[test]
 fn the_anyone_rule_admits_any_verified_address_as_its_own_principal_and_refuses_a_malformed_one() {
     let admit = Admit::Anyone;
-    let principal = admit.principal("Ola@Outside.Example", None).unwrap();
+    let principal = admit
+        .principal(Some(&address("Ola@Outside.Example")), &Hd::Absent)
+        .unwrap();
     assert_eq!(principal.id().as_str(), "ola@outside.example");
     assert_eq!(principal.email().unwrap().as_str(), "ola@outside.example");
     assert_eq!(
-        admit.principal("not an address", None).unwrap_err(),
+        admit.principal(None, &Hd::Absent).unwrap_err(),
         SignInRefusal::NotAllowed
     );
     assert_eq!(admit.hosted_domain_hint(), None);

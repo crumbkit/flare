@@ -4,8 +4,12 @@
 
 use flare_core::contract::sealing_keys::{self, KeyFixture};
 use flare_core::contract::session_store::{self, SessionFixture};
-use flare_core::contract::{People, Threads, block_on};
+use flare_core::contract::{Clause, People, Threads, block_on};
 use flare_core::memory::{MemorySealingKeys, MemorySessionStore};
+use flare_core::{
+    Digest, NewSession, Person, Principal, PrincipalId, SessionRule, SessionStore,
+    SessionStoreError, Timestamp,
+};
 
 macro_rules! suite {
     ($module:ident, $store:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
@@ -54,4 +58,60 @@ fn concurrent_calls_agree_on_one_key() {
         &store, &fixture, &Threads,
     ))
     .unwrap();
+}
+
+/// A store whose session record ends one second before the session's
+/// links do: `principal` reads each session as if one second later, and
+/// `holds` reads the links as they are.
+struct RecordEndsEarly(MemorySessionStore);
+
+impl SessionStore for RecordEndsEarly {
+    async fn create(
+        &self,
+        session: NewSession,
+        replacing: Option<Digest>,
+        rule: &SessionRule,
+        now: Timestamp,
+    ) -> Result<Timestamp, SessionStoreError> {
+        self.0.create(session, replacing, rule, now).await
+    }
+
+    async fn principal(
+        &self,
+        digest: &Digest,
+        rule: &SessionRule,
+        now: Timestamp,
+    ) -> Result<Option<Principal>, SessionStoreError> {
+        let later = Timestamp::from_secs(now.as_secs() + 1);
+        self.0.principal(digest, rule, later).await
+    }
+
+    async fn holds(
+        &self,
+        sign_in: &PrincipalId,
+        now: Timestamp,
+    ) -> Result<bool, SessionStoreError> {
+        self.0.holds(sign_in, now).await
+    }
+
+    async fn remove(&self, digest: &Digest) -> Result<(), SessionStoreError> {
+        self.0.remove(digest).await
+    }
+
+    async fn sessions_of(&self, person: &Person) -> Result<Vec<Digest>, SessionStoreError> {
+        self.0.sessions_of(person).await
+    }
+}
+
+#[test]
+fn the_session_contract_refuses_a_store_whose_session_record_ends_before_its_links() {
+    let fixture = SessionFixture::standard().unwrap();
+    let store = RecordEndsEarly(MemorySessionStore::new());
+    let broken = block_on(session_store::a_session_lives_twelve_hours_from_sign_in(
+        &store, &fixture,
+    ));
+    assert_eq!(
+        broken.map_err(|violation| violation.clause()),
+        Err(Clause::ASessionLivesTwelveHoursFromSignIn)
+    );
 }

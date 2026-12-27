@@ -50,10 +50,13 @@ impl ProxyAlgorithms {
         })
     }
 
-    /// Whether a token header's `alg` value is one of these.
+    /// Whether `algorithm` is one of these.
     #[must_use]
-    pub fn lists(&self, alg: &str) -> bool {
-        (self.rs256 && alg == "RS256") || (self.es256 && alg == "ES256")
+    pub const fn lists(&self, algorithm: ProxyAlgorithm) -> bool {
+        match algorithm {
+            ProxyAlgorithm::Rs256 => self.rs256,
+            ProxyAlgorithm::Es256 => self.es256,
+        }
     }
 
     /// The keys of the key set that these algorithms use, at most 20.
