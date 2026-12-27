@@ -18,7 +18,7 @@ const ODD_WORD: &[u8] = b"ODDMARKER";
 
 /// `id` and its little-endian size, `data` and a pad byte of `pad` when
 /// `data` has an odd length.
-fn sub_chunk(id: &[u8; 4], data: &[u8], pad: u8) -> Vec<u8> {
+pub(super) fn sub_chunk(id: &[u8; 4], data: &[u8], pad: u8) -> Vec<u8> {
     let size = u32::try_from(data.len()).unwrap().to_le_bytes();
     let mut bytes = [id.as_slice(), &size, data].concat();
     if data.len() % 2 == 1 {
@@ -28,7 +28,7 @@ fn sub_chunk(id: &[u8; 4], data: &[u8], pad: u8) -> Vec<u8> {
 }
 
 /// The VP8L bitstream of a 16 by 12 frame whose blue channel is `blue`.
-fn vp8l(blue: u8) -> Vec<u8> {
+pub(super) fn vp8l(blue: u8) -> Vec<u8> {
     let image = RgbaImage::from_fn(16, 12, |x, y| {
         image::Rgba([
             u8::try_from(x * 15).unwrap(),
@@ -48,7 +48,7 @@ fn vp8l(blue: u8) -> Vec<u8> {
 
 /// An `ANMF` chunk of a 16 by 12 frame at the origin, shown for 100 ms,
 /// whose sub-chunks are `sub_chunks`.
-fn anmf(sub_chunks: &[u8]) -> Vec<u8> {
+pub(super) fn anmf(sub_chunks: &[u8]) -> Vec<u8> {
     let mut header = vec![0; 6];
     header.extend_from_slice(&15_u32.to_le_bytes()[..3]);
     header.extend_from_slice(&11_u32.to_le_bytes()[..3]);
@@ -58,7 +58,7 @@ fn anmf(sub_chunks: &[u8]) -> Vec<u8> {
 }
 
 /// The data of a VP8X chunk of a 16 by 12 canvas with `flags`.
-fn vp8x(flags: u8) -> Vec<u8> {
+pub(super) fn vp8x(flags: u8) -> Vec<u8> {
     let mut data = vec![flags, 0, 0, 0];
     data.extend_from_slice(&15_u32.to_le_bytes()[..3]);
     data.extend_from_slice(&11_u32.to_le_bytes()[..3]);
@@ -66,17 +66,17 @@ fn vp8x(flags: u8) -> Vec<u8> {
 }
 
 /// The data of an `ANIM` chunk: a background colour and a loop count.
-const ANIM: [u8; 6] = [0; 6];
+pub(super) const ANIM: [u8; 6] = [0; 6];
 
 /// A WebP whose chunks are `chunks`.
-fn riff(chunks: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn riff(chunks: &[Vec<u8>]) -> Vec<u8> {
     let body = chunks.concat();
     let size = u32::try_from(body.len() + 4).unwrap().to_le_bytes();
     [b"RIFF".as_slice(), &size, b"WEBP", &body].concat()
 }
 
 /// An animated 16 by 12 WebP whose frames are `frames`, each an `ANMF`.
-fn animated(frames: &[Vec<u8>]) -> Vec<u8> {
+pub(super) fn animated(frames: &[Vec<u8>]) -> Vec<u8> {
     let head = [
         sub_chunk(b"VP8X", &vp8x(0b0000_0010), 0),
         sub_chunk(b"ANIM", &ANIM, 0),
@@ -85,12 +85,12 @@ fn animated(frames: &[Vec<u8>]) -> Vec<u8> {
 }
 
 /// The ids of the top-level chunks of a WebP.
-fn ids(webp: &[u8]) -> Vec<[u8; 4]> {
+pub(super) fn ids(webp: &[u8]) -> Vec<[u8; 4]> {
     webp_chunks(webp).into_iter().map(|(id, _)| id).collect()
 }
 
 /// The RGBA buffers of each frame of an animated WebP.
-fn frames(webp: &[u8]) -> Vec<Vec<u8>> {
+pub(super) fn frames(webp: &[u8]) -> Vec<Vec<u8>> {
     WebPDecoder::new(Cursor::new(webp))
         .unwrap()
         .into_frames()
@@ -103,7 +103,7 @@ fn frames(webp: &[u8]) -> Vec<Vec<u8>> {
 
 /// The ids of the sub-chunks of a frame's data after its 16-byte header,
 /// each with the offset of its id from the start of the data.
-fn sub_chunks(frame: &[u8]) -> Vec<([u8; 4], usize)> {
+pub(super) fn sub_chunks(frame: &[u8]) -> Vec<([u8; 4], usize)> {
     let mut found = Vec::new();
     let mut at = 16;
     while at + 8 <= frame.len() {
@@ -176,16 +176,31 @@ fn odd_sized_sub_chunks_in_a_frame_keep_their_padding() {
     assert_eq!(&kept[24..alpha_end], alpha.as_slice());
     assert_eq!(kept[alpha_end], 0, "the pad byte is zero");
     assert_eq!(kept.last(), Some(&0), "the last pad byte is zero");
+    let encoded = webp_chunks(include_bytes!("encoded/lossy-alpha.webp"));
+    let part = |id: &[u8; 4]| {
+        let (_, data) = encoded.iter().find(|(found, _)| found == id).unwrap();
+        sub_chunk(id, data, 0)
+    };
+    let (alph, vp8) = (part(b"ALPH"), part(b"VP8 "));
+    let odd = sub_chunk(b"XTRA", ODD_WORD, 0xAA);
+    let tagged = animated(&[anmf(&[alph.as_slice(), &odd, &vp8].concat())]);
+    let cleaned = clean(&tagged).unwrap().bytes;
+    assert!(!holds(&cleaned, ODD_WORD));
+    let plain = animated(&[anmf(&[alph, vp8].concat())]);
+    assert_eq!(frames(&cleaned), frames(&plain));
 }
 
 #[test]
 fn reserved_flag_bits_of_a_frame_are_written_as_zero() {
-    let mut data = vec![7_u8; 15];
-    data.push(0xFF);
-    data.extend(sub_chunk(b"VP8L", &vp8l(64), 0));
-    let kept = frame(&data).unwrap();
-    assert_eq!(kept[15], 0b0000_0011);
-    assert_eq!(&kept[16..], &data[16..]);
+    for flags in [0xFF, 0b1010_1001] {
+        let mut data: Vec<u8> = (1..=15).collect();
+        data.push(flags);
+        data.extend(sub_chunk(b"VP8L", &vp8l(64), 0));
+        let kept = frame(&data).unwrap();
+        assert_eq!(&kept[..15], &data[..15], "position, size and duration");
+        assert_eq!(kept[15], flags & 0b0000_0011);
+        assert_eq!(&kept[16..], &data[16..]);
+    }
 }
 
 #[test]
