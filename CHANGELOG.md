@@ -9,8 +9,9 @@ This file records the notable changes to flare. The format follows
 ### Changed
 
 - When a team's directory id changes while a grant to it is written, that
-  grant answers `flare::teams::not_found` and removes only itself, so a
-  grant another request wrote after it with the new id stays.
+  grant answers `flare::teams::not_found` and removes the team's grant
+  only while it records the id that grant wrote, so a grant written
+  afterwards with the new id stays.
 
 ## [0.1.0] - 2026-12-27
 
