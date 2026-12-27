@@ -6,7 +6,7 @@
 # the index together, as crates/flare-cli/tests/standards.rs checks.
 
 schema = "crumbkit/adoption/v1"
-standards = { version = "0.6.18", commit = "a8805469d3b04596084f0478aad01bf0c551c407" }
+standards = { version = "0.9.5", commit = "1c53251cd75284f4e2da3444e0b567f230724d30" }
 
 # crates/flare-cli/Cargo.toml names crumbkit, crumbkit-durable,
 # crumbkit-process, crumbkit-skills and crumbkit-usage.
@@ -81,6 +81,16 @@ rule = "KIT-8"
 owners = ["crates/flare-cli/src/main.rs"]
 checks = ["one_run_appends_exactly_one_line in crates/flare-cli/tests/usage.rs runs the built `flare` once with XDG_STATE_HOME set to a temporary folder and reads exactly one line from <folder>/flare/usage.jsonl, and the PLANTED tests and flare_usage_log_off_writes_no_line_and_creates_no_directory there check what the lines hold and the off switch"]
 note = "flare is the one binary that the repository releases. main.rs starts the usage log before it parses, and FLARE_USAGE_LOG=off turns the log off. A `flare serve` run writes its own line when it stops, and the requests it answers write nothing."
+
+[[binding]]
+rule = "KIT-9"
+owners = [
+  "crates/flare-cli/src/keychain.rs",
+  "crates/flare-cli/src/opener.rs",
+  "crates/flare-cli/src/token_command.rs",
+]
+checks = ["check_process_starts, through crumbkit_test::conventions! in crates/flare-cli/tests/conventions.rs, which reads the source under src"]
+note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, gives crumbkit_process::run a RunOptions with a deadline, so none needs a `no limit:` or `own limit:` reason."
 
 [[binding]]
 rule = "KIT-DUR-1"

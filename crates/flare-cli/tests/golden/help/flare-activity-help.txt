@@ -14,7 +14,7 @@ Options:
           Continue from the cursor saved as NAME, the larger of this computer's and the server's, and save where this call ends
 
       --limit <N>
-          Print at most this many rows, up to 100
+          Print at most this many rows, up to 100; without it, text prints at most 20
           
           [default: 50]
 

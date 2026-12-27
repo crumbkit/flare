@@ -203,11 +203,16 @@ fn a_limit_that_cuts_the_results_prints_a_footer_and_one_that_does_not_prints_no
     api.route("GET", "/api/search", 200, &answer_of(2));
     let cut = home.sharing(&["search", "x", "--limit", "2"]);
     cut.assert_ok();
-    assert!(cut.all().contains("--limit"), "{}", cut.all());
+    assert!(
+        cut.all()
+            .contains("2 shares, and more match; `flare search x --all` prints every one"),
+        "{}",
+        cut.all()
+    );
     assert!(!cut.stdout.contains("Share 2"), "{}", cut.all());
     let whole = home.sharing(&["search", "x", "--limit", "2"]);
     whole.assert_ok();
-    assert!(!whole.all().contains("--limit"), "{}", whole.all());
+    assert!(!whole.all().contains("--all"), "{}", whole.all());
 }
 
 #[test]
@@ -358,7 +363,7 @@ fn search_all_says_truncated_when_500_rows_arrive() {
     let text = home.sharing(&["search", "x", "--all"]);
     text.assert_ok();
     assert!(
-        text.all().contains("Showing 500 shares, and more match."),
+        text.all().contains("500 shares, and more match\n"),
         "{}",
         text.all()
     );

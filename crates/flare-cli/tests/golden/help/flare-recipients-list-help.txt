@@ -9,7 +9,7 @@ Options:
           Only the people whose identifier contains this text, at most 254 bytes
 
       --limit <N>
-          Print at most this many rows, up to 20
+          Print at most this many rows, up to 20; without it, text prints at most 20
           
           [default: 20]
 

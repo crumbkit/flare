@@ -1,2 +1,1 @@
-Showing 25 of 52 commands. --all shows every one.
-Exit codes: 0, 1 and 2 apply to every command, and flare adds 130 and 2. `flare help exit-codes` describes them.
+20 of 27 groups; `flare commands list --all` prints all 52 commands

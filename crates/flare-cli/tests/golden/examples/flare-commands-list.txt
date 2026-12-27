@@ -1,26 +1,21 @@
-PATH                     ABOUT
-flare                    Share files with named people through a flare server, and run that server behind a TLS proxy
-flare serve              Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM
-flare login              Sign in to a flare server and keep its token in the Keychain
-flare logout             Revoke and delete this computer's token
-flare share              Share a Markdown or HTML file
-flare show               Show one version of a share you can open, or its latest
-flare grant              Grant a share to readers
-flare revoke             End grants on a share
-flare grants             List grants
-flare requests           List the requests for access to the flares you own
-flare teams              Manage teams
-flare teams create       Create a team that you own, with you as its first member
-flare teams add          Add people to a team you own
-flare teams remove       Remove people from a team you own, or leave a team you belong to
-flare teams list         List the teams you belong to
-flare teams show         Show the members of teams you belong to
-flare teams transfer     Hand a team you own to one of its members, who becomes its owner
-flare teams delete       Delete a team you own, removing its grant from every flare and freeing its name
-flare recipients         List or forget the people you shared with before
-flare recipients list    List the people you shared with before, which the sharing dialog suggests
-flare recipients forget  Forget one person, so the sharing dialog stops suggesting them; their grants stay
-flare shares             List your shares or those granted to you
-flare activity           List responses and comments since a cursor
-flare comments           List a flare's comments and replies
-flare comment            Comment on a flare
+GROUP           COMMANDS  ABOUT
+serve                  1  Serve the hosted site behind a TLS proxy until Ctrl-C…
+login                  1  Sign in to a flare server and keep its token in the K…
+logout                 1  Revoke and delete this computer's token
+share                  1  Share a Markdown or HTML file
+show                   1  Show one version of a share you can open, or its late…
+grant                  1  Grant a share to readers
+revoke                 1  End grants on a share
+grants                 1  List grants
+requests               1  List the requests for access to the flares you own
+teams                  7  Manage teams
+recipients             2  List or forget the people you shared with before
+shares                 1  List your shares or those granted to you
+activity               1  List responses and comments since a cursor
+comments               1  List a flare's comments and replies
+comment                1  Comment on a flare
+reply                  1  Reply to a comment
+comment-edit           1  Edit a comment or reply you wrote
+comment-delete         1  Delete a comment or reply you wrote
+search                 1  Search the shares you can open, newest first
+files                  1  Manage a hosted site's image files

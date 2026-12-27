@@ -3,7 +3,7 @@ List the teams you belong to
 Usage: flare teams list [OPTIONS]
 
 Options:
-      --limit <N>  Print at most this many rows, up to 100 [default: 50]
+      --limit <N>  Print at most this many rows, up to 100; without it, text prints at most 20 [default: 50]
       --all        Print every row
   -h, --help       Print help (see more with '--help')
 

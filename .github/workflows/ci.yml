@@ -85,7 +85,7 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: install cargo-crumbkit
-        run: cargo install cargo-crumbkit --version 0.6.18 --locked
+        run: cargo install cargo-crumbkit --version 0.9.5 --locked
       - name: skill check
         run: cargo crumbkit tool-skill check --bin flare
 

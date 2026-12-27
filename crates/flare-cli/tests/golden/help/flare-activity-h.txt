@@ -8,7 +8,7 @@ Arguments:
 Options:
       --since <CURSOR>     List only activity after this cursor, which an earlier call printed
       --since-last <NAME>  Continue from the cursor saved as NAME, the larger of this computer's and the server's, and save where this call ends
-      --limit <N>          Print at most this many rows, up to 100 [default: 50]
+      --limit <N>          Print at most this many rows, up to 100; without it, text prints at most 20 [default: 50]
       --all                Print every row
   -h, --help               Print help (see more with '--help')
 

@@ -17,13 +17,14 @@ use std::process::{Command, Output};
 /// in standards.toml judges instead. The shared lane's clippy, deny and tests
 /// judge the Rust standards' rules too, and the `ui` job's Biome lint and
 /// tests judge typescript-standards' BASE-7.
-const JOB_RULES: [(&str, &[&str]); 24] = [
+const JOB_RULES: [(&str, &[&str]); 25] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
     ("crumbkit/KIT-6", &["lane"]),
     ("crumbkit/KIT-7", &["lane"]),
     ("crumbkit/KIT-8", &["lane"]),
+    ("crumbkit/KIT-9", &["lane"]),
     ("crumbkit/KIT-DUR-1", &["lane"]),
     ("crumbkit/KIT-DUR-2", &["lane"]),
     ("crumbkit/KIT-PROC-1", &["lane"]),
@@ -61,7 +62,7 @@ const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 /// the cases of the suite `gates` and the `skill` job, which is not required.
 const JOBS: [&str; 6] = ["lane", "flare", "reading", "ui", "hosted", "skill"];
 
-/// Each profile of crumbkit 0.6.18 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.9.5 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -136,7 +137,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.6.18"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.5"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -195,7 +196,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.6.18");
+    assert_eq!(string(version, "version"), "0.9.5");
     assert_eq!(
         string(version, "commit"),
         string(&table("standards/crumbkit.toml"), "commit"),
@@ -298,27 +299,11 @@ fn locked_crumbkit_crates() -> Vec<(String, String)> {
         .collect()
 }
 
-/// crumbkit-clock and crumbkit-value first shipped in crumbkit 0.9, after
-/// the release that crumbkit-standards.toml adopts, so Cargo.lock holds a
-/// later version of them. Neither has a profile in crumbkit's standard;
-/// BASE-5 of the Rust standards names crumbkit-clock as the clock's owner.
-const NEWER_THAN_THE_ADOPTED_RELEASE: &[&str] = &["crumbkit-clock", "crumbkit-value"];
-
 #[test]
 fn cargo_lock_holds_the_crumbkit_version_that_crumbkit_standards_toml_names() {
     let map = table("crumbkit-standards.toml");
     let version = string(map_standards(&map), "version");
-    let locked = locked_crumbkit_crates();
-    for newer in NEWER_THAN_THE_ADOPTED_RELEASE {
-        assert!(
-            locked.iter().any(|(name, _)| name == newer),
-            "the workspace names no {newer}; drop it from NEWER_THAN_THE_ADOPTED_RELEASE"
-        );
-    }
-    for (name, locked) in locked
-        .into_iter()
-        .filter(|(name, _)| !NEWER_THAN_THE_ADOPTED_RELEASE.contains(&name.as_str()))
-    {
+    for (name, locked) in locked_crumbkit_crates() {
         assert_eq!(
             locked, version,
             "Cargo.lock holds {name} {locked}, and crumbkit-standards.toml adopts crumbkit \

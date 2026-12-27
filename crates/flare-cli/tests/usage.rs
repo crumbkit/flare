@@ -130,6 +130,70 @@ fn self_figures_list_and_self_runs_list_read_back_the_runs_in_the_log() {
     assert_eq!(runs, ["commands list", "commands list", "schemas list"]);
 }
 
+/// The three `self` reports that print a list, each with the noun of its
+/// count line. crumbkit's one-screen check skips their examples, which
+/// read the last 7 days by the real clock, so these tests check their
+/// count line against a fresh log.
+const REPORTS: [(&[&str], &str); 3] = [
+    (&["self", "usage"], "findings"),
+    (&["self", "figures", "list"], "commands"),
+    (&["self", "runs", "list"], "runs"),
+];
+
+/// Returns a home whose usage log holds runs of three commands, two of
+/// which fail with a usage error, so each report has at least two rows.
+fn with_runs() -> Home {
+    let home = Home::new();
+    home.run(&["commands", "list"]).assert_ok();
+    home.run(&["schemas", "list"]).assert_ok();
+    let _ = home.run(&["no-such-command"]);
+    let _ = home.run(&["metrics", "--no-such-flag"]);
+    home
+}
+
+/// Runs the report `words` with `extra` in `home` and returns what it printed.
+fn report(home: &Home, words: &[&str], extra: &[&str]) -> Ran {
+    let args: Vec<&str> = words.iter().chain(extra).copied().collect();
+    let ran = home.run(&args);
+    ran.assert_ok();
+    ran
+}
+
+#[test]
+fn each_self_report_that_leaves_rows_out_says_how_many_and_names_the_command_for_the_rest() {
+    let home = with_runs();
+    for (words, noun) in REPORTS {
+        let ran = report(&home, words, &["--limit", "1"]);
+        let line = ran.stderr.lines().next().unwrap_or_default();
+        let command = words.join(" ");
+        let end = format!(" {noun}; `flare {command} --all` prints every one");
+        assert!(
+            line.starts_with("1 of ") && line.ends_with(&end),
+            "flare {command} --limit 1 printed {line:?}"
+        );
+    }
+}
+
+#[test]
+fn each_self_report_with_all_prints_more_rows_than_one_and_no_count_line() {
+    let home = with_runs();
+    for (words, _) in REPORTS {
+        let one = report(&home, words, &["--limit", "1"]);
+        let all = report(&home, words, &["--all"]);
+        let command = words.join(" ");
+        assert!(
+            all.stdout.lines().count() > one.stdout.lines().count(),
+            "flare {command} --all printed {:?}",
+            all.stdout
+        );
+        assert!(
+            !all.stderr.contains("prints every one"),
+            "flare {command} --all printed {:?}",
+            all.stderr
+        );
+    }
+}
+
 #[test]
 fn flare_usage_log_off_writes_no_line_and_creates_no_directory() {
     let home = Home::new();

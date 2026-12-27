@@ -2,6 +2,36 @@
   "schema": "flare/opt-outs/v2",
   "data": [
     {
+      "rule": "examples/run",
+      "applies_to": "flare self usage",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare self figures list",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare self runs list",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
       "rule": "listings/show-ids",
       "applies_to": "flare show",
       "reason": "flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id",
@@ -302,6 +332,11 @@
       "declaration": "example-precondition",
       "applies_to": "flare people sign-out ana@content.example --config /etc/flare/config.json --yes",
       "declares": "The example runs only in a test run that provides stores."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "flare schemas list",
+      "declares": "The text prints each row as the line <ID> in place of a table row."
     },
     {
       "declaration": "example-precondition",

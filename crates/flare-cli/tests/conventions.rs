@@ -10,6 +10,10 @@ use clap::CommandFactory as _;
 use crumbkit_test::{Allow, Budget, Budgets, Check, Examples, PathBudgets, Rule, Suite};
 use flare_cli::{Cli, TOOL};
 
+/// The reason that the example checks skip the examples of `self usage`,
+/// `self figures list` and `self runs list`.
+const DAILY: &str = "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.";
+
 /// flare's opt-outs from crumbkit's conventions, which every check reads.
 /// The tool record declares the root verbs `serve`, `login`, `logout`,
 /// `share`, `grant`, `shares`, `activity`,
@@ -17,6 +21,9 @@ use flare_cli::{Cli, TOOL};
 /// and `metrics` with their reason, so they need no opt-out here. `show` is crumbkit's
 /// built-in verb.
 const ALLOW: &[Allow] = &[
+    Allow::new(Rule::Examples, "self usage", DAILY),
+    Allow::new(Rule::Examples, "self figures list", DAILY),
+    Allow::new(Rule::Examples, "self runs list", DAILY),
     Allow::new(
         Rule::ShowIds,
         "show",

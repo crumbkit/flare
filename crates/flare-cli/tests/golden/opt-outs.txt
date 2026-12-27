@@ -1,4 +1,19 @@
-flare has 4 opt-outs from the conventions and sets 2 budgets.
+flare has 7 opt-outs from the conventions and sets 2 budgets.
+
+examples/run: flare self usage
+  Reason: The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare self figures list
+  Reason: The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
+
+examples/run: flare self runs list
+  Reason: The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.
+  Cost: The examples are not run, so help can show an example that fails.
+  Cost: The command's output weight counts 0 bytes, so its path weight is too low.
 
 listings/show-ids: flare show
   Reason: flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id
@@ -26,7 +41,7 @@ path-budget/command: flare skills print
   Reason: It prints the 6,014-byte skill.
   Cost: An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens.
 
-flare has 51 declarations.
+flare has 52 declarations.
 
 root-verbs: flare serve, flare login, flare logout, flare share, flare show, flare grant, flare revoke, flare grants, flare requests, flare shares, flare activity, flare comments, flare comment, flare reply, flare comment-edit, flare comment-delete, flare search, flare metrics
   Declares: Each command sits directly under the root as a verb, and root help lists it under the heading Verbs.
@@ -169,6 +184,9 @@ example-precondition: flare files sweep --config /etc/flare/config.json --yes
 
 example-precondition: flare people sign-out ana@content.example --config /etc/flare/config.json --yes
   Declares: The example runs only in a test run that provides stores.
+
+text-line: flare schemas list
+  Declares: The text prints each row as the line <ID> in place of a table row.
 
 example-precondition: flare self usage
   Declares: The example runs only in a test run that provides date.
