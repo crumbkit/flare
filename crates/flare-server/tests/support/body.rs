@@ -4,7 +4,7 @@
 //! person's comment.
 
 use std::fmt;
-use std::ops::Deref;
+use std::ops::{Deref, DerefMut};
 
 /// The body of a reply as text. A test reads the text through `Deref` to
 /// `str`; `Display` and `Debug` print only its length and problem code.
@@ -127,6 +127,14 @@ impl Deref for Json {
 
     fn deref(&self) -> &serde_json::Value {
         &self.0
+    }
+}
+
+/// A test may edit the value, such as removing a key before it compares two
+/// replies; `Display` and `Debug` still print only the shape and code.
+impl DerefMut for Json {
+    fn deref_mut(&mut self) -> &mut serde_json::Value {
+        &mut self.0
     }
 }
 
