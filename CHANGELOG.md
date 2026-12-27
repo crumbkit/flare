@@ -25,6 +25,10 @@ This file records the notable changes to flare. The format follows
 - A person at their comment limit on a flare is told to run `flare
   comment-edit`, and the busy, unreadable-log and failed token command
   failures each name one repair.
+- `flare` reads at most 80 MiB of a server's answer, Ctrl-C ends the
+  program flare started and logs the run as interrupted, and `flare
+  schemas show` lists the allowed values of grant, team, share and
+  activity fields.
 
 ## [0.1.0] - 2026-12-27
 
