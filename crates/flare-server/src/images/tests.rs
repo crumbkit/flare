@@ -1,6 +1,8 @@
 //! Unit tests of naming, stripping and decoding an uploaded image.
 
 mod fixtures;
+mod webp_frames;
+mod webp_still;
 
 use super::exif::minimal;
 use super::{Format, MAX_PIXELS, Refused, clean, within_pixels};

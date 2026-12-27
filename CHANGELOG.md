@@ -8,6 +8,8 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare keeps only the image data of each frame of an uploaded animated
+  WebP.
 - `flare people sign-out` reads which kind of name the table records and
   stops with `flare::config::identity_changed` when the config names the
   other kind. Its result holds `signed_in_during`, and a stop says how
