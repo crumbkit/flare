@@ -31,6 +31,10 @@
           "format": "uint",
           "minimum": 0
         },
+        "signed_in_during": {
+          "description": "Whether the person signed in again during the wait, so that their\naccount still passes sign-in.",
+          "type": "boolean"
+        },
         "tokens_revoked": {
           "description": "The unrevoked tokens of the person that it revoked.",
           "type": "integer",
@@ -40,6 +44,7 @@
       },
       "required": [
         "sessions_ended",
+        "signed_in_during",
         "tokens_revoked"
       ]
     }

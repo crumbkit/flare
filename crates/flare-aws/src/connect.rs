@@ -254,6 +254,22 @@ impl Stores {
         crate::dynamodb::identity::settle(&self.table, kind).await
     }
 
+    /// The kind the table names people by, read without writing the
+    /// marker, so a command that acts on one person, such as a sign-out,
+    /// can refuse a config of the other kind. A table that holds items and
+    /// no marker answers the email kind, as [`Stores::identity`] records
+    /// it, and a table that holds nothing answers `None`.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IdentityError::Unavailable`] when the table cannot be
+    /// read.
+    pub async fn recorded_identity(
+        &self,
+    ) -> Result<Option<flare_core::IdentityKind>, IdentityError> {
+        crate::dynamodb::identity::recorded(&self.table).await
+    }
+
     /// Records `kind` in the table's teams marker unless the table holds a
     /// team grant made under other teams, and checks that the marker then
     /// records `kind`, so a server can refuse to start under teams that

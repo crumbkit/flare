@@ -5,10 +5,13 @@
 //! It reads the table from `hosted.stores` in the same config file as
 //! `flare serve`, and parses the person with the site's identity kind
 //! before any store is read. The confirmation names the person and the
-//! site's origin. It then checks the stores as `flare serve` does before
-//! it writes. Between ending the sessions and ending them again it waits
-//! flare-core's `SIGN_OUT_WAIT` of 61 seconds, which it says on standard
-//! error first, and it warns there when it finds a session after the wait.
+//! site's origin; with `--yes` nothing it prints names the person. It then
+//! checks the stores as `flare serve` does, and reads the kind the table
+//! names people by without writing it, before it writes. Between ending
+//! the sessions and ending them again it waits flare-core's
+//! `SIGN_OUT_WAIT` of 61 seconds, which it says on standard error first.
+//! When it finds a session after the wait it warns there, and its result
+//! or its failure says so too.
 
 use crate::cli::SignOutArgs;
 use crate::codes::Failed;
@@ -17,7 +20,8 @@ use crate::env::Snapshot;
 use crumbkit::{Document, Row};
 use flare_aws::{CheckError, Stores};
 use flare_core::{
-    IdentityKind, Person, SignOutClock, SignOutError, Timestamp, sign_out as end_access,
+    IdentityKind, Person, SignOutClock, SignOutError, SignedOut as Done, Timestamp,
+    sign_out as end_access,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -31,6 +35,10 @@ pub(crate) struct SignedOut {
     /// The sessions of the person that it deleted, live or expired.
     #[row(column)]
     pub(crate) sessions_ended: usize,
+    /// Whether the person signed in again during the wait, so that their
+    /// account still passes sign-in.
+    #[row(column)]
+    pub(crate) signed_in_during: bool,
     /// The unrevoked tokens of the person that it revoked.
     #[row(column)]
     pub(crate) tokens_revoked: usize,
@@ -139,7 +147,10 @@ pub(crate) fn target(args: &SignOutArgs, env: &Snapshot) -> Result<Target, Faile
 /// # Errors
 ///
 /// Returns [`Failed::StoresUnavailable`] when the table or the bucket is
-/// missing, and [`Failed::StoresStopped`] when a store does not answer.
+/// missing, [`Failed::SignOutIdentityChanged`] when the table names people
+/// by the other kind, [`Failed::StoresStopped`] when a store does not
+/// answer before anything is ended, and [`Failed::SignOutStopped`] when
+/// one stops answering during the sign-out.
 pub(crate) async fn sign_out(target: Target) -> Result<SignedOut, Failed> {
     let stores = Stores::connect(&target.hosted.sharing.stores).await;
     stores.check().await.map_err(|error| match error {
@@ -152,27 +163,75 @@ pub(crate) async fn sign_out(target: Target) -> Result<SignedOut, Failed> {
             problem: error.to_string(),
         },
     })?;
+    let configured = target.hosted.sign_in.identity().kind();
+    match stores.recorded_identity().await {
+        Ok(Some(recorded)) if recorded != configured => {
+            return Err(Failed::SignOutIdentityChanged {
+                recorded: recorded.as_str().to_owned(),
+                configured: configured.as_str().to_owned(),
+            });
+        }
+        Ok(_) => {}
+        Err(_) => {
+            return Err(Failed::StoresStopped {
+                problem: "the table did not answer while its identity marker was read; no session was ended".to_owned(),
+            });
+        }
+    }
     let done = end_access(&stores.sessions, &stores.tokens, &target.person, &Wall)
         .await
-        .map_err(|error| Failed::StoresStopped {
-            problem: match error {
-                SignOutError::Sessions => {
-                    "the table did not answer while the sessions ended; no token was revoked"
-                        .to_owned()
-                }
-                _ => "the table did not answer while the codes were deleted and the tokens revoked; the sessions are ended"
-                    .to_owned(),
-            },
+        .map_err(|error| {
+            warn_if_signed_in(error.done());
+            stopped(error)
         })?;
-    if done.signed_in_during() {
-        tell(
-            "The person signed in again during the wait, and that session is ended too. Their account still passes sign-in, so check that it is suspended and run the command again.",
-        );
-    }
+    warn_if_signed_in(done);
     Ok(SignedOut {
         sessions_ended: done.sessions_ended(),
+        signed_in_during: done.signed_in_during(),
         tokens_revoked: done.tokens_revoked(),
     })
+}
+
+/// The warning that a sign-out found a session after its wait.
+pub(crate) const SIGNED_IN_AGAIN: &str = "The person signed in again during the wait, and that session is ended too. Their account still passes sign-in, so check that it is suspended and run the command again.";
+
+/// Writes [`SIGNED_IN_AGAIN`] to standard error when `done` found a
+/// session after the wait.
+fn warn_if_signed_in(done: Done) {
+    if done.signed_in_during() {
+        tell(SIGNED_IN_AGAIN);
+    }
+}
+
+/// The failure of a sign-out that a store stopped, with what it changed
+/// before the stop.
+pub(crate) fn stopped(error: SignOutError) -> Failed {
+    let done = error.done();
+    let place = match error {
+        SignOutError::Sessions { .. } => {
+            "the table did not answer while the sessions ended, so no token was revoked"
+        }
+        _ => "the table did not answer while the codes were deleted and the tokens revoked",
+    };
+    Failed::SignOutStopped {
+        problem: format!(
+            "{place}; it ended {} and revoked {} before it stopped",
+            counted(done.sessions_ended(), "session"),
+            counted(done.tokens_revoked(), "token"),
+        ),
+        sessions_ended: done.sessions_ended(),
+        signed_in_during: done.signed_in_during(),
+        tokens_revoked: done.tokens_revoked(),
+    }
+}
+
+/// `count` of `thing`: "no token", "1 token" or "3 tokens".
+fn counted(count: usize, thing: &str) -> String {
+    match count {
+        0 => format!("no {thing}"),
+        1 => format!("1 {thing}"),
+        _ => format!("{count} {thing}s"),
+    }
 }
 
 #[cfg(test)]

@@ -35,7 +35,8 @@ Examples:
           End every session and revoke every token of ana@content.example on the site that /etc/flare/config.json describes
 
 Columns:
-  sessions_ended  The sessions of the person that it deleted, live or expired.
-  tokens_revoked  The unrevoked tokens of the person that it revoked.
+  sessions_ended    The sessions of the person that it deleted, live or expired.
+  signed_in_during  Whether the person signed in again during the wait, so that their account still passes sign-in.
+  tokens_revoked    The unrevoked tokens of the person that it revoked.
 
 Effects: destructive, idempotent, open-world.

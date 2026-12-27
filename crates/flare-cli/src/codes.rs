@@ -235,6 +235,44 @@ pub enum Failed {
         /// The kind `hosted.identity` names.
         configured: String,
     },
+    /// The share API's table names people by another kind than
+    /// `hosted.identity`, so `flare people sign-out` ended and revoked
+    /// nothing. The message does not name the person.
+    #[error(
+        "the share API's table names people by {recorded}, and hosted.identity names them by {configured}, so flare people sign-out ended no session and revoked no token"
+    )]
+    #[failure(
+        code = CONFIG_IDENTITY_CHANGED,
+        hint = "run flare people sign-out with the config that flare serve runs with, whose hosted.identity names people as the table does",
+        field(recorded = recorded)
+    )]
+    SignOutIdentityChanged {
+        /// The kind the table records, `email` or `username`.
+        recorded: String,
+        /// The kind `hosted.identity` names.
+        configured: String,
+    },
+    /// The share API's table stopped answering during `flare people
+    /// sign-out`. What it ended before the stop stays ended, and a second
+    /// run finishes the work.
+    #[error("the share API's stores did not answer: {problem}")]
+    #[failure(
+        code = STORES_UNAVAILABLE,
+        recovery = Recovery::Retry,
+        field(sessions_ended = *sessions_ended),
+        field(signed_in_during = *signed_in_during),
+        field(tokens_revoked = *tokens_revoked)
+    )]
+    SignOutStopped {
+        /// What did not answer and what was ended, as the command says it.
+        problem: String,
+        /// The sessions it ended before the stop.
+        sessions_ended: usize,
+        /// Whether it found a session after the wait before the stop.
+        signed_in_during: bool,
+        /// The tokens it revoked before the stop.
+        tokens_revoked: usize,
+    },
     /// The teams that `hosted.teams` names stop `flare serve`.
     #[error(transparent)]
     #[failure(forward)]

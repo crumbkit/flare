@@ -39,8 +39,8 @@ pub trait SignOutClock: Send + Sync {
     fn wait(&self, seconds: u64) -> impl Future<Output = ()> + Send;
 }
 
-/// What a sign-out changed.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// What a sign-out changed, or changed before it stopped.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct SignedOut {
     sessions_ended: usize,
     signed_in_during: bool,
@@ -48,6 +48,18 @@ pub struct SignedOut {
 }
 
 impl SignedOut {
+    /// A sign-out that ended `sessions_ended` sessions, found one after the
+    /// wait when `signed_in_during` holds, and revoked `tokens_revoked`
+    /// tokens.
+    #[must_use]
+    pub const fn new(sessions_ended: usize, signed_in_during: bool, tokens_revoked: usize) -> Self {
+        Self {
+            sessions_ended,
+            signed_in_during,
+            tokens_revoked,
+        }
+    }
+
     /// How many sessions it deleted, live or expired, before and after the
     /// wait.
     #[must_use]
@@ -69,17 +81,34 @@ impl SignedOut {
     }
 }
 
-/// Which store stopped a sign-out. Everything that it changed before the
-/// stop stays changed, and a second sign-out finishes the work.
+/// Which store stopped a sign-out, and what the sign-out changed before
+/// the stop. Everything that it changed stays changed, and a second
+/// sign-out finishes the work.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum SignOutError {
     /// The session store did not answer, so no token was revoked.
     #[error("the session store did not answer, so no token was revoked")]
-    Sessions,
+    Sessions {
+        /// What the sign-out changed before the stop.
+        done: SignedOut,
+    },
     /// The token store did not answer after the sessions ended.
     #[error("the token store did not answer after the sessions ended")]
-    Tokens,
+    Tokens {
+        /// What the sign-out changed before the stop.
+        done: SignedOut,
+    },
+}
+
+impl SignOutError {
+    /// What the sign-out changed before it stopped.
+    #[must_use]
+    pub fn done(&self) -> SignedOut {
+        match self {
+            Self::Sessions { done } | Self::Tokens { done } => *done,
+        }
+    }
 }
 
 /// Ends every session of `person` and, after [`SIGN_OUT_WAIT`] seconds,
@@ -91,6 +120,7 @@ pub enum SignOutError {
 ///
 /// Returns [`SignOutError::Sessions`] when the session store does not
 /// answer, and [`SignOutError::Tokens`] when the token store does not.
+/// Either one holds what the sign-out changed before the stop.
 pub async fn sign_out<S, T, C>(
     sessions: &S,
     tokens: &T,
@@ -102,57 +132,52 @@ where
     T: TokenStore,
     C: SignOutClock,
 {
-    let before = end_sessions(sessions, person).await?;
+    let mut done = SignedOut::default();
+    end_sessions(sessions, person, &mut done, false).await?;
     clock.wait(SIGN_OUT_WAIT).await;
-    let after = end_sessions(sessions, person).await?;
-    let codes = tokens
-        .codes_of(person)
-        .await
-        .map_err(|_| SignOutError::Tokens)?;
+    end_sessions(sessions, person, &mut done, true).await?;
+    let stopped = |done: SignedOut| move |_| SignOutError::Tokens { done };
+    let codes = tokens.codes_of(person).await.map_err(stopped(done))?;
     for digest in &codes {
-        tokens
-            .remove_code(digest)
-            .await
-            .map_err(|_| SignOutError::Tokens)?;
+        tokens.remove_code(digest).await.map_err(stopped(done))?;
     }
-    let unrevoked = tokens
-        .active_of(person)
-        .await
-        .map_err(|_| SignOutError::Tokens)?;
+    let unrevoked = tokens.active_of(person).await.map_err(stopped(done))?;
     let now = clock.now();
-    let mut tokens_revoked = 0;
     for id in &unrevoked {
         match tokens.revoke(id, person, now).await {
-            Ok(()) => tokens_revoked += 1,
+            Ok(()) => done.tokens_revoked += 1,
             // The token was deleted after the read, so nothing is left to
             // revoke.
             Err(TokenStoreError::NotFound) => {}
-            Err(_) => return Err(SignOutError::Tokens),
+            Err(_) => return Err(SignOutError::Tokens { done }),
         }
     }
-    Ok(SignedOut {
-        sessions_ended: before + after,
-        signed_in_during: after > 0,
-        tokens_revoked,
-    })
+    Ok(done)
 }
 
-/// Ends every session of `person` and answers how many it found.
+/// Ends every session of `person` and adds them to `done`. A session found
+/// `after` the wait means the person signed in again.
 async fn end_sessions<S: SessionStore>(
     sessions: &S,
     person: &Person,
-) -> Result<usize, SignOutError> {
+    done: &mut SignedOut,
+    after: bool,
+) -> Result<(), SignOutError> {
     let found = sessions
         .sessions_of(person)
         .await
-        .map_err(|_| SignOutError::Sessions)?;
+        .map_err(|_| SignOutError::Sessions { done: *done })?;
+    if after && !found.is_empty() {
+        done.signed_in_during = true;
+    }
     for digest in &found {
         sessions
             .remove(digest)
             .await
-            .map_err(|_| SignOutError::Sessions)?;
+            .map_err(|_| SignOutError::Sessions { done: *done })?;
+        done.sessions_ended += 1;
     }
-    Ok(found.len())
+    Ok(())
 }
 
 #[cfg(test)]
