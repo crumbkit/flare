@@ -8,6 +8,8 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare's tests and CI keep no browser traces and print no test token,
+  view token or reply body.
 - Every date a reader sees on a flare page shows in the reader's time
   zone; the usage page keeps UTC.
 - The sharing dialog marks and names a person or team that a share
