@@ -69,7 +69,7 @@ pub(crate) enum Verb {
     Login(LoginArgs),
     /// Revoke and delete this computer's token
     Logout(LogoutArgs),
-    /// Share a Markdown file
+    /// Share a Markdown or HTML file
     ///
     /// Each image that the Markdown shows by a relative path, such as
     /// img/chart.png, is uploaded with the file: at most 10 images, each a

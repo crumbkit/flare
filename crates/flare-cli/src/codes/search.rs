@@ -5,7 +5,7 @@
 //! Shortcut: each caret line counts one column for each Unicode scalar
 //! value, so a caret under text after a wide character, such as one of
 //! Chinese or Japanese, sits to its left. crumbkit's miette labels would
-//! measure columns, and they need the miette crate, which hangar has not
+//! measure columns, and they need the miette crate, which flare has not
 //! evaluated.
 
 use super::{Failed, Refused};

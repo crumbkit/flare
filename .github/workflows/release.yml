@@ -585,7 +585,8 @@ jobs:
               exit 1
               ;;
             absent)
-              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --generate-notes dist/*
+              notes="[CHANGELOG.md](https://github.com/${GITHUB_REPOSITORY}/blob/${TAG}/CHANGELOG.md) lists what this release holds."
+              gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "$TAG" --notes "$notes" dist/*
               ;;
             *)
               echo "gh release view answered '$draft' for $TAG" >&2

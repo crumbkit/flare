@@ -11,7 +11,7 @@ Share files with named people through a flare server, and run that server behind
 - [`flare serve`](#flare-serve): Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM
 - [`flare login`](#flare-login): Sign in to a flare server and keep its token in the Keychain
 - [`flare logout`](#flare-logout): Revoke and delete this computer's token
-- [`flare share`](#flare-share): Share a Markdown file
+- [`flare share`](#flare-share): Share a Markdown or HTML file
 - [`flare show`](#flare-show): Show one version of a share you can open, or its latest
 - [`flare grant`](#flare-grant): Grant a share to readers
 - [`flare revoke`](#flare-revoke): End grants on a share
@@ -122,7 +122,7 @@ Effects: destructive, not idempotent, open-world.
 
 ## `flare share`
 
-Share a Markdown file
+Share a Markdown or HTML file
 
 Each image that the Markdown shows by a relative path, such as img/chart.png, is uploaded with the file: at most 10 images, each a PNG, JPEG, GIF or WebP file of at most 5 MiB, and at most 4 MiB with the file in all, or it fails with flare::images::body\_too\_large. The server removes each image's metadata, its GPS position included, and keeps its orientation and colour profile. An image file that does not exist fails with flare::images::missing, and one outside the Markdown file's folder fails with flare::images::outside\_folder.
 

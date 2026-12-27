@@ -1,11 +1,11 @@
 ---
 name: flare
-description: Share a Markdown document with named people through a flare server with the `flare` command, read a share, grant it to more people, list shares and follow the responses to a flare. Use it when someone asks you to share or send a document with flare, to read a flare someone shared, or to check who responded to one.
+description: Share a Markdown or HTML document with named people through a flare server with the `flare` command, read a share, grant it to more people, list shares and follow the responses to a flare. Use it when someone asks you to share or send a document with flare, to read a flare someone shared, or to check who responded to one.
 ---
 
 # flare
 
-`flare` shares Markdown files through a flare server. A share has an id, a
+`flare` shares Markdown and HTML files through a flare server. A share has an id, a
 title, an owner and numbered versions. The people it is granted to read it
 in the browser on the share's page. A share can respond to other shares,
 called flares, and the owners of those flares can then read it.

@@ -60,6 +60,13 @@ no index.
 | `ASKOF#<owner>` | `A#<20-digit inverted time>#<flare>#<requester>` | The same request under the flare's owner, newest first, with the same `expires_at`. |
 | `ASKBY#<requester>` | `D#<yyyymmdd>` | The number of new access requests the person made on that UTC day, at most 20, and `expires_at` two days after the day starts. |
 | `CMTF#<flare>` | `N#<author>` | The number of comments and replies the author wrote on the flare, deleted ones included, at most 200. The flare's owner has none. It has no `expires_at` and stays as long as the flare's comments. |
+| `CMTF#<flare>` | `C#<20-digit position>` | One comment or reply: its id, the flare, the author, the creation time, the position and `rev`, a random value, and the parent, body, edit time and anchor when it has them. A delete removes the body and the anchor. |
+| `CMTF#<flare>` | `E#<20-digit position>` | One event of a comment or reply: `created`, `edited` or `deleted`, with the comment's id, the flare, the author, the time, the position and the parent. |
+| `CMTF#<flare>` | `K#<author>#<key>` | The id and position of the comment that the author sent with that key, so a request sent again adds no second comment. |
+| `CMTF#<flare>` | `N` | The flare's number of comments and replies, deleted ones included, at most 2,000. |
+| `CMT#<comment>` | `CMT` | The flare and the position that hold the comment. |
+| `CUR#<person>` | `N#<name>` | One of the person's named cursors: the position it has reached. |
+| `CUR#<person>` | `COUNT` | The person's number of cursors, at most 32. |
 
 The table's TTL reads `expires_at`, which login codes, CLI tokens, label
 slots, sessions, session links, superseded sealing keys, access requests

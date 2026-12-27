@@ -3,7 +3,7 @@ flare                    Share files with named people through a flare server, a
 flare serve              Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM
 flare login              Sign in to a flare server and keep its token in the Keychain
 flare logout             Revoke and delete this computer's token
-flare share              Share a Markdown file
+flare share              Share a Markdown or HTML file
 flare show               Show one version of a share you can open, or its latest
 flare grant              Grant a share to readers
 flare revoke             End grants on a share
