@@ -16,6 +16,14 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare builds on crumbkit 0.9.5. `flare commands list` prints one row
+  per group, `flare schemas list` one id per line, and a list that leaves
+  rows out ends with a line that names the command printing the rest.
+- `flare grants`, `flare requests` and `flare comments` take `--limit` and
+  `--all`. Their text prints at most 20 rows, and `--json` keeps every row
+  the server sends.
+- `flare metrics` lists the newest day first, prints every total, and
+  takes `--limit` and `--all`, with up to 10,000 rows in `--json`.
 - flare's crates read the time through crumbkit-clock. flare-server and
   flare-auth-oidc take its `Clock` trait, whose `now` gives the monotonic
   time and `wall` the wall-clock time. The `flare_core::clock` module is

@@ -3,7 +3,9 @@ List the requests for access to the flares you own
 Usage: flare requests [OPTIONS]
 
 Options:
-  -h, --help  Print help (see more with '--help')
+      --limit <N>  Print at most this many rows, up to 100; without it, text prints at most 20 [default: 100]
+      --all        Print every row
+  -h, --help       Print help (see more with '--help')
 
 Examples:
   flare requests

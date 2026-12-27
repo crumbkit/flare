@@ -6,7 +6,7 @@ Options:
       --with-me          List the shares granted to you in place of your own
       --everyone         With --with-me, also list the shares open to everyone signed in
       --cursor <CURSOR>  List the shares after this cursor, which an earlier flare shares printed
-      --limit <N>        Print at most this many rows, up to 500 [default: 50]
+      --limit <N>        Print at most this many rows, up to 500; without it, text prints at most 20 [default: 50]
       --all              Print every row
   -h, --help             Print help (see more with '--help')
 

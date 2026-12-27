@@ -109,7 +109,7 @@ fn recipients_list_gives_no_total_when_the_server_listed_as_many_as_it_can() {
         assert_eq!(printed["truncated"], true, "{flags:?}: {printed}");
         assert_eq!(
             footer,
-            "Showing 20 past recipients, and more match.\nThe server returned its maximum of 20; there may be more past recipients, but this command cannot tell.\n"
+            "20 past recipients, and more match\nThe server returned its maximum of 20; there may be more past recipients, but this command cannot tell.\n"
         );
     }
 }
@@ -121,7 +121,9 @@ fn recipients_list_with_a_limit_gives_the_twenty_it_read_as_a_lower_bound() {
         assert_eq!(printed["data"].as_array().unwrap().len(), rows);
         assert!(printed.get("total").is_none(), "{limit}: {printed}");
         assert_eq!(printed["truncated"], true, "{limit}: {printed}");
-        let start = format!("Showing {limit} of at least 20 past recipients.");
+        let start = format!(
+            "{limit} of at least 20 past recipients; `flare recipients list --all` prints 20 of them\n"
+        );
         assert!(footer.starts_with(&start), "{footer}");
         assert!(
             footer.ends_with("but this command cannot tell.\n"),
@@ -137,7 +139,9 @@ fn recipients_list_gives_the_total_when_the_server_listed_everyone() {
     assert_eq!(printed["total"], 12, "{printed}");
     assert_eq!(printed["truncated"], true, "{printed}");
     assert!(
-        footer.starts_with("Showing 5 of 12 past recipients."),
+        footer.starts_with(
+            "5 of 12 past recipients; `flare recipients list --all` prints every one\n"
+        ),
         "{footer}"
     );
     for (kept, flags) in [(19, &[][..]), (12, &["--all"]), (5, &["--limit", "5"])] {

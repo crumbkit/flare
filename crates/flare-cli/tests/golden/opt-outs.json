@@ -2,6 +2,126 @@
   "schema": "flare/opt-outs/v2",
   "data": [
     {
+      "rule": "examples/run",
+      "applies_to": "flare self usage",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare self figures list",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare self runs list",
+      "reason": "The report reads the runs of the last 7 days by the real clock, so a fixed usage log falls out of its window; tests/usage.rs writes a fresh log and checks each report's count line.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare grants",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare requests",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare teams list",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare recipients list",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare shares",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare activity",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare comments",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "examples/run",
+      "applies_to": "flare search",
+      "reason": "Each example lists what a flare server holds, and the suite runs no server; tests/count_lines.rs checks the command's count line against a fake server.",
+      "costs": [
+        "The examples are not run, so help can show an example that fails.",
+        "The command's output weight counts 0 bytes, so its path weight is too low."
+      ],
+      "budget": null
+    },
+    {
+      "rule": "screen/one-screen",
+      "applies_to": "flare teams delete",
+      "reason": "teams delete reports the one team that the caller named, so it prints one row.",
+      "costs": [
+        "A person at an 80 by 24 terminal must scroll back to read the start of the output.",
+        "An agent reads every row into its context, and a list cut short without its count line makes a missing row look absent."
+      ],
+      "budget": null
+    },
+    {
       "rule": "listings/show-ids",
       "applies_to": "flare show",
       "reason": "flare show prints the whole Markdown of one version, up to 256 KiB, and --version names a version of one share, so it takes one id",
@@ -54,7 +174,7 @@
     {
       "rule": "path-budget/command",
       "applies_to": "flare skills print",
-      "reason": "It prints the 6,014-byte skill.",
+      "reason": "It prints the 6,165-byte skill.",
       "costs": [
         "An agent that finds and runs the command can read 1500 bytes more than the default, about 375 tokens."
       ],
@@ -302,6 +422,11 @@
       "declaration": "example-precondition",
       "applies_to": "flare people sign-out ana@content.example --config /etc/flare/config.json --yes",
       "declares": "The example runs only in a test run that provides stores."
+    },
+    {
+      "declaration": "text-line",
+      "applies_to": "flare schemas list",
+      "declares": "The text prints each row as the line <ID> in place of a table row."
     },
     {
       "declaration": "example-precondition",

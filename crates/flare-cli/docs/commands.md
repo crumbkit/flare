@@ -294,6 +294,8 @@ List grants
 ### Arguments
 
 - `<ID>`: The share whose grants to list; you must own it or hold Admin on it. Required.
+- `--limit <N>`: Print at most this many rows, up to 256; without it, text prints at most 20. Default: `256`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -323,6 +325,11 @@ Effects: read-only, open-world.
 List the requests for access to the flares you own
 
 A request lives 30 days. The list holds the 100 newest, and each request is followed by the flare grant command that answers it.
+
+### Arguments
+
+- `--limit <N>`: Print at most this many rows, up to 100; without it, text prints at most 20. Default: `100`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -447,7 +454,7 @@ List the teams you belong to
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows, up to 100. Default: `50`.
+- `--limit <N>`: Print at most this many rows, up to 100; without it, text prints at most 20. Default: `50`.
 - `--all`: Print every row
 
 ### Examples
@@ -571,7 +578,7 @@ The server keeps the 200 people you shared with most recently and lists at most 
 ### Arguments
 
 - `--like <TEXT>`: Only the people whose identifier contains this text, at most 254 bytes
-- `--limit <N>`: Print at most this many rows, up to 20. Default: `20`.
+- `--limit <N>`: Print at most this many rows, up to 20; without it, text prints at most 20. Default: `20`.
 - `--all`: Print every row
 
 ### Examples
@@ -631,7 +638,7 @@ The server lists at most 500 shares in one answer. A list cut short names the ne
 - `--with-me`: List the shares granted to you in place of your own
 - `--everyone`: With --with-me, also list the shares open to everyone signed in
 - `--cursor <CURSOR>`: List the shares after this cursor, which an earlier flare shares printed
-- `--limit <N>`: Print at most this many rows, up to 500. Default: `50`.
+- `--limit <N>`: Print at most this many rows, up to 500; without it, text prints at most 20. Default: `50`.
 - `--all`: Print every row
 
 ### Examples
@@ -674,7 +681,7 @@ List responses and comments since a cursor
 - `<FLARE>`: The flares whose responses and comments to list, at most 16. Required. Takes more than one value.
 - `--since <CURSOR>`: List only activity after this cursor, which an earlier call printed
 - `--since-last <NAME>`: Continue from the cursor saved as NAME, the larger of this computer's and the server's, and save where this call ends
-- `--limit <N>`: Print at most this many rows, up to 100. Default: `50`.
+- `--limit <N>`: Print at most this many rows, up to 100; without it, text prints at most 20. Default: `50`.
 - `--all`: Print every row
 
 ### Examples
@@ -722,6 +729,8 @@ List a flare's comments and replies
 ### Arguments
 
 - `<FLARE>`: The flare whose comments to list. Required.
+- `--limit <N>`: Print at most this many rows, up to 2000; without it, text prints at most 20. Default: `2000`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -884,7 +893,7 @@ A word or a "quoted phrase" matches inside a title, in any case. type:markdown o
 
 - `<QUERY>`: The search, such as 'budget -type:html' or 'from:me "review notes"'. It may start with a minus, as in '-from:me'. Required.
 - `--everyone`: Also search the shares open to everyone signed in
-- `--limit <N>`: Print at most this many rows, up to 500. Default: `50`.
+- `--limit <N>`: Print at most this many rows, up to 500; without it, text prints at most 20. Default: `50`.
 - `--all`: Print every row
 
 ### Examples
@@ -1003,6 +1012,8 @@ The counts come from the metric lines that flare serve writes on standard error 
 ### Arguments
 
 - `<FILE>`: The log files to read, oldest first; without them, standard input. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `10000`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -1075,7 +1086,7 @@ List a branch of flare's commands with their arguments and examples
 ### Arguments
 
 - `<PATH>`: The names of the commands below the root that lead to the branch, such as `books list`. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -1114,7 +1125,7 @@ List the JSON documents that flare prints, with a description of each
 
 ### Arguments
 
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -1137,6 +1148,8 @@ flare schemas list
 - `commands`: The command lines that print the document. It is empty for the failure document, which every command prints when it fails with --json, and for a file format.
 
 Effects: read-only, closed-world.
+
+Text: one line per row, `<ID>`; --fields and --long print a table.
 
 ## `flare schemas show`
 
@@ -1269,6 +1282,8 @@ Report the patterns in flare's usage log where callers waste effort
 - `--since <DURATION>`: How far back to read the usage log, such as 12h, 7d or 2w. Default: `7d`.
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
+- `--all`: Print every row
 
 ### Examples
 
@@ -1305,7 +1320,7 @@ List the figures of each command in flare's usage log
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples
@@ -1357,7 +1372,7 @@ List each run in flare's usage log, grouped by session
 - `--log <FILE>`: Read this usage log instead of the tool's own
 - `--exclude-program <NAME>`: Leave out the runs that a program with this name marked, such as a test runner. Takes more than one value.
 - `--context <LABEL>`: Keep only the runs that reported this context, such as project. Takes more than one value.
-- `--limit <N>`: Print at most this many rows. Default: `25`.
+- `--limit <N>`: Print at most this many rows; without it, text prints at most 20. Default: `25`.
 - `--all`: Print every row
 
 ### Examples

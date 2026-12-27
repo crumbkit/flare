@@ -7,6 +7,14 @@ Arguments:
           The share whose grants to list; you must own it or hold Admin on it
 
 Options:
+      --limit <N>
+          Print at most this many rows, up to 256; without it, text prints at most 20
+          
+          [default: 256]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 

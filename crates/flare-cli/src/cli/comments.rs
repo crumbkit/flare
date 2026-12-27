@@ -4,9 +4,9 @@
 use super::values::typed;
 use crate::documents::{COMMENT, COMMENT_DELETE, COMMENT_EDIT, COMMENTS, REPLY};
 use clap::Args;
-use crumbkit::Yes;
 use crumbkit::help::{Effects, Example, Leaf};
-use flare_core::{CommentId, CommentKey};
+use crumbkit::{Page, Yes};
+use flare_core::{CommentId, CommentKey, MAX_COMMENTS_PER_FLARE};
 use std::path::PathBuf;
 
 /// Where a comment's text comes from: exactly one of `--body` and
@@ -28,6 +28,9 @@ pub(crate) struct CommentsArgs {
     /// The flare whose comments to list
     #[arg(value_name = "FLARE")]
     pub(crate) flare: String,
+    /// How many comments and replies to print; a flare holds at most the server's limit.
+    #[command(flatten)]
+    pub(crate) page: Page<MAX_COMMENTS_PER_FLARE, MAX_COMMENTS_PER_FLARE>,
 }
 
 /// The arguments of `flare comment`.

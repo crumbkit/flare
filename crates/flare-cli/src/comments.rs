@@ -144,7 +144,7 @@ pub(crate) async fn comments(
         rows.push(comment_row(comment));
         rows.extend(replies.into_iter().map(reply_row));
     }
-    Ok(Listing::uncounted(rows, false).described("comments and replies"))
+    Ok(Listing::from_all(rows, args.page.limit()).described("comments and replies"))
 }
 
 /// Sends `request`. When flare drew its key, a failure that may have made

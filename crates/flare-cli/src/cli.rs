@@ -243,6 +243,9 @@ pub(crate) struct MetricsArgs {
     /// The log files to read, oldest first; without them, standard input
     #[arg(value_name = "FILE")]
     pub(crate) files: Vec<PathBuf>,
+    /// How many day and metric counts to print, newest day first.
+    #[command(flatten)]
+    pub(crate) page: crumbkit::Page<10_000>,
 }
 
 /// Why flare's commands are verbs at the root.

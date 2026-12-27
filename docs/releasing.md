@@ -41,7 +41,11 @@ Only the owner cuts a release.
    new version, and moves CHANGELOG.md's Unreleased entries under that
    version. Every build runs with `--locked`, so a pull request that changes
    Cargo.toml without Cargo.lock fails CI. The version has no pre-release
-   part such as `-rc.1`, because the `version` job refuses one.
+   part such as `-rc.1`, because the `version` job refuses one. The same
+   pull request runs
+   `RELEASED_SHAPES=freeze cargo test -p flare-cli --test conventions released`
+   and commits the files it changes under crates/flare-cli/tests/, so
+   tests/released/ holds the document shapes that the new version publishes.
 2. Run a full audit of the repository. Before the tag, every high or medium
    result of the audit is resolved or recorded as an accepted risk.
 3. Tag the merge commit on main:

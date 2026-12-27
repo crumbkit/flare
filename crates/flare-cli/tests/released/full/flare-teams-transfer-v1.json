@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare/teams-transfer/v1",
+  "description": "The team after the transfer, with its new owner; your role is now member.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "$ref": "#/$defs/TeamRow"
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flare/teams-transfer/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "data"
+  ],
+  "$defs": {
+    "TeamRow": {
+      "description": "One team.",
+      "type": "object",
+      "properties": {
+        "created": {
+          "description": "When flare created the team, in RFC 3339 UTC; none for a directory team.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "managed_by": {
+          "description": "Who keeps the team: `flare`, or `directory` for a team that your organisation's directory keeps and flare cannot change.",
+          "type": "string"
+        },
+        "members": {
+          "description": "How many members the team has, its owner included.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0
+        },
+        "name": {
+          "description": "The team's name.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The owner's identifier; none for a team that your organisation's directory keeps.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "description": "What you are to the team: `owner` or `member`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "owner",
+        "managed_by",
+        "role",
+        "members",
+        "created"
+      ]
+    }
+  }
+}

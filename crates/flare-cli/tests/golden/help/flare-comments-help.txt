@@ -7,6 +7,14 @@ Arguments:
           The flare whose comments to list
 
 Options:
+      --limit <N>
+          Print at most this many rows, up to 2000; without it, text prints at most 20
+          
+          [default: 2000]
+
+      --all
+          Print every row
+
       --json
           Print the result as a JSON document. The default prints text.
 
