@@ -1,7 +1,6 @@
 //! The short validated names of pages, slots, fields and principals.
 
 use crate::error::{ParseError, Subject};
-use std::fmt;
 
 /// Checks the length and the characters of a name.
 fn check_name(
@@ -45,6 +44,10 @@ fn check_label(subject: Subject, text: &str) -> Result<(), ParseError> {
     )
 }
 
+fn check_page(text: &str) -> Result<(), ParseError> {
+    check_label(Subject::PageName, text)
+}
+
 fn check_slot(text: &str) -> Result<(), ParseError> {
     check_name(
         Subject::SlotName,
@@ -80,60 +83,26 @@ fn check_principal(text: &str) -> Result<(), ParseError> {
     )
 }
 
-/// Defines a name type that only a checking constructor builds.
-macro_rules! name_type {
-    ($(#[$meta:meta])* $name:ident, $check:expr) => {
-        $(#[$meta])*
-        #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-        pub struct $name(String);
+/// The name of a page: `[a-z0-9][a-z0-9-]{0,63}`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PageName(String);
+crumbkit_value::text_type!(pub PageName, ParseError, check_page);
 
-        impl $name {
-            /// The name as text.
-            #[must_use]
-            pub fn as_str(&self) -> &str {
-                &self.0
-            }
-        }
+/// The name of a slot: `[a-z][a-z0-9_]{0,31}`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct SlotName(String);
+crumbkit_value::text_type!(pub SlotName, ParseError, check_slot);
 
-        impl TryFrom<&str> for $name {
-            type Error = ParseError;
+/// The name of a top-level record field: 1 to 64 bytes with no control
+/// character that never start with `$`.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct FieldName(String);
+crumbkit_value::text_type!(pub FieldName, ParseError, check_field);
 
-            fn try_from(text: &str) -> Result<Self, ParseError> {
-                let check: fn(&str) -> Result<(), ParseError> = $check;
-                check(text)?;
-                Ok(Self(text.to_owned()))
-            }
-        }
-
-        impl fmt::Display for $name {
-            fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str(&self.0)
-            }
-        }
-    };
-}
-
-name_type!(
-    /// The name of a page: `[a-z0-9][a-z0-9-]{0,63}`.
-    PageName,
-    |text| check_label(Subject::PageName, text)
-);
-name_type!(
-    /// The name of a slot: `[a-z][a-z0-9_]{0,31}`.
-    SlotName,
-    check_slot
-);
-name_type!(
-    /// The name of a top-level record field: 1 to 64 bytes with no control
-    /// character that never start with `$`.
-    FieldName,
-    check_field
-);
-name_type!(
-    /// The id of a principal: 1 to 256 printable ASCII bytes without spaces.
-    PrincipalId,
-    check_principal
-);
+/// The id of a principal: 1 to 256 printable ASCII bytes without spaces.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PrincipalId(String);
+crumbkit_value::text_type!(pub PrincipalId, ParseError, check_principal);
 
 impl PrincipalId {
     /// The id of a group, `team:<name>` or `everyone`, which the group's

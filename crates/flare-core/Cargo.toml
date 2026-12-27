@@ -10,6 +10,7 @@ rust-version.workspace = true
 [dependencies]
 # Reads the time (BASE-5).
 crumbkit-clock.workspace = true
+crumbkit-value.workspace = true
 # Flares::search runs a parsed search over the caller's shares.
 flare-query.workspace = true
 secrecy.workspace = true

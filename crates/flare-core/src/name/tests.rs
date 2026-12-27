@@ -104,3 +104,44 @@ fn a_principal_id_is_1_to_256_printable_ascii_bytes_without_spaces() {
     assert!(PrincipalId::try_from(long('p', 256).as_str()).is_ok());
     assert!(PrincipalId::try_from(long('p', 257).as_str()).is_err());
 }
+
+/// Checks that `FromStr` and `TryFrom<String>` give what `TryFrom<&str>`
+/// gives, and that an accepted name turns back into its text.
+fn every_path_agrees<T>(texts: &[&str])
+where
+    T: for<'a> TryFrom<&'a str, Error = ParseError>
+        + TryFrom<String, Error = ParseError>
+        + std::str::FromStr<Err = ParseError>
+        + Into<String>
+        + PartialEq
+        + std::fmt::Debug,
+{
+    for &text in texts {
+        let borrowed = T::try_from(text);
+        assert_eq!(text.parse::<T>(), borrowed, "{text:?}");
+        assert_eq!(T::try_from(text.to_owned()), borrowed, "{text:?}");
+        if let Ok(name) = borrowed {
+            assert_eq!(name.into(), text);
+        }
+    }
+}
+
+#[test]
+fn every_name_parses_from_str_and_from_string_as_it_does_from_a_borrowed_str() {
+    let texts = [
+        "",
+        "a",
+        "task_list",
+        "a-b",
+        "A",
+        "é",
+        "a\0b",
+        "$a",
+        "a b",
+        "..",
+    ];
+    every_path_agrees::<PageName>(&texts);
+    every_path_agrees::<SlotName>(&texts);
+    every_path_agrees::<FieldName>(&texts);
+    every_path_agrees::<PrincipalId>(&texts);
+}

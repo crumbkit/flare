@@ -298,11 +298,11 @@ fn locked_crumbkit_crates() -> Vec<(String, String)> {
         .collect()
 }
 
-/// crumbkit-clock first shipped in crumbkit 0.9, after the release that
-/// crumbkit-standards.toml adopts, so Cargo.lock holds a later version of
-/// it. It has no profile in crumbkit's standard; BASE-5 of the Rust
-/// standards names it as the clock's owner.
-const NEWER_THAN_THE_ADOPTED_RELEASE: &[&str] = &["crumbkit-clock"];
+/// crumbkit-clock and crumbkit-value first shipped in crumbkit 0.9, after
+/// the release that crumbkit-standards.toml adopts, so Cargo.lock holds a
+/// later version of them. Neither has a profile in crumbkit's standard;
+/// BASE-5 of the Rust standards names crumbkit-clock as the clock's owner.
+const NEWER_THAN_THE_ADOPTED_RELEASE: &[&str] = &["crumbkit-clock", "crumbkit-value"];
 
 #[test]
 fn cargo_lock_holds_the_crumbkit_version_that_crumbkit_standards_toml_names() {
