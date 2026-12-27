@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare/logout/v1",
+  "description": "The server and the label of the token that was revoked and deleted, and whether one was.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "$ref": "#/$defs/LoggedOut"
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flare/logout/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "data"
+  ],
+  "$defs": {
+    "LoggedOut": {
+      "description": "What `flare logout` forgot.",
+      "type": "object",
+      "properties": {
+        "label": {
+          "description": "This field contains the saved login's label, or null if no login was saved.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revoked": {
+          "description": "Whether a saved token was revoked and deleted. It is false when no\ntoken was saved, as with a token command and no earlier login.",
+          "type": "boolean"
+        },
+        "server": {
+          "description": "The server's origin.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "server",
+        "label",
+        "revoked"
+      ]
+    }
+  }
+}
