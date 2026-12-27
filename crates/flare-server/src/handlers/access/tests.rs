@@ -26,15 +26,15 @@ fn the_page_before_asking_shows_the_button_and_no_title_or_owner() {
 
 #[test]
 fn the_page_after_asking_names_the_date_in_full_and_has_no_button() {
-    // 1797120000 is 13 December 2026 at 00:00 UTC.
+    // 1795303800 is 21 November 2026 at 23:30 UTC.
     let page = document(
         &plain(),
         "eve@example.com",
         "0123456789abcdef0123456789abcdef",
-        Gate::Asked(1_797_120_000),
+        Gate::Asked(1_795_303_800),
         None,
     );
-    assert!(page.contains("Your request for access was sent on <time datetime=\"2026-12-13T00:00:00Z\">13 December 2026</time>."), "{page}");
+    assert!(page.contains("Your request for access was sent on <time datetime=\"2026-11-21T23:30:00Z\" data-form=\"long\">21 November 2026</time>."), "{page}");
     assert!(!page.contains("/access\""), "{page}");
     assert!(!page.contains("Ask the owner for access"), "{page}");
 }

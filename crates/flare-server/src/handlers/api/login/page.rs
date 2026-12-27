@@ -106,3 +106,6 @@ pub(super) fn expired(look: &Look<'_>, reader: &str, menus: Option<&str>) -> Str
         menus,
     )
 }
+
+#[cfg(test)]
+mod tests;

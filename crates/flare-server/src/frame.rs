@@ -16,3 +16,6 @@ pub(crate) fn uploaded(src: &str, caption: &str) -> String {
         escape(src)
     )
 }
+
+#[cfg(test)]
+mod tests;
