@@ -448,7 +448,10 @@ fn a_misspelt_log_key_or_a_metrics_value_that_is_not_a_boolean_is_refused_naming
     for (text, named) in [
         (r#"{"log":{"metric":true}}"#, "metric"),
         (r#"{"logs":{"metrics":true}}"#, "logs"),
-        (r#"{"log":{"metrics":"yes"}}"#, "boolean"),
+        (
+            r#"{"log":{"metrics":"yes"}}"#,
+            "log.metrics must be true or false",
+        ),
     ] {
         let Err(Problem::Invalid(message)) = parse(text) else {
             panic!("{text} was accepted");
@@ -846,3 +849,6 @@ fn an_admit_rule_with_two_rules_or_none_is_refused_naming_oidc_admit_and_one_rul
     }
     assert!(parse(&site.replace("RULE", r#"{"anyone":true}"#)).is_ok());
 }
+
+mod admit_guards;
+mod refusal_text;

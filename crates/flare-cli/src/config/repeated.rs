@@ -135,15 +135,20 @@ impl<'de> Visitor<'de> for Walk<'_> {
     }
 }
 
+/// Whether `key` is plain: letters, digits, hyphens and underscores, and
+/// not empty.
+pub(super) fn plain(key: &str) -> bool {
+    !key.is_empty()
+        && key
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
+}
+
 /// The place of `key` in the object at `at`: `at.key` for a key of
 /// letters, digits, hyphens and underscores, and `at["key"]`, with every
 /// other character escaped, for any other key.
-fn place(at: &str, key: &str) -> String {
-    let plain = !key.is_empty()
-        && key
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'));
-    match (plain, at.is_empty()) {
+pub(super) fn place(at: &str, key: &str) -> String {
+    match (plain(key), at.is_empty()) {
         (true, true) => key.to_owned(),
         (true, false) => format!("{at}.{key}"),
         (false, _) => format!("{at}[\"{}\"]", key.escape_default()),

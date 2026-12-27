@@ -12,6 +12,10 @@ This file records the notable changes to flare. The format follows
   grant answers `flare::teams::not_found` and removes the team's grant
   only while it records the id that grant wrote, so a grant written
   afterwards with the new id stays.
+- A config refusal that comes from reading the file names the key path,
+  says what the key must be when the value has the wrong type, such as
+  `hosted.everyone_signed_in must be true or false`, and repeats no value
+  from the file.
 
 ## [0.1.0] - 2026-12-27
 
