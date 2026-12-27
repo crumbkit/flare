@@ -5,8 +5,8 @@ A push of a tag `v<version>` runs the Release workflow,
 workflow builds `flare` for macOS on Apple silicon and for Linux on arm64 and
 x86_64, and attaches `flare-<version>-<target>.tar.gz` for each target and a
 `SHA256SUMS` file to the tag's GitHub release. The crumbkit Homebrew tap
-reads the latest release of each public crumbkit repository every hour, and
-writes `Formula/flare.rb` from these files.
+reads the latest release of each public crumbkit repository on a schedule,
+and writes `Formula/flare.rb` from these files.
 
 ## Installing flare
 
@@ -18,8 +18,9 @@ flare --version
 ```
 
 `brew upgrade flare` installs a later release. The tap writes the new
-formula up to an hour after the release appears. Running the tap's Update
-formulas workflow by hand writes it at once.
+formula on its next scheduled run, which can be many hours after the release
+appears. Running the tap's Update formulas workflow by hand writes it at
+once.
 
 The Linux binaries are built in Amazon Linux 2023 and need glibc 2.34 or
 later, so they start on Amazon Linux 2023, Debian 12, Ubuntu 22.04 and later
@@ -41,9 +42,8 @@ Only the owner cuts a release.
    version. Every build runs with `--locked`, so a pull request that changes
    Cargo.toml without Cargo.lock fails CI. The version has no pre-release
    part such as `-rc.1`, because the `version` job refuses one.
-2. Run the full audit that rule `/rules/flare/full-audit-before-release`
-   requires. Every high or medium finding is fixed or recorded as an
-   accepted risk before the tag.
+2. Run a full audit of the repository. Before the tag, every high or medium
+   result of the audit is resolved or recorded as an accepted risk.
 3. Tag the merge commit on main:
 
    ```sh

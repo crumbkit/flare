@@ -772,11 +772,12 @@ of who signed in exports the table before then.
   `expires_at`, so it stays until it is given one. flare does not add it by
   itself. These commands add it once: each token item gets its own
   `expires`, and each label slot gets the run time plus 90 days, which is
-  never earlier than the end of the token it names. Each update writes only
+  never earlier than the end of the token it names. Run them once every
+  server of the site runs the same flare version. Each update writes only
   where `expires_at` is absent, so running the commands twice changes
   nothing, and a slot that a login moves meanwhile keeps the expiry that
-  the login wrote. They need `dynamodb:Scan` and `dynamodb:UpdateItem` on
-  the table, which the flare policy does not grant, so run them with an
+  the login wrote. They need `dynamodb:Scan` and `dynamodb:UpdateItem`
+  on the table, which the flare policy does not grant, so run them with an
   operator's credentials.
 
   ```sh

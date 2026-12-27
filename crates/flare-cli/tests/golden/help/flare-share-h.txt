@@ -1,4 +1,4 @@
-Share a Markdown file
+Share a Markdown or HTML file
 
 Usage: flare share [OPTIONS] <FILE>
 

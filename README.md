@@ -3,10 +3,9 @@
 flare shares Markdown and HTML files with named people through a server you
 run, and those people read and discuss the files in the browser.
 
-flare is under construction. `flare serve` runs the hosted site behind a TLS
-proxy, with its shares in the DynamoDB table and the S3 bucket that
-`hosted.stores` names. `flare share` and the other commands share files
-through it with named people.
+`flare serve` runs the hosted site behind a TLS proxy, with its shares in the
+DynamoDB table and the S3 bucket that `hosted.stores` names. `flare share`
+and the other commands share files through it with named people.
 
 | Crate | Holds |
 | --- | --- |
@@ -14,6 +13,7 @@ through it with named people.
 | `flare-contract` | The share API's request, response and problem types, and their JSON Schema in `schema/`. |
 | `flare-auth-oidc` | An `Authenticator` that signs people in with an OpenID Connect provider such as Google. |
 | `flare-aws` | The share, grant, file, token and response stores in DynamoDB and S3. |
+| `flare-query` | The parser of `flare search` queries. |
 | `flare-render` | Pure functions that render shares, the comparison of two versions and the pages of a share's dry run. |
 | `flare-server` | The HTTP server: the routes, the hosted sign-in and the share API. |
 | `flare-cli` | The `flare` command. |
@@ -42,7 +42,7 @@ secret comes from the file `oidc.client_secret_file` names.
 [docs/comments.md](docs/comments.md) the life of a comment and a cursor.
 
 `"log": { "metrics": true }` makes `flare serve` write a metric line on
-standard error for each request, share, page view, sign-in and refusal.
+standard error for each request, share, sign-in and refusal.
 It is off without the key. [docs/metrics.md](docs/metrics.md) lists the
 metrics and how to read them.
 

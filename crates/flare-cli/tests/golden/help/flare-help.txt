@@ -6,7 +6,7 @@ Verbs
   serve           Serve the hosted site behind a TLS proxy until Ctrl-C or SIGTERM
   login           Sign in to a flare server and keep its token in the Keychain
   logout          Revoke and delete this computer's token
-  share           Share a Markdown file
+  share           Share a Markdown or HTML file
   show            Show one version of a share you can open, or its latest
   grant           Grant a share to readers
   revoke          End grants on a share
