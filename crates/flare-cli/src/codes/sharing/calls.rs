@@ -43,13 +43,14 @@ impl super::Refused {
     /// makes its repair and then runs the same command again, a share or
     /// comment thread that is full moves to a new `flare share`, where the
     /// API's hints say "share again" in prose, and a person at their own
-    /// comment limit edits one of their comments with `flare comment-edit`. A server that lacks the
-    /// command's path or method is checked first, and after a passed
-    /// deadline or a fault the same command runs again, unless
-    /// `Failed::after_a_write` or `Failed::after_a_keyed_write` marked it as
-    /// a write that must not run twice. Every other code gives `None`. crumbkit
-    /// renders the call against flare's commands, so a renamed command or
-    /// flag fails the tests in place of printing a stale command.
+    /// comment limit edits one of their comments with `flare comment-edit`.
+    /// A server that lacks the command's path or method is checked first,
+    /// and after a passed deadline or a fault the same command runs again,
+    /// unless `Failed::after_a_write` or `Failed::after_a_keyed_write`
+    /// marked it as a write that must not run twice. Every other code gives
+    /// `None`. crumbkit renders the call against flare's commands, so a
+    /// renamed command or flag fails the tests in place of printing a stale
+    /// command.
     pub(super) fn typed_call(&self) -> Option<Recovery> {
         match self.code {
             ApiCode::PartlyShared => {

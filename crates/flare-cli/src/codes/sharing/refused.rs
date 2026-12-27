@@ -181,9 +181,9 @@ impl Failure for Refused {
     /// A bad cursor can also be replaced by the cursor that the last `flare
     /// activity` or `flare shares` printed, a flare that is not found can
     /// be shared with the caller by its owner, a missing team can be
-    /// solved by asking the team's owner to add the caller, and a flare
-    /// that an everyone grant gives the caller is left by asking its owner
-    /// to revoke that grant, and a person at their own comment limit can ask
+    /// solved by asking the team's owner to add the caller, a flare that
+    /// an everyone grant gives the caller is left by asking its owner to
+    /// revoke that grant, and a person at their own comment limit can ask
     /// the flare's owner for a new flare.
     fn alternatives(&self) -> Vec<Recovery> {
         match self.code {
