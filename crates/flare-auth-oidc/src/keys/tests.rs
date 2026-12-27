@@ -1,8 +1,9 @@
 //! Unit tests of the key cache's fetches: a sign-in that waits for another
 //! sign-in's fetch, a held key looked up during a fetch, and a sign-in
 //! dropped during its own fetch. tests/proxy.rs sets the system clock back
-//! and suspends the host through the crate's clock, and the clock's own
-//! tests cover how an age is measured on both clocks.
+//! and suspends the host through the crate's TestClock. time.rs's tests
+//! cover TestClock's step back and suspend, and flare-core's moment tests
+//! cover how an age is measured on both clocks.
 //!
 //! Each test polls the sign-ins by hand, so the second sign-in is waiting on
 //! the cache before the first one's fetch answers.
