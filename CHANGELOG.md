@@ -8,6 +8,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- flare's crates read the time through crumbkit-clock. flare-server and
+  flare-auth-oidc take its `Clock` trait, whose `now` gives the monotonic
+  time and `wall` the wall-clock time.
 - flare's tests and CI keep no browser traces and print no test token,
   view token or reply body.
 - Every date a reader sees on a flare page shows in the reader's time

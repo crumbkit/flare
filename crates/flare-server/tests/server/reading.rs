@@ -622,7 +622,7 @@ fn long_flowchart() -> String {
 async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_renders() {
     let (api, bob, id) = shared(&long_flowchart().repeat(2)).await;
     let done = std::cell::Cell::new(false);
-    let asked = flare_core::clock::instant();
+    let asked = crumbkit_clock::now();
     let page = async {
         let page = api
             .hosted
@@ -631,18 +631,18 @@ async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_ren
             .send()
             .await;
         done.set(true);
-        (page, flare_core::clock::elapsed(asked))
+        (page, crumbkit_clock::since(asked))
     };
     let beats = async {
-        let (mut last, mut longest) = (flare_core::clock::instant(), Duration::ZERO);
+        let (mut last, mut longest) = (crumbkit_clock::now(), Duration::ZERO);
         while !done.get() {
             #[expect(
                 clippy::disallowed_methods,
                 reason = "the beat measures how long the thread stands still, so it waits on time itself"
             )]
             tokio::time::sleep(Duration::from_millis(5)).await;
-            longest = longest.max(flare_core::clock::elapsed(last));
-            last = flare_core::clock::instant();
+            longest = longest.max(crumbkit_clock::since(last));
+            last = crumbkit_clock::now();
         }
         longest
     };

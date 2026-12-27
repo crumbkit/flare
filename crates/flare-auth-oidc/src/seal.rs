@@ -10,11 +10,11 @@
 //! a key do not repeat a nonce except with the probability of a 96-bit
 //! collision over the sign-ins one 30-day key sees.
 
-use crate::clock::unix_seconds;
 use crate::config::ClientId;
 use crate::flow::{KeptState, Pending, ReturnTo};
 use crate::refusal::SignInRefusal;
 use crate::stores::DynKeys;
+use crate::time::unix_seconds;
 use aws_lc_rs::aead::{AES_256_GCM, Aad, LessSafeKey, NONCE_LEN, Nonce, UnboundKey};
 use aws_lc_rs::rand;
 use base64::Engine as _;

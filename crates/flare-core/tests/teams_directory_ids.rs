@@ -11,12 +11,12 @@
 )]
 mod sharing_stores;
 
-use flare_core::clock::Moment;
 use flare_core::contract::block_on;
 use flare_core::memory::{
     MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySequence,
     MemoryShareStore,
 };
+use flare_core::moment::Moment;
 use flare_core::{
     Admission, AllAdmitted, DirectoryTeamId, DocumentTeams, DocumentText, DocumentUnreadable,
     FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee,

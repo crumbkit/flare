@@ -132,7 +132,7 @@ async fn start(limits: Limits, stuck: Stuck) -> Hosted {
         .as_ref()
         .try_into()
         .unwrap();
-    let now = flare_core::clock::wall()
+    let now = crumbkit_clock::wall()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs();
@@ -444,7 +444,7 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
     );
     let holder = async {
         let reply = exchange_call().send().await;
-        (reply, flare_core::clock::instant())
+        (reply, crumbkit_clock::now())
     };
     let finish = async {
         let held = first_reply(
@@ -457,7 +457,7 @@ async fn a_body_that_arrives_while_every_slot_is_in_work_answers_busy_before_any
         slow.write_all(rest).await.unwrap();
         let mut raw = Vec::new();
         slow.read_to_end(&mut raw).await.unwrap();
-        (parse(&raw), flare_core::clock::instant())
+        (parse(&raw), crumbkit_clock::now())
     };
     let ((held, held_done), (answer, answered)) = tokio::join!(holder, finish);
     assert_refused(

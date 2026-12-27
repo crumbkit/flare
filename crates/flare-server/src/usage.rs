@@ -27,8 +27,8 @@
 //! in words that name the limit, and so does every request until
 //! [`RECOUNT`] has passed.
 
-use crate::clock::Clock;
 use crate::tasks::Background;
+use crumbkit_clock::Clock;
 use flare_core::{
     Budget, MAX_USAGE_ITEMS, Person, Principal, Timestamp, USAGE_WEEKS, Usage, UsageCounts,
     UsageError, Weeks,
@@ -237,7 +237,7 @@ fn lock(state: &Mutex<State>) -> MutexGuard<'_, State> {
 /// [`DEADLINE`].
 async fn count(counter: Arc<dyn Counter>, at: Timestamp) -> Result<Counted, UsageError> {
     let weeks = Weeks::before(at, USAGE_WEEKS);
-    let budget = Budget::new(flare_core::clock::instant() + DEADLINE, MAX_USAGE_ITEMS);
+    let budget = Budget::new(crumbkit_clock::now() + DEADLINE, MAX_USAGE_ITEMS);
     let usage = crate::tasks::within(DEADLINE, counter.run(&weeks, &budget))
         .await
         .ok_or(UsageError::Deadline)??;

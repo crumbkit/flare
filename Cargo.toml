@@ -108,6 +108,12 @@ crumbkit-usage = "=0.6.18"
 crumbkit-skills = "=0.6.18"
 # Test-only: the cli profile's convention checks.
 crumbkit-test = "=0.6.18"
+# Reads the monotonic clock and the wall clock for every crate of flare,
+# and gives the Clock trait that flare-server and flare-auth-oidc take
+# (BASE-5 of the Rust standards). It depends on nothing beyond std. It
+# first shipped in crumbkit 0.9, so its version differs from the crumbkit
+# crates above, which crumbkit-standards.toml adopts.
+crumbkit-clock = { version = "=0.9.3", default-features = false }
 # Test-only: flare-cli's tests/terminal.rs runs flare at a pseudo-terminal
 # (CLI-11, CLI-14). Its openpty is safe Rust, which unsafe_code = "forbid"
 # needs; libc's openpty is unsafe. process-wrap already brings it in at

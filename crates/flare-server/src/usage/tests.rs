@@ -1,5 +1,5 @@
 use super::{Counted, RECOUNT, UsagePage, UsageReaders};
-use crate::clock::Clock;
+use crumbkit_clock::Clock;
 use flare_core::{
     Budget, Email, Person, Principal, PrincipalId, Usage, UsageCounts, UsageError, Weeks,
 };
@@ -19,7 +19,7 @@ struct Hand {
 impl Hand {
     fn new() -> Self {
         Self {
-            start: flare_core::clock::instant(),
+            start: crumbkit_clock::now(),
             offset: Arc::default(),
         }
     }

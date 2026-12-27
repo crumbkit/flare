@@ -130,13 +130,13 @@ async fn twenty_parallel_callbacks_take_four_token_requests_eight_wait_and_a_sig
     let query = hosted.fake.approve(&location);
     let before = hosted.fake.token_requests();
     hosted.fake.token_reply(TokenReply::Hold);
-    let began = flare_core::clock::instant();
+    let began = crumbkit_clock::now();
     let mut callbacks = JoinSet::new();
     for _ in 0..20 {
         let call = hosted.callback(&query).cookie(&kept);
         callbacks.spawn(async move {
             let reply = call.send().await;
-            (reply, flare_core::clock::elapsed(began))
+            (reply, crumbkit_clock::since(began))
         });
     }
     let (mut at_once, mut after_wait) = (0, 0);

@@ -14,7 +14,7 @@
 //! [`KEEP`] has passed. A site with no readiness check, such as one on
 //! memory stores, always answers 200.
 
-use crate::clock::Clock;
+use crumbkit_clock::Clock;
 use flare_core::Readiness;
 use std::future::Future;
 use std::pin::Pin;

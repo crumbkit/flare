@@ -20,10 +20,10 @@ async fn held_callback(hosted: &Hosted) -> tokio::task::JoinHandle<crate::harnes
         reason = "the test awaits the request's task"
     )]
     let request = tokio::spawn(async move { exchange(port, &raw).await });
-    let started = flare_core::clock::instant();
+    let started = crumbkit_clock::now();
     while hosted.fake.token_requests() == before {
         assert!(
-            flare_core::clock::elapsed(started) < Duration::from_secs(10),
+            crumbkit_clock::since(started) < Duration::from_secs(10),
             "the provider never got the token request"
         );
         tokio::task::yield_now().await;

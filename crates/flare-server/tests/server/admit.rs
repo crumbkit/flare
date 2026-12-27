@@ -74,9 +74,7 @@ fn listing(names: &[&str]) -> Admit {
 }
 
 fn now() -> Timestamp {
-    let since = flare_core::clock::wall()
-        .duration_since(UNIX_EPOCH)
-        .unwrap();
+    let since = crumbkit_clock::wall().duration_since(UNIX_EPOCH).unwrap();
     Timestamp::from_secs(since.as_secs())
 }
 

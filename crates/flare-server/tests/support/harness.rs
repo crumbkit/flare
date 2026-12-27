@@ -25,11 +25,11 @@ impl TestTime {
 
 impl Clock for TestTime {
     fn now(&self) -> Instant {
-        flare_core::clock::instant() + self.offset()
+        crumbkit_clock::now() + self.offset()
     }
 
     fn wall(&self) -> SystemTime {
-        flare_core::clock::wall() + self.offset()
+        crumbkit_clock::wall() + self.offset()
     }
 }
 
@@ -295,10 +295,10 @@ pub async fn first_reply<F: std::future::Future<Output = Reply>>(
     wanted: impl Fn(&Reply) -> bool,
     call: impl Fn() -> F,
 ) -> Reply {
-    let started = flare_core::clock::instant();
+    let started = crumbkit_clock::now();
     loop {
         let reply = call().await;
-        if wanted(&reply) || flare_core::clock::elapsed(started) >= limit {
+        if wanted(&reply) || crumbkit_clock::since(started) >= limit {
             return reply;
         }
         #[expect(

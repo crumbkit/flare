@@ -154,10 +154,10 @@ impl Drop for Server {
 
 /// Waits until `ready` holds, panicking with `what` after [`WAIT`].
 pub fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
-    let start = flare_core::clock::instant();
+    let start = crumbkit_clock::now();
     while !ready() {
         assert!(
-            flare_core::clock::elapsed(start) < WAIT,
+            crumbkit_clock::since(start) < WAIT,
             "timed out waiting for {what}"
         );
         #[expect(

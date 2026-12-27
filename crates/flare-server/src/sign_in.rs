@@ -83,7 +83,7 @@ pub trait HostedSignIn<K: OidcClock = OidcSystemClock>:
     }
 }
 
-impl<K: OidcClock> HostedSignIn<K> for OidcAuthenticator<K> {
+impl<K: OidcClock + 'static> HostedSignIn<K> for OidcAuthenticator<K> {
     fn cookie(&self) -> &str {
         HOSTED_SESSION_COOKIE
     }
@@ -101,7 +101,7 @@ impl<K: OidcClock> HostedSignIn<K> for OidcAuthenticator<K> {
     }
 }
 
-impl<K: OidcClock, C: OidcClock> HostedSignIn<K> for ProxyAuthenticator<C> {
+impl<K: OidcClock, C: OidcClock + 'static> HostedSignIn<K> for ProxyAuthenticator<C> {
     fn cookie(&self) -> &str {
         self.config().cookie().as_str()
     }

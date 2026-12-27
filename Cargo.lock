@@ -823,6 +823,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "crumbkit-clock"
+version = "0.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aa5e3f790e2aa83ab7ad9efa5f74a30fb098194ce3485a7e8cacb4929ecd40ad"
+
+[[package]]
 name = "crumbkit-derive"
 version = "0.6.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1081,6 +1087,7 @@ version = "0.1.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
+ "crumbkit-clock",
  "flare-auth-oidc",
  "flare-core",
  "http-body-util",
@@ -1105,6 +1112,7 @@ dependencies = [
  "aws-lc-rs",
  "aws-sdk-dynamodb",
  "aws-sdk-s3",
+ "crumbkit-clock",
  "flare-aws",
  "flare-core",
  "proptest",
@@ -1126,6 +1134,7 @@ dependencies = [
  "base64",
  "clap",
  "crumbkit",
+ "crumbkit-clock",
  "crumbkit-durable",
  "crumbkit-process",
  "crumbkit-skills",
@@ -1176,6 +1185,7 @@ dependencies = [
 name = "flare-core"
 version = "0.1.0"
 dependencies = [
+ "crumbkit-clock",
  "flare-core",
  "flare-query",
  "proptest",
@@ -1200,6 +1210,7 @@ dependencies = [
 name = "flare-render"
 version = "0.1.0"
 dependencies = [
+ "crumbkit-clock",
  "flare-core",
  "html5ever",
  "limu",
@@ -1218,6 +1229,7 @@ version = "0.1.0"
 dependencies = [
  "aws-lc-rs",
  "base64",
+ "crumbkit-clock",
  "flare-auth-oidc",
  "flare-aws",
  "flare-contract",

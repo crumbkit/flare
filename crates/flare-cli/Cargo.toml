@@ -23,6 +23,8 @@ path = "src/main.rs"
 aws-lc-rs.workspace = true
 clap.workspace = true
 crumbkit.workspace = true
+# Reads the time (BASE-5).
+crumbkit-clock.workspace = true
 # crumbkit-durable replaces the saved login file whole (DUR-1).
 crumbkit-durable.workspace = true
 # The `forward` feature stops the token command, the opener and the

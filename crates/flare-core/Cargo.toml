@@ -8,6 +8,8 @@ repository.workspace = true
 rust-version.workspace = true
 
 [dependencies]
+# Reads the time (BASE-5).
+crumbkit-clock.workspace = true
 # Flares::search runs a parsed search over the caller's shares.
 flare-query.workspace = true
 secrecy.workspace = true
@@ -30,6 +32,8 @@ testing = []
 
 [dev-dependencies]
 flare-core = { path = ".", features = ["testing"] }
+# ManualClock, which moment.rs's tests move instead of waiting.
+crumbkit-clock = { workspace = true, features = ["testing"] }
 proptest.workspace = true
 
 [lints]

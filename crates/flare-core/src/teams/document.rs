@@ -23,7 +23,7 @@ use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
 use super::listing::{JoinedTeam, TeamListing};
 use super::names::{DirectoryTeamId, TeamName};
 use super::{Teams, TeamsError};
-use crate::clock::Moment;
+use crate::moment::Moment;
 use crate::person::{IdentityKind, Person};
 use crate::time::Timestamp;
 use std::fmt;

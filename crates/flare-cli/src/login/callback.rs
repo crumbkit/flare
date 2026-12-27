@@ -138,7 +138,7 @@ impl Callback {
         wait: Duration,
         read_wait: Duration,
     ) -> Result<SecretString, Failed> {
-        let deadline = Instant::from_std(flare_core::clock::instant()) + wait;
+        let deadline = Instant::from_std(crumbkit_clock::now()) + wait;
         loop {
             let accepted = timeout_at(deadline, self.listener.accept())
                 .await
@@ -154,8 +154,7 @@ impl Callback {
             let Ok((mut stream, _)) = accepted else {
                 continue;
             };
-            let read_until =
-                deadline.min(Instant::from_std(flare_core::clock::instant()) + read_wait);
+            let read_until = deadline.min(Instant::from_std(crumbkit_clock::now()) + read_wait);
             let Ok(asked) = timeout_at(read_until, read(&mut stream)).await else {
                 continue;
             };

@@ -1,6 +1,6 @@
 //! Stores that fail on cue, for the upload's crash points.
 
-use crate::clock::Clock;
+use crumbkit_clock::Clock;
 use flare_core::memory::{MemoryFileStore, MemoryShareStore};
 use flare_core::{
     Creators, CreatorsError, FileCursor, FileId, FilePage, FileStore, FileStoreError, Listing,
@@ -201,6 +201,7 @@ impl Creators for Lapsing {
 }
 
 /// A clock whose every read is `step` later than the one before.
+#[derive(Debug)]
 pub(super) struct Steps {
     start: Instant,
     reads: AtomicUsize,
@@ -210,7 +211,7 @@ pub(super) struct Steps {
 impl Steps {
     pub(super) fn new(step: Duration) -> Self {
         Self {
-            start: flare_core::clock::instant(),
+            start: crumbkit_clock::now(),
             reads: AtomicUsize::new(0),
             step,
         }
@@ -224,6 +225,6 @@ impl Clock for Steps {
     }
 
     fn wall(&self) -> SystemTime {
-        flare_core::clock::wall()
+        crumbkit_clock::wall()
     }
 }

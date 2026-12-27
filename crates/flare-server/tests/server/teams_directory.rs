@@ -5,7 +5,7 @@
 //! when the share was granted.
 
 use crate::api::Api;
-use flare_core::clock::Moment;
+use flare_core::moment::Moment;
 use flare_core::{
     DOCUMENT_MAX_AGE, DocumentTeams, DocumentUnreadable, IdentityKind, TeamsDocument,
 };

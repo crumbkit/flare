@@ -10,7 +10,6 @@
 use super::fixtures::{holds, webp_chunks};
 use super::webp_frames::{ANIM, animated, anmf, frames, ids, riff, sub_chunk, vp8l, vp8x};
 use crate::images::{Refused, clean};
-use flare_core::clock::{elapsed, instant};
 use image::ImageFormat;
 use std::time::Duration;
 
@@ -102,9 +101,9 @@ fn many_distinct_unknown_chunk_ids_in_a_5_mib_file_are_cleaned_in_time() {
     }
     let webp = riff(&chunks);
     assert!(webp.len() <= 5 * 1024 * 1024);
-    let started = instant();
+    let started = crumbkit_clock::now();
     let cleaned = clean(&webp).unwrap().bytes;
-    assert!(elapsed(started) < Duration::from_secs(30));
+    assert!(crumbkit_clock::since(started) < Duration::from_secs(30));
     assert_eq!(ids(&cleaned), [*b"VP8L"]);
 }
 

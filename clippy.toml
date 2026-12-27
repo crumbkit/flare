@@ -57,8 +57,8 @@ disallowed-methods = [
     # BASE-7
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
-    { path = "std::thread::sleep", reason = "wait for an observable signal, or sleep in the clock owner" },
-    { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the clock owner, such as flare-aws's dynamodb/retry.rs", allow-invalid = true },
+    { path = "std::thread::sleep", reason = "wait for an observable signal, or pause through crumbkit_clock" },
+    { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the async timer owner, such as flare-aws's dynamodb/retry.rs", allow-invalid = true },
     # PROC-1: the process modules are keychain.rs, opener.rs and
     # token_command.rs in crates/flare-cli/src.
     { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },
@@ -77,16 +77,17 @@ disallowed-methods = [
     { path = "tokio::spawn", reason = "spawn through the task owner, flare-server's tasks.rs, which joins or aborts", allow-invalid = true },
     { path = "tokio::task::spawn", reason = "spawn through the task owner, flare-server's tasks.rs, which joins or aborts", allow-invalid = true },
     { path = "tokio::task::spawn_blocking", reason = "spawn through the task owner, flare-server's tasks.rs, which joins or aborts", allow-invalid = true },
-    # BASE-5: crates/flare-core/src/clock.rs reads the clock for every
-    # crate of flare, under an `expect` that gives a BASE-5 reason.
-    { path = "std::time::Instant::now", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed" },
-    { path = "std::time::Instant::elapsed", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed" },
-    { path = "std::time::SystemTime::now", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed" },
-    { path = "std::time::SystemTime::elapsed", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed" },
-    { path = "tokio::time::Instant::now", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed", allow-invalid = true },
-    { path = "tokio::time::Instant::elapsed", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed", allow-invalid = true },
-    { path = "jiff::Timestamp::now", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed", allow-invalid = true },
-    { path = "jiff::Zoned::now", reason = "flare-core's clock.rs reads the time (BASE-5); call flare_core::clock::instant, wall or elapsed", allow-invalid = true },
+    # BASE-5: the crumbkit_clock crate reads the time for every crate of
+    # flare, so no file of flare's own does, and the BASE-5 binding in
+    # rust-standards.toml lists no owner.
+    { path = "std::time::Instant::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::Instant::elapsed", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::SystemTime::now", reason = "read the time through crumbkit_clock" },
+    { path = "std::time::SystemTime::elapsed", reason = "read the time through crumbkit_clock" },
+    { path = "tokio::time::Instant::now", reason = "read the time through crumbkit_clock and convert it with Instant::from_std", allow-invalid = true },
+    { path = "tokio::time::Instant::elapsed", reason = "read the time through crumbkit_clock and convert it with Instant::from_std", allow-invalid = true },
+    { path = "jiff::Timestamp::now", reason = "read the time through crumbkit_clock", allow-invalid = true },
+    { path = "jiff::Zoned::now", reason = "read the time through crumbkit_clock", allow-invalid = true },
     # BASE-50: crates/flare-core/src/lock.rs takes every std::sync lock for
     # every crate of flare, under an `expect` that gives a BASE-50 reason.
     { path = "std::sync::Mutex::lock", reason = "flare-core's lock.rs takes every std::sync lock, so the decision about poisoning has one home (BASE-50); call flare_core::lock::recovered or held" },

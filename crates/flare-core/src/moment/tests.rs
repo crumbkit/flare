@@ -1,28 +1,14 @@
-use super::{Moment, elapsed, instant, wall};
+use super::Moment;
+use crumbkit_clock::Clock as _;
 use std::time::{Duration, UNIX_EPOCH};
 
 const HOUR: Duration = Duration::from_secs(60 * 60);
 
-#[test]
-fn the_monotonic_clock_never_goes_back_between_two_readings() {
-    let first = instant();
-    let second = instant();
-    assert!(second >= first);
-}
-
-#[test]
-fn the_time_elapsed_since_a_later_instant_is_zero() {
-    let later = instant() + Duration::from_secs(60);
-    assert_eq!(elapsed(later), Duration::ZERO);
-}
-
-#[test]
-fn the_wall_clock_reads_a_time_after_the_unix_epoch() {
-    assert!(wall() > UNIX_EPOCH);
-}
-
 fn start() -> Moment {
-    Moment::new(instant(), UNIX_EPOCH + Duration::from_secs(1_800_000_000))
+    Moment::new(
+        crumbkit_clock::now(),
+        UNIX_EPOCH + Duration::from_secs(1_800_000_000),
+    )
 }
 
 #[test]
@@ -43,4 +29,13 @@ fn a_suspend_or_a_clock_set_forward_makes_an_age_the_wall_time_elapsed() {
     let earlier = start();
     let later = Moment::new(earlier.instant + HOUR, earlier.wall + 25 * HOUR);
     assert_eq!(later.since(earlier), 25 * HOUR);
+}
+
+#[test]
+fn a_moment_of_a_clock_reads_both_of_its_clocks() {
+    let clock = crumbkit_clock::ManualClock::new();
+    let earlier = Moment::of(&clock);
+    assert_eq!((earlier.instant, earlier.wall), (clock.now(), clock.wall()));
+    clock.advance(HOUR);
+    assert_eq!(Moment::of(&clock).since(earlier), HOUR);
 }

@@ -12,10 +12,11 @@ pub use config::{
     ProxyConfigError, ProxyIssuer, ProxyLink,
 };
 
-use crate::clock::{Clock, SystemClock, moment_of};
 use crate::keys::{KeyCache, KeyError, KeySet};
 use crate::provider;
 use crate::refusal::{ProxyConnectError, ProxyRefusal};
+use crumbkit_clock::{Clock, SystemClock};
+use flare_core::moment::Moment;
 use flare_core::{AuthError, Authenticator, Credential, Principal};
 use secrecy::ExposeSecret as _;
 use std::fmt;
@@ -61,7 +62,7 @@ impl<C: Clock> ProxyAuthenticator<C> {
         let rule = config.algorithms.key_rule();
         let keys = KeySet::parse_under(&body, rule).ok_or(ProxyConnectError::Unusable)?;
         Ok(Self {
-            keys: KeyCache::under(keys, moment_of(&clock), rule),
+            keys: KeyCache::under(keys, Moment::of(&clock), rule),
             config,
             client,
             clock,
@@ -90,11 +91,11 @@ impl<C: Clock> ProxyAuthenticator<C> {
         };
         let token = secret.expose_secret();
         let (algorithm, kid) = claims::header(token, &self.config)?;
-        let now = self.clock.now();
+        let now = self.clock.wall();
         let url = self.config.jwks_url.url();
         let key = self
             .keys
-            .key_with(&kid, moment_of(&self.clock), || {
+            .key_with(&kid, Moment::of(&self.clock), || {
                 provider::fetch(&self.client, url.clone())
             })
             .await

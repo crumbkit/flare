@@ -5,10 +5,10 @@
 //! with AES-256-GCM under a key from the sealing key store (`seal.rs`), so
 //! no `start` stores anything server-side.
 
-use crate::clock::unix_seconds;
 use crate::config::{ConfigError, OidcConfig};
 use crate::refusal::SignInRefusal;
 use crate::seal::Sealer;
+use crate::time::unix_seconds;
 use aws_lc_rs::{constant_time, digest, rand};
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;

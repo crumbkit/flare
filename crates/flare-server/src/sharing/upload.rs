@@ -35,7 +35,7 @@ use super::call::share_id;
 use super::convert::share_error;
 use super::tokens::random_id;
 use super::{Answer, Refusal, Sharing, check_share, check_version};
-use crate::clock::Clock;
+use crumbkit_clock::Clock;
 use flare_contract::{ApiCode, ShareRequest, VersionRequest};
 use flare_core::{
     CommentStore, Creators, CursorStore, FileStore, FlareError, GrantStore, Group, NewFlare,

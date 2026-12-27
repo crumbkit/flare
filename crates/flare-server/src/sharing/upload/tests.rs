@@ -10,7 +10,7 @@ use super::super::files::NoFiles;
 use super::super::{ReadRefusal, Sharing};
 use super::prepare::tests::png;
 use super::{COMMIT_WINDOW, ImagePart, Upload, Uploaded};
-use crate::clock::{Clock, SystemClock};
+use crumbkit_clock::{Clock, SystemClock};
 use dynamodb::{Gap, Table, Write};
 use flare_auth_oidc::{Admit, AllowEntry, AllowList};
 use flare_contract::{ApiCode, Format, ShareRequest, Shared, VersionRequest};
@@ -721,9 +721,9 @@ async fn a_share_whose_save_is_still_in_progress_twice_is_saved_once_without_a_6
 
 #[tokio::test]
 async fn a_share_whose_save_runs_into_its_timeout_is_sent_again_after_6_more_seconds() {
-    let started = flare_core::clock::instant();
+    let started = crumbkit_clock::now();
     saves_one_share_with_its_files(create(&TWO), &[Write::Hang], Write::Answer, Gap::Store).await;
-    let took = flare_core::clock::elapsed(started);
+    let took = crumbkit_clock::since(started);
     let (timeout, gap) = (Duration::from_secs(6), Duration::from_secs(6));
     assert!(took >= timeout + gap, "{took:?}");
 }

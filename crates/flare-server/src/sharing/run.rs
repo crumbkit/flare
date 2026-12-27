@@ -7,7 +7,7 @@ use super::{
     Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
     Sharing, TokenCheck, Versions,
 };
-use crate::clock::{Clock, SystemClock};
+use crumbkit_clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{

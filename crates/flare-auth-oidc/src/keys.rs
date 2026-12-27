@@ -3,8 +3,8 @@
 //! RS256; the proxy sign-in also keeps P-256 keys for ES256, as its
 //! [`KeyRule`] says.
 
-use crate::clock::Moment;
 use crate::provider::{Provider, ReplyError};
+use flare_core::moment::Moment;
 use jsonwebtoken::DecodingKey;
 use serde::Deserialize;
 use std::collections::HashMap;

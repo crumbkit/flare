@@ -232,7 +232,6 @@
 
 mod allow;
 mod authenticator;
-mod clock;
 mod config;
 mod file_secret;
 mod flow;
@@ -245,14 +244,13 @@ mod seal;
 mod secret;
 mod session;
 mod stores;
+mod time;
 mod token;
 
 pub use allow::{Admit, AdmitRefusal, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
 pub use authenticator::OidcAuthenticator;
-#[cfg(feature = "testing")]
-pub use clock::TestClock;
-pub use clock::{Clock, SystemClock};
 pub use config::{ClientId, ConfigError, IssuerUrl, OidcConfig, RedirectUri};
+pub use crumbkit_clock::{Clock, SystemClock};
 pub use file_secret::FileSecret;
 /// The verified address that sign-in admits, defined in `flare-core`.
 pub use flare_core::Email;
@@ -268,3 +266,5 @@ pub use refusal::{
 };
 pub use secret::{ClientSecretSource, FixedSecret};
 pub use session::SignedIn;
+#[cfg(feature = "testing")]
+pub use time::TestClock;
