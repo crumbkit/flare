@@ -154,7 +154,9 @@ test("an uploaded Compliance page draws in the sandboxed frame with no policy vi
   expect(reached).toBe("blocked");
 
   // The one violation after the file drew is the probe's own request.
-  expect(violations).toEqual([`connect-src blocked ${origin}/api/shares?scope=mine`]);
+  await expect
+    .poll(() => violations)
+    .toEqual([`connect-src blocked ${origin}/api/shares?scope=mine`]);
   violations.length = 0;
 
   // A message from the file to the reading page changes nothing there:
