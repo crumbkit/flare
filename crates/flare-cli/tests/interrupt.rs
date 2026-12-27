@@ -1,8 +1,10 @@
 //! Ctrl-C during a share command: flare ends the program it started (the
 //! token command, the Keychain program or the opener), writes its usage
 //! line marked as interrupted, and then ends as SIGINT ends a program. A
-//! token command that finishes leaves the line as before. A failure
-//! prints no token, header or server address.
+//! token command that finishes leaves the line as before. A failed check
+//! of the Ctrl-C run prints no token, header or server address; a failed
+//! login, logout or listing before or after it prints flare's output,
+//! which names the fake server's loopback address.
 #![cfg(test)]
 
 #[path = "support/api.rs"]
