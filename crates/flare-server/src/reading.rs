@@ -38,15 +38,11 @@
 //! mockup (option a), which opens that address in a new tab.
 
 use crate::appearance::Look;
+use crate::dates::{self, Form};
 use crate::docs::escape;
 use crate::header::header_with;
 use crate::sharing::{Count, Reading, ResponseCount};
 use flare_render::Article;
-
-/// The months, as the date on the page names them.
-const MONTHS: [&str; 12] = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
-];
 
 /// Up to two capital letters for `address`: the first letters of the first
 /// two words of its local part, or the first two letters of a one-word local
@@ -67,24 +63,6 @@ pub(crate) fn initials(address: &str) -> String {
         [] => String::from("?"),
     };
     letters.to_uppercase()
-}
-
-/// The date of `seconds` since 1970 as the page shows it, such as
-/// "21 Nov 2026", and as an RFC 3339 time for the `<time>` element.
-pub(crate) fn date(seconds: u64) -> (String, String) {
-    let stamp = flare_contract::utc(seconds);
-    let mut parts = stamp.get(..10).unwrap_or_default().split('-');
-    let (Some(year), Some(month), Some(day)) = (parts.next(), parts.next(), parts.next()) else {
-        return (stamp.clone(), stamp);
-    };
-    let month = month
-        .parse::<usize>()
-        .ok()
-        .and_then(|month| MONTHS.get(month.wrapping_sub(1)))
-        .copied()
-        .unwrap_or(month);
-    let day = day.trim_start_matches('0');
-    (format!("{day} {month} {year}"), stamp)
 }
 
 /// The comment count as the line under the header shows it, in the words
@@ -170,7 +148,6 @@ fn meta_line(reading: &Reading) -> String {
             .collect::<Vec<_>>()
             .join(", "),
     };
-    let (shown, stamp) = date(reading.published);
     let chips = chips(reading);
     let asked = if reading.asked.is_empty() {
         String::new()
@@ -181,11 +158,10 @@ fn meta_line(reading: &Reading) -> String {
         )
     };
     format!(
-        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} {version} \u{b7} <time datetime=\"{stamp}\">{shown}</time></span></div>{asked}{chips}</div>\n",
+        "<div class=\"share-meta\"><div class=\"line\"><span class=\"who\" aria-hidden=\"true\">{initials}</span><span>Shared by {owner} with {with}</span><span>\u{b7} {version} \u{b7} {date}</span></div>{asked}{chips}</div>\n",
         initials = escape(&initials(&reading.owner)),
         version = versions::picker(reading),
-        stamp = escape(&stamp),
-        shown = escape(&shown),
+        date = dates::element(reading.published, Form::Short),
     )
 }
 

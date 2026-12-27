@@ -250,6 +250,12 @@ because the policy has no `'unsafe-eval'`.
 - Shiki colours code with GitHub Light and GitHub Dark. Five theme colours
   that fall below a 4.5:1 contrast on the code background are replaced with
   darker or lighter GitHub colours.
+- The server writes each date in UTC, such as "21 Nov 2026" on the reading
+  page, the uploaded page's caption and Shared by me, and "21 November
+  2026" on the no-access page and the flare command's confirmation page.
+  The menus script, which each of those pages loads, writes each date again
+  in the reader's own time zone in the same form. Without scripts a reader
+  sees the UTC date. The usage page names UTC and keeps its times in UTC.
 
 ### Languages
 

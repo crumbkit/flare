@@ -10,6 +10,7 @@
 
 use super::Counted;
 use crate::appearance::Look;
+use crate::dates::{self, Form};
 use crate::docs::escape;
 use crate::header::header;
 use crate::reading::script_tags;
@@ -27,47 +28,19 @@ const WEEKS_NOTE: &str = "Monday to Sunday, in UTC.";
 /// The foot's words.
 const FOOT: &str = "This page counts what the stores hold. Page views, sign-ins and refusals are not counted here; they stay in the server's log lines.";
 
-const MONTHS: [&str; 12] = [
-    "January",
-    "February",
-    "March",
-    "April",
-    "May",
-    "June",
-    "July",
-    "August",
-    "September",
-    "October",
-    "November",
-    "December",
-];
-
-/// The parts of a UTC time: year, month from 1, day, hour and minute.
-fn parts(seconds: u64) -> (String, usize, String, String, String) {
-    let stamp = utc(seconds);
-    let piece = |range: std::ops::Range<usize>| stamp.get(range).unwrap_or_default().to_owned();
-    let month = piece(5..7).parse().unwrap_or(1);
-    let day = piece(8..10).trim_start_matches('0').to_owned();
-    (piece(0..4), month, day, piece(11..13), piece(14..16))
-}
-
-fn month_name(month: usize) -> &'static str {
-    MONTHS.get(month.wrapping_sub(1)).copied().unwrap_or("")
-}
-
-/// "Counted at 21:05 UTC on 13 December 2026."
+/// "Counted at 21:05 UTC on 13 December 2026." The page names UTC and
+/// counts UTC weeks, so its times stay in UTC for every reader.
 pub(crate) fn stamp(seconds: u64) -> String {
-    let (year, month, day, hour, minute) = parts(seconds);
     format!(
-        "Counted at {hour}:{minute} UTC on {day} {} {year}.",
-        month_name(month)
+        "Counted at {} UTC on {}.",
+        dates::clock(seconds),
+        dates::date(seconds, Form::Long)
     )
 }
 
 /// A week's label, such as "14 Sep".
 pub(crate) fn week_label(seconds: u64) -> String {
-    let (_, month, day, _, _) = parts(seconds);
-    format!("{day} {}", month_name(month).get(..3).unwrap_or(""))
+    dates::day_month(seconds)
 }
 
 /// A count with commas between each group of three digits, such as "1,186".

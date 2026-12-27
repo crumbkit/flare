@@ -21,7 +21,8 @@ use crate::auth::Admitted;
 use crate::docs::escape;
 use crate::header::header;
 use crate::problem::{Code, Help, Problem};
-use crate::reading::{date, script_tags};
+use crate::dates::{self, Form};
+use crate::reading::script_tags;
 use crate::reply::Reply;
 use crate::sharing::{Owned, OwnedRefusal, OwnedRow};
 use crate::sign_in::HostedSignIn;
@@ -64,15 +65,13 @@ const NAV: &str = "<a href=\"/inbox\">Inbox</a><a class=\"on\" href=\"/mine\" ar
 
 /// One row of the list.
 fn row(row: &OwnedRow) -> String {
-    let (shown, stamp) = date(row.shared);
     format!(
-        "<li class=\"item\"><div class=\"item-main\"><a class=\"item-title\" href=\"/s/{id}\">{title}</a><div class=\"item-meta\"><span class=\"chip\">{format}</span><span>version {version}</span></div></div><div class=\"item-side\">first shared <time datetime=\"{stamp}\">{shown}</time></div></li>",
+        "<li class=\"item\"><div class=\"item-main\"><a class=\"item-title\" href=\"/s/{id}\">{title}</a><div class=\"item-meta\"><span class=\"chip\">{format}</span><span>version {version}</span></div></div><div class=\"item-side\">first shared {date}</div></li>",
         id = escape(&row.id),
         title = escape(&row.title),
         format = if row.html { "HTML" } else { "Markdown" },
         version = row.version,
-        stamp = escape(&stamp),
-        shown = escape(&shown),
+        date = dates::element(row.shared, Form::Short),
     )
 }
 

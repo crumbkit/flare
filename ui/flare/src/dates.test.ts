@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { shownDate, showDates } from "./dates.ts";
+import { showDates, shownDate } from "./dates.ts";
 
 /** 21 November 2026 at 23:30 UTC, which is 22 November in Berlin. */
 const LATE = "2026-11-21T23:30:00Z";

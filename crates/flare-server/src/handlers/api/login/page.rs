@@ -5,7 +5,8 @@
 
 use crate::appearance::Look;
 use crate::docs::escape;
-use crate::handlers::access::{NAV, long_date};
+use crate::dates::{self, Form};
+use crate::handlers::access::NAV;
 use crate::header::header;
 use crate::reading::script_tags;
 
@@ -77,15 +78,13 @@ pub(super) fn confirm(look: &Look<'_>, page: &Confirm<'_>, menus: Option<&str>) 
             escape(out)
         )
     });
-    let (until, stamp) = long_date(page.expires);
     let main = format!(
-        "<form class=\"gate\" method=\"post\" action=\"/cli/login\">{token}<h1>Sign in the flare command on this computer?</h1><p>A <code>flare login</code> command is asking to use your {brand} account. Press Allow only if you started it on this computer just now and the code below matches the code in your terminal.</p><dl class=\"facts\"><dt>Account</dt><dd><span>{account}</span>{other}</dd><dt>What it can do</dt><dd><span>What you can do on this site, such as sharing flares, reading the flares shared with you, and commenting.</span></dd><dt>For how long</dt><dd><span>{days} days, until <time datetime=\"{stamp}\">{until}</time>.</span><span class=\"sub\"><code>flare logout</code> on this computer ends it sooner.</span></dd><dt>Code</dt><dd><code class=\"match\">{code}</code><span class=\"sub\">Your terminal shows a code too. It must be the same.</span></dd></dl><p class=\"muted\">If you press Allow, <code>flare</code> saves a token on this computer. A token is a secret key that lets <code>flare</code> use your account without opening a browser. Allow works only in a browser on the same computer as the terminal.</p><div class=\"acts\"><button class=\"btn\" type=\"submit\" name=\"answer\" value=\"allow\" autofocus>Allow</button><button class=\"ghost\" type=\"submit\" name=\"answer\" value=\"cancel\">Cancel</button><span class=\"muted\">Cancel stops this sign-in.</span></div></form>",
+        "<form class=\"gate\" method=\"post\" action=\"/cli/login\">{token}<h1>Sign in the flare command on this computer?</h1><p>A <code>flare login</code> command is asking to use your {brand} account. Press Allow only if you started it on this computer just now and the code below matches the code in your terminal.</p><dl class=\"facts\"><dt>Account</dt><dd><span>{account}</span>{other}</dd><dt>What it can do</dt><dd><span>What you can do on this site, such as sharing flares, reading the flares shared with you, and commenting.</span></dd><dt>For how long</dt><dd><span>{days} days, until {until}.</span><span class=\"sub\"><code>flare logout</code> on this computer ends it sooner.</span></dd><dt>Code</dt><dd><code class=\"match\">{code}</code><span class=\"sub\">Your terminal shows a code too. It must be the same.</span></dd></dl><p class=\"muted\">If you press Allow, <code>flare</code> saves a token on this computer. A token is a secret key that lets <code>flare</code> use your account without opening a browser. Allow works only in a browser on the same computer as the terminal.</p><div class=\"acts\"><button class=\"btn\" type=\"submit\" name=\"answer\" value=\"allow\" autofocus>Allow</button><button class=\"ghost\" type=\"submit\" name=\"answer\" value=\"cancel\">Cancel</button><span class=\"muted\">Cancel stops this sign-in.</span></div></form>",
         token = page.token_input,
         brand = escape(look.brand.name()),
         account = escape(page.account),
         days = page.days,
-        stamp = escape(&stamp),
-        until = escape(&until),
+        until = dates::element(page.expires, Form::Long),
         code = escape(page.code),
     );
     document(
