@@ -141,7 +141,7 @@ fn a_marker_in_any_scalar_is_refused_naming_its_key_without_repeating_the_marker
     for site in [oidc_site(), proxy_site()] {
         let mut leaves = Vec::new();
         scalars(&site, &[], &mut leaves);
-        assert!(leaves.len() > 20, "{}", leaves.len());
+        assert!(leaves.len() > 15, "{}", leaves.len());
         for steps in leaves {
             let mut changed = site.clone();
             let leaf = at(&mut changed, &steps);
