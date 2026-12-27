@@ -186,6 +186,9 @@ pub(crate) struct Refusal {
     pub(crate) errors: Vec<flare_contract::SearchError>,
     /// The members a team change wrote before a store refusal stopped it.
     pub(crate) changed: Vec<String>,
+    /// The `with` identifier refused, exactly as the request sent it.
+    /// A box keeps the refusal under clippy's size limit for an error.
+    pub(crate) recipient: Option<Box<str>>,
 }
 
 impl From<BodyRefused> for Refusal {
@@ -196,6 +199,7 @@ impl From<BodyRefused> for Refusal {
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         }
     }
 }
@@ -208,6 +212,7 @@ impl From<ApiCode> for Refusal {
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         }
     }
 }

@@ -110,6 +110,7 @@ where
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         })?;
         let code = code_digest(&request.code).ok_or(ApiCode::CodeRefused)?;
         let (used, spent) = self

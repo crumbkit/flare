@@ -368,7 +368,10 @@ fn a_team_grant_that_finds_the_team_deleted_after_its_write_removes_itself() {
             .shares()
             .grant_group(&person("alice"), &id(1), &design(), at(3)),
     );
-    assert_eq!(granted.unwrap_err(), ShareError::TeamNotFound);
+    assert_eq!(
+        granted.unwrap_err(),
+        ShareError::TeamNotFound(team("design"))
+    );
     assert_eq!(grantees(&flares, "alice", 1), Vec::<String>::new());
 }
 

@@ -1,20 +1,6 @@
-// How a comment's author and time show: the author's initials beside their
-// identifier, as the reading page shows its owner, and the time of a post as
-// the comment parts mockup draws it, such as "21 Nov, 16:02".
-
-/**
- * Up to two capital letters for `identifier`: the first letters of the first
- * two words of its local part, or the first two letters of a one-word local
- * part. flare-server's reading.rs gives the owner's initials by the same rule.
- */
-export function initials(identifier: string): string {
-  const local = identifier.split("@")[0] ?? "";
-  const words = local.split(/[._+-]/).filter((word) => word !== "");
-  const [first, second] = words;
-  if (first === undefined) return "?";
-  const letters = second === undefined ? [...first].slice(0, 2) : [first[0], second[0]];
-  return letters.join("").toUpperCase();
-}
+// How the time of a post shows, as the comment parts mockup draws it, such
+// as "21 Nov, 16:02". A comment's author shows by the initials of
+// ../initials.ts beside their identifier.
 
 /** How long after a post its time still shows as "just now". */
 const JUST_NOW_MS = 60_000;

@@ -51,7 +51,7 @@ describe("sharingDialog", () => {
     const share = dialog({
       kind: "refused",
       code: "flare::recipients::not_an_address",
-      detail: "an is not an email address",
+      recipient: "an",
     });
     share.pick({ kind: "person", person: "ana@example.org" });
     share.pick({ kind: "typed", text: "an" });
@@ -70,12 +70,42 @@ describe("sharingDialog", () => {
     const share = dialog({
       kind: "refused",
       code: "flare::recipients::not_a_username",
-      detail: "sam@example.org is not a username",
+      recipient: "sam@example.org",
     });
     share.pick({ kind: "typed", text: "sam@example.org" });
     await share.share();
     share.unpick("sam@example.org");
     expect(share.getSnapshot().phase).toEqual({ phase: "editing" });
+  });
+
+  it("marks the refused team, and nothing when the refusal names no pick", async () => {
+    const team = dialog({
+      kind: "refused",
+      code: "flare::teams::not_found",
+      recipient: "team:desgin",
+    });
+    team.pick({ kind: "team", name: "design" });
+    team.pick({ kind: "team", name: "desgin" });
+    await team.share();
+    expect(team.getSnapshot().phase).toEqual({
+      phase: "failed",
+      failure: "refused",
+      code: "flare::teams::not_found",
+      refused: "team:desgin",
+    });
+    for (const outcome of [
+      { kind: "refused", code: "flare::grants::too_many" },
+      { kind: "refused", code: "flare::teams::not_found", recipient: "team:other" },
+    ] as const) {
+      const share = dialog(outcome);
+      share.pick({ kind: "team", name: "design" });
+      await share.share();
+      expect(share.getSnapshot().phase).toEqual({
+        phase: "failed",
+        failure: "refused",
+        code: outcome.code,
+      });
+    }
   });
 
   it("keeps every pick when Flare does not answer, and Try again sends them again", async () => {

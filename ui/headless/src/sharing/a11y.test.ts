@@ -61,12 +61,20 @@ describe("the sharing dialog's words", () => {
     expect(refusalMessage("flare::recipients::not_a_username", "sam@example.org").title).toBe(
       "Each name is a username on this deployment.",
     );
-    expect(refusalMessage("flare::teams::not_found", "team:x").title).toBe(
-      "No team called team:x that you belong to.",
-    );
     expect(refusalMessage("flare::grants::too_many", undefined).title).toBe(
       "This flare already has 256 grants. Remove one to add another.",
     );
+  });
+
+  it("names a refused team without team: and says the attempt added nobody, for both team codes", () => {
+    for (const code of ["flare::teams::not_found", "flare::teams::not_a_member"]) {
+      expect(refusalMessage(code, "team:desgin")).toEqual({
+        title: 'You are not in a team called "desgin".',
+        detail:
+          "This attempt added nobody. Remove the team or correct its name, then press Share again.",
+      });
+      expect(refusalMessage(code, undefined).title).toBe("You are not in a team with that name.");
+    }
   });
 
   it("asks before it removes a grant", () => {

@@ -34,12 +34,13 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-const problem = (code: string, status: number, detail?: string) => ({
+const problem = (code: string, status: number, recipient?: string) => ({
   type: "about:blank",
   title: "Refused",
   status,
   code,
-  ...(detail === undefined ? {} : { detail }),
+  detail: "a sentence the dialog does not read",
+  ...(recipient === undefined ? {} : { recipient }),
 });
 
 describe("the sharing schemas", () => {
@@ -172,14 +173,19 @@ describe("the granter", () => {
     });
   });
 
-  it("keeps a refusal's code and detail", async () => {
+  it("keeps a refusal's code and the recipient it refused", async () => {
     vi.stubGlobal("fetch", async () =>
-      json(400, problem("flare::recipients::not_an_address", 400, "an is not an email address")),
+      json(404, problem("flare::teams::not_found", 404, "team:desgin")),
     );
-    expect(await granter("f1")({ with: ["an"] })).toEqual({
+    expect(await granter("f1")({ with: ["team:design", "team:desgin"] })).toEqual({
       kind: "refused",
-      code: "flare::recipients::not_an_address",
-      detail: "an is not an email address",
+      code: "flare::teams::not_found",
+      recipient: "team:desgin",
+    });
+    vi.stubGlobal("fetch", async () => json(409, problem("flare::grants::too_many", 409)));
+    expect(await granter("f1")({ with: ["ana@example.org"] })).toEqual({
+      kind: "refused",
+      code: "flare::grants::too_many",
     });
   });
 

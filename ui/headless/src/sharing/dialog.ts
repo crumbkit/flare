@@ -13,12 +13,13 @@ export interface GrantRequest {
 }
 
 /**
- * What a grant request did. `refused` carries the problem's code and its
- * detail, which names the refused identifier for a recipient refusal.
+ * What a grant request did. `refused` carries the problem's code and, for a
+ * refusal of one person or team, the `with` identifier it refused, exactly
+ * as the request sent it.
  */
 export type GrantOutcome =
   | { readonly kind: "granted" }
-  | { readonly kind: "refused"; readonly code: string; readonly detail?: string }
+  | { readonly kind: "refused"; readonly code: string; readonly recipient?: string }
   | { readonly kind: "no-answer" };
 
 /** Sends one grant request. */
@@ -58,10 +59,9 @@ export interface SharingDialogController {
   share(): Promise<boolean>;
 }
 
-/** The pick of `picks` whose name begins the refusal's detail, as in "an is not an email address". */
-function refusedName(picks: readonly Pick[], detail: string | undefined): string | undefined {
-  if (detail === undefined) return undefined;
-  return picks.map(wireName).find((name) => detail.startsWith(`${name} is not`));
+/** The name of the pick of `picks` that the refusal names as its recipient. */
+function refusedName(picks: readonly Pick[], recipient: string | undefined): string | undefined {
+  return picks.map(wireName).find((name) => name === recipient);
 }
 
 export function sharingDialog(grant: Grant): SharingDialogController {
@@ -123,7 +123,7 @@ export function sharingDialog(grant: Grant): SharingDialogController {
           set({ ...state, phase: { phase: "failed", failure: "no-answer" } });
           return false;
         case "refused": {
-          const refused = refusedName(state.picks, outcome.detail);
+          const refused = refusedName(state.picks, outcome.recipient);
           set({
             ...state,
             phase: {

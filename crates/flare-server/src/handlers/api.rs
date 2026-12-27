@@ -136,6 +136,9 @@ fn refused(refusal: Refusal, origin: &str) -> Reply {
     if let Some(share) = refusal.share {
         document = document.with_flare(share);
     }
+    if let Some(recipient) = refusal.recipient {
+        document = document.with_recipient(recipient);
+    }
     let document = document
         .with_errors(refusal.errors)
         .with_changed(refusal.changed);
@@ -171,6 +174,7 @@ where
         share: None,
         errors: Vec::new(),
         changed: Vec::new(),
+        recipient: None,
     }))
 }
 

@@ -124,7 +124,7 @@ pub(super) fn share_error(error: ShareError) -> ApiCode {
         ShareError::KindChanged => ApiCode::VersionKindChanged,
         ShareError::NoPerson(IdentityKind::Username) => ApiCode::NoUsername,
         ShareError::NoPerson(_) => ApiCode::NoVerifiedEmail,
-        ShareError::TeamNotFound => ApiCode::TeamNotFound,
+        ShareError::TeamNotFound(_) => ApiCode::TeamNotFound,
         ShareError::EveryoneUnbounded => ApiCode::EveryoneUnbounded,
         _ => ApiCode::SharesUnavailable,
     }
@@ -151,7 +151,11 @@ pub(super) fn flare_error(error: FlareError) -> Refusal {
             share: Some(share.as_str().to_owned()),
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         },
+        FlareError::Share(ShareError::TeamNotFound(team)) => {
+            team_not_found(&Group::Team(team).to_string())
+        }
         FlareError::Share(error) => share_error(error).into(),
         FlareError::CommentNotFound => ApiCode::CommentNotFound.into(),
         FlareError::NotCommentAuthor => ApiCode::NotCommentAuthor.into(),
@@ -169,6 +173,16 @@ pub(super) fn flare_error(error: FlareError) -> Refusal {
     }
 }
 
+/// The refusal of a team the caller is not in, or of a malformed team
+/// name, naming the `with` identifier `sent` as the request sent it. A
+/// missing team answers the same.
+pub(super) fn team_not_found(sent: &str) -> Refusal {
+    Refusal {
+        recipient: Some(sent.into()),
+        ..ApiCode::TeamNotFound.into()
+    }
+}
+
 /// The refusal for a recipient that does not resolve.
 pub(super) fn recipient_error(error: RecipientError, identifier: &str) -> Refusal {
     match error {
@@ -178,6 +192,7 @@ pub(super) fn recipient_error(error: RecipientError, identifier: &str) -> Refusa
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: Some(identifier.into()),
         },
         RecipientError::NotAUsername => Refusal {
             code: ApiCode::NotAUsername,
@@ -185,6 +200,7 @@ pub(super) fn recipient_error(error: RecipientError, identifier: &str) -> Refusa
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: Some(identifier.into()),
         },
         _ => ApiCode::RecipientsUnavailable.into(),
     }

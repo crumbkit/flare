@@ -8,6 +8,8 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- The sharing dialog marks and names a person or team that a share
+  refuses, and draws initials by the rule that the comments use.
 - When a team's directory id changes while a grant to it is written, that
   grant answers `flare::teams::not_found` and removes the team's grant
   only while it records the id that grant wrote, so a grant written

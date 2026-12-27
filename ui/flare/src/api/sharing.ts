@@ -3,7 +3,7 @@
 // RecipientForgotten (schema/flare-api.schema.json), and the functions the
 // headless dialog calls, each answering a result for every outcome so the
 // dialog never sees a thrown error. A refused grant keeps the problem
-// document's code and detail, which name the refused identifier.
+// document's code and the recipient it refused, when it names one.
 import type { GrantOutcome, GrantRequest } from "@flare/headless/sharing/dialog";
 import type {
   GrantEntry,
@@ -69,7 +69,7 @@ const wireTeamList = z.object({
   ),
 });
 
-const wireProblem = z.object({ code: z.string(), detail: z.string().optional() });
+const wireProblem = z.object({ code: z.string(), recipient: z.string().optional() });
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
@@ -132,7 +132,7 @@ export function granter(id: string): (body: GrantRequest) => Promise<GrantOutcom
     return {
       kind: "refused",
       code: parsed.code,
-      ...(parsed.detail === undefined ? {} : { detail: parsed.detail }),
+      ...(parsed.recipient === undefined ? {} : { recipient: parsed.recipient }),
     };
   };
 }

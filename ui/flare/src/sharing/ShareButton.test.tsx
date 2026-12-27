@@ -82,16 +82,42 @@ describe("ShareButton", () => {
       suggest: async () => ({ recipients: [], teams: [] }),
       grant: async () => ({
         kind: "refused",
-        code: "flare::recipients::not_an_address",
-        detail: "an is not an email address",
+        code: "flare::teams::not_found",
+        recipient: "team:desgin",
       }),
     });
     await user.click(screen.getByRole("button", { name: "Share" }));
-    await user.keyboard("an{Enter}");
-    await user.click(screen.getByRole("button", { name: "Share with 1" }));
+    await user.keyboard("team:design{Enter}team:desgin{Enter}");
+    await user.click(screen.getByRole("button", { name: "Share with 2" }));
     const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("flare::recipients::not_an_address");
-    expect(screen.getByText("an", { selector: ".t" }).closest(".pick")).toHaveClass("bad");
+    expect(alert).toHaveTextContent('You are not in a team called "desgin".');
+    expect(alert).toHaveTextContent("flare::teams::not_found");
+    const chip = screen.getByText("team:desgin", { selector: ".t" }).closest(".pick");
+    expect(chip).toHaveClass("bad");
+    expect(chip).toHaveAttribute("aria-invalid", "true");
+    expect(screen.getByText("team:design", { selector: ".t" }).closest(".pick")).not.toHaveClass(
+      "bad",
+    );
+  });
+
+  it("draws each avatar by the comments' initials rule", async () => {
+    const user = userEvent.setup();
+    share({
+      suggest: async () => ({
+        recipients: [
+          { person: "ana.okafor@example.org", lastShared: "2026-12-12T09:00:00Z", shares: 7 },
+          { person: "123@example.org", lastShared: "2026-12-11T09:00:00Z", shares: 1 },
+        ],
+        teams: [{ name: "release-notes", role: "member", members: 4 }],
+      }),
+    });
+    await user.click(screen.getByRole("button", { name: "Share" }));
+    await user.keyboard("e");
+    const avatar = async (name: RegExp) =>
+      (await screen.findByRole("option", { name })).querySelector(".av")?.textContent;
+    expect(await avatar(/ana\.okafor@example\.org/)).toBe("AO");
+    expect(await avatar(/123@example\.org/)).toBe("12");
+    expect(await avatar(/release-notes/)).toBe("RN");
   });
 
   it("closes from Cancel and calls nothing", async () => {

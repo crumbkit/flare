@@ -364,3 +364,24 @@ fn the_through_team_refusal_says_that_leaving_the_team_ends_its_other_shares() {
          ask the flare's owner to revoke it"
     );
 }
+
+#[test]
+fn a_refusal_of_one_recipient_names_it_as_sent_and_other_problems_carry_no_recipient() {
+    let problem = ProblemDocument::new(ApiCode::TeamNotFound, "https://f.example")
+        .with_recipient("team:desgin");
+    let value = serde_json::to_value(&problem).unwrap();
+    assert_eq!(value["recipient"], "team:desgin");
+    let back: ProblemDocument = serde_json::from_value(value).unwrap();
+    assert_eq!(back.recipient.as_deref(), Some("team:desgin"));
+    let plain = serde_json::to_value(ProblemDocument::new(
+        ApiCode::TeamNotFound,
+        "https://f.example",
+    ))
+    .unwrap();
+    assert!(plain.get("recipient").is_none(), "{plain}");
+    let older: ProblemDocument = serde_json::from_str(
+        r#"{"type":"about:blank","title":"t","status":404,"code":"flare::teams::not_found"}"#,
+    )
+    .unwrap();
+    assert_eq!(older.recipient, None);
+}

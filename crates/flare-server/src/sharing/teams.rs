@@ -39,6 +39,7 @@ where
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         })?;
         let team = self
             .flares

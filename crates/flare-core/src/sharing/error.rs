@@ -2,11 +2,13 @@
 
 use super::Refusal;
 use crate::IdentityKind;
+use crate::TeamName;
 use crate::store::{FileStoreError, GrantStoreError, ShareStoreError};
 
 /// Why the [`Shares`](super::Shares) service refused a request. No variant
-/// carries an address or a username, so no answer holds one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+/// carries an address or a username, so no answer holds one. Only
+/// `TeamNotFound` carries a name: the team name that the caller sent.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ShareError {
     /// The share does not exist, or the caller has no standing in it. The
@@ -60,9 +62,9 @@ pub enum ShareError {
     NoPerson(IdentityKind),
     /// A named team does not exist, is deleted, or the caller is not a
     /// member. The three give the same answer, so no one learns which team
-    /// names exist.
+    /// names exist. The error holds the name that the caller sent.
     #[error("no such team")]
-    TeamNotFound,
+    TeamNotFound(TeamName),
     /// The deployment admits anyone to sign in and its
     /// `everyone_signed_in` setting is off, so a grant to everyone would
     /// open the share to every account, and it is refused.

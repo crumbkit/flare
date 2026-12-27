@@ -195,8 +195,12 @@ export function refusalMessage(
     case "flare::teams::not_found":
     case "flare::teams::not_a_member":
       return {
-        title: `No team called ${refused ?? "that name"} that you belong to.`,
-        detail: nothing,
+        title:
+          refused === undefined
+            ? "You are not in a team with that name."
+            : `You are not in a team called "${refused.replace(/^team:/, "")}".`,
+        detail:
+          "This attempt added nobody. Remove the team or correct its name, then press Share again.",
       };
     case "flare::grants::too_many":
       return {

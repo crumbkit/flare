@@ -31,6 +31,7 @@ fn refused(code: ApiCode, index: usize) -> Refusal {
         share: None,
         errors: Vec::new(),
         changed: Vec::new(),
+        recipient: None,
     }
 }
 
@@ -60,6 +61,7 @@ fn checked(markdown: &str, parts: &[ImagePart]) -> Result<Vec<ImagePath>, Refusa
             share: None,
             errors: Vec::new(),
             changed: Vec::new(),
+            recipient: None,
         });
     }
     let shown = flare_render::image_paths(markdown);

@@ -1,15 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initials, shownTime } from "./format.ts";
-
-describe("initials", () => {
-  it("come from the first two words of an identifier's local part, as the page shows the owner's", () => {
-    expect(initials("priya.nair@example.com")).toBe("PN");
-    expect(initials("ana_okafor@example.com")).toBe("AO");
-    expect(initials("bob@example.com")).toBe("BO");
-    expect(initials("x@example.com")).toBe("X");
-    expect(initials("@example.com")).toBe("?");
-  });
-});
+import { shownTime } from "./format.ts";
 
 describe("the time of a post", () => {
   const now = Date.parse("2026-11-23T10:00:00Z");

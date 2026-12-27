@@ -289,7 +289,7 @@ fn a_reader_is_refused_when_granting_revoking_listing_grants_or_publishing() {
                 .err(),
         ]
     });
-    assert_eq!(answers, [Some(ShareError::Forbidden); 4]);
+    assert_eq!(answers, [const { Some(ShareError::Forbidden) }; 4]);
     assert!(block_on(shares.open(&bob, &id(1), None)).is_ok());
 }
 
@@ -590,7 +590,7 @@ fn a_principal_with_no_verified_email_gets_no_verified_email_on_every_method() {
     });
     assert_eq!(
         answers,
-        [Some(ShareError::NoPerson(flare_core::IdentityKind::Email)); 10]
+        [const { Some(ShareError::NoPerson(flare_core::IdentityKind::Email)) }; 10]
     );
     assert!(block_on(shares.open(&alice(), &id(1), None)).is_ok());
 }
@@ -767,7 +767,7 @@ fn every_failing_store_gives_unavailable_and_never_gives_access() {
                     .err(),
             ]
         });
-        assert_eq!(answers, [Some(ShareError::Unavailable); 9]);
+        assert_eq!(answers, [const { Some(ShareError::Unavailable) }; 9]);
     }
 
     // Every grant store method fails: no one but the owner gets in, and
@@ -794,7 +794,7 @@ fn every_failing_store_gives_unavailable_and_never_gives_access() {
                 .err(),
         ]
     });
-    assert_eq!(answers, [Some(ShareError::Unavailable); 7]);
+    assert_eq!(answers, [const { Some(ShareError::Unavailable) }; 7]);
 
     // The file store fails, for a file the version lists.
     let shares = memory();

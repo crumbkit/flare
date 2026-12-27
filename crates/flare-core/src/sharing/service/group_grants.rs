@@ -69,7 +69,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         mine.into_iter()
             .find(|team| team.name() == name)
             .map(Some)
-            .ok_or(ShareError::TeamNotFound)
+            .ok_or_else(|| ShareError::TeamNotFound(name.clone()))
     }
 
     /// The audience a new grant to `group` records.
@@ -84,8 +84,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
     }
 
-    /// Checks, before a share exists, that the caller as its owner could
-    /// grant it to `group`.
+    /// Checks, before a share exists or before a grant's first write, that
+    /// the caller as the share's owner could grant it to `group`.
     ///
     /// # Errors
     ///
@@ -130,7 +130,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         if let Some(team) = &joined
             && mark.as_ref().map(TeamListing::id) != Some(team.id())
         {
-            return Err(ShareError::TeamNotFound);
+            return Err(ShareError::TeamNotFound(team.name().clone()));
         }
         let grantee = group.principal_id();
         let current = self
@@ -156,7 +156,10 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         let revoke = GrantRevoke::new(id.clone(), grantee, Role::Reader, Revoker::Grantee)
             .with_team_id(team_id);
         match self.grants.revoke(revoke).await {
-            Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(ShareError::TeamNotFound),
+            Ok(()) | Err(GrantStoreError::Changed { .. }) => Err(joined
+                .map_or(ShareError::Unavailable, |team| {
+                    ShareError::TeamNotFound(team.name().clone())
+                })),
             Err(_) => Err(ShareError::Unavailable),
         }
     }
