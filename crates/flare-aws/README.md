@@ -274,11 +274,11 @@ conflict. The template's test pins the policies instead.
 Start both stand-ins on free ports. SeaweedFS takes the made-up keys that
 the tests sign with; no test uses a real AWS account or real credentials.
 DynamoDB Local's licence does not allow republishing its image, so pull it
-from its own registry.
+from Amazon's own repository on Docker Hub.
 
 ```sh
 docker run -d --rm --name flare-dynamodb -p 127.0.0.1:8000:8000 \
-  public.ecr.aws/aws-dynamodb-local/aws-dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
+  amazon/dynamodb-local@sha256:6ada631ec7aa5fc83446855eb17233e3dad184fec47477e8140c6c569cfe0c86 \
   -jar DynamoDBLocal.jar -inMemory -sharedDb
 docker run -d --rm --name flare-s3 -p 127.0.0.1:8333:8333 \
   -e AWS_ACCESS_KEY_ID=flaretest -e AWS_SECRET_ACCESS_KEY=flaretestsecret \
