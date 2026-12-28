@@ -108,6 +108,14 @@ describe("artboard 04: the responses between the page and its comments", () => {
     expect(await screen.findByRole("button", { name: "Copied" })).toBeInTheDocument();
   });
 
+  it("says Copy failed when the browser offers no clipboard", async () => {
+    vi.stubGlobal("navigator", {});
+    show(page([review]));
+    await screen.findByRole("list", { name: "Responses" });
+    await userEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(await screen.findByRole("button", { name: "Copy failed" })).toBeInTheDocument();
+  });
+
   it("Show more reads the page below the cursor and announces how many it added", async () => {
     const { fetch } = show(page([review], "fr1.one"), page([counter, gusts]));
     expect(await screen.findByText("1+ shares respond to this page")).toBeInTheDocument();
