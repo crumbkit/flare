@@ -1,7 +1,7 @@
 //! The [`RecordStore`] and [`PageStore`] traits and their errors, and the
 //! [`ShareStore`], [`GrantStore`], [`FileStore`], [`TokenStore`],
-//! [`ResponseStore`], [`SeenStore`], [`RecipientStore`] and [`AccessRequests`]
-//! traits in submodules.
+//! [`ResponseStore`], [`SeenStore`], [`RecipientStore`], [`AccessRequests`]
+//! and [`ShareDeletes`] traits in submodules.
 //!
 //! Every trait is async, written as methods that return
 //! `impl Future<Output = …> + Send`, so this crate needs no runtime and no
@@ -9,6 +9,7 @@
 
 mod access;
 mod comments;
+mod deletes;
 mod files;
 mod grants;
 mod list_key;
@@ -20,6 +21,7 @@ mod tokens;
 
 pub use access::{AccessRequests, AccessRequestsError};
 pub use comments::{Added, CommentStore, CommentStoreError, CursorStore};
+pub use deletes::{DeleteStep, MAX_STOPPED, Marked, ShareDeletes, ShareDeletesError};
 pub use files::{FileCursor, FilePage, FileStore, FileStoreError, ListedFile, MAX_FILE_PAGE};
 pub use grants::{GrantStore, GrantStoreError};
 pub use list_key::{ListKey, ListPage};

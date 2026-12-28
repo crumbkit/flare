@@ -1,8 +1,8 @@
 //! In-memory stores. The sealing keys and the session store also serve an
 //! embedder's hosted site that passes no stores. The share, grant, file,
-//! token, response, seen, recipient, access request and team stores, and
-//! `MemoryUsage`, exist only under the `testing` feature and in this
-//! crate's own tests.
+//! token, response, seen, recipient, access request and team stores,
+//! `MemoryUsage` and `MemoryShareDeletes` exist only under the `testing`
+//! feature and in this crate's own tests.
 //!
 //! Each store is a [`std::sync::Mutex`] over maps. Every operation is one
 //! step under the lock, so no state sits between two steps.
@@ -18,6 +18,8 @@ mod access;
 #[cfg(any(test, feature = "testing"))]
 mod comments;
 #[cfg(any(test, feature = "testing"))]
+mod deletes;
+#[cfg(any(test, feature = "testing"))]
 mod files;
 #[cfg(any(test, feature = "testing"))]
 mod grants;
@@ -32,6 +34,8 @@ mod seen;
 mod sequence;
 mod sessions;
 #[cfg(any(test, feature = "testing"))]
+mod share_link;
+#[cfg(any(test, feature = "testing"))]
 mod shares;
 #[cfg(any(test, feature = "testing"))]
 mod teams;
@@ -44,6 +48,8 @@ mod usage;
 pub use access::MemoryAccessRequests;
 #[cfg(any(test, feature = "testing"))]
 pub use comments::{MemoryCommentStore, MemoryCursorStore};
+#[cfg(any(test, feature = "testing"))]
+pub use deletes::MemoryShareDeletes;
 #[cfg(any(test, feature = "testing"))]
 pub use files::MemoryFileStore;
 #[cfg(any(test, feature = "testing"))]

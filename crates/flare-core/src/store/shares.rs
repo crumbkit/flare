@@ -31,8 +31,12 @@ pub enum ShareStoreError {
 /// Keeps shares and their versions.
 ///
 /// Every read returns every write that completed before it started,
-/// including the owner's list. A version is never changed or removed, and
-/// the versions of one share run from 1 to its latest with no gap.
+/// including the owner's list. A version is never changed, and the versions
+/// of one share run from 1 to its latest with no gap. Only a
+/// [`ShareDeletes`](crate::ShareDeletes) removes a share and its versions.
+/// From the delete's mark on, `get`, `version` and `publish` answer
+/// [`ShareStoreError::NotFound`] for the share and `owned_by` leaves it
+/// out.
 pub trait ShareStore: Send + Sync {
     /// Writes a new share and its version 1 together, or nothing.
     ///

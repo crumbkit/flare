@@ -33,7 +33,9 @@ use crate::grant::Role;
 use crate::response::Position;
 use crate::seen::SeenMark;
 use crate::share::{Share, ShareId, ShareVersion};
-use crate::store::{CommentStore, CursorStore, GrantStore, ResponseStore, SeenStore, ShareStore};
+use crate::store::{
+    CommentStore, CursorStore, GrantStore, ResponseStore, SeenStore, SeenStoreError, ShareStore,
+};
 use crate::teams::{Group, Teams};
 use crate::time::Timestamp;
 use std::collections::HashMap;
@@ -130,9 +132,10 @@ impl<
     ///
     /// Before any write: [`FlareError::NotFound`] when the caller cannot
     /// open `flare`, as for a missing flare, [`FlareError::Share`] and
-    /// [`FlareError::ResponsesUnavailable`]. Then
-    /// [`FlareError::SeenUnavailable`], after which the outcome is unknown
-    /// and a repeat gives the same marker.
+    /// [`FlareError::ResponsesUnavailable`]. Then [`FlareError::NotFound`]
+    /// when the seen store answers that the flare does not exist or is
+    /// being deleted, and [`FlareError::SeenUnavailable`], after which the
+    /// outcome is unknown and a repeat gives the same marker.
     pub async fn mark_seen<V: SeenStore>(
         &self,
         who: &Principal,
@@ -152,7 +155,10 @@ impl<
         let mark = SeenMark::new(position.min(head), version.min(share.latest()), at);
         seen.mark(&person, flare, mark)
             .await
-            .map_err(|_| FlareError::SeenUnavailable)
+            .map_err(|refused| match refused {
+                SeenStoreError::ShareMissingOrDeleting => FlareError::NotFound,
+                _ => FlareError::SeenUnavailable,
+            })
     }
 
     /// The caller's Inbox, with what is new to them by the markers in

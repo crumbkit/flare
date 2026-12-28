@@ -85,6 +85,7 @@ fn comment_refused(error: CommentStoreError) -> FlareError {
         CommentStoreError::NotFound | CommentStoreError::Deleted => FlareError::CommentNotFound,
         CommentStoreError::TooMany => FlareError::TooManyComments,
         CommentStoreError::TooManyYours => FlareError::TooManyYourComments,
+        CommentStoreError::ShareMissingOrDeleting => FlareError::NotFound,
         _ => FlareError::CommentsUnavailable,
     }
 }

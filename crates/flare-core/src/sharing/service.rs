@@ -1,6 +1,7 @@
 //! The [`Shares`] service: the one place that turns a request about a share
 //! into a decision and a write.
 
+mod delete;
 mod grants;
 mod group_grants;
 mod groups;
@@ -9,6 +10,8 @@ mod lists;
 mod reach;
 mod settings;
 
+pub(crate) use delete::delete_files;
+pub use delete::{Deleted, finish_delete};
 pub(crate) use groups::CallerTeams;
 pub use reach::Reach;
 

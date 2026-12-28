@@ -10,8 +10,9 @@ use counted_stores::{Counted, Probe};
 use flare_core::MAX_TEAMS_JOINED;
 use flare_core::contract::block_on;
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore, MemorySeenStore,
-    MemorySequence, MemoryShareStore, MemoryTeamStore,
+    MemoryAccessRequests, MemoryCommentStore, MemoryCursorStore, MemoryGrantStore,
+    MemoryResponseStore, MemorySeenStore, MemorySequence, MemoryShareDeletes, MemoryShareStore,
+    MemoryTeamStore,
 };
 use flare_core::{
     AllAdmitted, CommentBody, CommentDraft, CommentId, CommentKey, DocumentText, FlareError,
@@ -379,6 +380,30 @@ fn a_mark_on_a_flare_the_reader_cannot_open_is_not_found_and_writes_nothing() {
     let admitted =
         block_on(flares.mark_seen(&bob(), &id(1), Position::new(1), first, &seen, at(2)));
     assert!(admitted.is_ok());
+}
+
+#[test]
+fn a_seen_store_that_does_not_hold_the_flare_answers_not_found() {
+    let flares = memory();
+    share(
+        &flares,
+        &alice(),
+        new_flare(id(1), &["bob@example.com"], &[]),
+        1,
+    );
+    // The seen store reads a share store that holds no flare.
+    let seen = MemorySeenStore::new();
+    let _linked = MemoryShareDeletes::new(
+        &MemoryShareStore::new(),
+        &MemoryGrantStore::new(),
+        &MemoryCommentStore::new(),
+        &MemoryAccessRequests::new(),
+        &MemoryResponseStore::new(),
+        &seen,
+    );
+    let first = ShareVersion::first();
+    let refused = block_on(flares.mark_seen(&bob(), &id(1), Position::new(1), first, &seen, at(2)));
+    assert_eq!(refused.unwrap_err(), FlareError::NotFound);
 }
 
 /// A seen store that never answers.

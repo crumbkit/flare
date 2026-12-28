@@ -1,5 +1,7 @@
 //! The in-memory [`CommentStore`] and [`CursorStore`].
 
+use super::MemoryShareStore;
+use super::share_link::ShareLink;
 use super::{MemorySequence, locked};
 use crate::comment::{
     Comment, CommentAction, CommentBody, CommentEvent, CommentId, CommentKey, CursorName,
@@ -25,9 +27,13 @@ struct State {
 /// one step under one lock, and a position is taken in that step.
 /// A clone reads and writes the same state, so a test can hand one clone
 /// to the API and count usage from another.
+///
+/// Until a [`MemoryShareDeletes`](super::MemoryShareDeletes) links it to a
+/// share store, the store cannot see shares and writes under any share id.
 #[derive(Clone)]
 pub struct MemoryCommentStore {
     state: Arc<Mutex<State>>,
+    shares: ShareLink,
     sequence: MemorySequence,
     limit: usize,
     person_limit: usize,
@@ -61,6 +67,7 @@ impl MemoryCommentStore {
     pub fn with_sequence(sequence: MemorySequence) -> Self {
         Self {
             state: Arc::default(),
+            shares: ShareLink::default(),
             sequence,
             limit: MAX_COMMENTS_PER_FLARE,
             person_limit: MAX_COMMENTS_PER_PERSON,
@@ -83,17 +90,39 @@ impl MemoryCommentStore {
         self
     }
 
+    /// Refuses comments on a share that `shares` does not hold or that a
+    /// delete marked, from now on.
+    pub(super) fn link_shares(&self, shares: &MemoryShareStore) {
+        self.shares.link(shares);
+    }
+
+    /// Removes every comment, reply, event and key slot of `flare` and
+    /// answers how many there were.
+    pub(super) fn forget(&self, flare: &ShareId) -> Option<u64> {
+        let mut state = locked(&self.state)?;
+        let before = state.comments.len() + state.events.len() + state.keys.len();
+        state.comments.retain(|comment| &comment.flare != flare);
+        state.events.retain(|event| &event.flare != flare);
+        state.keys.retain(|(_, held, _), _| held != flare);
+        let after = state.comments.len() + state.events.len() + state.keys.len();
+        Some(u64::try_from(before.saturating_sub(after)).unwrap_or(u64::MAX))
+    }
+
     fn position(&self) -> Result<Position, CommentStoreError> {
         self.sequence.next().ok_or(CommentStoreError::Unavailable)
     }
 
-    /// Adds each comment and reply that is not deleted to `tally`, reading
-    /// one item per comment.
+    /// Adds each comment and reply that is not deleted, on a flare that no
+    /// delete marked, to `tally`, reading one item per comment.
     pub(super) fn tally(&self, tally: &mut Tally<'_>) -> Result<(), UsageError> {
         let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
         for comment in &state.comments {
             tally.read(1)?;
-            if !comment.is_deleted() {
+            let marked = self
+                .shares
+                .marked(&comment.flare)
+                .ok_or(UsageError::Unavailable)?;
+            if !comment.is_deleted() && !marked {
                 tally.comment();
             }
         }
@@ -104,6 +133,13 @@ impl MemoryCommentStore {
 impl CommentStore for MemoryCommentStore {
     async fn add(&self, new: NewComment) -> Result<Added, CommentStoreError> {
         let mut state = locked(&self.state).ok_or(CommentStoreError::Unavailable)?;
+        if self
+            .shares
+            .refuses(&new.flare)
+            .ok_or(CommentStoreError::Unavailable)?
+        {
+            return Err(CommentStoreError::ShareMissingOrDeleting);
+        }
         let slot = (new.author.clone(), new.flare.clone(), new.key.clone());
         if let Some(first) = state.keys.get(&slot)
             && let Some(found) = state.comments.iter().find(|held| &held.id == first)

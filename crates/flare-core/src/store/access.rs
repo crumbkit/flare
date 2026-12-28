@@ -10,6 +10,10 @@ use std::future::Future;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum AccessRequestsError {
+    /// The share does not exist or is being deleted, so the write was
+    /// refused and wrote nothing.
+    #[error("the share does not exist or is being deleted")]
+    ShareMissingOrDeleting,
     /// The store could not answer. After an ask the outcome is unknown,
     /// and a repeat of the ask writes nothing more when the first landed.
     #[error("the access request store is unavailable")]
@@ -20,9 +24,14 @@ pub enum AccessRequestsError {
 ///
 /// A request lives until [`AccessRequest::expires`]. Every read takes the
 /// moment it reads at and treats a request that no longer lives as gone,
-/// whether or not the store has removed it. The store keeps whatever it is
-/// given: the caller checks that the flare exists, that its owner is the
-/// one named, and that the person has no standing in it.
+/// whether or not the store has removed it. The caller checks that the
+/// flare exists, that its owner is the one named, and that the person has
+/// no standing in it, and the store checks again only that the flare
+/// exists and is not being deleted.
+///
+/// A write that adds an item under a share is refused, and writes nothing,
+/// when the share does not exist or a delete marked it, so nothing is left
+/// under a share that a delete removed.
 pub trait AccessRequests: Send + Sync {
     /// Stores `request` unless the same person has a live request on the
     /// same flare at `request.asked`, in which case it writes nothing and
@@ -35,7 +44,9 @@ pub trait AccessRequests: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns [`AccessRequestsError::Unavailable`].
+    /// Returns [`AccessRequestsError::ShareMissingOrDeleting`] for a flare
+    /// that does not exist or that a delete marked, and
+    /// [`AccessRequestsError::Unavailable`].
     fn ask(
         &self,
         request: AccessRequest,

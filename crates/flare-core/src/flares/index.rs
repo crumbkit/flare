@@ -133,11 +133,13 @@ impl<
             .pairs(&held, share)
             .await
             .map_err(|_| Unfinished)?;
-        entries.extend(
-            pairs
-                .into_iter()
-                .map(|link| NewEntry::new(reader.clone(), link)),
-        );
+        // A response that a delete marked still holds its grants until the
+        // delete removes them, and the index refuses an entry for it.
+        for link in pairs {
+            if self.can_open(person, &link.response).await? {
+                entries.push(NewEntry::new(reader.clone(), link));
+            }
+        }
         self.write_entries(entries).await
     }
 

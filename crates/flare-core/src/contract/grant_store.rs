@@ -323,33 +323,3 @@ pub async fn a_revoke_from_a_stale_role_is_changed<G: GrantStore>(
         || format!("revokes answered {stale:?} and {nobody:?}; bob {read:?}"),
     )
 }
-
-/// A grant on a share the store holds no grants for is applied, and no
-/// read of such a share answers an error.
-///
-/// # Errors
-///
-/// Returns [`Clause::AGrantOnAnUnseenShareIsApplied`] otherwise.
-pub async fn a_grant_on_an_unseen_share_is_applied<G: GrantStore>(
-    store: &G,
-    contract_fixture: &GrantFixture,
-) -> Result<(), Violation> {
-    let clause = Clause::AGrantOnAnUnseenShareIsApplied;
-    let unseen = share(8, 0);
-    let bob = &contract_fixture.bob;
-    let empty_get = store.get(&unseen, &reader(bob)).await;
-    let empty_list = store.of_share(&unseen).await;
-    ensure(
-        empty_get == Ok(None) && empty_list == Ok(Vec::new()),
-        clause,
-        || format!("an unseen share's get {empty_get:?}, list {empty_list:?}"),
-    )?;
-    let by = contract_fixture.by_owner();
-    let answer = store
-        .grant(write(&unseen, bob, Role::Reader, None, by, 10))
-        .await;
-    let expected = held(&unseen, bob, Role::Reader, &contract_fixture.owner, 10);
-    ensure(answer == Ok(expected), clause, || {
-        format!("a grant on an unseen share answered {answer:?}")
-    })
-}
