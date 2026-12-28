@@ -50,10 +50,11 @@ called flares, and the owners of those flares can then read it.
   - A failure may also list `alternatives`, other recoveries of the same
     kinds, to use when the first one does not apply.
 - `flare schemas show <id>` prints the JSON Schema of a document, such as
-  `flare schemas show flare/shares/v1`. `flare schemas list` lists every
-  document id.
-- `flare commands list` lists every command, and `flare <command> --help`
-  describes its flags and the columns it prints.
+  `flare schemas show flare/shares/v1`. `flare schemas list` lists the
+  first 20 document ids, and `flare schemas list --all` lists every one.
+- `flare commands list` lists the first 20 top-level groups with the number
+  of commands in each, and `flare commands list --all` lists every command.
+  `flare <command> --help` describes its flags and the columns it prints.
 
 ## Sign in
 
