@@ -185,6 +185,7 @@ pub(super) fn add_failed<T>(classified: Classified) -> Sent<T, CommentStoreError
         ItemRole::CommentCount => Sent::Refused(CommentStoreError::TooMany),
         ItemRole::CommentAuthorCount => Sent::Refused(CommentStoreError::TooManyYours),
         ItemRole::CommentPointer => Sent::Unavailable,
+        ItemRole::LiveShare => Sent::Refused(CommentStoreError::ShareMissingOrDeleting),
         _ => Sent::Again,
     })
 }

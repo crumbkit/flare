@@ -9,7 +9,9 @@ fn quick(deadline_ms: u64) -> Policy {
     Policy {
         deadline: Duration::from_millis(deadline_ms),
         resend_gap: Duration::from_millis(40),
-        cancellations: 5,
+        throttles: 5,
+        contention: Duration::from_millis(150),
+        contention_wait: Duration::from_millis(8),
         backoff: Duration::from_millis(1),
         throttle: Duration::from_millis(2),
     }
@@ -113,11 +115,36 @@ async fn a_fresh_attempt_after_a_cancellation_rebuilds_and_takes_a_new_token() {
 }
 
 #[tokio::test]
-async fn cancellations_stop_after_five_attempts_with_unavailable() {
+async fn throttles_stop_after_five_attempts_with_unavailable() {
     let mut attempt = Scripted::new(Vec::new());
-    attempt.then = Some(Sent::Again);
+    attempt.then = Some(Sent::Busy(Busy::Throttled));
     assert_eq!(run(&quick(5_000), &attempt).await, Final::Unavailable);
     assert_eq!(*flare_core::lock::recovered(&attempt.builds), 5);
+}
+
+#[tokio::test]
+async fn conflicts_alone_are_retried_past_five_attempts_until_their_time_limit() {
+    let mut attempt = Scripted::new(Vec::new());
+    attempt.then = Some(Sent::Busy(Busy::Conflict));
+    let started = crumbkit_clock::now();
+    assert_eq!(run(&quick(5_000), &attempt).await, Final::Unavailable);
+    let took = crumbkit_clock::since(started);
+    assert!(*flare_core::lock::recovered(&attempt.builds) > 5);
+    assert!(took >= Duration::from_millis(150) && took < Duration::from_secs(2));
+}
+
+#[tokio::test]
+async fn failed_conditions_and_conflicts_mixed_are_retried_past_five_of_each() {
+    // Six failed conditions and six conflicts, alternating, come before the
+    // write is stored.
+    let mut sends = Vec::new();
+    for _ in 0..6 {
+        sends.extend([Sent::Again, Sent::Busy(Busy::Conflict)]);
+    }
+    sends.push(Sent::Done(2));
+    let attempt = Scripted::new(sends);
+    assert_eq!(run(&quick(5_000), &attempt).await, Final::Done(2));
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 13);
 }
 
 #[tokio::test]

@@ -68,6 +68,9 @@ pub(crate) enum ItemRole {
     AccessRequestItem,
     AccessRequestEntry,
     AccessRequestDay,
+    LiveShare,
+    DeleteMark,
+    RemovedItem,
 }
 
 /// The items of one transaction, with the role of each.
@@ -195,18 +198,20 @@ pub(crate) fn create(table: &str, share: &Share, first: &SharedVersion) -> Optio
 fn set_latest(
     table: &str,
     key: &Key,
-    condition: &str,
+    (condition, condition_names): (&str, &[(&str, &str)]),
     condition_values: Vec<(&str, aws_sdk_dynamodb::types::AttributeValue)>,
     next: u32,
 ) -> Option<TransactWriteItem> {
     let mut all_values = condition_values;
     all_values.push((":next", number(u64::from(next))));
+    let mut all_names = vec![("#l", attr::LATEST)];
+    all_names.extend_from_slice(condition_names);
     let update = Update::builder()
         .table_name(table)
         .set_key(Some(key_map(key)))
         .update_expression("SET #l = :next")
         .condition_expression(condition)
-        .expression_attribute_names("#l", attr::LATEST)
+        .set_expression_attribute_names(Some(names(&all_names)))
         .set_expression_attribute_values(Some(values(all_values)))
         .build()
         .ok()?;
@@ -215,8 +220,9 @@ fn set_latest(
 
 /// The transaction of a publish of `version` to `share` as it was read:
 /// the share's `latest` moves to the version's number only from the number
-/// that was read and below [`MAX_VERSIONS`], the version is put only if
-/// absent, and the owner entry's `latest` moves with it.
+/// that was read, below [`MAX_VERSIONS`] and while no delete marked the
+/// share, the version is put only if absent, and the owner entry's
+/// `latest` moves with it.
 pub(crate) fn publish(table: &str, share: &Share, version: &SharedVersion) -> Option<Transaction> {
     let next = version.number().get();
     let read = u64::from(share.latest().get());
@@ -226,7 +232,10 @@ pub(crate) fn publish(table: &str, share: &Share, version: &SharedVersion) -> Op
         set_latest(
             table,
             &Key::share(share.id()),
-            "#l = :read AND #l < :max",
+            (
+                "#l = :read AND #l < :max AND attribute_not_exists(#d)",
+                &[("#d", attr::DELETING)],
+            ),
             vec![
                 (":read", number(read)),
                 (":max", number(u64::from(MAX_VERSIONS))),
@@ -241,7 +250,7 @@ pub(crate) fn publish(table: &str, share: &Share, version: &SharedVersion) -> Op
     let entry = Key::owner_entry(share.owner(), share.created(), share.id());
     transaction.push(
         ItemRole::OwnerEntry,
-        set_latest(table, &entry, PRESENT, Vec::new(), next)?,
+        set_latest(table, &entry, (PRESENT, &[]), Vec::new(), next)?,
     );
     Some(transaction)
 }

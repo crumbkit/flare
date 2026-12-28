@@ -179,6 +179,7 @@ impl Table {
                 Some(item) => Reply::Whole(200, json!({ "Item": item })),
                 None => Reply::Whole(200, json!({})),
             },
+            "batchgetitem" => Reply::Whole(200, state.read_many(&request)),
             other => panic!("the fake table has no {other}"),
         };
         let (status, answer, length) = match reply {
@@ -204,6 +205,21 @@ impl Table {
 }
 
 impl State {
+    /// Answers a batch read with every requested item it holds.
+    fn read_many(&self, request: &Value) -> Value {
+        let mut responses = serde_json::Map::new();
+        for (table, asked) in request["RequestItems"].as_object().unwrap() {
+            let found: Vec<Value> = asked["Keys"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .filter_map(|wanted| self.items.get(&key(wanted)).cloned())
+                .collect();
+            responses.insert(table.clone(), Value::Array(found));
+        }
+        json!({ "Responses": responses, "UnprocessedKeys": {} })
+    }
+
     fn write(&mut self, request: &Value) -> Reply {
         self.sends += 1;
         let next = self.script.pop_front().unwrap_or(self.then);

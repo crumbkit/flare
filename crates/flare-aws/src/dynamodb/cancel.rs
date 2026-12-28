@@ -88,10 +88,15 @@ const THROTTLED: [&str; 2] = ["ThrottlingError", "ProvisionedThroughputExceeded"
 /// The rank of a failed condition: a lower rank is reported first. A failed
 /// admin check, a session that has ended and a code that is gone are stale
 /// authority, which comes before a changed grant, and a changed grant or a
-/// taken share id comes before a limit.
+/// taken share id comes before a limit. A share that is missing or being
+/// deleted ranks with stale authority, and its check comes first in its
+/// transaction, so it is reported first.
 fn rank(role: ItemRole) -> u8 {
     match role {
-        ItemRole::AdminCheck | ItemRole::SessionFence | ItemRole::CodeFence => 0,
+        ItemRole::AdminCheck
+        | ItemRole::SessionFence
+        | ItemRole::CodeFence
+        | ItemRole::LiveShare => 0,
         ItemRole::GrantItem
         | ItemRole::ShareItem
         | ItemRole::CodeItem
@@ -110,7 +115,9 @@ fn rank(role: ItemRole) -> u8 {
         | ItemRole::TeamsMarker
         | ItemRole::SeenMarker
         | ItemRole::RecipientItem
-        | ItemRole::AccessRequestItem => 1,
+        | ItemRole::AccessRequestItem
+        | ItemRole::DeleteMark
+        | ItemRole::RemovedItem => 1,
         ItemRole::GrantCount
         | ItemRole::ShareCount
         | ItemRole::LabelSlot

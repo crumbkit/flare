@@ -18,6 +18,9 @@
 )]
 pub mod stand_in;
 
+#[path = "support/created.rs"]
+pub mod created;
+
 use flare_aws::{Fault, HostedConfig, Stores};
 use flare_core::contract::token_store::spent_code;
 use flare_core::{
@@ -382,6 +385,8 @@ async fn token_and_link_writes_whose_answers_are_lost_answer_success() {
     let revoked = healthy.tokens.get(second.id()).await.unwrap();
     assert_eq!(revoked.revoked(), Some(Timestamp::from_secs(30)));
 
+    let ends = [ShareId::from_random([4; 16]), ShareId::from_random([5; 16])];
+    created::create(&healthy, &[&ends[0], &ends[1]]).await;
     let linked = faulty.responses.link(new_link(4, 5)).await.unwrap();
     assert_eq!(linked.position, Position::new(1));
     assert_eq!(healthy.responses.head().await, Ok(Position::new(1)));

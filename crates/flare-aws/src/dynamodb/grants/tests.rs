@@ -68,6 +68,7 @@ async fn a_grant_built_while_the_admin_held_their_grant_is_refused_once_they_are
     let table = Table::fresh_on_stand_in().await;
     let store = DynamoGrantStore::from_table(table.clone());
     let share = ShareId::from_random([1; 16]);
+    table.put_share(&share).await;
     let admin = Granter::Admin(person("admin@x.com"));
     let given = grant(&table, &share, "admin@x.com", Role::Admin, None, owner());
     assert!(matches!(apply(&given).await, Final::Done(_)));
@@ -109,6 +110,7 @@ async fn a_grant_built_while_the_admin_held_their_grant_applies_while_they_still
     let table = Table::fresh_on_stand_in().await;
     let store = DynamoGrantStore::from_table(table.clone());
     let share = ShareId::from_random([2; 16]);
+    table.put_share(&share).await;
     let admin = Granter::Admin(person("admin@x.com"));
     let given = grant(&table, &share, "admin@x.com", Role::Admin, None, owner());
     assert!(matches!(apply(&given).await, Final::Done(_)));
@@ -134,6 +136,7 @@ async fn a_revoke_built_while_the_admin_held_their_grant_is_refused_once_they_ar
     let table = Table::fresh_on_stand_in().await;
     let store = DynamoGrantStore::from_table(table.clone());
     let share = ShareId::from_random([3; 16]);
+    table.put_share(&share).await;
     for (grantee, role) in [("admin@x.com", Role::Admin), ("carol@x.com", Role::Reader)] {
         let given = grant(&table, &share, grantee, role, None, owner());
         assert!(matches!(apply(&given).await, Final::Done(_)));
@@ -181,6 +184,7 @@ async fn a_revoke_built_while_the_admin_held_their_grant_applies_while_they_stil
     let table = Table::fresh_on_stand_in().await;
     let store = DynamoGrantStore::from_table(table.clone());
     let share = ShareId::from_random([4; 16]);
+    table.put_share(&share).await;
     for (grantee, role) in [("admin@x.com", Role::Admin), ("carol@x.com", Role::Reader)] {
         let given = grant(&table, &share, grantee, role, None, owner());
         assert!(matches!(apply(&given).await, Final::Done(_)));
@@ -213,6 +217,7 @@ async fn a_revoke_and_a_regrant_of_the_same_role_between_the_read_and_the_write_
     let table = Table::fresh_on_stand_in().await;
     let store = DynamoGrantStore::from_table(table.clone());
     let share = ShareId::from_random([5; 16]);
+    table.put_share(&share).await;
     let given = grant(&table, &share, "bob@x.com", Role::Reader, None, owner());
     assert!(matches!(apply(&given).await, Final::Done(_)));
 
@@ -258,6 +263,7 @@ async fn a_revoke_and_a_regrant_of_the_same_role_between_the_read_and_the_write_
 async fn an_admin_who_changes_their_own_grant_needs_it_to_still_be_admin() {
     let table = Table::fresh_on_stand_in().await;
     let share = ShareId::from_random([6; 16]);
+    table.put_share(&share).await;
     let given = grant(&table, &share, "admin@x.com", Role::Admin, None, owner());
     assert!(matches!(apply(&given).await, Final::Done(_)));
     let admin = Granter::Admin(person("admin@x.com"));

@@ -288,3 +288,65 @@ fn a_marks_debug_text_names_the_share_and_not_the_owner() {
     assert!(text.contains(id(1).as_str()), "{text}");
     assert!(!text.contains("alice"), "{text}");
 }
+
+/// Teams in which design holds alice and erin.
+struct Design;
+
+fn designers() -> Vec<Person> {
+    ["alice@example.com", "erin@example.com"]
+        .map(|address| Person::try_from(address).unwrap())
+        .to_vec()
+}
+
+impl flare_core::Teams for Design {
+    async fn teams_of(
+        &self,
+        person: &Person,
+    ) -> Result<Vec<flare_core::TeamName>, flare_core::TeamsError> {
+        Ok(if designers().contains(person) {
+            vec![design()]
+        } else {
+            Vec::new()
+        })
+    }
+
+    async fn exists(&self, team: &flare_core::TeamName) -> Result<bool, flare_core::TeamsError> {
+        Ok(*team == design())
+    }
+
+    async fn members(
+        &self,
+        _team: &flare_core::TeamName,
+    ) -> Result<Vec<Person>, flare_core::TeamsError> {
+        Ok(designers())
+    }
+}
+
+fn design() -> flare_core::TeamName {
+    flare_core::TeamName::try_from("design").unwrap()
+}
+
+#[test]
+fn a_member_of_a_team_that_holds_a_grant_gets_not_found() {
+    let share_store = MemoryShareStore::new();
+    let grants = MemoryGrantStore::new();
+    let deletes = MemoryShareDeletes::new(
+        &share_store,
+        &grants,
+        &MemoryCommentStore::new(),
+        &MemoryAccessRequests::new(),
+        &MemoryResponseStore::new(),
+        &MemorySeenStore::new(),
+    );
+    let shares = Shares::new(share_store, grants).with_teams(Design);
+    let content = ShareContent::Document(DocumentText::try_from("# One\n").unwrap());
+    let title = ShareTitle::try_from("Notes").unwrap();
+    block_on(shares.create(&alice(), id(1), title, content, at(1))).unwrap();
+    let team = Group::Team(design());
+    block_on(shares.grant_group(&alice(), &id(1), &team, at(2))).unwrap();
+    let erin = person("erin@example.com");
+    assert!(block_on(shares.open(&erin, &id(1), None)).is_ok());
+    let begun = block_on(shares.begin_delete(&deletes, &erin, &id(1), at(10)));
+    assert_eq!(begun, Err(ShareError::NotFound));
+    assert_eq!(block_on(deletes.marked(&id(1))).unwrap(), None);
+}

@@ -15,6 +15,10 @@
 )]
 pub mod stand_in;
 
+#[path = "support/created.rs"]
+pub mod created;
+
+use created::Created;
 use flare_aws::Stores;
 use flare_core::contract::People;
 use flare_core::contract::grant_store::{self, GrantFixture};
@@ -32,6 +36,15 @@ use flare_core::{
 use stand_in::{Joined, dynamodb_client, endpoints, fresh, fresh_config};
 
 macro_rules! suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            let fixture = $fixture::standard().unwrap();
+            let stores = fresh().await;
+            let store = Created::new(&stores, &stores.$field);
+            $module::$name(&store, &fixture).await.unwrap();
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -43,6 +56,15 @@ macro_rules! suite {
 }
 
 macro_rules! concurrent_suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            let fixture = $fixture::standard().unwrap();
+            let stores = fresh().await;
+            let store = Created::new(&stores, &stores.$field);
+            $module::$name(&store, &fixture, &Joined).await.unwrap();
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -54,6 +76,17 @@ macro_rules! concurrent_suite {
 }
 
 macro_rules! people_suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            for people in People::ALL {
+                let fixture = $fixture::of(people).unwrap();
+                let stores = fresh().await;
+                let store = Created::new(&stores, &stores.$field);
+                $module::$name(&store, &fixture).await.unwrap();
+            }
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -67,6 +100,17 @@ macro_rules! people_suite {
 }
 
 macro_rules! people_concurrent_suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            for people in People::ALL {
+                let fixture = $fixture::of(people).unwrap();
+                let stores = fresh().await;
+                let store = Created::new(&stores, &stores.$field);
+                $module::$name(&store, &fixture, &Joined).await.unwrap();
+            }
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -127,7 +171,7 @@ mod teams {
 mod grants {
     use super::*;
 
-    people_suite!(grant_store, grants, GrantFixture;
+    people_suite!(grant_store, created grants, GrantFixture;
         a_grant_reads_back,
         a_grant_from_the_current_role_replaces_it,
         a_grant_from_a_stale_role_is_changed,
@@ -150,7 +194,7 @@ mod grants {
         a_persons_grants_page_in_order_past_the_listing_limit,
     );
 
-    people_concurrent_suite!(grant_store, grants, GrantFixture;
+    people_concurrent_suite!(grant_store, created grants, GrantFixture;
         concurrent_grants_from_no_grant_give_one_changed,
         a_grant_and_a_revoke_together_leave_a_consistent_state,
         an_admins_grant_never_lands_after_their_revoke,
@@ -198,7 +242,7 @@ mod tokens {
 mod responses {
     use super::*;
 
-    suite!(response_store, responses, ResponseFixture;
+    suite!(response_store, created responses, ResponseFixture;
         a_link_reads_back_under_its_flare,
         positions_increase_and_the_head_follows,
         a_repeated_link_keeps_its_first_position,
@@ -210,7 +254,7 @@ mod responses {
         the_latest_entries_list_holds_a_readers_entries_newest_first,
     );
 
-    concurrent_suite!(response_store, responses, ResponseFixture;
+    concurrent_suite!(response_store, created responses, ResponseFixture;
         concurrent_links_get_distinct_positions,
     );
 }
@@ -247,7 +291,7 @@ mod keys {
 mod index {
     use super::*;
 
-    suite!(response_index, responses, ResponseFixture;
+    suite!(response_index, created responses, ResponseFixture;
         an_entry_reads_back_only_for_its_reader_and_flare,
         each_entry_takes_a_new_position_and_the_head_follows,
         a_repeated_entry_keeps_its_first_position,
@@ -257,7 +301,7 @@ mod index {
         pairs_name_the_links_from_each_response_to_the_flare,
     );
 
-    concurrent_suite!(response_index, responses, ResponseFixture;
+    concurrent_suite!(response_index, created responses, ResponseFixture;
         concurrent_indexes_get_distinct_positions,
     );
 }
@@ -404,6 +448,7 @@ async fn a_second_store_on_the_same_table_sees_a_token_its_revoke_and_a_response
         ShareVersion::try_from(1).unwrap(),
         Timestamp::from_secs(30),
     );
+    created::create(&first, &[&link.response, &link.flare]).await;
     let stored = first.responses.link(link.clone()).await.unwrap();
     assert_eq!(second.responses.head().await, Ok(stored.position));
     let listed = second

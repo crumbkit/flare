@@ -69,6 +69,10 @@ pub(crate) mod attr {
     pub(crate) const LAST_SHARED: &str = "last_shared";
     /// How many times a granter has shared with a past recipient.
     pub(crate) const SHARES: &str = "shares";
+    /// When a delete of a share began, in seconds since 1970, on the
+    /// share's item and on its delete mark. A share's item without it is
+    /// not being deleted.
+    pub(crate) const DELETING: &str = "deleting";
 }
 
 /// The kinds of item, which a log line names in place of the item's key.
@@ -103,6 +107,7 @@ pub(crate) enum ItemKind {
     Seen,
     Recipient,
     AccessRequest,
+    DeleteMark,
 }
 
 impl ItemKind {
@@ -138,6 +143,7 @@ impl ItemKind {
             Self::Seen => "seen marker",
             Self::Recipient => "past recipient",
             Self::AccessRequest => "access request",
+            Self::DeleteMark => "delete mark",
         }
     }
 }

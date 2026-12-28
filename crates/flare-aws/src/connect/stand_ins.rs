@@ -83,6 +83,11 @@ pub enum Fault {
     /// The clients have no credentials, as on a host where the AWS
     /// provider chain finds none, so no call is sent.
     NoCredentials,
+    /// A write that names an item another write in flight names is
+    /// answered as a transaction conflict, as DynamoDB answers it and
+    /// DynamoDB Local does not. Each write holds its items for at least 50
+    /// milliseconds.
+    ConflictWhileHeld,
 }
 
 /// The policy of stores with a fault: a short deadline, so a write whose
@@ -134,6 +139,7 @@ impl Stores {
             Fault::DropEveryRequest => (Faults::DropRequests, FAULT_POLICY),
             Fault::FailFirstPutAttempts => (Faults::FailFirstPutAttempts, Policy::STORE),
             Fault::NoCredentials => (Faults::None, Policy::STORE),
+            Fault::ConflictWhileHeld => (Faults::ConflictWhileHeld, Policy::STORE),
         };
         let signed = fault != Fault::NoCredentials;
         let (dynamodb, s3) = clients(config, endpoints, signed);
