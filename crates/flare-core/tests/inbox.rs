@@ -41,7 +41,10 @@ fn memory() -> Memory {
         MemoryCursorStore::new(),
         AllAdmitted,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
 }
 
 fn email(text: &str) -> Person {
@@ -437,10 +440,10 @@ fn counting() -> (Counting, Probe) {
         MemoryCursorStore::new(),
         AllAdmitted,
     )
-    .with_teams(FlareTeams::new(Counted::new(
-        MemoryTeamStore::new(),
-        &probe,
-    )));
+    .with_teams(FlareTeams::new(
+        Counted::new(MemoryTeamStore::new(), &probe),
+        flare_core::memory::sequential_team_bits,
+    ));
     (flares, probe)
 }
 

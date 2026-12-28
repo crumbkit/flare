@@ -3,6 +3,10 @@
 //! Every function writes the teams it needs through the store, so the
 //! caller passes a new, empty store.
 
+mod ids;
+
+pub use ids::a_team_keeps_its_id_through_every_change;
+
 use super::{Clause, People, Violation, ensure, fixture as parsed, unexpected};
 use crate::{MAX_MEMBERS, Person, Team, TeamName, TeamState, TeamStore, TeamStoreError, Timestamp};
 

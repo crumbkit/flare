@@ -4,7 +4,7 @@ use super::{Grant, GrantRevoke, GrantWrite, Grantee, Granter, Revoker, Role};
 use crate::person::PersonId;
 use crate::response::Reader;
 use crate::share::ShareId;
-use crate::teams::{DirectoryTeamId, TeamName};
+use crate::teams::{TeamId, TeamName};
 use crate::time::Timestamp;
 
 fn person(text: &str, role: Role) -> Grantee {
@@ -71,7 +71,7 @@ fn the_debug_output_of_a_team_grant_its_write_and_its_revoke_holds_no_team_name_
     let at = Timestamp::from_secs(1_700_000_000);
     let team = Grantee::Team {
         name: TeamName::try_from("design").unwrap(),
-        id: Some(DirectoryTeamId::try_from("02abc9x").unwrap()),
+        id: Some(TeamId::try_from("02abc9x").unwrap()),
     };
     let grant = Grant::new(
         share.clone(),

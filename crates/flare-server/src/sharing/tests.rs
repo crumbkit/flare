@@ -281,7 +281,10 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
         MemoryCursorStore::new(),
         AllAdmitted,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()));
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ));
     let design = TeamName::try_from("design").unwrap();
     flares.create_team(&ana, design.clone(), NOW).await.unwrap();
     let id = ShareId::try_from("0123456789abcdef0123456789abcdef").unwrap();

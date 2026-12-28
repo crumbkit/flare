@@ -64,7 +64,10 @@ fn stores<K>(creators: K) -> Memory<K> {
         MemoryCursorStore::new(),
         creators,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
 }
 
 fn ana() -> Principal {

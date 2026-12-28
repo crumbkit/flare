@@ -5,7 +5,7 @@ use super::Role;
 use crate::name::PrincipalId;
 use crate::person::PersonId;
 use crate::response::Reader;
-use crate::teams::{Audience, DirectoryTeamId, Group, TeamName};
+use crate::teams::{Audience, Group, TeamId, TeamName};
 use std::fmt;
 
 /// The holder of a grant. A team and everyone read and never administer,
@@ -23,9 +23,9 @@ pub enum Grantee {
     Team {
         /// The team's name.
         name: TeamName,
-        /// The directory id of the team when a grant to a directory team was
-        /// written. The grant opens only while the team still has this id.
-        id: Option<DirectoryTeamId>,
+        /// The team's id when the grant was written, or `None` for a team
+        /// without one. The grant opens only while the team still has it.
+        id: Option<TeamId>,
     },
     /// Everyone signed in whom the audience covers.
     Everyone {
@@ -45,7 +45,7 @@ impl Grantee {
         id: &PrincipalId,
         role: Role,
         audience: Option<Audience>,
-        team_id: Option<DirectoryTeamId>,
+        team_id: Option<TeamId>,
     ) -> Option<Self> {
         match (Group::parse(id.as_str()), role, audience, team_id) {
             (None, role, None, None) => Some(Self::Person {
@@ -95,10 +95,10 @@ impl Grantee {
         }
     }
 
-    /// The directory id of a directory team's grant, or `None` for any
-    /// other grant.
+    /// The team id a team grant recorded, or `None` for any other grant
+    /// and for a team without one.
     #[must_use]
-    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+    pub fn team_id(&self) -> Option<&TeamId> {
         match self {
             Self::Team { id, .. } => id.as_ref(),
             Self::Person { .. } | Self::Everyone { .. } => None,

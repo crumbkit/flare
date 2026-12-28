@@ -234,7 +234,10 @@ fn with_design_over(left: Arc<AtomicUsize>, grants: Arc<MemoryGrantStore>) -> Se
         AllAdmitted,
     )
     .with_teams(Racing {
-        inner: FlareTeams::new(MemoryTeamStore::new()),
+        inner: FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        ),
         race: AtomicBool::new(false),
     })
     .admitting(

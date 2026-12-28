@@ -23,7 +23,10 @@ fn kind(people: People) -> IdentityKind {
 /// Stored teams holding the fixture's teams: the first member of each
 /// creates it, then adds the others.
 fn stored(fixture: &TeamsFixture) -> FlareTeams<MemoryTeamStore> {
-    let teams = FlareTeams::new(MemoryTeamStore::new());
+    let teams = FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    );
     for (name, members) in fixture.teams() {
         let (owner, rest) = members.split_first().unwrap();
         block_on(teams.create(owner, name.clone(), Timestamp::from_secs(1))).unwrap();

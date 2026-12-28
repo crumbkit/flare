@@ -566,7 +566,11 @@ async fn a_store_refusal_mid_change_names_the_members_already_changed() {
         inner: flare_core::memory::MemoryTeamStore::new(),
         adds: adds.clone(),
     };
-    let api = Api::start_with_teams(flare_core::FlareTeams::new(store)).await;
+    let api = Api::start_with_teams(flare_core::FlareTeams::new(
+        store,
+        flare_core::memory::sequential_team_bits,
+    ))
+    .await;
     let alice = api.token_for("alice").await;
     let (status, created) = api
         .json(

@@ -7,9 +7,9 @@
 use flare_core::contract::block_on;
 use flare_core::moment::Moment;
 use flare_core::{
-    DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable,
-    EntryProblem, IdentityKind, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES,
-    MAX_TEAMS_JOINED, ManagedBy, Person, TeamName, Teams, TeamsDocument, TeamsError, Timestamp,
+    DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable, EntryProblem,
+    IdentityKind, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES, MAX_TEAMS_JOINED,
+    ManagedBy, Person, TeamId, TeamName, Teams, TeamsDocument, TeamsError, Timestamp,
 };
 use serde_json::{Value, json};
 use std::future::Future as _;
@@ -174,8 +174,8 @@ fn design_of_ana() -> Value {
     json!({"teams": {"design": entry("g-design", &["ana@example.com"])}})
 }
 
-fn directory_id(text: &str) -> DirectoryTeamId {
-    DirectoryTeamId::try_from(text).unwrap()
+fn directory_id(text: &str) -> TeamId {
+    TeamId::try_from(text).unwrap()
 }
 
 fn loaded(document: &Value) -> (DocumentTeams<Sync>, Sync) {

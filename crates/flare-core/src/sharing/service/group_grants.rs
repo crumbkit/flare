@@ -13,12 +13,11 @@
 //! is on, and is refused with [`ShareError::EveryoneUnbounded`] while it is
 //! off.
 //!
-//! A team grant reads the granter's teams with their directory ids in one
-//! read, then when the team was created and its directory id in another,
-//! before its write and again after it; the first two must agree on the
-//! id. The grant records the directory
-//! id, and opens only while the team keeps it. When the team was deleted,
-//! or deleted and created again, or its directory id changed, in between,
+//! A team grant reads the granter's teams with their ids in one read, then
+//! when the team was created and its id in another, before its write and
+//! again after it; the first two must agree on the id. The grant records
+//! the id, and opens only while the team keeps it. When the team was
+//! deleted, or deleted and created again, or its id changed, in between,
 //! the grant removes itself and answers [`ShareError::TeamNotFound`], so a
 //! grant never outlives a delete that swept the team's grants before the
 //! grant was written, and never records an id the team had only briefly.
@@ -60,8 +59,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
     }
 
-    /// The active team of `group` that `actor` belongs to, with its
-    /// directory id from the same read, or `None` when `group` is
+    /// The active team of `group` that `actor` belongs to, with its id
+    /// from the same read, or `None` when `group` is
     /// everyone.
     async fn member_of(
         &self,
@@ -177,7 +176,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
     }
 
-    /// When the team of `group` was created and its directory id, from one
+    /// When the team of `group` was created and its id, from one
     /// read, or `None` for everyone and for a team that is not active.
     async fn team_mark(&self, group: &Group) -> Result<Option<TeamListing>, ShareError> {
         let Group::Team(name) = group else {

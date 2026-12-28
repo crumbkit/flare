@@ -77,7 +77,10 @@ fn with_design() -> Memory {
         MemoryCursorStore::new(),
         AllAdmitted,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
     .admitting(
         Admission::Domain(MailDomain::try_from("example.com").unwrap()),
         false,

@@ -18,11 +18,11 @@ use flare_core::memory::{
 };
 use flare_core::moment::Moment;
 use flare_core::{
-    Admission, AllAdmitted, DirectoryTeamId, DocumentTeams, DocumentText, DocumentUnreadable,
-    FlareError, Flares, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee,
-    Group, IdentityKind, ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId,
-    Reader, ShareContent, ShareError, ShareId, ShareTitle, Shares, TeamName, Teams, TeamsDocument,
-    TeamsError, Timestamp,
+    Admission, AllAdmitted, DocumentTeams, DocumentText, DocumentUnreadable, FlareError, Flares,
+    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Group, IdentityKind,
+    ListKey, Listing, MailDomain, NewFlare, Person, Principal, PrincipalId, Reader, ShareContent,
+    ShareError, ShareId, ShareTitle, Shares, TeamId, TeamName, Teams, TeamsDocument, TeamsError,
+    Timestamp,
 };
 use sharing_stores::{InterleavingGrants, Shared};
 use std::collections::HashSet;
@@ -71,11 +71,11 @@ impl Teams for Shifting {
         self.inner.members(team).await
     }
 
-    async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<TeamId>, TeamsError> {
         let read = self.reads.fetch_add(1, Ordering::SeqCst) + 1;
         let shift_at = self.shift_at.load(Ordering::SeqCst);
         if shift_at != 0 && read >= shift_at {
-            return Ok(Some(DirectoryTeamId::try_from("g-new").unwrap()));
+            return Ok(Some(TeamId::try_from("g-new").unwrap()));
         }
         self.inner.directory_id(team).await
     }
@@ -289,7 +289,7 @@ fn a_team_grant_undo_leaves_the_grant_another_request_wrote_for_the_new_id() {
         arming.0.arm(move || {
             let granted = block_on(racing.grant_group(&person("alice"), &id(1), &design(), at));
             assert_eq!(
-                granted.unwrap().team_id().map(DirectoryTeamId::as_str),
+                granted.unwrap().team_id().map(TeamId::as_str),
                 Some("g-new")
             );
             done.store(true, Ordering::SeqCst);
@@ -307,10 +307,7 @@ fn a_team_grant_undo_leaves_the_grant_another_request_wrote_for_the_new_id() {
         "the second grant ran before the undo"
     );
     let kept = block_on(grant_store.get(&id(1), &Reader::Group(design()))).unwrap();
-    let kept_id = kept
-        .as_ref()
-        .and_then(Grant::team_id)
-        .map(DirectoryTeamId::as_str);
+    let kept_id = kept.as_ref().and_then(Grant::team_id).map(TeamId::as_str);
     assert_eq!(kept_id, Some("g-new"), "{kept:?}");
     assert!(block_on(second.open(&person("bob"), &id(1), None)).is_ok());
 }
@@ -328,7 +325,7 @@ fn a_team_grant_whose_directory_id_holds_records_it_and_opens_to_members() {
     .unwrap();
     assert_eq!(
         granted.team_id(),
-        Some(&DirectoryTeamId::try_from("g-design").unwrap())
+        Some(&TeamId::try_from("g-design").unwrap())
     );
     assert!(block_on(flares.shares().open(&person("bob"), &id(1), None)).is_ok());
 }
@@ -403,7 +400,7 @@ fn granting_a_team_again_after_a_grant_that_recorded_no_id_records_the_id_and_op
     let listed = block_on(flares.shares().listed_grants(&person("alice"), &id(1))).unwrap();
     assert_eq!(
         listed[0].grant.team_id(),
-        Some(&DirectoryTeamId::try_from("g-design").unwrap())
+        Some(&TeamId::try_from("g-design").unwrap())
     );
     assert!(!listed[0].dormant);
 }

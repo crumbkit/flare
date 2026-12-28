@@ -1,14 +1,25 @@
 //! [`FlareTeams`]: the default [`Teams`], which keeps teams in flare's own
 //! store and applies who may change them.
 
-use super::names::TeamName;
+use super::listing::{JoinedTeam, TeamListing};
+use super::names::{TeamId, TeamName};
 use super::store::{Team, TeamState, TeamStore};
 use super::view::TeamView;
 use super::{MAX_TEAMS_JOINED, MAX_TEAMS_OWNED, Teams, TeamsError};
 use crate::person::Person;
 use crate::time::Timestamp;
 
+/// Fills the 16 bytes of a new team's id with random bits from the
+/// operating system, and answers `false` when it has none to give.
+pub type RandomBits = fn(&mut [u8; 16]) -> bool;
+
 /// Teams kept in a [`TeamStore`].
+///
+/// Each team gets an id from 128 random bits when it is created, and
+/// keeps it until it is deleted. A grant records the id, so a grant to a
+/// deleted team never opens to a new team of the same name. A team that
+/// the store holds without an id, one created before teams had ids, answers
+/// `None`, and so do its grants.
 ///
 /// The owner alone adds members, removes them, hands the team to another
 /// member and deletes the team. A member may leave, and the owner may not. A repeated create by the
@@ -24,13 +35,20 @@ use crate::time::Timestamp;
 #[derive(Debug)]
 pub struct FlareTeams<S> {
     store: S,
+    random: RandomBits,
 }
 
 impl<S: TeamStore> FlareTeams<S> {
-    /// Teams in `store`.
+    /// Teams in `store`, whose new ids come from `random`.
     #[must_use]
-    pub fn new(store: S) -> Self {
-        Self { store }
+    pub fn new(store: S, random: RandomBits) -> Self {
+        Self { store, random }
+    }
+
+    /// The active team with the name, from one read.
+    async fn active_team(&self, team: &TeamName) -> Result<Option<Team>, TeamsError> {
+        let found = self.store.get(team).await?;
+        Ok(found.filter(|found| found.state() == TeamState::Active))
     }
 
     /// The active team that `actor` may see: one they belong to.
@@ -90,10 +108,29 @@ impl<S: TeamStore> Teams for FlareTeams<S> {
     }
 
     async fn active(&self, team: &TeamName) -> Result<Option<Timestamp>, TeamsError> {
-        let found = self.store.get(team).await?;
-        Ok(found
-            .filter(|found| found.state() == TeamState::Active)
-            .map(|found| found.created()))
+        Ok(self.active_team(team).await?.map(|found| found.created()))
+    }
+
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<TeamId>, TeamsError> {
+        Ok(self
+            .active_team(team)
+            .await?
+            .and_then(|found| found.id().cloned()))
+    }
+
+    async fn joined(&self, person: &Person) -> Result<Vec<JoinedTeam>, TeamsError> {
+        let mut joined = Vec::new();
+        for name in self.store.teams_of(person).await? {
+            if let Some(found) = self.active_team(&name).await? {
+                joined.push(JoinedTeam::new(name, found.id().cloned()));
+            }
+        }
+        Ok(joined)
+    }
+
+    async fn listing(&self, team: &TeamName) -> Result<Option<TeamListing>, TeamsError> {
+        let found = self.active_team(team).await?;
+        Ok(found.map(|found| TeamListing::new(found.created(), found.id().cloned())))
     }
 
     async fn members(&self, team: &TeamName) -> Result<Vec<Person>, TeamsError> {
@@ -125,7 +162,12 @@ impl<S: TeamStore> Teams for FlareTeams<S> {
         if self.owned_count(owner).await? >= MAX_TEAMS_OWNED {
             return Err(TeamsError::TooManyOwned);
         }
-        let created = Team::new(team, owner.clone(), at, TeamState::Active, 1);
+        let mut bits = [0_u8; 16];
+        if !(self.random)(&mut bits) {
+            return Err(TeamsError::Unavailable);
+        }
+        let id = TeamId::from_random(bits);
+        let created = Team::new(team, owner.clone(), at, TeamState::Active, 1).with_id(Some(id));
         self.store.create(&created).await?;
         Ok(created)
     }
@@ -218,7 +260,8 @@ impl<S: TeamStore> Teams for FlareTeams<S> {
             found.created(),
             found.state(),
             found.members(),
-        ))
+        )
+        .with_id(found.id().cloned()))
     }
 
     async fn show(

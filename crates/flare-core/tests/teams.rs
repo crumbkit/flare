@@ -92,7 +92,10 @@ fn memory_admitting(admission: Admission) -> Memory {
         MemoryCursorStore::new(),
         creators,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
     .admitting(admission, false)
 }
 

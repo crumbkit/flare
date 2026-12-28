@@ -10,7 +10,7 @@
 //! teams one id, or gives one entry's id or members twice, is refused.
 
 use super::MAX_TEAMS_JOINED;
-use super::names::{DirectoryTeamId, TeamName};
+use super::names::{TeamId, TeamName};
 use crate::person::{IdentityKind, Person};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -162,10 +162,7 @@ pub enum EntryProblem {
 
 /// The directory id and the member texts of `team`'s `entry`, which must
 /// be an object whose only keys are `id` and `members`, each given once.
-fn entry(
-    team: &TeamName,
-    entry: RawEntry,
-) -> Result<(DirectoryTeamId, Vec<String>), DocumentRefused> {
+fn entry(team: &TeamName, entry: RawEntry) -> Result<(TeamId, Vec<String>), DocumentRefused> {
     let refuse = |problem| DocumentRefused::Entry {
         team: team.clone(),
         problem,
@@ -195,7 +192,7 @@ fn entry(
         return Err(refuse(EntryProblem::OtherKey));
     }
     let id = match &id {
-        Value::String(text) => DirectoryTeamId::try_from(text.as_str()).ok(),
+        Value::String(text) => TeamId::try_from(text.as_str()).ok(),
         _ => None,
     }
     .ok_or(refuse(EntryProblem::BadId))?;
@@ -217,7 +214,7 @@ fn entry(
 #[derive(Default)]
 pub(super) struct Directory {
     teams: BTreeMap<TeamName, Vec<Person>>,
-    ids: BTreeMap<TeamName, DirectoryTeamId>,
+    ids: BTreeMap<TeamName, TeamId>,
     joined: HashMap<Person, Vec<TeamName>>,
 }
 
@@ -252,7 +249,7 @@ impl Directory {
             return Err(DocumentRefused::TooManyTeams);
         }
         let mut directory = Self::default();
-        let mut seen_ids: HashSet<DirectoryTeamId> = HashSet::with_capacity(raw.teams.len());
+        let mut seen_ids: HashSet<TeamId> = HashSet::with_capacity(raw.teams.len());
         for (index, (name, value)) in raw.teams.into_iter().enumerate() {
             let position = index.saturating_add(1);
             let team = TeamName::try_from(name.as_str())
@@ -303,7 +300,7 @@ impl Directory {
     }
 
     /// The directory id of the team, or `None` when no team has the name.
-    pub(super) fn directory_id(&self, team: &TeamName) -> Option<&DirectoryTeamId> {
+    pub(super) fn directory_id(&self, team: &TeamName) -> Option<&TeamId> {
         self.ids.get(team)
     }
 

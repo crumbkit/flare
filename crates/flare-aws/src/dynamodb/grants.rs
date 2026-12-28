@@ -15,8 +15,8 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
-    DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter,
-    ListKey, Listing, MAX_GRANTS, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId, Timestamp,
+    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter, ListKey,
+    Listing, MAX_GRANTS, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId, TeamId, Timestamp,
 };
 
 /// Keeps the grants of shares in the table.
@@ -206,7 +206,7 @@ pub(crate) struct RevokeOp<'a> {
     pub(crate) grantee: Reader,
     pub(crate) expected: Role,
     pub(crate) by: Revoker,
-    pub(crate) team_id: Option<DirectoryTeamId>,
+    pub(crate) team_id: Option<TeamId>,
 }
 
 impl RevokeOp<'_> {
@@ -226,7 +226,7 @@ impl Attempt for RevokeOp<'_> {
             .map_err(|_| Sent::Unavailable)?;
         let current = held.as_ref().map(|held| held.grant.role());
         let folded_stale = self.folded() && current != Some(Role::Admin);
-        // A revoke that names a directory id leaves a grant that records
+        // A revoke that names a team id leaves a grant that records
         // another. The transaction writes at the `rev` read here, so a grant
         // written in between cancels it and the retry reads the new id.
         let other_id = self.team_id.is_some()

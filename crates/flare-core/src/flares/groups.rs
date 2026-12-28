@@ -126,7 +126,7 @@ impl<
                 }
             }
             for group in once_each(groups.to_vec()) {
-                // A held team grant whose directory id is no longer the
+                // A held team grant whose team id is no longer the
                 // team's is written again, which records the id it has now.
                 let kept = current
                     .iter()

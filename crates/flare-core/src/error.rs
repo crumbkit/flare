@@ -62,7 +62,7 @@ pub enum Subject {
     TokenLabel,
     /// A [`TeamName`](crate::TeamName).
     TeamName,
-    /// A [`DirectoryTeamId`](crate::DirectoryTeamId).
+    /// A [`TeamId`](crate::TeamId).
     DirectoryTeamId,
     /// A [`MailDomain`](crate::MailDomain).
     MailDomain,

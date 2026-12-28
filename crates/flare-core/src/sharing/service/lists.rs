@@ -138,7 +138,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
     ///
     /// The page merges the caller's own grants, the grants of each active
     /// team the caller belongs to and, with `everyone`, the everyone grants.
-    /// A team grant whose recorded directory id differs from the team's id
+    /// A team grant whose recorded team id differs from the team's id
     /// now is dropped after the merge, as an everyone grant that does not
     /// cover the caller is.
     /// Each list is read after `after` and at most `limit` deep, so the

@@ -6,7 +6,7 @@
 use crate::person::PersonId;
 use crate::response::Reader;
 use crate::share::{HiddenPrincipal, ShareId};
-use crate::teams::{Audience, DirectoryTeamId};
+use crate::teams::{Audience, TeamId};
 use crate::time::Timestamp;
 use std::fmt;
 
@@ -59,11 +59,11 @@ impl Grant {
         self.grantee.audience()
     }
 
-    /// The directory id of the team when a grant to a directory team was
-    /// written, or `None` for any other grant. The grant opens only while
+    /// The team's id when a team grant was written, or `None` for any
+    /// other grant and for a team without one. The grant opens only while
     /// the team still has this id.
     #[must_use]
-    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+    pub fn team_id(&self) -> Option<&TeamId> {
         self.grantee.team_id()
     }
 
@@ -152,9 +152,9 @@ impl GrantWrite {
         self.grantee.audience()
     }
 
-    /// The directory id the write records, for a grant to a directory team.
+    /// The team id the write records, for a grant to a team that has one.
     #[must_use]
-    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+    pub fn team_id(&self) -> Option<&TeamId> {
         self.grantee.team_id()
     }
 
@@ -229,7 +229,7 @@ impl fmt::Debug for GrantWrite {
 }
 
 /// A grant to end: remove `grantee`'s grant on `share`, if its role is still
-/// `expected` and, when the revoke names a directory id, the grant still
+/// `expected` and, when the revoke names a team id, the grant still
 /// records that id. Only this crate builds one.
 #[derive(Clone, PartialEq, Eq)]
 pub struct GrantRevoke {
@@ -237,7 +237,7 @@ pub struct GrantRevoke {
     grantee: Reader,
     expected: Role,
     by: Revoker,
-    team_id: Option<DirectoryTeamId>,
+    team_id: Option<TeamId>,
 }
 
 impl GrantRevoke {
@@ -253,15 +253,15 @@ impl GrantRevoke {
 
     /// The same revoke, ending the grant only while it records `team_id`.
     #[must_use]
-    pub(crate) fn with_team_id(mut self, team_id: Option<DirectoryTeamId>) -> Self {
+    pub(crate) fn with_team_id(mut self, team_id: Option<TeamId>) -> Self {
         self.team_id = team_id;
         self
     }
 
-    /// The directory id the grant must still record, or `None` when the
+    /// The team id the grant must still record, or `None` when the
     /// revoke checks the role alone.
     #[must_use]
-    pub fn team_id(&self) -> Option<&DirectoryTeamId> {
+    pub fn team_id(&self) -> Option<&TeamId> {
         self.team_id.as_ref()
     }
 

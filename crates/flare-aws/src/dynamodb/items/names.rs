@@ -51,8 +51,8 @@ pub(crate) mod attr {
     pub(crate) const ACTION: &str = "action";
     /// The audience of an everyone grant, on its grant item and its entry.
     pub(crate) const AUDIENCE: &str = "audience";
-    /// The directory id a grant to a directory team recorded, on its grant
-    /// item and its entry.
+    /// The team id a team grant recorded, on its grant item and its entry,
+    /// and a team's id, on the team's item.
     pub(crate) const TEAM_ID: &str = "team_id";
     /// A team's state, `active` or `deleting`.
     pub(crate) const STATE: &str = "state";

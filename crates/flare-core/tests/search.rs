@@ -175,7 +175,10 @@ fn team_direct_and_everyone() -> TeamMemory {
         MemoryCursorStore::new(),
         AllAdmitted,
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
     .admitting(
         Admission::Domain(MailDomain::try_from("example.org").unwrap()),
         false,

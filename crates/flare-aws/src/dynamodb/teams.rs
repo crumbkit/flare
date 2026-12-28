@@ -1,7 +1,8 @@
 //! [`DynamoTeamStore`], flare-core's `TeamStore` on the table.
 //!
 //! A team is one item, `TEAM#<name>` `META`, with its owner, creation
-//! time, state and member count. A member is a pair of items written and
+//! time, state, member count and, for a team created since teams had ids,
+//! its id in `team_id`. A member is a pair of items written and
 //! deleted in one transaction: `TEAM#<name>` `M#<person>`, which lists a
 //! team's members, and `MEMBER#<person>` `T#<name>`, which lists a person's
 //! teams. A create puts the team's item only if absent, so a name in use
@@ -174,7 +175,9 @@ impl Attempt for TeamOp<'_> {
             Op::Create(team) => {
                 let read = read_team(table, team.name()).await.map(|found| {
                     found.is_some_and(|found| {
-                        found.owner() == team.owner() && found.created() == team.created()
+                        found.owner() == team.owner()
+                            && found.created() == team.created()
+                            && found.id() == team.id()
                     })
                 });
                 settled(read, true)

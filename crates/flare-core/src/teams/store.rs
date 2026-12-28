@@ -1,6 +1,6 @@
 //! [`Team`] and the [`TeamStore`] trait that keeps teams and their members.
 
-use super::names::TeamName;
+use super::names::{TeamId, TeamName};
 use crate::person::Person;
 use crate::time::Timestamp;
 use std::fmt;
@@ -24,10 +24,12 @@ pub struct Team {
     created: Timestamp,
     state: TeamState,
     members: usize,
+    id: Option<TeamId>,
 }
 
 impl Team {
-    /// Builds a team as a store read it back.
+    /// Builds a team as a store read it back, with no id, as flare kept
+    /// teams before they had ids.
     #[must_use]
     pub fn new(
         name: TeamName,
@@ -42,7 +44,22 @@ impl Team {
             created,
             state,
             members,
+            id: None,
         }
+    }
+
+    /// The same team, with `id` as its id.
+    #[must_use]
+    pub fn with_id(mut self, id: Option<TeamId>) -> Self {
+        self.id = id;
+        self
+    }
+
+    /// The id the team keeps for life, or `None` for a team created before
+    /// teams had ids.
+    #[must_use]
+    pub fn id(&self) -> Option<&TeamId> {
+        self.id.as_ref()
     }
 
     /// The name.
@@ -85,6 +102,7 @@ impl fmt::Debug for Team {
             .field("created", &self.created)
             .field("state", &self.state)
             .field("members", &self.members)
+            .field("has_id", &self.id.is_some())
             .finish()
     }
 }
@@ -117,8 +135,8 @@ pub enum TeamStoreError {
 /// started. The store applies no rule about who may change a team; the
 /// [`Teams`](crate::Teams) service decides that.
 pub trait TeamStore: Send + Sync {
-    /// Writes an active team with its owner as its one member, when no team
-    /// has the name.
+    /// Writes an active team with its owner as its one member and its id,
+    /// when no team has the name.
     ///
     /// # Errors
     ///
