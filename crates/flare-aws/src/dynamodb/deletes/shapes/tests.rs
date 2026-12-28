@@ -64,6 +64,12 @@ fn keys_that_hold_the_id_inside_text_a_person_chose_do_not_name_the_share() {
             "A#00000000000000000001#{other}#{id}@example.com",
         ),
         ("ASK#{other}", "R#{id}@example.com"),
+        ("ASKOF#ana@example.com", "A##{id}#jo@example.com"),
+        ("ASKOF#ana@example.com", "A#1#{id}#jo@example.com"),
+        (
+            "ASKOF#ana@example.com",
+            "A#000000000000000000001#{id}#jo@example.com",
+        ),
         ("SESS#{id}", "SESS"),
     ];
     for (pk, sk) in kept {

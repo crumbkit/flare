@@ -8,8 +8,8 @@
 
 use crate::dynamodb::access;
 use crate::dynamodb::keys::{
-    self, INDEX_ENTRY_PREFIX, INDEX_MARKER_PREFIX, Key, PAIR_PREFIX, comment_partition, entry_of,
-    response_partition, share_partition,
+    self, INDEX_ENTRY_PREFIX, INDEX_MARKER_PREFIX, Key, PAIR_PREFIX, TIME_DIGITS,
+    comment_partition, entry_of, response_partition, share_partition,
 };
 use flare_core::ShareId;
 
@@ -65,12 +65,16 @@ fn activity_names(sk: &str, share: &ShareId) -> bool {
 }
 
 /// An owner's request entry `A#<inverted time>#<flare>#<requester>` on
-/// the share.
+/// the share, whose time is 20 digits as in a list entry.
 fn request_entry_names(sk: &str, share: &ShareId) -> bool {
     sk.strip_prefix("A#")
         .map(|rest| rest.splitn(3, '#').collect::<Vec<_>>())
         .is_some_and(|parts| match parts.as_slice() {
-            [time, flare, _] => time.bytes().all(|b| b.is_ascii_digit()) && is(flare, share),
+            [time, flare, _] => {
+                time.len() == TIME_DIGITS
+                    && time.bytes().all(|b| b.is_ascii_digit())
+                    && is(flare, share)
+            }
             _ => false,
         })
 }

@@ -85,7 +85,8 @@ pub enum Fault {
     NoCredentials,
     /// A write that names an item another write in flight names is
     /// answered as a transaction conflict, as DynamoDB answers it and
-    /// DynamoDB Local does not.
+    /// DynamoDB Local does not. Each write holds its items for at least 50
+    /// milliseconds.
     ConflictWhileHeld,
 }
 

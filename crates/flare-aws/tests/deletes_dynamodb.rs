@@ -29,8 +29,8 @@ use flare_aws::{HostedConfig, Stores};
 use flare_core::contract::People;
 use flare_core::contract::share_delete::{self, DeleteFixture, DeleteStores};
 use flare_core::{
-    CommentBody, CommentId, CommentKey, CommentStore, NewComment, Person, PersonId, Role,
-    ShareDeletes, ShareId, Timestamp, finish_delete,
+    CommentBody, CommentId, CommentKey, CommentStore, NewComment, Person, PersonId, Position, Role,
+    SeenMark, SeenStore, ShareDeletes, ShareId, ShareVersion, Timestamp, finish_delete,
 };
 use stand_in::{endpoints, fresh, fresh_config};
 
@@ -187,7 +187,8 @@ async fn a_share_with_more_items_than_a_query_page_and_a_write_batch_is_deleted_
     // 40 grants hold 80 items, and 120 comments by 120 authors hold 120
     // comment items, so the delete reads them in two pages of at most 100.
     // The first page and its 100 pointers are 200 deletes, two
-    // transactions of 100.
+    // transactions of 100. The scan for remaining items finds 101 readers'
+    // seen markers, so one call deletes them in two transactions.
     for number in 0..120_u8 {
         let address = format!("person{number}@example.com");
         let person = PersonId::try_from(address.as_str()).unwrap();
@@ -208,14 +209,25 @@ async fn a_share_with_more_items_than_a_query_page_and_a_write_batch_is_deleted_
             CommentId::from_random([number.wrapping_add(100); 16]),
             big.share.clone(),
             None,
-            person,
+            person.clone(),
             CommentBody::try_from("A comment").unwrap(),
             CommentKey::try_from("many").unwrap(),
             Timestamp::from_secs(50),
         );
         stores.comments.add(comment).await.unwrap();
+        if number < 101 {
+            let mark = SeenMark::new(
+                Position::new(1),
+                ShareVersion::first(),
+                Timestamp::from_secs(60),
+            );
+            stores.seen.mark(&person, &big.share, mark).await.unwrap();
+        }
     }
-    assert!(keys_naming(&config, &big.share).await.len() > 300);
+    let named = keys_naming(&config, &big.share).await;
+    let seen = named.iter().filter(|key| key.starts_with("SEEN#")).count();
+    assert!(seen > 100, "{named:?}");
+    assert!(named.len() > 400);
 
     delete(&stores, &big.share).await;
 

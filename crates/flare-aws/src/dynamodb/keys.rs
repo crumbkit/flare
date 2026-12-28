@@ -43,7 +43,7 @@ pub(crate) const INDEX_ENTRY_PREFIX: &str = "A#";
 pub(crate) const INDEX_MARKER_PREFIX: &str = "R#";
 
 /// The digits of an inverted time in an entry's sort key.
-const TIME_DIGITS: usize = 20;
+pub(crate) const TIME_DIGITS: usize = 20;
 
 /// The characters of a share id.
 const ID_CHARS: usize = 32;

@@ -150,7 +150,7 @@ impl Table {
         if self.0.faults == Faults::DropRequests {
             return Err(Classified::Unknown(Resend::AfterGap));
         }
-        let _hold = if self.0.faults == Faults::ConflictWhileHeld {
+        let hold = if self.0.faults == Faults::ConflictWhileHeld {
             let Some(hold) = self.0.held.hold(&transaction.items) else {
                 return Err(Classified::Busy(Busy::Conflict));
             };
@@ -169,6 +169,9 @@ impl Table {
             )
             .send()
             .await;
+        if let Some(hold) = hold {
+            hold.release().await;
+        }
         match sent {
             Ok(_) if self.0.faults == Faults::LoseAnswers => {
                 Err(Classified::Unknown(Resend::AfterGap))

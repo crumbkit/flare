@@ -64,7 +64,7 @@ disallowed-methods = [
     { path = "std::process::exit", reason = "return the exit code from main so destructors run" },
     # BASE-11
     { path = "std::thread::sleep", reason = "wait for an observable signal, or pause through crumbkit_clock" },
-    { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the async timer owner, such as flare-aws's dynamodb/retry.rs", allow-invalid = true },
+    { path = "tokio::time::sleep", reason = "wait for an observable signal, or sleep in the async timer owner, such as flare-aws's dynamodb/retry/waits.rs, which retries conflicts and failed conditions for 5 seconds together and gives up on the fifth throttle", allow-invalid = true },
     # PROC-1: the process modules are keychain.rs, opener.rs and
     # token_command.rs in crates/flare-cli/src.
     { path = "std::process::Command::new", reason = "start processes through the crate's process module: keychain.rs, opener.rs or token_command.rs in flare-cli" },

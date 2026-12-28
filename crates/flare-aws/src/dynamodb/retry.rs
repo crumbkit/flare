@@ -16,27 +16,30 @@
 //! | The same after a send whose outcome is unknown | This send wrote nothing, and the earlier one may have | Reads, and sends the same token again when the read finds no match |
 //! | Any other refusal, such as of the credentials | This send wrote nothing | Answers unavailable, after a read when an earlier outcome is unknown |
 //!
-//! A wait doubles from one resend to the next. A short wait and the wait of a
-//! conflict start at [`Policy::backoff`], the wait of a throttle starts at
-//! [`Policy::throttle`], and the wait after a timeout starts at the gap and
-//! stops growing at [`MAX_RESEND_WAIT`] times the gap. A call meets at most
-//! [`Policy::cancellations`] throttles, conflicts and cancellations, and one
-//! deadline bounds the whole call, so a token is never sent again after the
-//! 10 minutes that DynamoDB keeps it. When the tries or the deadline end
-//! with the outcome unknown, the loop settles it with a consistent read: a
-//! match is success, and anything else is unavailable, which for a write
-//! means the outcome is unknown.
+//! A wait doubles from one resend to the next. A short wait, the wait of a
+//! conflict and the wait of a failed condition start at [`Policy::backoff`],
+//! the wait of a throttle starts at [`Policy::throttle`], and the wait after
+//! a timeout starts at the gap and stops growing at [`MAX_RESEND_WAIT`]
+//! times the gap. A call retries transaction conflicts and failed
+//! conditions for up to 5 seconds together, from the first of either, with
+//! waits that never exceed 400 milliseconds, and meets at most
+//! [`Policy::throttles`] throttles; [`waits`] says how. When the tries or
+//! the deadline end with the outcome unknown, the loop settles it with a
+//! consistent read: a match is success, and anything else is unavailable,
+//! which for a write means the outcome is unknown.
 //!
 //! One deadline bounds the whole call: the policy's own, or what remains
 //! of the deadline of the request that the call serves when that comes
-//! first (SVC-7). [`bounded`] gives a single read the same bound.
-//!
-//! This module owns flare-aws's clock: it is the only place that sleeps.
+//! first (SVC-7), so a token is never sent again after the 10 minutes that
+//! DynamoDB keeps it. [`bounded`] gives a single read the same bound.
 
 use aws_sdk_dynamodb::error::SdkError;
 use std::future::Future;
 use std::time::Duration;
 use tokio::time::{Instant, timeout};
+use waits::{Cause, Waits};
+
+pub(crate) use waits::{back_off, pause_until};
 
 /// Sends `call` for at most what remains of the request's deadline, and
 /// at most [`Policy::STORE`]'s deadline. A call that runs out of time
@@ -61,11 +64,15 @@ pub(crate) struct Policy {
     pub(crate) deadline: Duration,
     /// How long the first resend of a token waits after its unknown answer.
     pub(crate) resend_gap: Duration,
-    /// How many cancellations, conflicts and throttles a call meets before
-    /// it gives up.
-    pub(crate) cancellations: u32,
-    /// The first wait after a cancellation or a conflict, and before a resend
-    /// that comes [`Resend::Soon`]. Each later wait doubles it.
+    /// How many throttles a call meets before it gives up.
+    pub(crate) throttles: u32,
+    /// How long a call retries transaction conflicts and failed conditions
+    /// together, from the first of either.
+    pub(crate) contention: Duration,
+    /// The longest wait after a conflict or a failed condition.
+    pub(crate) contention_wait: Duration,
+    /// The first wait after a failed condition or a conflict, and before a
+    /// resend that comes [`Resend::Soon`]. Each later wait doubles it.
     pub(crate) backoff: Duration,
     /// The first wait after a throttle. Each later wait doubles it.
     pub(crate) throttle: Duration,
@@ -73,12 +80,16 @@ pub(crate) struct Policy {
 
 impl Policy {
     /// The policy of the stores: a deadline of 20 seconds, a first resend 6
-    /// seconds after a send that timed out, and at most 5 attempts. A
-    /// throttled write first waits up to 1 second, as the AWS SDK does.
+    /// seconds after a send that timed out, at most 5 attempts after
+    /// throttles, and conflicts and failed conditions retried for 5 seconds
+    /// together with waits of at most 400 milliseconds. A throttled write
+    /// first waits up to 1 second, as the AWS SDK does.
     pub(crate) const STORE: Self = Self {
         deadline: Duration::from_secs(20),
         resend_gap: Duration::from_secs(6),
-        cancellations: 5,
+        throttles: 5,
+        contention: Duration::from_secs(5),
+        contention_wait: Duration::from_millis(400),
         backoff: Duration::from_millis(25),
         throttle: Duration::from_secs(1),
     };
@@ -203,107 +214,13 @@ pub(crate) trait Attempt: Sync {
     fn settle(&self, built: &Self::Built) -> impl Future<Output = Settled<Self::Done>> + Send;
 }
 
-/// Waits until `until`.
-async fn pause(until: Instant) {
-    let wait = until.saturating_duration_since(Instant::from_std(crumbkit_clock::now()));
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "retry.rs is flare-aws's clock owner: it waits between attempts and before a resend"
-    )]
-    tokio::time::sleep(wait).await;
-}
-
-/// Wait `number` of a series that starts at `first`: `first` doubled for
-/// each earlier wait, with random jitter that keeps from half to all of it.
-fn backoff(first: Duration, number: u32) -> Duration {
-    let full = first.saturating_mul(1_u32 << number.saturating_sub(1).min(10));
-    let mut byte = [0_u8; 1];
-    let jitter = match aws_lc_rs::rand::fill(&mut byte) {
-        Ok(()) => {
-            let [value] = byte;
-            value
-        }
-        Err(_) => u8::MAX,
-    };
-    full / 2 + (full / 2) * u32::from(jitter) / 255
-}
-
-/// Waits the backoff before attempt `number` of a read that asks again,
-/// such as a batch read whose keys DynamoDB left unprocessed.
-pub(crate) async fn back_off(policy: &Policy, number: u32) {
-    pause(Instant::from_std(crumbkit_clock::now()) + backoff(policy.backoff, number)).await;
-}
-
-/// The waits of one call, and the cancellations, conflicts and throttles it
-/// has met.
-struct Waits<'a> {
-    policy: &'a Policy,
-    deadline: Instant,
-    /// The wait before the next resend of a send that timed out.
-    gap: Duration,
-    /// How many resends came [`Resend::Soon`].
-    soon: u32,
-    /// How many cancellations, conflicts and throttles the call has met.
-    cancellations: u32,
-}
-
-impl<'a> Waits<'a> {
-    fn new(policy: &'a Policy) -> Self {
-        Self {
-            policy,
-            deadline: Instant::from_std(crumbkit_clock::now())
-                + flare_core::deadline::remaining(policy.deadline),
-            gap: policy.resend_gap,
-            soon: 0,
-            cancellations: 0,
-        }
-    }
-
-    /// Waits `wait`, or until the deadline when that comes first.
-    async fn wait(&self, wait: Duration) {
-        pause((Instant::from_std(crumbkit_clock::now()) + wait).min(self.deadline)).await;
-    }
-
-    /// Waits before the resend of a send whose outcome is unknown.
-    async fn resend(&mut self, resend: Resend) {
-        let wait = match resend {
-            Resend::Soon => {
-                self.soon = self.soon.saturating_add(1);
-                backoff(self.policy.backoff, self.soon)
-            }
-            Resend::AfterGap => {
-                let longest = self.policy.resend_gap.saturating_mul(MAX_RESEND_WAIT);
-                let wait = self.gap;
-                self.gap = wait.saturating_mul(2).min(longest);
-                wait
-            }
-        };
-        self.wait(wait).await;
-    }
-
-    /// Counts one cancellation and waits before the next try, or answers
-    /// `false` at once when the call has met as many as the policy allows.
-    async fn retry(&mut self, busy: Busy) -> bool {
-        self.cancellations = self.cancellations.saturating_add(1);
-        if self.cancellations >= self.policy.cancellations {
-            return false;
-        }
-        let first = match busy {
-            Busy::Conflict => self.policy.backoff,
-            Busy::Throttled => self.policy.throttle,
-        };
-        self.wait(backoff(first, self.cancellations)).await;
-        true
-    }
-}
-
 /// What a series of sends with one token ended in.
 enum Answer<T, R> {
     /// The call is answered.
     Final(Final<T, R>),
     /// Nothing of the attempt was written, so the loop builds a fresh one
-    /// after the wait that the reason needs.
-    Again(Busy),
+    /// after the wait that the cause needs.
+    Again(Cause),
 }
 
 /// Settles an unknown outcome, and answers `otherwise` when the store holds
@@ -352,9 +269,9 @@ async fn send_until_answered<A: Attempt>(
             }
             Sent::Refused(refused) => return Answer::Final(Final::Refused(refused)),
             Sent::Again if unknown => {
-                return settle_or(policy, attempt, built, Answer::Again(Busy::Conflict)).await;
+                return settle_or(policy, attempt, built, Answer::Again(Cause::Changed)).await;
             }
-            Sent::Again => return Answer::Again(Busy::Conflict),
+            Sent::Again => return Answer::Again(Cause::Changed),
             Sent::Busy(busy) if unknown => {
                 // The read can only show that the earlier send was applied.
                 // When it finds no match, that send may still be applied, so
@@ -363,11 +280,11 @@ async fn send_until_answered<A: Attempt>(
                 if let Ok(Settled::Matches(done)) = settled {
                     return Answer::Final(Final::Done(done));
                 }
-                if !waits.retry(busy).await {
+                if !waits.retry(busy.into()).await {
                     return Answer::Final(Final::Unavailable);
                 }
             }
-            Sent::Busy(busy) => return Answer::Again(busy),
+            Sent::Busy(busy) => return Answer::Again(busy.into()),
             Sent::Unavailable if unknown => {
                 let unavailable = Answer::Final(Final::Unavailable);
                 return settle_or(policy, attempt, built, unavailable).await;
@@ -394,14 +311,14 @@ pub(crate) async fn run<A: Attempt>(policy: &Policy, attempt: &A) -> Final<A::Do
             Ok(Ok(built)) => send_until_answered(policy, attempt, &built, &mut waits).await,
             Ok(Err(Sent::Done(done))) => return Final::Done(done),
             Ok(Err(Sent::Refused(refused))) => return Final::Refused(refused),
-            Ok(Err(Sent::Again)) => Answer::Again(Busy::Conflict),
-            Ok(Err(Sent::Busy(busy))) => Answer::Again(busy),
+            Ok(Err(Sent::Again)) => Answer::Again(Cause::Changed),
+            Ok(Err(Sent::Busy(busy))) => Answer::Again(busy.into()),
             Ok(Err(Sent::Unknown(_) | Sent::Unavailable)) => return Final::Unavailable,
         };
         match answer {
             Answer::Final(answer) => return answer,
-            Answer::Again(busy) => {
-                if !waits.retry(busy).await {
+            Answer::Again(cause) => {
+                if !waits.retry(cause).await {
                     return Final::Unavailable;
                 }
             }
@@ -411,3 +328,4 @@ pub(crate) async fn run<A: Attempt>(policy: &Policy, attempt: &A) -> Final<A::Do
 
 #[cfg(test)]
 mod tests;
+mod waits;
