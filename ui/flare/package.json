@@ -9,7 +9,7 @@
     "build": "vite build",
     "size": "size-limit",
     "acceptance": "playwright test",
-    "schemas": "kubb generate --no-lockfile"
+    "schemas": "KUBB_DISABLE_TELEMETRY=1 kubb generate --no-lockfile"
   },
   "dependencies": {
     "@crumbkit/web": "github:crumbkit/crumbkit-web#v0.1.1",

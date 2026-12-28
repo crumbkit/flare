@@ -146,10 +146,11 @@ describe("the comments query", () => {
 
 describe("a comment's optional fields", () => {
   it("reads a comment and a reply whose anchor, edit time and text are null", async () => {
-    const [first] = thread.items;
+    const [first, second] = thread.items;
     const nulls = {
       flare: "f1",
       items: [
+        { ...second, id: "c4", body: null },
         {
           ...first,
           anchor: null,

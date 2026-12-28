@@ -37,7 +37,7 @@ note = "kubb writes one zod schema for each type of ../schema/flare-api.schema.j
 [[exception]]
 rule = "BASE-21"
 paths = ["flare/src/api/comments.ts"]
-owner = "flare's maintainer"
+owner = "the owner"
 reason = "The contract's CommentOrReply puts its `kind` tag beside a `$ref` to Comment or Reply, and kubb drops properties that sit beside a `$ref`, so the generated commentOrReplySchema has no `kind`. comments.ts extends the generated Comment and Reply schemas with the tag by hand, so that the answer to a post tells a comment from a reply."
 correction = "Use the generated schema once kubb keeps the properties beside a `$ref`, or once the contract writes each member of CommentOrReply as an allOf of the `$ref` and the tag."
 

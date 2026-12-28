@@ -38,7 +38,7 @@ function check(page: string): number | null {
   const run = spawnSync(kubb, ["generate", "--no-lockfile", "--check"], {
     cwd: page,
     encoding: "utf8",
-    env: { ...process.env, CI: "true" },
+    env: { ...process.env, CI: "true", KUBB_DISABLE_TELEMETRY: "1" },
     timeout: 60_000,
   });
   return run.status;
@@ -53,6 +53,12 @@ describe("the generated schemas' check", () => {
     const page = copy();
     const file = join(page, "src", "api", "generated", "formatSchema.ts");
     writeFileSync(file, readFileSync(file, "utf8").replace("'html'", "'htm'"));
+    expect(check(page)).toBe(1);
+  });
+
+  it("fails when the generated folder holds a file that kubb did not write", () => {
+    const page = copy();
+    writeFileSync(join(page, "src", "api", "generated", "extraSchema.ts"), "export {};\n");
     expect(check(page)).toBe(1);
   });
 
