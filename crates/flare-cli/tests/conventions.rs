@@ -86,8 +86,9 @@ const BUDGETS: Budgets = Budgets::new().root(
 );
 
 /// The command lines that fail without a flare server, which start the
-/// recovery check's chains. Each runs in a fresh copy of
-/// tests/fixtures/examples with fresh XDG directories, so no login is saved.
+/// recovery check's chains. Each runs with fresh XDG directories, so no
+/// login is saved, and in a fresh copy of tests/fixtures/examples, or in
+/// [`IMAGES`] for the image codes.
 const STARTS: &[Failing<'_>] = &[
     Failing::new(code("flare::login::needed"), &["shares"]),
     Failing::new(code("flare::login::invalid_server"), &["login", "notaurl"]),
@@ -117,6 +118,22 @@ const STARTS: &[Failing<'_>] = &[
             "missing/review.html",
         ],
     ),
+    Failing::new(code("flare::images::missing"), &["share", "missing.md", "--dry-run"])
+        .dir(IMAGES),
+    Failing::new(
+        code("flare::images::outside_folder"),
+        &["share", "notes/outside.md", "--dry-run"],
+    )
+    .dir(IMAGES),
+    Failing::new(code("flare::images::bad_path"), &["share", "dotted.md", "--dry-run"])
+        .dir(IMAGES),
+    Failing::new(code("flare::images::too_many"), &["share", "many.md", "--dry-run"])
+        .dir(IMAGES),
+    Failing::new(
+        code("flare::images::format_refused"),
+        &["share", "text.md", "--dry-run"],
+    )
+    .dir(IMAGES),
     Failing::new(
         code("flare::metrics::unreadable"),
         &["metrics", "missing.log"],
@@ -130,6 +147,19 @@ const STARTS: &[Failing<'_>] = &[
         &["serve", "--config", "review.md"],
     ),
 ];
+
+/// The invented Markdown files whose images the dry runs of `flare share`
+/// refuse. Each image path points at no file, at a file outside the
+/// document's folder, or at a text file, and a dry run writes nothing.
+const IMAGES: &str = "tests/fixtures/images";
+
+/// The reason for each image code that only the server's decoding or its
+/// checks of a request provoke.
+const IMAGE_ANSWER: &str = "Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.";
+
+/// The reason for each image code that only an image larger than a fixture
+/// should be provokes.
+const IMAGE_SIZE: &str = "Only an image file of more than 4 MiB provokes it, and the suite keeps no fixture that large.";
 
 /// The reason for each area whose codes only a flare server's answer
 /// carries.
@@ -163,11 +193,13 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     ),
     Unprovoked::area("flare", "tokens", ANSWER),
     Unprovoked::area("flare", "versions", ANSWER),
-    Unprovoked::area(
-        "flare",
-        "images",
-        "Only a Markdown file with images or a flare server's answer provokes it, and the examples fixture holds no image.",
-    ),
+    Unprovoked::new(code("flare::images::too_large"), IMAGE_SIZE),
+    Unprovoked::new(code("flare::images::body_too_large"), IMAGE_SIZE),
+    Unprovoked::new(code("flare::images::duplicate"), IMAGE_ANSWER),
+    Unprovoked::new(code("flare::images::unused"), IMAGE_ANSWER),
+    Unprovoked::new(code("flare::images::unreadable"), IMAGE_ANSWER),
+    Unprovoked::new(code("flare::images::not_an_image"), IMAGE_ANSWER),
+    Unprovoked::new(code("flare::images::too_many_pixels"), IMAGE_ANSWER),
     Unprovoked::area("flare", "server", HOSTED),
     Unprovoked::area("flare", "oidc", HOSTED),
     Unprovoked::area("flare", "proxy", HOSTED),
