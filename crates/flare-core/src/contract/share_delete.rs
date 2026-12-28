@@ -1,7 +1,7 @@
-//! The [`ShareDeletes`] contract suite. Each function seeds the share,
+//! The [`ShareDeletes`](crate::ShareDeletes) contract suite. Each function seeds the share,
 //! grant, comment, access request, response, seen and file stores through
 //! their own traits and then deletes, so the caller passes new, empty
-//! stores and a [`ShareDeletes`] over them.
+//! stores and a [`ShareDeletes`](crate::ShareDeletes) over them.
 //!
 //! The clauses live in submodules, and this module re-exports them.
 
