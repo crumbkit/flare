@@ -1,4 +1,4 @@
-//! The deadline of the request that a store call serves (SVC-7).
+//! The deadline of the request that a store call serves (BASE-34).
 //!
 //! A server runs each request's work inside [`serving`], and a store
 //! adapter bounds each outbound call with [`remaining`], so a call never

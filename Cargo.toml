@@ -173,6 +173,19 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 rcgen = { version = "=0.14.12", default-features = false, features = ["aws_lc_rs", "pem"] }
 tokio-rustls = { version = "=0.26.6", default-features = false, features = ["aws_lc_rs"] }
 
+# BASE-59 of crumbkit/rust-standards: development and test builds keep line
+# tables for the workspace's own code and no debug information for
+# dependencies, which makes test builds faster and target/ smaller. A debugger
+# then shows files and lines but no local variables, and
+# `cargo build --config 'profile.dev.debug=true'` builds once with them. The
+# lane's `debug profile` step fails when either key differs here, in
+# `[profile.test]` or in a Cargo config file.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 # BASE-27: an integer overflow panics in a release build as it does in a
 # debug build.
 [profile.release]

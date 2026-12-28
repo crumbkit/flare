@@ -80,9 +80,8 @@ fn main() {
         return;
     };
     let dist = Path::new(&manifest_dir).join("../../ui/flare/dist");
-    tell(&format!("rerun-if-changed={}", dist.display()));
+    tell(&format!("rerun-if-changed={}", watched(&dist).display()));
     let manifest = dist.join(".vite/manifest.json");
-    tell(&format!("rerun-if-changed={}", manifest.display()));
     let source = match embedded(&dist, &manifest) {
         Ok(source) => source,
         Err(missing) => {
@@ -109,6 +108,21 @@ fn main() {
             "error=could not write {}: {error}",
             target.display()
         ));
+    }
+}
+
+/// The folder that Cargo watches for the bundle: `dist` once Vite has
+/// written it, and otherwise the folder that holds it, ui/flare, where Vite
+/// creates it. Cargo watches every file under a watched folder, following
+/// symbolic links such as those in `node_modules`, so a new or changed
+/// manifest or script, or any other write under the folder, runs the build
+/// script again. Cargo runs a build
+/// script again on every build while a path it watches is missing, so the
+/// script watches only a folder that exists.
+pub(crate) fn watched(dist: &Path) -> &Path {
+    match dist.parent() {
+        Some(parent) if !dist.exists() => parent,
+        _ => dist,
     }
 }
 

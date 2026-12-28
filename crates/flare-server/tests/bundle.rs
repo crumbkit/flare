@@ -1,7 +1,8 @@
 //! The build script's reading of Vite's bundle: every file that the
-//! manifest names is embedded, and a file that is missing or empty fails
-//! the build when `FLARE_REQUIRE_UI=1`. The tests call the build script's
-//! own function on a bundle of their own.
+//! manifest names is embedded, a file that is missing or empty fails the
+//! build when `FLARE_REQUIRE_UI=1`, and the script asks Cargo to watch only
+//! a folder that exists. The tests call the build script's own functions on
+//! a bundle of their own.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
@@ -117,4 +118,20 @@ fn a_bundle_with_an_empty_file_is_refused_with_the_files_name() {
         assert!(refused.contains(file), "{refused}");
         assert!(refused.contains("is empty"), "{refused}");
     }
+}
+
+#[test]
+fn the_build_script_watches_the_bundle_when_vite_has_built_it() {
+    let bundle = Bundle::new();
+    let dist = bundle.dist();
+    assert_eq!(build::watched(&dist), dist.as_path());
+}
+
+#[test]
+fn without_a_bundle_the_build_script_watches_the_folder_that_vite_writes_it_into() {
+    let scratch = Scratch::new();
+    let dist = scratch.path().join("dist");
+    let watched = build::watched(&dist);
+    assert_eq!(watched, scratch.path());
+    assert!(watched.is_dir(), "{}", watched.display());
 }
