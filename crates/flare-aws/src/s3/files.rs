@@ -15,7 +15,7 @@
 use crate::dynamodb::Faults;
 use crate::dynamodb::error_code;
 use crate::dynamodb::items::ItemKind;
-use crate::dynamodb::retry::{Attempt, Resend, Sent, Settled, Token, bounded, run};
+use crate::dynamodb::retry::{Attempt, Busy, Resend, Sent, Settled, Token, bounded, run};
 use crate::s3::Bucket;
 use crate::s3::fault;
 use crate::s3::keys::object_key;
@@ -49,7 +49,7 @@ pub(crate) fn put_failure(status: Option<u16>) -> Sent<(), FileStoreError> {
     match status {
         Some(412) => Sent::Refused(FileStoreError::IdTaken),
         // Another put of the same key is in flight; its retry meets the 412.
-        Some(409) => Sent::Again,
+        Some(409) => Sent::Busy(Busy::Taken),
         None => Sent::Unknown(Resend::AfterGap),
         Some(status) if status >= 500 => Sent::Unknown(Resend::AfterGap),
         Some(_) => Sent::Unavailable,

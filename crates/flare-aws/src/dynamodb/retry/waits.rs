@@ -15,7 +15,11 @@
 //!
 //! Throttles count instead: a call meets at most [`Policy::throttles`] of
 //! them, and neither a conflict nor a failed condition counts toward that
-//! number.
+//! number. An S3 put that meets another put of the same object has its
+//! own count, also capped at [`Policy::throttles`], with waits that start
+//! at [`Policy::backoff`] and double each time. A put that keeps meeting
+//! another put of its object therefore stops after 5 sends in the stores'
+//! policy.
 //!
 //! This module owns flare-aws's clock: it is the only place that sleeps.
 
@@ -30,6 +34,8 @@ pub(super) enum Cause {
     Conflict,
     /// The table or an item was throttled.
     Throttled,
+    /// Another put of the same S3 object was in flight.
+    Taken,
     /// A condition failed because another write changed an item since the
     /// read, so a fresh attempt reads the store again.
     Changed,
@@ -40,6 +46,7 @@ impl From<Busy> for Cause {
         match busy {
             Busy::Conflict => Self::Conflict,
             Busy::Throttled => Self::Throttled,
+            Busy::Taken => Self::Taken,
         }
     }
 }
@@ -102,6 +109,8 @@ pub(super) struct Waits<'a> {
     soon: u32,
     /// How many throttles the call has met.
     throttles: u32,
+    /// How many puts of a held S3 object the call has met.
+    taken: u32,
     /// How many conflicts and failed conditions the call has met.
     contended: u32,
     /// When the call met its first conflict or failed condition.
@@ -116,6 +125,7 @@ impl<'a> Waits<'a> {
             gap: policy.resend_gap,
             soon: 0,
             throttles: 0,
+            taken: 0,
             contended: 0,
             first_contended: None,
         }
@@ -149,6 +159,7 @@ impl<'a> Waits<'a> {
         let wait = match cause {
             Cause::Conflict | Cause::Changed => self.after_contention(now()),
             Cause::Throttled => self.after_throttle(),
+            Cause::Taken => self.after_taken(),
         };
         let Some(wait) = wait else {
             return false;
@@ -163,6 +174,13 @@ impl<'a> Waits<'a> {
         self.throttles = self.throttles.saturating_add(1);
         (self.throttles < self.policy.throttles)
             .then(|| backoff(self.policy.throttle, self.throttles))
+    }
+
+    /// The wait after a put of a held S3 object, or `None` once the call
+    /// has met [`Policy::throttles`] of them.
+    fn after_taken(&mut self) -> Option<Duration> {
+        self.taken = self.taken.saturating_add(1);
+        (self.taken < self.policy.throttles).then(|| backoff(self.policy.backoff, self.taken))
     }
 
     /// The wait after a conflict or a failed condition met at `at`, or

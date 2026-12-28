@@ -5,15 +5,15 @@ use super::convert::{share_error, standing, summary};
 use super::upload::{Timing, Upload, Uploaded};
 use super::{
     Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Sharing, TokenCheck, Versions,
+    Refusal, Sharing, TokenCheck, Versions,
 };
 use crumbkit_clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    AccessRequests, CommentStore, Creators, CursorStore, Digest, FileStore, GrantStore, Principal,
-    RecipientStore, Recipients, ResponseStore, SeenStore, ShareId, ShareStore, ShareVersion,
-    StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
+    AccessRequests, CommentStore, Creators, CursorStore, Deleted, Digest, FileStore, GrantStore,
+    Marked, Principal, RecipientStore, Recipients, ResponseStore, SeenStore, ShareError, ShareId,
+    ShareStore, ShareVersion, StoredFile, Teams, Timestamp, TokenId, TokenStore, TokenStoreError,
 };
 use secrecy::SecretString;
 use serde::Serialize;
@@ -252,6 +252,19 @@ where
         file: &'a str,
     ) -> Boxed<'a, Result<StoredFile, ReadRefusal>> {
         Box::pin(self.image_file(who, id, version, file))
+    }
+
+    fn begin_delete<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a ShareId,
+        now: Timestamp,
+    ) -> Boxed<'a, Result<Marked, Refusal>> {
+        Box::pin(Sharing::begin_delete(self, who, id, now))
+    }
+
+    fn finish_delete<'a>(&'a self, mark: &'a Marked) -> Boxed<'a, Result<Deleted, ShareError>> {
+        Box::pin(self.finish(mark))
     }
 
     fn html<'a>(

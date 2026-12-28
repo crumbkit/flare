@@ -117,6 +117,22 @@ pub struct OpenedShare {
     pub content: String,
 }
 
+/// The answer to `DELETE /api/shares/{id}`: what the delete removed. A
+/// delete that had not ended when the server answered goes on in the
+/// server, and answers `finished: false` with counts of 0.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ShareDeleted {
+    /// The share's id.
+    pub id: String,
+    /// The stored items that the delete removed, the share's own item
+    /// included.
+    pub items_deleted: u64,
+    /// The share's files that the delete removed.
+    pub files_deleted: u64,
+    /// Whether the delete ended before the answer.
+    pub finished: bool,
+}
+
 /// The answer to `POST /api/shares` and `POST /api/grants/{id}`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Shared {

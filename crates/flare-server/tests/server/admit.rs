@@ -476,7 +476,8 @@ impl Kept {
             ..FaultyTokens::default()
         };
         let sharing = Sharing::new(flares, tokens, FaultyRecipients::default(), admit)
-            .with_seen(FaultySeen::default());
+            .with_seen(FaultySeen::default())
+            .with_deletes(crate::proxied::no_shares_to_delete());
         let (fake, clock) = (self.fake.clone(), self.clock.clone());
         let keys = KeptKeys(Arc::clone(&self.keys));
         let content = KeptKeys(Arc::clone(&self.keys));

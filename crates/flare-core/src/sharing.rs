@@ -62,7 +62,8 @@ pub use error::ShareError;
 pub(crate) use service::CallerTeams;
 pub(crate) use service::delete_files;
 pub use service::{
-    Deleted, ListedGrant, Opened, OwnedPage, Reach, SharedWithMe, Shares, finish_delete,
+    Deleted, DeletesSwept, ListedGrant, Opened, OwnedPage, Reach, SharedWithMe, Shares,
+    finish_delete, finish_stopped,
 };
 
 use crate::grant::Role;

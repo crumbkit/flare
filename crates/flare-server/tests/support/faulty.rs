@@ -1,8 +1,10 @@
 //! Store and directory wrappers that fail every call while a test holds
 //! their switch on, and pass every call through otherwise.
 
+use flare_core::memory::MemoryFileStore;
 use flare_core::memory::{
-    MemoryRecipientStore, MemoryResponseStore, MemorySeenStore, MemoryShareStore, MemoryTokenStore,
+    MemoryRecipientStore, MemoryResponseStore, MemorySeenStore, MemoryShareDeletes,
+    MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
     ByIdentity, CreatorList, Creators, CreatorsError, Digest, IdentityKind, IndexEntry, Listing,
@@ -11,6 +13,10 @@ use flare_core::{
     ResponseLink, ResponseStore, ResponseStoreError, SeenMark, SeenStore, SeenStoreError, Share,
     ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion, SpentCode, StoredToken,
     Timestamp, TokenId, TokenStore, TokenStoreError, UsedCode,
+};
+use flare_core::{
+    DeleteStep, FileCursor, FileId, FilePage, FileStore, FileStoreError, Marked, NewFile,
+    ShareDeletes, ShareDeletesError, Stopped, StoredFile,
 };
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -37,6 +43,8 @@ pub struct Faults {
     pub past_recipients: Arc<AtomicBool>,
     /// Fails the access request store.
     pub access: Arc<AtomicBool>,
+    /// Holds each step of a delete until the switch is off again.
+    pub deletes: Arc<AtomicBool>,
     /// Counts the calls the share and response stores answer or refuse.
     pub calls: Arc<AtomicUsize>,
 }
@@ -498,5 +506,77 @@ impl flare_core::AccessRequests for FaultyAccess {
     ) -> Result<flare_core::RequestList, flare_core::AccessRequestsError> {
         self.check()?;
         self.inner.of_owner(owner, now).await
+    }
+}
+
+/// Deletes over the memory stores whose steps wait while their switch is
+/// on, as the steps of a large share's delete take long.
+#[derive(Debug, Clone)]
+pub struct PausedDeletes {
+    /// The deletes that answer.
+    pub inner: MemoryShareDeletes,
+    /// The switch.
+    pub paused: Arc<AtomicBool>,
+    /// While on, every step of a delete fails as a store that does not
+    /// answer.
+    pub failing: Arc<AtomicBool>,
+    /// How many times a delete began, by its first step.
+    pub begun: Arc<AtomicUsize>,
+}
+
+impl ShareDeletes for PausedDeletes {
+    async fn mark(&self, share: &ShareId, now: Timestamp) -> Result<Marked, ShareDeletesError> {
+        self.inner.mark(share, now).await
+    }
+
+    async fn marked(&self, share: &ShareId) -> Result<Option<Marked>, ShareDeletesError> {
+        self.inner.marked(share).await
+    }
+
+    async fn stopped(&self, before: Timestamp) -> Result<Stopped, ShareDeletesError> {
+        self.inner.stopped(before).await
+    }
+
+    async fn remove(&self, mark: &Marked, step: DeleteStep) -> Result<u64, ShareDeletesError> {
+        if Some(&step) == DeleteStep::BEFORE_FILES.first() {
+            self.begun.fetch_add(1, Ordering::SeqCst);
+        }
+        while on(&self.paused) {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        if on(&self.failing) {
+            return Err(ShareDeletesError::Unavailable);
+        }
+        self.inner.remove(mark, step).await
+    }
+}
+
+/// The memory file store that the API and a test both hold.
+#[derive(Debug, Clone, Default)]
+pub struct SharedFiles(pub Arc<MemoryFileStore>);
+
+impl FileStore for SharedFiles {
+    async fn put(&self, file: NewFile) -> Result<(), FileStoreError> {
+        self.0.put(file).await
+    }
+
+    async fn get(&self, share: &ShareId, id: &FileId) -> Result<StoredFile, FileStoreError> {
+        self.0.get(share, id).await
+    }
+
+    async fn delete(&self, share: &ShareId, id: &FileId) -> Result<(), FileStoreError> {
+        self.0.delete(share, id).await
+    }
+
+    async fn list(
+        &self,
+        after: Option<&FileCursor>,
+        limit: usize,
+    ) -> Result<FilePage, FileStoreError> {
+        self.0.list(after, limit).await
+    }
+
+    fn cursor_at(&self, share: &ShareId) -> Option<FileCursor> {
+        self.0.cursor_at(share)
     }
 }

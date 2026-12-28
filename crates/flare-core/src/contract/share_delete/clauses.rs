@@ -45,9 +45,11 @@ where
         format!("a mark of a missing share gave {marked:?}")
     })?;
     let stopped = unexpected(stores.deletes.stopped(Timestamp::from_secs(u64::MAX)).await)?;
-    ensure(stopped.is_empty(), clause, || {
-        format!("stopped {stopped:?}")
-    })
+    ensure(
+        stopped.marks.is_empty() && stopped.unreadable == 0,
+        clause,
+        || format!("stopped {stopped:?}"),
+    )
 }
 
 /// From its mark on, a share and its versions answer not found and the
@@ -327,7 +329,9 @@ where
     let older = unexpected(stores.deletes.stopped(Timestamp::from_secs(250)).await)?;
     let none = unexpected(stores.deletes.stopped(Timestamp::from_secs(100)).await)?;
     ensure(
-        older.as_slice() == marks.get(..2).unwrap_or_default() && none.is_empty(),
+        older.marks.as_slice() == marks.get(..2).unwrap_or_default()
+            && none.marks.is_empty()
+            && older.unreadable == 0,
         clause,
         || format!("before 250 {older:?}, before 100 {none:?}"),
     )

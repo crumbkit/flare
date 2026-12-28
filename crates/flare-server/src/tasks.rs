@@ -3,7 +3,8 @@
 //! [`Tasks`] owns the task of each connection.
 //! [`Background`] owns each task that must finish even when the request
 //! that started it is dropped: the usage page's count, whose [`Background`]
-//! the usage page holds. [`Listeners::serve`](crate::Listeners::serve)
+//! the usage page holds, and the deletes of shares, whose [`Background`] the
+//! app holds. [`Listeners::serve`](crate::Listeners::serve)
 //! drains the connections, then aborts what remains of them and every
 //! background task, and waits for each to end before it returns,
 //! so no task outlives `serve`. A request runs inside its connection's

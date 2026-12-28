@@ -72,6 +72,7 @@ fn flare_files_sweep_examines_the_stored_files_and_keeps_one_stored_less_than_30
     assert_eq!(report["data"]["deleted"], 0, "{report}");
     assert_eq!(report["data"]["undecided"], 0, "{report}");
     assert_eq!(report["data"]["stopped_early"], false, "{report}");
+    assert_eq!(report["data"]["deletes_finished"], 0, "{report}");
     runtime.block_on(async {
         s3_client()
             .head_object()

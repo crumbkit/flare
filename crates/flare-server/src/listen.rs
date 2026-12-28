@@ -150,6 +150,7 @@ impl Listeners {
         let _ = tasks::within(limits.drain, drained).await;
         owned.finish(std::time::Duration::ZERO).await;
         app.stop_usage().await;
+        app.stop_deletes().await;
         Ok(reason)
     }
 }

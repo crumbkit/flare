@@ -21,7 +21,7 @@ mod tokens;
 
 pub use access::{AccessRequests, AccessRequestsError};
 pub use comments::{Added, CommentStore, CommentStoreError, CursorStore};
-pub use deletes::{DeleteStep, MAX_STOPPED, Marked, ShareDeletes, ShareDeletesError};
+pub use deletes::{DeleteStep, MAX_STOPPED, Marked, ShareDeletes, ShareDeletesError, Stopped};
 pub use files::{FileCursor, FilePage, FileStore, FileStoreError, ListedFile, MAX_FILE_PAGE};
 pub use grants::{GrantStore, GrantStoreError};
 pub use list_key::{ListKey, ListPage};

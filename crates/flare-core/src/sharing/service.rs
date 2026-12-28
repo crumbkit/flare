@@ -11,7 +11,7 @@ mod reach;
 mod settings;
 
 pub(crate) use delete::delete_files;
-pub use delete::{Deleted, finish_delete};
+pub use delete::{Deleted, DeletesSwept, finish_delete, finish_stopped};
 pub(crate) use groups::CallerTeams;
 pub use reach::Reach;
 

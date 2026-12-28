@@ -80,6 +80,8 @@ codes! {
         |_| hint("split the file into shares of at most 256 KiB")),
     ShareForbidden => ("flare::shares::forbidden", 403, "Your role on this flare does not let you make this change.",
         |_| hint("ask the flare's owner to make the change")),
+    ShareDeleting => ("flare::shares::deleting", 410, "Your delete of this flare has not finished, so nobody can open it.",
+        |_| hint("run flare delete with the flare's id again to finish the delete")),
     TooManyShares => ("flare::shares::too_many", 409, "You own as many shares as one person may.",
         |_| hint("ask the operator to raise the limit")),
     TooManyVersions => ("flare::versions::too_many", 409, "A share holds at most 100 versions.",

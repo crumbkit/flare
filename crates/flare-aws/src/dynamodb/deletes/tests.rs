@@ -8,8 +8,8 @@ use crate::dynamodb::items::{Item, number, text};
 use crate::dynamodb::seen::DynamoSeenStore;
 use crate::dynamodb::shares::DynamoShareStore;
 use flare_core::{
-    PersonId, Position, Role, SeenMark, SeenStore, ShareDeletes, ShareId, ShareStore, ShareVersion,
-    Timestamp,
+    DeleteStep, PersonId, Position, Role, SeenMark, SeenStore, ShareDeletes, ShareDeletesError,
+    ShareId, ShareStore, ShareVersion, Timestamp,
 };
 
 /// Puts `item` as it is, as an older flare wrote it.
@@ -114,4 +114,101 @@ async fn a_share_item_that_flare_0_1_0_wrote_reads_as_not_deleting_and_takes_wri
     assert_eq!(marked.owner(), &owner);
     assert_eq!(deletes.marked(&id).await, Ok(Some(marked)));
     assert!(shares.owned_by(&owner).await.unwrap().items().is_empty());
+}
+
+/// The share whose id starts with the four bytes of `number`.
+fn numbered(index: u32) -> ShareId {
+    let mut bytes = [0x5a; 16];
+    bytes[..4].copy_from_slice(&index.to_be_bytes());
+    ShareId::from_random(bytes)
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn stopped_reads_every_page_of_marks_oldest_first_and_skips_an_unreadable_one() {
+    let table = Table::fresh_on_stand_in().await;
+    // The share with the highest id holds the oldest mark, so it sorts on
+    // the last page of the query.
+    let count: u32 = 1_050;
+    for index in 0..count {
+        let id = numbered(index);
+        put_raw(
+            &table,
+            raw(&[
+                ("pk", text("DELETING")),
+                ("sk", text(&format!("F#{}", id.as_str()))),
+                ("flare", text(id.as_str())),
+                ("owner", text("owner@example.com")),
+                ("deleting", number(u64::from(5_000 - index))),
+            ]),
+        )
+        .await;
+    }
+    put_raw(
+        &table,
+        raw(&[
+            ("pk", text("DELETING")),
+            ("sk", text("F#zz")),
+            ("flare", text("zz")),
+            ("deleting", number(1)),
+        ]),
+    )
+    .await;
+    let deletes = DynamoShareDeletes::from_table(table.clone());
+    let stopped = deletes.stopped(Timestamp::from_secs(10_000)).await.unwrap();
+    assert_eq!(stopped.unreadable, 1);
+    assert_eq!(stopped.marks.len(), flare_core::MAX_STOPPED);
+    assert_eq!(stopped.marks[0].share(), &numbered(count - 1));
+    assert_eq!(stopped.marks[0].started(), Timestamp::from_secs(3_951));
+    let younger = deletes.stopped(Timestamp::from_secs(3_960)).await.unwrap();
+    let shares: Vec<&ShareId> = younger.marks.iter().map(|mark| mark.share()).collect();
+    let expected: Vec<ShareId> = (count - 9..count).rev().map(numbered).collect();
+    assert_eq!(shares, expected.iter().collect::<Vec<_>>());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_marker_that_names_no_entry_stops_the_remains_step_and_stays() {
+    let table = Table::fresh_on_stand_in().await;
+    let id = ShareId::from_random([6; 16]);
+    let other = ShareId::from_random([7; 16]);
+    put_raw(
+        &table,
+        raw(&[
+            ("pk", text(&format!("SHARE#{}", id.as_str()))),
+            ("sk", text("META")),
+            ("owner", text("owner@example.com")),
+            ("kind", text("document")),
+            ("title", text("Plans")),
+            ("created", number(7)),
+            ("latest", number(1)),
+        ]),
+    )
+    .await;
+    // A reader's activity marker with neither the flare nor the position
+    // of the entry it belongs to.
+    let marker = raw(&[
+        ("pk", text("ACT#reader@example.com")),
+        ("sk", text(&format!("R#{}#{}", id.as_str(), other.as_str()))),
+    ]);
+    put_raw(&table, marker.clone()).await;
+    let deletes = DynamoShareDeletes::from_table(table.clone());
+    let marked = deletes.mark(&id, Timestamp::from_secs(10)).await.unwrap();
+
+    let removed = deletes.remove(&marked, DeleteStep::Remains).await;
+
+    assert_eq!(removed, Err(ShareDeletesError::Unavailable));
+    let key: Item = marker
+        .into_iter()
+        .filter(|(name, _)| name == "pk" || name == "sk")
+        .collect();
+    let kept = table
+        .client()
+        .get_item()
+        .table_name(table.name())
+        .set_key(Some(key))
+        .consistent_read(true)
+        .send()
+        .await
+        .unwrap();
+    assert!(kept.item().is_some());
+    assert_eq!(deletes.marked(&id).await, Ok(Some(marked)));
 }

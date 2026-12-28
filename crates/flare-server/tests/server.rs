@@ -95,6 +95,8 @@ mod cli_login;
 mod comments;
 #[path = "server/compare.rs"]
 mod compare;
+#[path = "server/delete.rs"]
+mod delete;
 #[path = "server/domain_rule.rs"]
 mod domain_rule;
 #[path = "server/headers.rs"]

@@ -72,6 +72,29 @@ impl Marked {
     }
 }
 
+/// The marks of deletes that stopped, as [`ShareDeletes::stopped`] answers
+/// them.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct Stopped {
+    /// The marks put on before the time asked for, oldest first.
+    pub marks: Vec<Marked>,
+    /// The stored marks that could not be read, which name no share that a
+    /// caller could finish.
+    pub unreadable: u64,
+}
+
+impl Stopped {
+    /// The marks `marks`, with no unreadable one.
+    #[must_use]
+    pub fn new(marks: Vec<Marked>) -> Self {
+        Self {
+            marks,
+            unreadable: 0,
+        }
+    }
+}
+
 /// One step of a delete in the table, in the order a delete runs them. The
 /// share's files go between [`DeleteStep::Remains`] and
 /// [`DeleteStep::Share`].
@@ -150,7 +173,8 @@ pub trait ShareDeletes: Send + Sync {
     ) -> impl Future<Output = Result<Option<Marked>, ShareDeletesError>> + Send;
 
     /// The marks put on before `before`, oldest first, at most
-    /// [`MAX_STOPPED`].
+    /// [`MAX_STOPPED`], read from every mark the store holds, and the
+    /// count of stored marks that could not be read, which are skipped.
     ///
     /// # Errors
     ///
@@ -159,7 +183,7 @@ pub trait ShareDeletes: Send + Sync {
     fn stopped(
         &self,
         before: Timestamp,
-    ) -> impl Future<Output = Result<Vec<Marked>, ShareDeletesError>> + Send;
+    ) -> impl Future<Output = Result<Stopped, ShareDeletesError>> + Send;
 
     /// Runs one step of the delete that `mark` began, and answers how many
     /// stored items it removed. The step runs only while the store holds

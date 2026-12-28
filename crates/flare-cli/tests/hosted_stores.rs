@@ -21,6 +21,9 @@
 //! server and run on every system, as do the tests of `flare people
 //! sign-out`, in `hosted_stores/people.rs`.
 //!
+//! The tests of `flare delete --config`, in `hosted_stores/delete.rs`,
+//! start no server and run on every system.
+//!
 //! `hosted_stores/access.rs` runs a request for access through the
 //! no-access page on a config with `hosted.no_access = "ask_owner"`.
 //!
@@ -94,6 +97,8 @@ pub mod view_token;
 #[cfg(target_os = "linux")]
 #[path = "hosted_stores/access.rs"]
 mod access;
+#[path = "hosted_stores/delete.rs"]
+mod delete;
 #[path = "hosted_stores/files.rs"]
 mod files;
 #[cfg(target_os = "linux")]

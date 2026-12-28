@@ -1,9 +1,10 @@
 //! Deleting a share: [`Shares::begin_delete`] checks that the caller owns
-//! the share and marks it, and [`finish_delete`] removes everything stored
-//! under it.
+//! the share and marks it, [`finish_delete`] removes everything stored
+//! under it, and [`finish_stopped`] finishes the deletes that stopped.
 
 use super::Shares;
 use crate::auth::Principal;
+use crate::file::SWEEP_AGE;
 use crate::share::ShareId;
 use crate::sharing::error::ShareError;
 use crate::store::{
@@ -66,6 +67,70 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         }
         Ok(deletes.mark(id, now).await?)
     }
+
+    /// Whether a delete marked the share and the caller is the owner that
+    /// the mark names. A caller that read the share as not found asks
+    /// this, so the owner learns that a delete of it stopped, and every
+    /// other caller still reads not found.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`ShareError::NoPerson`] and [`ShareError::Unavailable`].
+    pub async fn deleting<D: ShareDeletes>(
+        &self,
+        deletes: &D,
+        who: &Principal,
+        id: &ShareId,
+    ) -> Result<bool, ShareError> {
+        let actor = self.actor(who)?;
+        let mark = deletes.marked(id).await?;
+        Ok(mark.is_some_and(|mark| mark.owner() == &actor.id))
+    }
+}
+
+/// What [`finish_stopped`] did.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[non_exhaustive]
+pub struct DeletesSwept {
+    /// The stopped deletes it finished.
+    pub finished: u64,
+    /// The stopped deletes it could not finish because a store did not
+    /// answer or held an item it could not read. Each keeps its mark, so
+    /// its share stays unreadable and the next run tries it again.
+    pub failed: u64,
+    /// The stored marks that could not be read, which it skipped.
+    pub unreadable: u64,
+}
+
+/// Finishes each delete marked at least [`SWEEP_AGE`] before `now`, at
+/// most [`MAX_STOPPED`](crate::MAX_STOPPED) in one call, oldest first. A
+/// younger mark belongs to a delete that may still run, and is left. A
+/// delete that fails is counted and the rest go on.
+///
+/// # Errors
+///
+/// Returns [`ShareDeletesError::Unavailable`] when the marks cannot be
+/// read.
+pub async fn finish_stopped<D: ShareDeletes, F: FileStore>(
+    deletes: &D,
+    files: &F,
+    now: Timestamp,
+) -> Result<DeletesSwept, ShareDeletesError> {
+    let before = Timestamp::from_secs(now.as_secs().saturating_sub(SWEEP_AGE));
+    let stopped = deletes.stopped(before).await?;
+    let mut swept = DeletesSwept {
+        unreadable: stopped.unreadable,
+        ..DeletesSwept::default()
+    };
+    for mark in &stopped.marks {
+        match finish_delete(deletes, files, mark).await {
+            Ok(_) => swept.finished = swept.finished.saturating_add(1),
+            // Another run finished it first.
+            Err(ShareError::NotFound) => {}
+            Err(_) => swept.failed = swept.failed.saturating_add(1),
+        }
+    }
+    Ok(swept)
 }
 
 /// Runs every step of the delete that `mark` began, in order: the items

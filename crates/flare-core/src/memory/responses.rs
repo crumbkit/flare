@@ -106,11 +106,8 @@ impl MemoryResponseStore {
         let state = locked(&self.state).ok_or(UsageError::Unavailable)?;
         for link in &state.links {
             tally.read(1)?;
-            if !self
-                .shares
-                .marked(&link.response)
-                .ok_or(UsageError::Unavailable)?
-            {
+            let marked = |share| self.shares.marked(share).ok_or(UsageError::Unavailable);
+            if !marked(&link.response)? && !marked(&link.flare)? {
                 tally.response(&link.response);
             }
         }

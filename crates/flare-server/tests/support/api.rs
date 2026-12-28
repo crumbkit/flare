@@ -5,7 +5,7 @@
 
 use crate::faulty::{
     Faults, FaultyAccess, FaultyCreators, FaultyPastRecipients, FaultyRecipients, FaultyResponses,
-    FaultySeen, FaultyShares, FaultyTokens,
+    FaultySeen, FaultyShares, FaultyTokens, PausedDeletes, SharedFiles,
 };
 use crate::harness::body::Json;
 pub use crate::harness::{CLI_CODE, cli_query_for, code_at, confirm_at, page_form};
@@ -13,8 +13,9 @@ use crate::harness::{Call, Reply, cookie_pair};
 use crate::hosted::{Admits, Front, Hosted, HostedApp, SESSION};
 use flare_auth_oidc::{Admit, DomainRule, WorkspaceDomain};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryFileStore, MemoryGrantStore, MemoryResponseStore,
-    MemorySealingKeys, MemorySequence, MemoryTeamStore, MemoryTokenStore, MemoryUsage,
+    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
+    MemorySealingKeys, MemorySequence, MemoryShareDeletes, MemoryTeamStore, MemoryTokenStore,
+    MemoryUsage,
 };
 use flare_core::{
     CreatorList, DocumentText, Email, FlareTeams, Flares, Principal, ShareContent, ShareId,
@@ -67,6 +68,11 @@ pub struct Api {
     /// The usage counts over the API's share, grant, comment and response
     /// stores, and a team store of its own.
     pub usage: MemoryUsage,
+    /// The deletes over the API's stores, whose steps the `deletes` switch
+    /// of [`Faults`] holds.
+    pub deletes: PausedDeletes,
+    /// The store the API keeps the files of shares in.
+    pub files: SharedFiles,
 }
 
 impl Api {
@@ -370,6 +376,29 @@ impl Api {
             &MemoryTeamStore::new(),
         );
         let counter = usage.clone();
+        let seen = FaultySeen {
+            fail: faults.seen.clone(),
+            ..FaultySeen::default()
+        };
+        let access = FaultyAccess {
+            fail: faults.access.clone(),
+            ..FaultyAccess::default()
+        };
+        let deletes = PausedDeletes {
+            inner: MemoryShareDeletes::new(
+                &shares.inner,
+                &grants,
+                &comments,
+                &access.inner,
+                &responses,
+                &seen.inner,
+            ),
+            paused: faults.deletes.clone(),
+            failing: Arc::default(),
+            begun: Arc::default(),
+        };
+        let files = SharedFiles::default();
+        let (kept_deletes, kept_files) = (deletes.clone(), files.clone());
         let hosted = Hosted::start_behind(front, Admits::Domain, limits, move |app, port| {
             let admit = admit.clone();
             let creators = FaultyCreators {
@@ -413,20 +442,15 @@ impl Api {
             };
             let sharing = Sharing::new(flares, tokens, recipients, admit)
                 .with_everyone_signed_in(everyone_signed_in)
-                .with_files(MemoryFileStore::new())
-                .with_seen(FaultySeen {
-                    fail: switches.seen.clone(),
-                    ..FaultySeen::default()
-                });
+                .with_files(files)
+                .with_seen(seen)
+                .with_deletes(deletes);
             let sharing = match get_flare {
                 Some(address) => sharing.with_get_flare(address),
                 None => sharing,
             };
             let app = if ask_owner {
-                app.with_sharing(sharing.with_access_requests(FaultyAccess {
-                    fail: switches.access.clone(),
-                    ..FaultyAccess::default()
-                }))
+                app.with_sharing(sharing.with_access_requests(access))
             } else {
                 app.with_sharing(sharing)
             };
@@ -444,6 +468,8 @@ impl Api {
             shares,
             tokens,
             usage,
+            deletes: kept_deletes,
+            files: kept_files,
         }
     }
 

@@ -1,5 +1,6 @@
 //! A response store over the memory store that counts what reads hand to
-//! a caller, and fails index writes while a test holds a switch on.
+//! a caller, fails index writes while a test holds a switch on, and
+//! refuses links as a store refuses a link under a share being deleted.
 
 use flare_core::memory::MemoryResponseStore;
 use flare_core::{
@@ -24,6 +25,8 @@ pub(crate) struct Instrumented {
     pub(crate) fail_index: AtomicBool,
     /// Fails `unindex` while on.
     pub(crate) fail_unindex: AtomicBool,
+    /// Refuses `link` with `ShareMissingOrDeleting` while on.
+    pub(crate) refuse_link: AtomicBool,
 }
 
 impl Instrumented {
@@ -49,6 +52,9 @@ impl Instrumented {
 
 impl ResponseStore for Instrumented {
     async fn link(&self, link: NewLink) -> Result<ResponseLink, ResponseStoreError> {
+        if self.refuse_link.load(Ordering::SeqCst) {
+            return Err(ResponseStoreError::ShareMissingOrDeleting);
+        }
         self.inner.link(link).await
     }
 

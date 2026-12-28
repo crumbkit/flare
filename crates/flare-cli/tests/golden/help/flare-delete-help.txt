@@ -1,0 +1,46 @@
+Delete a share you own and everything stored under it
+
+It deletes the text, every version, the images, the comments and every grant, for everyone, and cannot be undone. With --config the site's operator deletes any owner's share on the stores that the config names. A delete that stopped part way is finished by the same command, or by a flare files sweep run at least 30 minutes after the delete began.
+
+Usage: flare delete [OPTIONS] <SHARE>
+
+Arguments:
+  <SHARE>
+          The share's id
+
+Options:
+      --config <PATH>
+          Delete on the stores that this config file's hosted.stores names, as the site's operator, for a share of any owner
+
+      --yes
+          Proceed without asking for confirmation
+
+      --json
+          Print the result as a JSON document. The default prints text.
+
+      --fields <FIELD>
+          Print only these comma-separated fields, in this order. The default prints the compact columns.
+
+      --full
+          With --json, print every field of every row. The default prints only the fields of the columns.
+
+      --no-input
+          Fail instead of asking a question
+
+  -h, --help
+          Print help (see a summary with '-h')
+
+Examples:
+  flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
+          Delete a share you own, after a question
+
+  flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --config /etc/flare/config.json --yes
+          Delete any owner's share on the stores that /etc/flare/config.json names, without a question
+
+Columns:
+  id             The share's id.
+  items_deleted  The stored items that the delete removed, the share's own item included.
+  files_deleted  The share's files that the delete removed.
+  finished       Whether the delete ended before the command did. A server that answered first goes on deleting, and the counts are then 0.
+
+Effects: destructive, idempotent, open-world.

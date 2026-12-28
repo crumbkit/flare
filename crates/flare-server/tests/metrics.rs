@@ -1,6 +1,6 @@
 //! A hosted server's metric lines: with metrics off it writes none and its
 //! `served` lines are what they were; with metrics on, a run of sign-ins,
-//! a page view, a token exchange, a share and refusals writes one EMF line
+//! a page view, a token exchange, a share, a delete and refusals writes one EMF line
 //! for each event, `Totals` counts them as the run made them, and no line
 //! holds an address, a token, a code, a session, a share id or a title. A
 //! token the usage JSON refuses counts as one the `/api/` routes refuse. A
@@ -266,6 +266,67 @@ async fn usage_json_counts_a_refused_token_as_the_api_routes_do(log: &Captured) 
     }
 }
 
+/// A delete that the server's stop aborts logs one line that names the
+/// share's id, so an operator who restores the table can delete it again.
+async fn a_delete_that_a_server_stop_cuts_off_logs_the_share_id(log: &Captured) {
+    let mut api = Api::start_with_limits(harness::limits(|limits| {
+        limits.request_time = Duration::from_secs(3);
+    }))
+    .await;
+    let alice = api.token_for("alice").await;
+    let id = api.share(&alice, "Plan", &[], &[]).await;
+    api.faults.deletes.store(true, Ordering::SeqCst);
+    let from = log.len();
+    let (status, answer) = api
+        .read("DELETE", &format!("/api/shares/{id}"), Some(&alice))
+        .await;
+    assert_eq!(status, 202, "{answer}");
+    api.hosted.stop().await;
+    let text = log.since(from);
+    let stopped: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("a delete of a share stopped"))
+        .collect();
+    assert_eq!(stopped.len(), 1, "{text}");
+    assert!(stopped[0].contains(&id), "{}", stopped[0]);
+    assert!(!stopped[0].contains("Plan"), "{}", stopped[0]);
+}
+
+/// A delete counts one `SharesDeleted` line, which names no share, and
+/// writes one log line that names the share's id and neither its title nor
+/// its owner's address.
+async fn a_delete_counts_one_line_and_logs_the_share_id_alone(log: &Captured) {
+    let api = Api::start_with(|app| app.with_metrics(Metrics::new(true))).await;
+    let alice = api.token_for("alice").await;
+    let title = "Salary bands for the kitchen team";
+    let id = api.share(&alice, title, &["bob@example.com"], &[]).await;
+    let from = log.len();
+    let (status, answer) = api
+        .read("DELETE", &format!("/api/shares/{id}"), Some(&alice))
+        .await;
+    assert_eq!(status, 200, "{answer}");
+    let text = log.since(from);
+    let deleted: Vec<String> = metric_lines(&text)
+        .into_iter()
+        .filter(|line| line.contains("SharesDeleted"))
+        .collect();
+    assert_eq!(deleted.len(), 1, "{text}");
+    assert!(!deleted[0].contains(&id), "{}", deleted[0]);
+    let logged: Vec<&str> = text
+        .lines()
+        .filter(|line| line.contains("deleted a share"))
+        .collect();
+    assert_eq!(logged.len(), 1, "{text}");
+    assert!(logged[0].contains(&id), "{}", logged[0]);
+    for value in [title, "alice@example.com", "bob@example.com"] {
+        assert!(
+            !logged[0].contains(value),
+            "the log line holds {value}: {}",
+            logged[0]
+        );
+    }
+}
+
 /// A reader's 201st comment on one flare and a person's 21st new access
 /// request in one day each count one `LimitsReached` line, whose `Reason`
 /// names the limit and no person, flare or title.
@@ -452,6 +513,8 @@ async fn metric_lines_count_a_whole_run_hold_no_personal_value_and_never_change_
     the_exchange_counts_a_refusal_from_its_final_answer(&api, &log, &token).await;
     usage_json_counts_a_refused_token_as_the_api_routes_do(&log).await;
     each_reached_limit_counts_one_line_that_names_only_the_limit(&log).await;
+    a_delete_counts_one_line_and_logs_the_share_id_alone(&log).await;
+    a_delete_that_a_server_stop_cuts_off_logs_the_share_id(&log).await;
 
     // A log that refuses every write changes no answer.
     log.closed.store(true, Ordering::SeqCst);

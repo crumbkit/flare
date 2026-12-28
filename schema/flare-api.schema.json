@@ -364,6 +364,11 @@
           "type": "string"
         },
         {
+          "const": "flare::shares::deleting",
+          "description": "Your delete of this flare has not finished, so nobody can open it.",
+          "type": "string"
+        },
+        {
           "const": "flare::shares::too_many",
           "description": "You own as many shares as one person may.",
           "type": "string"
@@ -2116,6 +2121,38 @@
       "required": [
         "cursor",
         "version"
+      ],
+      "type": "object"
+    },
+    "ShareDeleted": {
+      "description": "The answer to `DELETE /api/shares/{id}`: what the delete removed. A\ndelete that had not ended when the server answered goes on in the\nserver, and answers `finished: false` with counts of 0.",
+      "properties": {
+        "files_deleted": {
+          "description": "The share's files that the delete removed.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "finished": {
+          "description": "Whether the delete ended before the answer.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The share's id.",
+          "type": "string"
+        },
+        "items_deleted": {
+          "description": "The stored items that the delete removed, the share's own item\nincluded.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "items_deleted",
+        "files_deleted",
+        "finished"
       ],
       "type": "object"
     },

@@ -10,7 +10,7 @@ const TOKEN: Need = Need::Token;
 const BROWSER: Need = Need::TokenOrCookie;
 
 /// The table.
-pub(crate) static ROUTES: [Route; 48] = [
+pub(crate) static ROUTES: [Route; 49] = [
     route(Method::GET, "/up", OPEN, Handler::Up),
     route(Method::GET, "/ready", OPEN, Handler::Ready),
     route(Method::GET, "/auth/oidc/start", OPEN, Handler::OidcStart),
@@ -100,6 +100,12 @@ pub(crate) static ROUTES: [Route; 48] = [
         "/api/shares/<name>",
         TOKEN,
         Handler::Api(ApiRoute::OpenShare),
+    ),
+    route(
+        Method::DELETE,
+        "/api/shares/<name>",
+        TOKEN,
+        Handler::Api(ApiRoute::DeleteShare),
     ),
     route(
         Method::POST,

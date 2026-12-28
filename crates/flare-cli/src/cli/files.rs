@@ -15,7 +15,9 @@ pub(crate) enum FilesVerb {
     /// that no version lists, and no reader can open them. The sweep
     /// deletes each such file stored at least 30 minutes ago, and keeps
     /// every file a version lists. One run examines at most 10,000 files.
-    /// Run it on a schedule, such as hourly; flare serve runs no sweep.
+    /// It first finishes each delete of a share that stopped part way at
+    /// least 30 minutes ago, at most 100 in one run. Run it on a schedule,
+    /// such as hourly; flare serve runs no sweep.
     Sweep(SweepArgs),
 }
 

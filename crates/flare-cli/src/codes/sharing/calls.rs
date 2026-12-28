@@ -44,6 +44,7 @@ impl super::Refused {
     /// comment thread that is full moves to a new `flare share`, where the
     /// API's hints say "share again" in prose, and a person at their own
     /// comment limit edits one of their comments with `flare comment-edit`.
+    /// An owner whose delete has not finished runs `flare delete` again.
     /// A server that lacks the command's path or method is checked first,
     /// and after a passed deadline or a fault the same command runs again,
     /// unless `Failed::after_a_write` or `Failed::after_a_keyed_write`
@@ -103,6 +104,13 @@ impl super::Refused {
             ApiCode::TooManyYourComments => Some(Recovery::Run(
                 Call::new(&["comment-edit"]).arg("comment").arg("body"),
             )),
+            ApiCode::ShareDeleting => {
+                let delete = Call::new(&["delete"]);
+                Some(Recovery::Run(match &self.share {
+                    Some(share) => delete.value("id", share.as_str()),
+                    None => delete.arg("id"),
+                }))
+            }
             _ => None,
         }
     }

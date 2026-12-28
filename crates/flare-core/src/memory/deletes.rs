@@ -6,7 +6,7 @@ use super::{
     MemorySeenStore, MemoryShareStore, locked,
 };
 use crate::share::ShareId;
-use crate::store::{DeleteStep, MAX_STOPPED, Marked, ShareDeletes, ShareDeletesError};
+use crate::store::{DeleteStep, MAX_STOPPED, Marked, ShareDeletes, ShareDeletesError, Stopped};
 use crate::time::Timestamp;
 
 /// A [`ShareDeletes`] over memory stores. It holds clones, which read the
@@ -71,7 +71,7 @@ impl ShareDeletes for MemoryShareDeletes {
         Ok(marks.get(share).cloned())
     }
 
-    async fn stopped(&self, before: Timestamp) -> Result<Vec<Marked>, ShareDeletesError> {
+    async fn stopped(&self, before: Timestamp) -> Result<Stopped, ShareDeletesError> {
         let marks = locked(self.shares.marks()).ok_or(ShareDeletesError::Unavailable)?;
         let mut stopped: Vec<Marked> = marks
             .values()
@@ -81,7 +81,7 @@ impl ShareDeletes for MemoryShareDeletes {
         drop(marks);
         stopped.sort_by_key(|mark| (mark.started(), mark.share().clone()));
         stopped.truncate(MAX_STOPPED);
-        Ok(stopped)
+        Ok(Stopped::new(stopped))
     }
 
     async fn remove(&self, mark: &Marked, step: DeleteStep) -> Result<u64, ShareDeletesError> {

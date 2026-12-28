@@ -330,7 +330,13 @@ Routes:
   shares, at most 500 in one answer, newest first. When more follow, the
   answer's `next` holds the cursor to pass as `cursor` for the next page.
   With `scope=with-me`, `everyone=true` adds the shares granted to everyone.
-- `GET /api/shares/<id>` reads a share.
+- `GET /api/shares/<id>` reads a share. The owner of a share whose delete
+  stopped part way gets 410 `flare::shares::deleting`, and everyone else
+  404 `flare::shares::not_found`.
+- `DELETE /api/shares/<id>` deletes a share and everything stored under
+  it. Only the owner may; an admin, a reader and a stranger get 404
+  `flare::shares::not_found`. [Deleting a share](#deleting-a-share) says
+  what it answers.
 - `POST /api/shares/<id>/versions` publishes the next version of a share,
   from a `format` and `content`. Only the owner may, and the answer is the
   share summary with the new `version`.
@@ -509,7 +515,11 @@ it:
   starting at a random share and wrapping to the start of the list, so
   hourly runs reach every file of a larger bucket over time. It prints how
   many it examined, deleted and left undecided, and whether it stopped
-  before it examined every file. `flare serve` runs no sweep, so the deployment schedules
+  before it examined every file. Before the files, each run finishes the
+  deletes of shares that stopped part way at least 30 minutes ago, as
+  [A delete that stops](#a-delete-that-stops) says, and prints how many it
+  finished, how many it could not finish and how many marks it could not
+  read. `flare serve` runs no sweep, so the deployment schedules
   this command, for example hourly with a cron job, a systemd timer or a
   scheduled task: `flare files sweep --config /etc/flare/config.json --yes`.
 
@@ -903,6 +913,100 @@ sign-in's wait for a slot (`Limits::token_wait`). An app that embeds the
 server with a higher `request_time`, or a higher sum of the two, should
 wait that long after step 1 of the first list before it runs the
 command.
+
+## Deleting a share
+
+The owner runs `flare delete <share>`, which asks before it sends
+`DELETE /api/shares/<id>`. The server first marks the share as being
+deleted. From then on the share store answers not found for the share
+and its versions, so links, the reading page, images, lists, search and
+the inbox leave it out, and the usage page counts neither it nor a
+response link to or from it. The server then removes the grants, the
+versions, the comments, the response links, the access requests, the
+owner's entry, every other item whose key names the share, the files
+under `files/<share id>/`, and last the share's own item and its mark. It
+logs one line, `deleted a share`, that names the share id and the counts,
+and no title or address, and counts the metric `SharesDeleted`.
+
+The last of the item steps scans the whole table for items that name the
+share. The scan has no time or item limit, so each delete reads the whole
+table: about 262,000 read units for each GB the table holds, because the
+scan uses consistent reads. A delete that is still running 2 seconds
+before the request's limit answers 202 with `"finished": false`, and the
+server finishes it after it answers. A delete that ended answers 200 with
+`items_deleted`, `files_deleted` and `"finished": true`. Each server
+process runs one delete of a share at a time: a request to that process
+for a share whose delete is running answers 202 and starts no other. A request whose delete stopped
+at a store that did not answer gets 410 `flare::shares::deleting`.
+
+A site's operator deletes any owner's share with `flare delete <share>
+--config <path>`, which works on the stores that `hosted.stores` names,
+as `flare files sweep` does, and needs no server. Its question names the
+share's owner too. Its credentials need the table and bucket actions that
+the template's managed policy grants `flare serve`, among them the
+table's `Scan` and `DeleteItem` and the bucket's `ListBucket` and
+`DeleteObject`. It writes no log line and no metric line; its output
+names the share id. Site admins have no delete in the browser.
+
+### A delete that stops
+
+A delete that stops part way, because a store did not answer or the
+server stopped, leaves the share's mark, so nobody can read the share. Its
+owner reads it as 410 `flare::shares::deleting`, and the same `flare
+delete` command finishes it after the question "Finish deleting the share
+`<id>`? An earlier delete of it stopped part way." `flare files sweep`
+also finishes each delete that was marked at least 30 minutes ago, at
+most 100 in one run, oldest first, before it sweeps the files. A delete
+the sweep cannot finish keeps its mark and is counted in
+`deletes_failed`, and the sweep goes on with the others.
+
+- When `flare serve` stops, such as for a restart or a deploy, it aborts
+  every delete still running. Each keeps its mark, and the share stays
+  unreadable until its owner runs the command again or the sweep finishes
+  it.
+- A host that may stop or freeze the process once it has answered, such
+  as Lambda, may stop a delete that answered 202 in the same way, with the
+  same outcome.
+- A file that an upload stored under the share after the delete listed
+  the share's files is a file of a share that does not exist, so the
+  first `flare files sweep` run at least 30 minutes after the file was
+  stored deletes it. Keep the hourly sweep running after deletes. A run
+  at least 30 minutes after a delete began also finishes that delete if
+  it stopped.
+
+Before you go back to flare 0.1.0, finish every delete that stopped:
+wait 30 minutes after the last delete began, then run `flare files sweep`
+until a run reports 0 in `deletes_finished`, `deletes_failed` and
+`unreadable_marks`. flare 0.1.0 does not know the mark, so it would serve
+a share whose delete stopped, with whatever the delete had not yet
+removed. The sweep cannot read or finish a mark that it counts in
+`unreadable_marks`, and that mark stays, so the count stays above 0. Such
+a mark is an item whose partition key is `DELETING`, and its sort key is
+`F#` followed by the share's id. Remove the items of its share from the
+table by hand before you go back to 0.1.0.
+
+A share whose delete meets an item that flare cannot read keeps its mark,
+and every sweep counts it in `deletes_failed` again. To find it, list the
+items whose partition key is `DELETING` and run `flare delete <share>
+--config <path> --yes` for the share id in each sort key; the delete that
+still fails names its share. Remove that share's remaining items by hand.
+
+### Backups
+
+The template's table keeps point-in-time recovery for 35 days, so a
+deleted share can be restored for 35 days. A restore brings back every
+share deleted after its restore point. After a restore, run `flare delete
+<share> --config <path> --yes` for each share id that a `deleted a share`
+or `a delete of a share stopped` log line names since the restore point,
+and for each share an operator deleted with `--config` since then. The
+server writes one of those lines for each delete it began, unless its
+process was killed or frozen during the delete. A share whose delete
+such a process began, and that the sweep later finished, comes back with
+the restore and no line names it. flare keeps no record of an operator's delete, so keep the output
+of each `flare delete --config` run. The template's bucket keeps no
+object versions, so a deleted file is gone at once. An operator who turned
+versioning on for the bucket should expire noncurrent versions after one
+day.
 
 ## The domain name
 

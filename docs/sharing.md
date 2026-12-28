@@ -51,6 +51,32 @@ recipients, and the teams the caller belongs to.
 - Only the granter reads their own list. An operator with access to the
   table can read every list.
 
+## Deleting a flare
+
+The owner deletes a flare with `flare delete <share>`. The command asks
+first, naming the flare's title and how many versions it has, and the
+question says that the text, every version, the images, the comments and
+every grant are erased for everyone, that this cannot be undone, and that
+backups of the site may keep the text for a time. `--yes` answers in
+advance. With `--no-input` and no `--yes`, the command sends nothing and
+fails. An admin or a reader of the flare is refused as for a flare that
+does not exist. The site's operator can delete any flare, as
+[hosting.md](hosting.md#deleting-a-share) says; site admins have no
+delete in the browser.
+
+- From the moment the delete begins, the flare's link answers not found,
+  and lists, search, the inbox and every grantee's list leave it out. A
+  reading page that is already open keeps what it loaded; a reload
+  answers not found, and a comment from it gets the line that says the
+  person no longer has access.
+- A response that the deleted flare made to another flare leaves that
+  flare's activity and response list, and the other flare stays.
+- Apart from the server's log line that names its id, flare keeps no
+  record that the flare existed.
+- A delete that stopped part way leaves the flare unreadable. Its owner
+  reads it as `flare::shares::deleting`, and the same command finishes
+  it.
+
 ## Browser access
 
 The grant routes, `GET /api/teams` and the recipient routes take the

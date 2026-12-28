@@ -16,6 +16,7 @@ fn every_event() -> Vec<Event> {
             status: StatusClass::of(200),
         },
         Event::ShareCreated,
+        Event::ShareDeleted,
         Event::SignedIn,
         Event::SignInRefused {
             reason: Reason::of(SignInRefusal::NotAllowed),

@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "flare/files-sweep/v1",
-  "description": "How many files a sweep examined and deleted, and whether it stopped early.",
+  "description": "How many files a sweep examined and deleted, whether it stopped early, and how many stopped deletes of shares it finished.",
   "type": "object",
   "properties": {
     "data": {
@@ -31,6 +31,18 @@
           "format": "uint",
           "minimum": 0
         },
+        "deletes_failed": {
+          "description": "The stopped deletes it could not finish, because a store did not\nanswer or held an item it could not read. Their shares stay\nunreadable, and the next run tries them again.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "deletes_finished": {
+          "description": "The deletes of shares that stopped part way, which it finished.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
         "examined": {
           "description": "The files it read from the bucket's list.",
           "type": "integer",
@@ -46,13 +58,22 @@
           "type": "integer",
           "format": "uint",
           "minimum": 0
+        },
+        "unreadable_marks": {
+          "description": "The marks of stopped deletes that it could not read, which it\nskipped.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
         }
       },
       "required": [
         "examined",
         "deleted",
         "undecided",
-        "stopped_early"
+        "stopped_early",
+        "deletes_finished",
+        "deletes_failed",
+        "unreadable_marks"
       ]
     }
   }

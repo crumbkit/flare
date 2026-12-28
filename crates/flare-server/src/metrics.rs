@@ -72,6 +72,8 @@ pub(crate) enum Event {
     },
     /// `POST /api/shares` created a share.
     ShareCreated,
+    /// A delete removed a share and everything stored under it.
+    ShareDeleted,
     /// An OpenID Connect callback signed a browser in.
     SignedIn,
     /// An OpenID Connect callback refused a sign-in.
@@ -95,6 +97,7 @@ impl Event {
         match self {
             Self::Request { .. } => Metric::Requests,
             Self::ShareCreated => Metric::SharesCreated,
+            Self::ShareDeleted => Metric::SharesDeleted,
             Self::SignedIn => Metric::SignIns,
             Self::SignInRefused { .. } => Metric::SignInsRefused,
             Self::TokenExchanged => Metric::TokensExchanged,
@@ -122,6 +125,7 @@ impl Event {
 pub(crate) enum Metric {
     Requests,
     SharesCreated,
+    SharesDeleted,
     SignIns,
     SignInsRefused,
     TokensExchanged,
@@ -134,9 +138,10 @@ pub(crate) enum Metric {
 impl Metric {
     /// Every metric, in the order docs/metrics.md lists them.
     #[cfg(test)]
-    pub(crate) const ALL: [Self; 9] = [
+    pub(crate) const ALL: [Self; 10] = [
         Self::Requests,
         Self::SharesCreated,
+        Self::SharesDeleted,
         Self::SignIns,
         Self::SignInsRefused,
         Self::TokensExchanged,
@@ -151,6 +156,7 @@ impl Metric {
         match self {
             Self::Requests => "Requests",
             Self::SharesCreated => "SharesCreated",
+            Self::SharesDeleted => "SharesDeleted",
             Self::SignIns => "SignIns",
             Self::SignInsRefused => "SignInsRefused",
             Self::TokensExchanged => "TokensExchanged",
