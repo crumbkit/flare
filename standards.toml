@@ -1,7 +1,7 @@
 # flare's standards, which trew reads to write the report that the
 # `compliance` job in .github/workflows/ci.yml uploads from every run of
 # ci.yml on main that is not a pull request.
-# https://github.com/crumbkit/trew/blob/v0.5.0/docs/standards-toml.md
+# https://github.com/crumbkit/trew/blob/v0.9.0/docs/standards-toml.md
 # describes this file and the index.
 #
 # The rust-standards `index` is written by trew's scripts/write-index at the
@@ -41,7 +41,7 @@ index = "standards/typescript-standards.toml"
 # main that takes a source file past 400 lines or grows one already over
 # 400. CI's `results` job gives REPO-12 the `file-size` job's result through
 # scripts/compliance-results.sh. standards/repo-standards.toml is its index,
-# which trew v0.5.0's scripts/write-index writes from crumbkit/standards at
+# which trew's scripts/write-index writes from crumbkit/standards at
 # the index's `commit` and `groups_commit`.
 [[adopt]]
 file = "repo-standards.toml"
