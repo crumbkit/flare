@@ -37,8 +37,12 @@ file = "ui/typescript-standards.toml"
 index = "standards/typescript-standards.toml"
 
 # crumbkit/standards' repo-standards, whose REPO-1 holds each AGENTS.md to
-# at most 200 words. standards/repo-standards.toml is its index, which
-# trew's scripts/write-index writes from crumbkit/standards' commit.
+# at most 200 words and whose REPO-12 fails a pull request or a commit on
+# main that takes a source file past 400 lines or grows one already over
+# 400. CI's `results` job gives REPO-12 the `file-size` job's result through
+# scripts/compliance-results.sh. standards/repo-standards.toml is its index,
+# which trew v0.5.0's scripts/write-index writes from crumbkit/standards at
+# the index's `commit` and `groups_commit`.
 [[adopt]]
 file = "repo-standards.toml"
 index = "standards/repo-standards.toml"
