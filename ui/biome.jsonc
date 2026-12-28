@@ -50,6 +50,14 @@
         "noEnum": "error", // BASE-4
         "noNamespace": "error", // BASE-4
         "noNestedTernary": "error", // BASE-9
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            // zod must run jitless before any schema is built, because the
+            // reading page's policy has no 'unsafe-eval'.
+            "paths": { "zod": "Import z from @crumbkit/web/zod, which makes zod run jitless." }
+          }
+        },
         "noRestrictedGlobals": {
           "level": "error",
           "options": {

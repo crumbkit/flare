@@ -1,6 +1,6 @@
+import { z } from "@crumbkit/web/zod";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
 import { ApiError } from "./client.ts";
 import {
