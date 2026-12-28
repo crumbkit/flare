@@ -134,7 +134,7 @@ async fn conflicts_alone_are_retried_past_five_attempts_until_their_time_limit()
 }
 
 #[tokio::test]
-async fn failed_conditions_and_conflicts_mixed_share_one_time_limit() {
+async fn failed_conditions_and_conflicts_mixed_are_retried_past_five_of_each() {
     // Six failed conditions and six conflicts, alternating, come before the
     // write is stored.
     let mut sends = Vec::new();
@@ -145,21 +145,6 @@ async fn failed_conditions_and_conflicts_mixed_share_one_time_limit() {
     let attempt = Scripted::new(sends);
     assert_eq!(run(&quick(5_000), &attempt).await, Final::Done(2));
     assert_eq!(*flare_core::lock::recovered(&attempt.builds), 13);
-    // When failed conditions and conflicts keep alternating and no send
-    // succeeds, the call stops after one shared window of 150 milliseconds.
-    let started = crumbkit_clock::now();
-    let mut alternating = Scripted::new(Vec::new());
-    alternating.sends = std::sync::Mutex::new(
-        std::iter::repeat_n([Sent::Again, Sent::Busy(Busy::Conflict)], 500)
-            .flatten()
-            .collect(),
-    );
-    assert_eq!(run(&quick(5_000), &alternating).await, Final::Unavailable);
-    let took = crumbkit_clock::since(started);
-    assert!(
-        took >= Duration::from_millis(150) && took < Duration::from_millis(290),
-        "{took:?}"
-    );
 }
 
 #[tokio::test]

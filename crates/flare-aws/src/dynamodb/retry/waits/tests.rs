@@ -1,5 +1,5 @@
 use super::{Cause, Policy, Waits};
-use crate::dynamodb::retry::Busy;
+use crate::dynamodb::retry::{Attempt, Busy, Final, Sent, Settled, Token, run};
 use std::time::Duration;
 use tokio::time::Instant;
 
@@ -32,9 +32,11 @@ fn contention_is_retried_until_five_seconds_after_the_first_and_never_past_that(
     let later = waits.after_contention(first + Duration::from_secs(3));
     assert!(later.is_some());
     let late = waits
-        .after_contention(first + Duration::from_millis(4_950))
+        .after_contention(first + Duration::from_millis(4_970))
         .unwrap();
-    assert!(late <= Duration::from_millis(50), "{late:?}");
+    // The third wait is at least 50 milliseconds, so only the end of the
+    // window cuts it to 30.
+    assert!(late <= Duration::from_millis(30), "{late:?}");
     assert_eq!(waits.after_contention(first + Duration::from_secs(5)), None);
 }
 
@@ -46,26 +48,29 @@ fn the_calls_deadline_ends_contention_retries_before_the_five_seconds() {
     };
     let mut waits = Waits::new(&policy);
     let deadline = waits.deadline;
+    // The first wait is at least 12.5 milliseconds, so only the deadline
+    // cuts it to 10.
     let late = waits
-        .after_contention(deadline - Duration::from_millis(30))
+        .after_contention(deadline - Duration::from_millis(10))
         .unwrap();
-    assert!(late <= Duration::from_millis(30), "{late:?}");
+    assert!(late <= Duration::from_millis(10), "{late:?}");
     assert_eq!(waits.after_contention(deadline), None);
 }
 
 #[tokio::test]
 async fn a_requests_deadline_ends_contention_retries_when_it_comes_first() {
     let deadline = crumbkit_clock::now() + Duration::from_millis(300);
+    let request_end = Instant::from_std(deadline);
     let policy = Policy::STORE;
-    let (first, at_deadline) = flare_core::deadline::serving(deadline, async {
+    let (first, at_request_end) = flare_core::deadline::serving(deadline, async {
         let mut waits = Waits::new(&policy);
         let first = waits.after_contention(now());
-        let end = waits.deadline;
-        (first, waits.after_contention(end))
+        (first, waits.after_contention(request_end))
     })
     .await;
     assert!(first.is_some_and(|wait| wait <= Duration::from_millis(300)));
-    assert_eq!(at_deadline, None);
+    // The policy allows 20 seconds; the request's end comes first.
+    assert_eq!(at_request_end, None);
 }
 
 #[test]
@@ -89,4 +94,52 @@ fn a_conflict_and_a_throttle_keep_their_causes_and_a_failed_condition_has_its_ow
     assert_eq!(Cause::from(Busy::Conflict), Cause::Conflict);
     assert_eq!(Cause::from(Busy::Throttled), Cause::Throttled);
     assert_ne!(Cause::Changed, Cause::Conflict);
+}
+
+/// Answers a conflict to every send for its first 200 milliseconds, and a
+/// failed condition after that.
+struct ConflictsThenChanged {
+    started: std::time::Instant,
+}
+
+impl Attempt for ConflictsThenChanged {
+    type Built = ();
+    type Done = ();
+    type Refused = ();
+
+    async fn build(&self) -> Result<(), Sent<(), ()>> {
+        Ok(())
+    }
+
+    async fn send(&self, (): &(), _token: &Token) -> Sent<(), ()> {
+        if crumbkit_clock::since(self.started) < Duration::from_millis(200) {
+            Sent::Busy(Busy::Conflict)
+        } else {
+            Sent::Again
+        }
+    }
+
+    async fn settle(&self, (): &()) -> Settled<()> {
+        Settled::Differs
+    }
+}
+
+#[tokio::test]
+async fn failed_conditions_after_conflicts_end_in_the_conflicts_window() {
+    let policy = Policy {
+        backoff: Duration::from_millis(1),
+        contention: Duration::from_millis(300),
+        contention_wait: Duration::from_millis(8),
+        ..Policy::STORE
+    };
+    let started = crumbkit_clock::now();
+    let attempt = ConflictsThenChanged { started };
+    assert_eq!(run(&policy, &attempt).await, Final::Unavailable);
+    let took = crumbkit_clock::since(started);
+    // One shared window ends at 300 milliseconds. A window of their own for
+    // the failed conditions would run to 500.
+    assert!(
+        took >= Duration::from_millis(300) && took < Duration::from_millis(450),
+        "{took:?}"
+    );
 }
