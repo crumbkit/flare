@@ -40,9 +40,9 @@ index = "standards/typescript-standards.toml"
 # at most 200 words and whose REPO-12 fails a pull request or a commit on
 # main that takes a source file past 400 lines or grows one already over
 # 400. The `file-size` job's `[[job]]` below gives REPO-12 its result.
-# standards/repo-standards.toml is its index,
-# which trew's scripts/write-index writes from crumbkit/standards at
-# the index's `commit` and `groups_commit`.
+# standards/repo-standards.toml is its index, which trew's
+# scripts/write-index writes from crumbkit/standards at the index's
+# `commit` and `groups_commit`.
 [[adopt]]
 file = "repo-standards.toml"
 index = "standards/repo-standards.toml"

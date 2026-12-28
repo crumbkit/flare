@@ -14,13 +14,13 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
-/// the order that each job's `[[job]]` in standards.toml lists them. The shared lane's clippy and tests
-/// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
-/// check is the `skill` job, and KIT-1, KIT-3 and KIT-USE-1, which a review
-/// in standards.toml judges instead. The shared lane's clippy, deny and tests
-/// judge the Rust standards' rules too, the `ui` job's Biome lint and tests
-/// judge typescript-standards' BASE-7, and the `file-size` job judges
-/// repo-standards' REPO-12.
+/// the order that each job's `[[job]]` in standards.toml lists them. The
+/// shared lane's clippy and tests judge every adopted rule of crumbkit's
+/// standard but KIT-SKILL-1, whose check is the `skill` job, and KIT-1,
+/// KIT-3 and KIT-USE-1, which a review in standards.toml judges instead.
+/// The shared lane's clippy, deny and tests judge the Rust standards' rules
+/// too, the `ui` job's Biome lint and tests judge typescript-standards'
+/// BASE-7, and the `file-size` job judges repo-standards' REPO-12.
 const JOB_RULES: [(&str, &[&str]); 26] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
