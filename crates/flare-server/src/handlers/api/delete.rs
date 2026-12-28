@@ -15,8 +15,8 @@
 //! The task logs one line naming the share id and the counts, and no title
 //! or address, and writes the `SharesDeleted` metric line. A delete that a
 //! store, a server stop or a panic cuts off logs one line naming the share
-//! id, so an operator who restores the table finds every share whose delete
-//! began.
+//! id, so an operator who restores the table finds the share in the log
+//! unless the process was killed or frozen first.
 
 use super::super::Ctx;
 use crate::metrics::Event;
@@ -39,8 +39,8 @@ const ANSWER_MARGIN: Duration = Duration::from_secs(2);
 struct Running {
     deleting: Arc<Mutex<HashSet<ShareId>>>,
     share: ShareId,
-    /// Whether the delete ended, with or without an error, so that the
-    /// claim dropped without it logs that the delete was cut off.
+    /// Whether the delete ran to its end, with or without an error. A claim
+    /// that is dropped before then logs that the delete was cut off.
     ended: bool,
 }
 

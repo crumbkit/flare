@@ -936,8 +936,9 @@ before the request's limit answers 202 with `"finished": false`, and the
 server finishes it after it answers. A delete that ended answers 200 with
 `items_deleted`, `files_deleted` and `"finished": true`. Each server
 process runs one delete of a share at a time: a request to that process
-for a share whose delete is running answers 202 and starts no other. A request whose delete stopped
-at a store that did not answer gets 410 `flare::shares::deleting`.
+for a share whose delete is running answers 202 and starts no other. A
+request whose delete stopped at a store that did not answer gets 410
+`flare::shares::deleting`.
 
 A site's operator deletes any owner's share with `flare delete <share>
 --config <path>`, which works on the stores that `hosted.stores` names,
@@ -988,22 +989,28 @@ table by hand before you go back to 0.1.0.
 A share whose delete meets an item that flare cannot read keeps its mark,
 and every sweep counts it in `deletes_failed` again. To find it, list the
 items whose partition key is `DELETING` and run `flare delete <share>
---config <path> --yes` for the share id in each sort key; the delete that
-still fails names its share. Remove that share's remaining items by hand.
+--config <path> --yes` for the share id in each sort key. A share whose
+run fails again while the table answers holds such an item. Remove that
+share's remaining items by hand.
 
 ### Backups
 
 The template's table keeps point-in-time recovery for 35 days, so a
 deleted share can be restored for 35 days. A restore brings back every
-share deleted after its restore point. After a restore, run `flare delete
-<share> --config <path> --yes` for each share id that a `deleted a share`
-or `a delete of a share stopped` log line names since the restore point,
-and for each share an operator deleted with `--config` since then. The
-server writes one of those lines for each delete it began, unless its
-process was killed or frozen during the delete. A share whose delete
-such a process began, and that the sweep later finished, comes back with
-the restore and no line names it. flare keeps no record of an operator's delete, so keep the output
-of each `flare delete --config` run. The template's bucket keeps no
+share deleted after its restore point.
+
+A point-in-time restore writes a new table and leaves the current table
+as it is. A share whose item (partition key `SHARE#<id>`, sort key
+`META`) is in the restored table and not in the current table was
+deleted after the restore point. Before flare uses the restored table,
+run `flare delete <share> --config <path> --yes`, with a config that
+names the restored table, for each such share. The `deleted a share` and
+`a delete of a share stopped` log lines, and the output of each `flare
+delete --config` run, name most of these shares. No line names a share
+whose delete began in a process that was killed or frozen, or whose
+first write got no answer, so compare the two tables to find every one.
+
+The template's bucket keeps no
 object versions, so a deleted file is gone at once. An operator who turned
 versioning on for the bucket should expire noncurrent versions after one
 day.
