@@ -408,7 +408,7 @@ fn a_login_with_no_keychain_program_opens_no_browser_and_makes_no_exchange_and_n
     );
     assert_eq!(
         printed["alternatives"],
-        json!([{"kind": "hint", "text": "name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login"}]),
+        json!([{"kind": "hint", "text": "name a token command as client.token_command in flare's config file, and flare keeps no token and needs no sign-in through the browser"}]),
         "{printed}"
     );
     assert!(

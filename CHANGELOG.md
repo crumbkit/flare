@@ -29,6 +29,12 @@ This file records the notable changes to flare. The format follows
   time and `wall` the wall-clock time. The `flare_core::clock` module is
   removed, and a clock given to `App::with_clock`, `Listeners::serve` or
   a `HostedSignIn` implementation must implement `Debug` and be `'static`.
+- While the usage log records a run, a token command and a browser opener
+  that flare starts receive a `TRACEPARENT` whose parent is flare's run, in
+  the caller's trace when the caller's `TRACEPARENT` is valid. With the
+  usage log off, they receive the caller's `TRACEPARENT` unchanged.
+- When `flare share` refuses an image before any request, the failure's
+  JSON names the image's path in an `image` field.
 - flare's tests and CI keep no browser traces and print no test token,
   view token or reply body.
 - Every date a reader sees on a flare page shows in the reader's time

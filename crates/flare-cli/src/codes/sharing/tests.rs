@@ -111,6 +111,28 @@ fn a_not_found_refusal_with_no_server_and_no_share_has_no_fields() {
     assert!(refused.fields().is_empty(), "{:?}", refused.fields());
 }
 
+/// The names of `refused`'s fields, in order.
+fn field_names(refused: &Refused) -> Vec<&str> {
+    refused.fields().iter().map(|field| field.name()).collect()
+}
+
+#[test]
+fn an_image_refusal_the_server_sends_keeps_its_fields_and_adds_no_image() {
+    let refused = Refused::new(ApiCode::ImageBadPath, Some("bad".to_owned()), SERVER);
+    assert_eq!(field_names(&refused), ["server"]);
+}
+
+#[test]
+fn an_image_refusal_made_before_any_request_carries_the_image() {
+    let refused = Refused::new(ApiCode::ImageBadPath, None, "").for_image("./a.png");
+    assert_eq!(field_names(&refused), ["image"]);
+    assert_eq!(
+        refused.fields()[0].value(),
+        &crumbkit::FieldValue::from("./a.png")
+    );
+    assert_eq!(refused.to_string(), ApiCode::ImageBadPath.title());
+}
+
 /// `flare share <FILE>`, the new share that a full share or comment thread
 /// moves to.
 fn new_share() -> Recovery {

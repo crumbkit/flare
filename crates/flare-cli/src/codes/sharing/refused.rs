@@ -17,11 +17,12 @@ pub struct Refused {
     pub(super) detail: Option<Box<str>>,
     pub(super) server: Box<str>,
     /// The share that a partly finished share created, when the server
-    /// named one that parses as a share id.
-    pub(super) share: Option<ShareId>,
+    /// named one that parses as a share id. It and `flares` are boxed so
+    /// that every failure stays under clippy's `result_large_err` size.
+    pub(super) share: Option<Box<ShareId>>,
     /// The flares of the `flare activity` that was refused, which a
     /// `bad_cursor` recovery names.
-    pub(super) flares: Vec<ShareId>,
+    pub(super) flares: Box<[ShareId]>,
     /// Whether the `flare shares` that was refused listed the shares
     /// granted to the caller, which a `shares::bad_cursor` recovery names.
     pub(super) with_me: bool,
@@ -41,6 +42,9 @@ pub struct Refused {
     /// `client` section names one, which the recoveries of `sign_in_needed`
     /// and `bad_credential` name in place of `flare login`.
     pub(super) helper: Option<Box<str>>,
+    /// The image's path as the Markdown wrote it, when `flare share`
+    /// refused the image before any request, as the server would.
+    pub(super) image: Option<Box<str>>,
 }
 
 impl Refused {
@@ -51,13 +55,21 @@ impl Refused {
             detail: detail.map(String::into_boxed_str),
             server: server.into(),
             share: None,
-            flares: Vec::new(),
+            flares: Box::default(),
             with_me: false,
             maybe_written: false,
             again: None,
             searched: Box::default(),
             helper: None,
+            image: None,
         }
+    }
+
+    /// The same refusal of `image`, the image's path as the Markdown wrote
+    /// it, made by `flare share` before any request.
+    pub(crate) fn for_image(mut self, image: &str) -> Self {
+        self.image = Some(image.into());
+        self
     }
 
     /// The same refusal of a request whose token came from the token
@@ -69,7 +81,7 @@ impl Refused {
 
     /// The same refusal of a `flare activity` that asked about `flares`.
     pub(crate) fn for_flares(mut self, flares: &[ShareId]) -> Self {
-        self.flares = flares.to_vec();
+        self.flares = flares.into();
         self
     }
 
@@ -84,7 +96,7 @@ impl Refused {
     /// `share` field names. A value that is not a share id is dropped, and
     /// the recovery then names the share with a placeholder.
     pub(crate) fn naming(mut self, share: Option<&str>) -> Self {
-        self.share = share.and_then(|text| ShareId::try_from(text).ok());
+        self.share = share.and_then(|text| ShareId::try_from(text).ok().map(Box::new));
         self
     }
 }
@@ -163,17 +175,23 @@ impl Failure for Refused {
         }
     }
 
-    /// The server, which a dry run has none of, and the share a partly
-    /// finished share created, when the server named one.
+    /// The server, which a dry run has none of, the share a partly
+    /// finished share created, when the server named one, and the image
+    /// that `flare share` refused before any request.
     fn fields(&self) -> Vec<Field<'_>> {
         let server = (!self.server.is_empty()).then(|| Field::new("server", &*self.server));
         let share = self
             .share
             .as_ref()
             .map(|share| Field::new("flare", share.as_str()));
+        let image = self
+            .image
+            .as_deref()
+            .map(|image| Field::new("image", image));
         server
             .into_iter()
             .chain(share)
+            .chain(image)
             .chain(self.searched.fields())
             .collect()
     }

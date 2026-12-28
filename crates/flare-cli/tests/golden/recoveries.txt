@@ -1,0 +1,230 @@
+flare shares
+  fails with flare::login::needed
+  hint
+
+flare login notaurl
+  fails with flare::login::invalid_server
+  hint
+
+flare login https://flare.example.org --label ''
+  fails with flare::login::invalid_label
+  hint
+
+flare share missing.md --dry-run
+  fails with flare::files::unreadable
+  hint
+
+flare share flare.log --dry-run
+  fails with flare::files::unknown_format
+  hint
+
+flare share review.md --dry-run --out review.md
+  fails with flare::files::same_file
+  hint
+
+flare share review.md --dry-run --out missing/review.html
+  fails with flare::files::unwritable
+  hint
+
+flare share missing.md --dry-run
+  fails with flare::images::missing
+  hint
+
+flare share notes/outside.md --dry-run
+  fails with flare::images::outside_folder
+  hint
+
+flare share spaced.md --dry-run
+  fails with flare::images::bad_path
+  hint
+
+flare share many.md --dry-run
+  fails with flare::images::too_many
+  hint
+
+flare share text.md --dry-run
+  fails with flare::images::format_refused
+  hint
+
+flare share latin.html --dry-run
+  fails with flare::html::not_utf8
+  after a repair, retry
+
+flare share review.md --dry-run --title ''
+  fails with flare::shares::invalid
+  hint
+
+flare share review.md --dry-run --update nope
+  fails with flare::shares::not_found
+  hint
+  hint
+
+flare search 'form:erin "open'
+  fails with flare::search::invalid
+  hint
+
+flare shares
+  fails with flare::login::token_command_failed
+  after a repair, retry
+  hint
+
+flare shares
+  fails with flare::login::token_command_output
+  hint
+
+flare shares
+  fails with flare::login::token_command_timeout
+  retry
+  hint
+
+flare shares
+  fails with flare::network::unreachable
+  retry
+
+flare shares
+  fails with flare::state::unusable
+  hint
+
+flare login http://127.0.0.1:1 (with FLARE_KEYCHAIN=/nonexistent/keychain)
+  fails with flare::keychain::unavailable
+  hint
+  hint
+
+flare login http://127.0.0.1:1 (with FLARE_KEYCHAIN=/usr/bin/false, FLARE_OPENER=/usr/bin/false)
+  fails with flare::opener::failed
+  run flare login http://127.0.0.1:1
+    not run, because the chain ran it already
+
+flare metrics missing.log
+  fails with flare::metrics::unreadable
+  hint
+  after a repair, run flare metrics
+    exits 0
+
+flare serve --config missing.json
+  fails with flare::config::unreadable
+  hint
+  hint
+
+flare serve --config review.md
+  fails with flare::config::invalid
+  hint
+
+codes that no start provokes:
+  flare::activity::bad_cursor: A flare activity --since with a token command provokes it, but its other recovery runs flare activity --since with a cursor that only a server's answer prints, and the suite runs no server.
+  flare::activity::unavailable: Only a flare server's answer carries it, and the suite runs no server.
+  flare::comments::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::comments::not_found
+    flare::comments::not_author
+    flare::comments::reply_depth
+    flare::comments::invalid
+    flare::comments::anchor_on_reply
+    flare::comments::anchor_kind
+    flare::comments::anchor_invalid
+    flare::comments::too_many
+    flare::comments::too_many_yours
+    flare::comments::unavailable
+  flare::creators::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::creators::unavailable
+  flare::cursors::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::cursors::not_found
+    flare::cursors::too_many
+  flare::grants::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::grants::everyone_unbounded
+    flare::grants::too_many
+    flare::grants::changed
+    flare::grants::through_team
+  flare::html::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::html::no_content_host: Only a flare server's answer carries it, and the suite runs no server.
+  flare::html::needs_form: Only a flare server's answer carries it, and the suite runs no server.
+  flare::inbox::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::inbox::unavailable
+  flare::markers::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::markers::unavailable
+  flare::recipients::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::recipients::not_an_address
+    flare::recipients::not_a_username
+    flare::recipients::unavailable
+  flare::requests::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::requests::bad_body
+    flare::requests::bad_query
+    flare::requests::not_found
+    flare::requests::method_not_allowed
+    flare::requests::wrong_host
+    flare::requests::not_this_machine
+    flare::requests::wrong_origin
+    flare::requests::headers_too_large
+    flare::requests::body_too_large
+    flare::requests::upload_too_large
+    flare::requests::slow_body
+    flare::requests::unreadable_body
+  flare::responses::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::responses::bad_cursor
+  flare::search::unknown_person: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::shares::not_a_creator: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::forbidden: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::too_many: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::too_many_flares: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::partly_shared: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::no_email: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::no_username: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::unavailable: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::bad_cursor: A flare shares --cursor with a token command provokes it, but its other recovery runs flare shares --cursor with a cursor that only a server's answer prints, and the suite runs no server.
+  flare::suggestions::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::suggestions::unavailable
+  flare::teams::*: Only a flare server's answer, or a flare serve that starts with a teams document, provokes it, and the suite runs no server.
+    flare::teams::document_refused
+    flare::teams::not_found
+    flare::teams::invalid_name
+    flare::teams::name_taken
+    flare::teams::not_a_member
+    flare::teams::not_a_creator
+    flare::teams::forbidden
+    flare::teams::owner_cannot_leave
+    flare::teams::too_many_members
+    flare::teams::too_many_owned
+    flare::teams::too_many_joined
+    flare::teams::managed_elsewhere
+    flare::teams::unavailable
+  flare::tokens::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::tokens::sign_in_needed
+    flare::tokens::code_refused
+    flare::tokens::not_found
+    flare::tokens::unavailable
+    flare::tokens::bad_credential
+  flare::versions::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::versions::too_many
+    flare::versions::kind_changed
+  flare::images::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::images::body_too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::images::duplicate: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
+  flare::images::unused: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
+  flare::images::unreadable: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
+  flare::images::not_an_image: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
+  flare::images::too_many_pixels: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
+  flare::server::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::server::port_in_use
+    flare::server::busy
+    flare::server::deadline
+    flare::server::fault
+  flare::oidc::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::oidc::secret_unavailable
+    flare::oidc::provider_unavailable
+  flare::proxy::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::proxy::keys_unavailable
+  flare::pages::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::pages::invalid
+  flare::stores::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::stores::unavailable
+  flare::people::*: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+    flare::people::invalid_person
+  flare::config::identity_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+  flare::config::teams_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
+  flare::state::busy: Only another flare command that holds a state file's lock provokes it, and the suite runs one command at a time in each chain.
+  flare::system::*: Only an operating system that refuses a socket, a thread or random bytes provokes it.
+    flare::system::unavailable
+  flare::network::bad_answer: Only a server that answers with something other than the share API's answer provokes it, and the suite runs no server.
+  flare::login::failed: Only a flare login that a server refuses provokes it, and the suite runs no server.
+
+codes whose recoveries the check did not follow, because no declared code spells them: 0

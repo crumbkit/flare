@@ -192,8 +192,10 @@ helper is named in the `client` section of flare's config file,
 - `token_command` is the program and its arguments, run without a shell.
 - `token_deadline_seconds` is from 1 to 120, and 20 when left out.
 - Every share command runs the helper once, before its first request, with
-  no standard input and `FLARE_SERVER` set to `server`. It sends the first
-  line of the helper's standard output as the bearer.
+  no standard input and `FLARE_SERVER` set to `server`. While the usage log
+  records the run, the helper's `TRACEPARENT` names flare's run as its
+  parent. The command sends the first line of the helper's standard output
+  as the bearer.
 - The helper's standard error goes to the terminal, so it can tell the
   person to sign in.
 - The command keeps the token in memory for one command. It never writes the

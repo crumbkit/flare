@@ -38,6 +38,35 @@ fn the_command_and_the_server_share_one_image_limit() {
         panic!("an image one byte over the limit was read");
     };
     assert_eq!(refused.code().as_str(), "flare::images::too_large");
+    let names: Vec<_> = refused.fields().iter().map(|field| field.name()).collect();
+    assert_eq!(names, ["image"]);
+}
+
+#[test]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test writes a text file that the Markdown shows as an image"
+)]
+fn each_image_refusal_before_any_request_names_the_image_in_a_field() {
+    let dir = folder("fields");
+    let file = dir.join("doc.md");
+    std::fs::write(dir.join("text.png"), "text").unwrap();
+    for (markdown, image) in [
+        ("![a](<my chart.png>)\n", "my chart.png"),
+        ("![a](./text.png)\n", "./text.png"),
+        ("![a](text.png)\n", "text.png"),
+    ] {
+        let Err(refused) = images(&file, Format::Markdown, markdown) else {
+            panic!("{markdown} was read");
+        };
+        let fields = refused.fields();
+        let image_field = fields.iter().find(|field| field.name() == "image");
+        assert_eq!(
+            image_field.map(|field| field.value()),
+            Some(&crumbkit::FieldValue::from(image)),
+            "{markdown}"
+        );
+    }
 }
 
 /// An image that grows past the limit while it is read is refused in one

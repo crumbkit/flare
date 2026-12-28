@@ -170,8 +170,8 @@ asks for more, and `--json` holds up to 10,000 rows. It reads every line
 of every file it is given, or standard input without a file, and skips
 each line that is not a Flare EMF line, such as the `served` lines, a
 truncated line or a line of another namespace. It reports how many lines
-it read and how many it skipped. When a log file was rotated, pass every file that covers the
-period.
+it read and how many it skipped. When a log file was rotated, pass every
+file that covers the period.
 
 The totals of `flare metrics` and of CloudWatch come from the same lines,
 but CloudWatch buckets them by minute and by the time zone the console
