@@ -31,7 +31,7 @@
 //!
 //! One deadline bounds the whole call: the policy's own, or what remains
 //! of the deadline of the request that the call serves when that comes
-//! first (SVC-7), so a token is never sent again after the 10 minutes that
+//! first (BASE-34), so a token is never sent again after the 10 minutes that
 //! DynamoDB keeps it. [`bounded`] gives a single read the same bound.
 
 use aws_sdk_dynamodb::error::SdkError;

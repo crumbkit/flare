@@ -208,13 +208,31 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
             ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
-    for (_, index) in &adopted {
-        assert_eq!(
-            string(&table(index), "schema"),
-            "trew/index/v3",
-            "{index} is a trew/index/v3 index, which names each rule's profile"
-        );
-    }
+    // The rust-standards index is written with trew 0.9.0's
+    // scripts/write-index, which writes trew/index/v5. flare's other three
+    // indexes are trew/index/v3 until their standard moves to a new commit.
+    // Both versions name each rule's profile.
+    let schemas: Vec<(&str, String)> = adopted
+        .iter()
+        .map(|(_, index)| (*index, string(&table(index), "schema").to_owned()))
+        .collect();
+    assert_eq!(
+        schemas,
+        [
+            ("standards/rust-standards.toml", "trew/index/v5".to_owned()),
+            ("standards/crumbkit.toml", "trew/index/v3".to_owned()),
+            (
+                "standards/typescript-standards.toml",
+                "trew/index/v3".to_owned()
+            ),
+            ("standards/repo-standards.toml", "trew/index/v3".to_owned()),
+        ]
+    );
+    assert_eq!(
+        string(map_standards(&table("rust-standards.toml")), "commit"),
+        string(&table("standards/rust-standards.toml"), "commit"),
+        "the map and the index name the same rust-standards commit"
+    );
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);

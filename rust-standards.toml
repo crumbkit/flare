@@ -1,12 +1,14 @@
 # flare's adoption map of the Rust standards (adoption.md of
 # https://github.com/crumbkit/rust-standards). The standards have no released
 # version yet, so the map names the draft and the commit it was reviewed
-# against: the commit that withdrew CLI-7, whose usage-log rule crumbkit's
-# KIT-8, KIT-USE-1 and KIT-USE-2 now hold, and that asks CLI-16's adopters
-# for crumbkit 0.6.16 or later.
+# against: the commit that adds BASE-59, which keeps only line tables in
+# development and test builds, and BASE-60, which asks that a commit that
+# changes no build input rebuild nothing, with the shared lane's
+# `debug profile` and `rebuild` steps that check them. The commits up to it
+# also withdraw 21 rules, none of which the map binds.
 
 schema = "rust-standards/adoption/v1"
-standards = { version = "draft", commit = "d7213853f146f375c77d75fd4e7116414db745e3" }
+standards = { version = "draft", commit = "7ad4ffecb47e47e3f975d8434d66f67a6d9697f6" }
 
 # flare-core, flare-auth-oidc and flare-render are libraries that other
 # flare crates depend on. flare-server is an HTTP service, so
@@ -82,7 +84,7 @@ checks = [
   "the login and logout tests in crates/flare-cli/tests/sharing.rs, which run a recording script in place of /usr/bin/security (PROC-2)",
   "the token command tests in crates/flare-cli/tests/token_command.rs, which run small scripts in place of a sign-in helper (PROC-2)",
 ]
-note = "flare has three process operations, each in one module whose documentation states PROC-2's five items, and crumbkit-process starts each child in a process group of its own and stops the whole group at the deadline or the output limit (PROC-3). All three are in the flare command. opener.rs opens the server's /cli/login URL in the browser with /usr/bin/open on macOS, xdg-open elsewhere, or FLARE_OPENER. keychain.rs saves, reads and deletes the CLI token through /usr/bin/security, or FLARE_KEYCHAIN; a save writes the token to the program's standard input, never to its command line. token_command.rs runs the token command that the config's client section names; the share commands run it once before their first request and send the first line of its standard output, within a 16 KiB output limit, as the bearer."
+note = "flare has three process operations, each in one module whose documentation states PROC-2's five items, and crumbkit-process starts each child in a process group of its own and stops the whole group at the deadline or the output limit. All three are in the flare command. opener.rs opens the server's /cli/login URL in the browser with /usr/bin/open on macOS, xdg-open elsewhere, or FLARE_OPENER. keychain.rs saves, reads and deletes the CLI token through /usr/bin/security, or FLARE_KEYCHAIN; a save writes the token to the program's standard input, never to its command line. token_command.rs runs the token command that the config's client section names; the share commands run it once before their first request and send the first line of its standard output, within a 16 KiB output limit, as the bearer."
 
 [[binding]]
 rule = "DUR-1"
@@ -173,7 +175,7 @@ note = "flare logs no header, token or credential. A secret is held in a secrecy
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `lane` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, so a scheduled run judges the rules that its `[[job]]` in standards.toml lists. It calls the shared lane, .github/workflows/rust-lane.yml of crumbkit/rust-standards at the commit that `standards.commit` names, with `library: true`, so it runs every step of the pull-request lane in the standards' order (secrets, format, workflows, deny, shear, clippy, tests, doctests, rustdoc, features). Its check is `lane / lane`. Its tests step runs the default filter of .config/nextest.toml, which leaves out flare-aws and flare-cli's serve and hosted_stores tests, because they start `flare serve` or need the stand-ins. It has no macOS job: the one macOS-only path, the flare command's keychain.rs, runs /usr/bin/security, and its tests run a recording script in its place on Linux. The macOS check is the flare-gates suite, which runs the workspace tests on the Mac that flare serves from; the lane has no macOS job. Its budget is ten minutes, the job's timeout.
+- Lane: `lane` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, so a scheduled run judges the rules that its `[[job]]` in standards.toml lists. It calls the shared lane, .github/workflows/rust-lane.yml of crumbkit/rust-standards at the commit that `standards.commit` names, with `library: true`, so it runs every step of the pull-request lane in the standards' order (format, debug profile, workflows, secrets, deny, shear, clippy, tests, rebuild, doctests, rustdoc, features). Its check is `lane / lane`. Its tests step runs the default filter of .config/nextest.toml, which leaves out flare-aws and flare-cli's serve and hosted_stores tests, because they start `flare serve` or need the stand-ins. It has no macOS job: the one macOS-only path, the flare command's keychain.rs, runs /usr/bin/security, and its tests run a recording script in its place on Linux. The macOS check is the flare-gates suite, which runs the workspace tests on the Mac that flare serves from; the lane has no macOS job. Its budget is ten minutes, the job's timeout.
 - Lane: `flare` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in standards.toml. It runs the steps of flare's lane that the shared lane lacks: the check that the flare command's dependency tree turns on no `testing` feature, the tests of flare-cli's serve binary with `--ignore-default-filter`, and `cargo hack clippy --each-feature --lib`. Its budget is ten minutes, the job's timeout.
 - Lane: `hosted` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in standards.toml. It runs flare-aws's tests and flare-cli's hosted_stores test with `--ignore-default-filter` against DynamoDB Local and SeaweedFS's S3 server, which it starts with `docker run` by digest, and checks the CloudFormation template with cfn-lint pinned by hash. The `lane` job's tests step leaves out what the default filter in .config/nextest.toml names, flare-aws among them; its clippy, cargo hack, doctests and rustdoc steps build flare-aws. No stand-in enforces IAM, a bucket policy or a transaction conflict; the template's test pins the policies.
 - Required checks: the ruleset of `main` requires `lane / lane`, `flare`, `reading`, `ui`, `hosted` and `standards / compliance`, so a merge waits for them. The suite `gates` in standards.toml has the first five jobs as its cases, and each of them runs on the daily schedule too. `standards / compliance` judges a pull request and runs on no other event.

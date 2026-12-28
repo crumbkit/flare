@@ -13,7 +13,7 @@ says. A full local run sets those variables, passes
 `--ignore-default-filter`, and runs hosted_stores alone without
 `--all-features`, as the `hosted` job does.
 
-- Write the test first, named as a sentence (BASE-36).
+- Write the test first, named as a sentence.
 - Give each new dependency a reason in `Cargo.toml` (BASE-23).
 - A new implementation of a `flare_core` store or `Authenticator` calls
   every function of the matching suite in `flare_core::contract` from its

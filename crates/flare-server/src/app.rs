@@ -285,7 +285,7 @@ where
                 let span = tracing::info_span!("request", request_id = id);
                 let handled = handlers::handle(shared, &slot, request).instrument(span);
                 // Each store call takes its time from what remains of the
-                // request's own limit (SVC-7).
+                // request's own limit (BASE-34).
                 let deadline = crumbkit_clock::now() + shared.limits.request_time;
                 let work = tasks::caught(flare_core::deadline::serving(deadline, handled));
                 match tasks::within(shared.limits.request_time, work).await {
