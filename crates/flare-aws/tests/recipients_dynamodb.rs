@@ -3,6 +3,7 @@
 //! as flare's AGENTS.md asks of each new store, and checks that a second
 //! store on the same table reads what the first wrote.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

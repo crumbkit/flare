@@ -3,6 +3,7 @@
 //! trace, and each child names that run as its parent, so the child's own
 //! trace joins the run that flare's usage log records.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

@@ -3,6 +3,7 @@
 //! the build when `FLARE_REQUIRE_UI=1`. The tests call the build script's
 //! own function on a bundle of their own.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "../build.rs"]
 #[expect(

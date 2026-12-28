@@ -2,6 +2,7 @@
 //! a symbolic link as a Kubernetes secret mount presents one, and each kind
 //! of file it refuses beside a file it reads.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 #![cfg(unix)]
 
 use flare_auth_oidc::{ClientSecretSource, FileSecret, SecretError};

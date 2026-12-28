@@ -5,6 +5,7 @@
 //! gives: a callsite's interest is worked out from the thread that reaches
 //! it first, so no other test's thread may reach the log first.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "../../flare-auth-oidc/tests/support/fake_proxy.rs"]
 #[expect(

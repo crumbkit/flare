@@ -2,6 +2,7 @@
 //! shared or one of its images, however the path names that file, and it
 //! says which file it wrote.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

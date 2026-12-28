@@ -152,6 +152,7 @@
 //!     span, which holds its id, and each store call ends by the
 //!     request's deadline. `/ready` and `/up` need no sign-in; `/ready`
 //!     checks the stores at most once every 5 seconds on each server.
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 mod app;
 mod appearance;

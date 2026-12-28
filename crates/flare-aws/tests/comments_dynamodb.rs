@@ -4,6 +4,7 @@
 //! a second store on the same table sees every write, and a lost answer or
 //! a dropped request behaves as the stores promise.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

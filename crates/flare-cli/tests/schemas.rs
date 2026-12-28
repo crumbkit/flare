@@ -3,6 +3,7 @@
 //! itself, and each schema is the one that `tests/conventions.rs` pins in
 //! `tests/golden/schemas`.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

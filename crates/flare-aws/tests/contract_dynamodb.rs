@@ -6,6 +6,7 @@
 //! and a login code, a token and its label slot carry the expiry that the
 //! table's TTL reads.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

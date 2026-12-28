@@ -3,6 +3,7 @@
 //! provider of flare-auth-oidc's tests, and behind a single sign-on
 //! proxy, its fake proxy issuer.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "../../flare-auth-oidc/tests/support/fake_provider.rs"]
 #[expect(

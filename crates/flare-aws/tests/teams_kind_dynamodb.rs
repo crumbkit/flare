@@ -3,6 +3,7 @@
 //! refused while any team grant remains, and once the last team grant is
 //! revoked the other source is recorded.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

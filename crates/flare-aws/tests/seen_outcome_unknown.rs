@@ -7,6 +7,7 @@
 //! `Fault::LoseEveryAnswer` sends each request and then reports its answer
 //! as lost. `Fault::DropEveryRequest` reports the same without sending.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

@@ -15,6 +15,7 @@
 //! bucket. `people sign-out` ends one person's sessions and tokens on a
 //! hosted site. `serve` is the only long-running command; the
 //! others run to their end on a runtime of their own.
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 mod activity;
 mod bounded;

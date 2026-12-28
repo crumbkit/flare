@@ -5,6 +5,7 @@
 //! The script runs here against a fake `objdump` that prints a fixture file,
 //! so these tests need no Linux binary.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

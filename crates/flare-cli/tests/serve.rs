@@ -2,6 +2,7 @@
 //! hosted section, the flags and commands of the removed local site, and a
 //! bad hosted config, each before it binds.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

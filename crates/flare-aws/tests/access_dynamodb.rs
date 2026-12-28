@@ -3,6 +3,7 @@
 //! store on the same table sees every request, and an ask whose answer is
 //! lost settles by reading the flare's item.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

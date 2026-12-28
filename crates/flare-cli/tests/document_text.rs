@@ -4,6 +4,7 @@
 //! hold typed values, and the text and the JSON name each value as the
 //! share API spells it.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

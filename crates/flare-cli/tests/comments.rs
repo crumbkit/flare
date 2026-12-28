@@ -3,6 +3,7 @@
 //! what each sends, what it prints, and how the cursor is kept. Each refusal
 //! has a twin that shows the admitted case.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

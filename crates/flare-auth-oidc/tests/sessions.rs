@@ -1,6 +1,7 @@
 //! Sessions after a sign-in: which credentials `authenticate` accepts, their
 //! expiry, sign-out, the session limit and `authorize`.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

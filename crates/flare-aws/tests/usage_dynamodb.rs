@@ -3,6 +3,7 @@
 //! stand-in, as flare's AGENTS.md asks of each new store. On DynamoDB the
 //! large store's shares take more than one 1 MB scan page.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

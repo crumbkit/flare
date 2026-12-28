@@ -4,6 +4,7 @@
 //! `log.metrics` writes those lines as bare JSON on standard error, and
 //! without it writes none.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

@@ -5,6 +5,7 @@
 //! it a fixture on standard input, so they need neither pnpm nor the
 //! workspace's packages.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

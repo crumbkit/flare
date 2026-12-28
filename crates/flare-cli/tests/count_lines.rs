@@ -8,6 +8,7 @@
 //! default and a maximum equal to the server's own limit, so their `--json`
 //! keeps every row the server can send while their text stops at 20 rows.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

@@ -2,6 +2,7 @@
 //! and its log line holds the operation and the error code and no email,
 //! key, title or text.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

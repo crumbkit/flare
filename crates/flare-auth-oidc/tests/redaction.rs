@@ -1,6 +1,7 @@
 //! The `Debug` and `Display` output of every public value carries no secret,
 //! code, token or email.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

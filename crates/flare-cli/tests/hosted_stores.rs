@@ -31,6 +31,7 @@
 //! The tests need `FLARE_TEST_DYNAMODB` and `FLARE_TEST_S3`, as flare-aws's
 //! tests do, and fail naming the one that is unset.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[cfg(target_os = "linux")]
 #[path = "support/api.rs"]

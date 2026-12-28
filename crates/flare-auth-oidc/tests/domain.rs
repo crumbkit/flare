@@ -2,6 +2,7 @@
 //! claim decides, and neither the email's domain nor any `hd` parameter
 //! outside the ID token does.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

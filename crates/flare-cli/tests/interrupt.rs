@@ -6,6 +6,7 @@
 //! login, logout or listing before or after it prints flare's output,
 //! which names the fake server's loopback address.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

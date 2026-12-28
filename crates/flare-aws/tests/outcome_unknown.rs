@@ -9,6 +9,7 @@
 //! turns its answer into a 500 inside the SDK, so the SDK's own retry
 //! resends the put and meets the stored object.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

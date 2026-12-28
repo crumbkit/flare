@@ -2,6 +2,7 @@
 //! `flare shares --everyone` and `flare requests` against a fake share API:
 //! what each sends and what it prints.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

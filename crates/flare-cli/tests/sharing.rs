@@ -3,6 +3,7 @@
 //! prints, and how each refusal keeps the server's code and recovery. Each
 //! refusal has a twin that shows the admitted case.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(

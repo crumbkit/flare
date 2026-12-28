@@ -13,6 +13,7 @@
 //! `error:` label. The tests hold that, and hold the rule for a later
 //! change that adds colour.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

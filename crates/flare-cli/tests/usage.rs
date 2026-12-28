@@ -3,6 +3,7 @@
 //! environment and a home of its own, and reads the lines that the runs
 //! appended to `flare/usage.jsonl` in that home's state directory.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

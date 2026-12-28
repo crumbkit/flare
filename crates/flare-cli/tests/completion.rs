@@ -2,6 +2,7 @@
 //! shell's completion and writes no file, and the completion requests that
 //! the script sends back to `flare`.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

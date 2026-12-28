@@ -2,6 +2,7 @@
 //! an unusable set, the one hour limit on the cached set, and sign-ins that
 //! wait for one fetch.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

@@ -2,6 +2,7 @@
 //! and how a query with an error prints a caret line under each error and
 //! exits with 2 before any request. Each refusal has an admitted twin.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(
