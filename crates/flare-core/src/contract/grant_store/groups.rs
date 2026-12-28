@@ -6,8 +6,8 @@
 use super::{GrantFixture, share, write, write_to};
 use crate::contract::{Clause, Violation, ensure, fixture, unexpected};
 use crate::{
-    Audience, DirectoryTeamId, GrantRevoke, GrantStore, GrantStoreError, Grantee, Group, Reader,
-    Revoker, Role, TeamName,
+    Audience, GrantRevoke, GrantStore, GrantStoreError, Grantee, Group, Reader, Revoker, Role,
+    TeamId, TeamName,
 };
 
 /// A group grant reads back with its audience from every read.
@@ -77,7 +77,7 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
     let shared = share(10, 1);
     let name = fixture(TeamName::try_from("design"))?;
     let team = Reader::Group(Group::Team(name.clone()));
-    let team_id = fixture(DirectoryTeamId::try_from("03x8tuzt3hqdv5p"))?;
+    let team_id = fixture(TeamId::try_from("03x8tuzt3hqdv5p"))?;
     let by = contract_fixture.by_owner();
     let grantee = Grantee::Team {
         name,
@@ -131,9 +131,9 @@ pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantSt
     let shared = share(10, 2);
     let name = fixture(TeamName::try_from("design"))?;
     let team = Reader::Group(Group::Team(name.clone()));
-    let held_id = fixture(DirectoryTeamId::try_from("g-new"))?;
-    let other_id = fixture(DirectoryTeamId::try_from("g-design"))?;
-    let team_grant = |id: Option<DirectoryTeamId>| Grantee::Team {
+    let held_id = fixture(TeamId::try_from("g-new"))?;
+    let other_id = fixture(TeamId::try_from("g-design"))?;
+    let team_grant = |id: Option<TeamId>| Grantee::Team {
         name: name.clone(),
         id,
     };
@@ -144,7 +144,7 @@ pub async fn a_revoke_naming_a_team_id_leaves_a_grant_with_another_id<G: GrantSt
         5,
     );
     unexpected(store.grant(written).await)?;
-    let named = |id: &DirectoryTeamId| {
+    let named = |id: &TeamId| {
         GrantRevoke::new(shared.clone(), team.clone(), Role::Reader, Revoker::Grantee)
             .with_team_id(Some(id.clone()))
     };

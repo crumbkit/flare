@@ -2,11 +2,11 @@
 //! share through a team or an everyone grant, and the grants of a share
 //! with their state.
 //!
-//! A team grant opens while its team is active and has the directory id
-//! that the grant recorded. A team flare keeps has no directory id, and
-//! neither do its grants, so the two always agree. A directory team that
-//! returns under another id, and a grant written before grants recorded
-//! one, open nothing and show as dormant.
+//! A team grant opens while its team is active and has the id that the
+//! grant recorded. A team flare kept before teams had ids has none, and
+//! neither do its grants, so the two agree. A team of the same name with
+//! another id, and a grant written before grants recorded one, open
+//! nothing and show as dormant.
 
 use super::{Actor, ListedGrant, Shares};
 use crate::auth::Principal;
@@ -82,8 +82,8 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
         })
     }
 
-    /// The active teams that `person` belongs to, each with its directory
-    /// id, from one read of the teams, so that no team's members and id
+    /// The active teams that `person` belongs to, each with its id, from
+    /// one read of the teams, so that no team's members and id
     /// come from two copies of a teams document.
     pub(super) async fn active_teams(
         &self,
@@ -95,7 +95,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
             .map_err(|_| ShareError::Unavailable)
     }
 
-    /// Whether `grant` records the directory id its team has now. A grant
+    /// Whether `grant` records the id its team has now. A grant
     /// to a person or to everyone records none and always agrees.
     ///
     /// # Errors
@@ -202,7 +202,7 @@ impl<S: ShareStore, G: GrantStore, T: Teams> Shares<S, G, T> {
 
     /// The grants of a share, for its owner and its admins, each marked
     /// dormant when it is a grant to a team that is not active or no longer
-    /// has the directory id the grant recorded. For an admin, a grant
+    /// has the id the grant recorded. For an admin, a grant
     /// to a team the admin does not belong to is marked hidden, so no one
     /// outside a team learns its name.
     ///

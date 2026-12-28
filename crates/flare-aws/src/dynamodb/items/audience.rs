@@ -1,12 +1,12 @@
 //! What a group grant records, which its grant item and its listing entry
-//! both hold: the audience of an everyone grant, and the directory id of a
-//! grant to a directory team.
+//! both hold: the audience of an everyone grant, and the team id of a
+//! team grant.
 
 use super::{Item, ItemKind, Malformed, attr, text};
 use aws_sdk_dynamodb::types::AttributeValue;
-use flare_core::{Audience, DirectoryTeamId, Grant, Grantee, PrincipalId, Role};
+use flare_core::{Audience, Grant, Grantee, PrincipalId, Role, TeamId};
 
-/// Adds a group grant's audience and directory id to its item or its
+/// Adds a group grant's audience and team id to its item or its
 /// entry.
 pub(super) fn with_recorded(mut item: Item, grant: &Grant) -> Item {
     if let Some(audience) = grant.audience() {
@@ -19,7 +19,7 @@ pub(super) fn with_recorded(mut item: Item, grant: &Grant) -> Item {
 }
 
 /// The grantee that `item` holds for the grantee id `id` with `role`,
-/// with the audience and the directory id the item records. A shape flare
+/// with the audience and the team id the item records. A shape flare
 /// never writes is malformed.
 pub(super) fn read_grantee(
     id: &PrincipalId,
@@ -37,7 +37,7 @@ pub(super) fn read_grantee(
     let team_id = match item.get(attr::TEAM_ID) {
         None => None,
         Some(AttributeValue::S(id)) => {
-            Some(DirectoryTeamId::try_from(id.as_str()).map_err(|_| Malformed(kind))?)
+            Some(TeamId::try_from(id.as_str()).map_err(|_| Malformed(kind))?)
         }
         Some(_) => return Err(Malformed(kind)),
     };

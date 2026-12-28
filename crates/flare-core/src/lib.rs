@@ -111,12 +111,14 @@ pub use store::{
     ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
     TokenStore, TokenStoreError,
 };
+#[expect(deprecated, reason = "the old name of TeamId stays for 0.1.x")]
+pub use teams::DirectoryTeamId;
 pub use teams::{
-    Admission, Audience, DOCUMENT_MAX_AGE, DirectoryTeamId, DocumentRefused, DocumentTeams,
-    DocumentUnreadable, EntryProblem, FlareTeams, Group, JoinedTeam, MAX_DIRECTORY_MEMBERS,
-    MAX_DIRECTORY_TEAMS, MAX_DOCUMENT_BYTES, MAX_MEMBERS, MAX_TEAMS_JOINED, MAX_TEAMS_OWNED,
-    MailDomain, ManagedBy, NoTeams, Team, TeamListing, TeamName, TeamState, TeamStore,
-    TeamStoreError, TeamView, Teams, TeamsDocument, TeamsError,
+    Admission, Audience, DOCUMENT_MAX_AGE, DocumentRefused, DocumentTeams, DocumentUnreadable,
+    EntryProblem, FlareTeams, Group, JoinedTeam, MAX_DIRECTORY_MEMBERS, MAX_DIRECTORY_TEAMS,
+    MAX_DOCUMENT_BYTES, MAX_MEMBERS, MAX_TEAMS_JOINED, MAX_TEAMS_OWNED, MailDomain, ManagedBy,
+    NoTeams, RandomBits, Team, TeamId, TeamListing, TeamName, TeamState, TeamStore, TeamStoreError,
+    TeamView, Teams, TeamsDocument, TeamsError,
 };
 pub use time::Timestamp;
 pub use token::{

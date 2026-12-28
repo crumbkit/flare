@@ -61,7 +61,7 @@ pub use sessions::{MAX_MEMORY_SESSIONS, MemorySessionStore};
 #[cfg(any(test, feature = "testing"))]
 pub use shares::MemoryShareStore;
 #[cfg(any(test, feature = "testing"))]
-pub use teams::MemoryTeamStore;
+pub use teams::{MemoryTeamStore, sequential_team_bits};
 #[cfg(any(test, feature = "testing"))]
 pub use tokens::MemoryTokenStore;
 #[cfg(any(test, feature = "testing"))]

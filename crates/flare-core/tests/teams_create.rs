@@ -165,7 +165,10 @@ fn a_create_on_a_deployment_whose_teams_are_managed_elsewhere_keeps_grants_left_
 
 #[test]
 fn a_create_that_finds_more_leftover_grants_than_one_call_removes_creates_on_a_repeat() {
-    let flares = service(FlareTeams::new(MemoryTeamStore::new()));
+    let flares = service(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ));
     block_on(flares.create_team(&person("alice"), team("design"), at(1))).unwrap();
     let count = u16::try_from(MAX_SWEPT + 1).unwrap();
     for n in 1..=count {

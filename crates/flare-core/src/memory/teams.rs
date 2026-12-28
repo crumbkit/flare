@@ -5,6 +5,7 @@ use crate::teams::{Team, TeamState, TeamStore, TeamStoreError};
 use crate::usage::{Tally, UsageError};
 use crate::{MAX_MEMBERS, Person, TeamName};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// One team and its members, by id.
@@ -60,6 +61,7 @@ fn counted(team: &Team, members: usize) -> Team {
         team.state(),
         members,
     )
+    .with_id(team.id().cloned())
 }
 
 impl TeamStore for MemoryTeamStore {
@@ -119,7 +121,8 @@ impl TeamStore for MemoryTeamStore {
             held.team.created(),
             TeamState::Deleting,
             held.team.members(),
-        );
+        )
+        .with_id(held.team.id().cloned());
         Ok(())
     }
 
@@ -156,7 +159,8 @@ impl TeamStore for MemoryTeamStore {
             held.team.created(),
             TeamState::Active,
             held.team.members(),
-        );
+        )
+        .with_id(held.team.id().cloned());
         Ok(())
     }
 
@@ -176,4 +180,14 @@ impl TeamStore for MemoryTeamStore {
             .map(|(name, _)| name.clone())
             .collect())
     }
+}
+
+/// Fills `bytes` with a number one higher than the last call's, for tests
+/// that need each team they create to get its own id. It always answers
+/// `true`.
+pub fn sequential_team_bits(bytes: &mut [u8; 16]) -> bool {
+    static NEXT: AtomicU64 = AtomicU64::new(1);
+    let next = NEXT.fetch_add(1, Ordering::Relaxed);
+    *bytes = u128::from(next).to_be_bytes();
+    true
 }

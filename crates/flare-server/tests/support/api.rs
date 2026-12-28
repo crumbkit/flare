@@ -89,7 +89,10 @@ impl Api {
 
     /// The server of [`Api::start`] keeping to `limits`.
     pub async fn start_with_limits(limits: Limits) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         let admit = Admit::Anyone;
         let (front, switches) = (Front::Plain, (false, false));
         Self::launch_behind(
@@ -115,7 +118,10 @@ impl Api {
     /// a TLS front at `https://localhost:<front port>`, so it keeps the
     /// `Secure` cookies the server sets.
     pub async fn start_behind_tls_with(extra: impl FnOnce(HostedApp) -> HostedApp) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         Self::launch_behind(
             Front::Tls,
             None,
@@ -132,7 +138,10 @@ impl Api {
     /// As [`Api::start_admitting`], with the usage page open to everyone
     /// signed in.
     pub async fn start_admitting_with_usage(admit: Admit) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         let readers = Some(UsageReaders::SignedIn);
         Self::launch_with(admit, None, (false, false), teams, readers, |app, _| app).await
     }
@@ -183,7 +192,10 @@ impl Api {
         readers: UsageReaders,
         extra: impl FnOnce(HostedApp) -> HostedApp,
     ) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain));
         let switches = (false, false);
@@ -218,7 +230,10 @@ impl Api {
     pub async fn start_with_domain_behind_tls() -> Self {
         let domain = WorkspaceDomain::try_from("example.com").unwrap();
         let admit = Admit::Domain(DomainRule::new(domain));
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         let switches = (false, false);
         Self::launch_behind(
             Front::Tls,
@@ -272,7 +287,10 @@ impl Api {
     pub async fn start_asking_owner_behind_tls_with(
         extra: impl FnOnce(HostedApp) -> HostedApp,
     ) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         Self::launch_behind(
             Front::Tls,
             None,
@@ -294,7 +312,10 @@ impl Api {
         switches: (bool, bool),
         extra: impl FnOnce(HostedApp, u16) -> HostedApp,
     ) -> Self {
-        let teams = FlareTeams::new(MemoryTeamStore::new());
+        let teams = FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        );
         Self::launch_with(admit, get_flare, switches, teams, None, extra).await
     }
 

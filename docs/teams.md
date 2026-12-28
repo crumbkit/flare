@@ -277,10 +277,23 @@ says.
 | State | Entered when | Leaves to | Stored |
 | --- | --- | --- | --- |
 | absent | Always, and again once a delete finishes | active | Nothing |
-| active | A creator creates it with a name no team has | deleting | `TEAM#<name>` `META` with owner, created, state and member count |
+| active | A creator creates it with a name no team has | deleting | `TEAM#<name>` `META` with owner, created, state, member count and `team_id` |
 | deleting | The owner deletes it | absent | The same item with state `deleting`, while the grants and then the member pairs are removed |
 
 - A transfer changes the owner of an active team and leaves it active.
+- A team created by flare from the first release after 0.1.0 on gets an
+  id, `f` and 26 base32 characters from 128 random bits, stored as
+  `team_id`. The id stays with the team until it is deleted, and no
+  command or page shows it. A team created by 0.1.0 has no id, and
+  nothing gives it one.
+- A grant to a team records the team's id, or none for a team without
+  one, and opens only while the active team of that name has the id the
+  grant recorded. Otherwise it shows as `dormant` in `flare grants`.
+- After a return to flare 0.1.0, which reads no team id, a grant made
+  there to a team that has an id records none, so it opens nothing and
+  shows as `dormant` once a later version serves again. Grants that a
+  later version made to such a team also open nothing while 0.1.0
+  serves. The share's owner grants the team again to restore access.
 
 ## Member pair
 

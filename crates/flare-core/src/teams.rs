@@ -48,8 +48,10 @@ pub use directory::{
 pub use document::{DOCUMENT_MAX_AGE, DocumentTeams, TeamsDocument};
 pub use error::TeamsError;
 pub use listing::{JoinedTeam, TeamListing};
-pub use names::{Admission, Audience, DirectoryTeamId, Group, MailDomain, TeamName};
-pub use service::FlareTeams;
+#[expect(deprecated, reason = "the old name of TeamId stays for 0.1.x")]
+pub use names::DirectoryTeamId;
+pub use names::{Admission, Audience, Group, MailDomain, TeamId, TeamName};
+pub use service::{FlareTeams, RandomBits};
 pub use store::{Team, TeamState, TeamStore, TeamStoreError};
 pub use view::{ManagedBy, TeamView};
 
@@ -133,11 +135,10 @@ pub trait Teams: Send + Sync {
         async move { Ok(self.exists(team).await?.then(|| Timestamp::from_secs(0))) }
     }
 
-    /// The id that the deployment's directory gives the active team with
-    /// the name, or `None` for a team without one, such as a team flare
-    /// keeps, and when no active team has the name. A team grant records
-    /// it and opens only while the team still answers the same id. The
-    /// default answers `None`.
+    /// The id of the active team with the name, from the directory or from
+    /// flare, or `None` for a team without one and when no active team has
+    /// the name. A team grant records it and opens only while the team
+    /// still answers the same id. The default answers `None`.
     ///
     /// # Errors
     ///
@@ -145,12 +146,12 @@ pub trait Teams: Send + Sync {
     fn directory_id(
         &self,
         _team: &TeamName,
-    ) -> impl Future<Output = Result<Option<DirectoryTeamId>, TeamsError>> + Send {
+    ) -> impl Future<Output = Result<Option<TeamId>, TeamsError>> + Send {
         async { Ok(None) }
     }
 
-    /// The active teams that `person` belongs to, each with its directory
-    /// id, as one read answers them. A share opens through these, so the
+    /// The active teams that `person` belongs to, each with its id, as one
+    /// read answers them. A share opens through these, so the
     /// teams and their ids must come from one state of the source: a
     /// source that reads a document again, as [`DocumentTeams`] does,
     /// answers from one copy. The default builds the answer from
@@ -175,8 +176,8 @@ pub trait Teams: Send + Sync {
         }
     }
 
-    /// When the active team with the name was created and its directory
-    /// id, as one read answers them, or `None` when no active team has the
+    /// When the active team with the name was created and its id, as one
+    /// read answers them, or `None` when no active team has the
     /// name. A source that reads a document again answers from one copy.
     /// The default builds the answer from [`Teams::active`] and
     /// [`Teams::directory_id`].

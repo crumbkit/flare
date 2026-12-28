@@ -119,6 +119,7 @@ mod teams {
         a_deleting_team_keeps_its_owner_and_its_state,
         forgetting_a_deleting_team_with_no_members_frees_its_name,
         a_transfer_needs_the_owner_and_a_member,
+        a_team_keeps_its_id_through_every_change,
     );
 }
 

@@ -10,7 +10,7 @@ use std::fmt;
 /// The longest team name, in bytes.
 const MAX_TEAM_NAME: usize = 40;
 
-/// The longest directory team id, in bytes.
+/// The longest team id, in bytes.
 const MAX_DIRECTORY_ID: usize = 128;
 
 /// The longest mail domain, in bytes.
@@ -114,15 +114,21 @@ impl fmt::Display for Group {
     }
 }
 
-/// The id that the deployment's directory gives a team, such as a Google
-/// Workspace group id or an LDAP `entryUUID`: 1 to 128 visible ASCII
-/// characters. It names a group and stays the same while the group keeps
-/// its name or changes its members; a new group of the same name gets a
-/// new id, which is how a grant tells the two apart.
+/// The id a team keeps for life: one that the deployment's directory
+/// gives it, such as a Google Workspace group id or an LDAP `entryUUID`, or
+/// one that flare gives a team it creates. It is 1 to 128 visible ASCII
+/// characters. It stays the same while the team keeps its name or changes
+/// its members, and a new team of the same name gets a new id, which is
+/// how a grant tells the two apart. A team that flare created before
+/// teams had ids has none.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
-pub struct DirectoryTeamId(String);
+pub struct TeamId(String);
 
-impl TryFrom<&str> for DirectoryTeamId {
+/// The name that `TeamId` had while only directory teams had ids.
+#[deprecated(note = "use TeamId")]
+pub type DirectoryTeamId = TeamId;
+
+impl TryFrom<&str> for TeamId {
     type Error = ParseError;
 
     fn try_from(text: &str) -> Result<Self, ParseError> {
@@ -146,7 +152,28 @@ impl TryFrom<&str> for DirectoryTeamId {
     }
 }
 
-impl DirectoryTeamId {
+/// The digits of a stored team's id: lowercase base32 without the letters
+/// i, l, o and u.
+const BASE32: &[u8; 32] = b"0123456789abcdefghjkmnpqrstvwxyz";
+
+impl TeamId {
+    /// The id of a team that flare creates, from 128 random bits: `f`
+    /// and 26 base32 digits.
+    #[must_use]
+    pub fn from_random(bytes: [u8; 16]) -> Self {
+        let mut bits = u128::from_be_bytes(bytes);
+        let mut digits = [b'0'; 26];
+        for digit in digits.iter_mut().rev() {
+            let low = usize::try_from(bits & 31).unwrap_or(0);
+            *digit = BASE32.get(low).copied().unwrap_or(b'0');
+            bits >>= 5;
+        }
+        let mut text = String::with_capacity(27);
+        text.push('f');
+        text.extend(digits.iter().map(|digit| char::from(*digit)));
+        Self(text)
+    }
+
     /// The id as text.
     #[must_use]
     pub fn as_str(&self) -> &str {

@@ -146,6 +146,7 @@ clauses! {
     ShowKeepsTheVisibilityRule => "a show gives a team's members, in identifier order, to a member, and not found to anyone else and for a missing team",
     AnUnmanagedSourceChangesNothing => "a source that flare does not manage answers managed elsewhere to every change and its teams stay as they were",
     AForgottenTeamFreesItsName => "forgetting a deleting team with no members removes it and frees its name, and an active team or one with members is not forgotten",
+    ATeamKeepsItsId => "a team created with an id reads it back after adds, removes, a transfer and a mark deleting, and a team created with none reads back with none",
     ATransferNeedsTheOwnerAndAMember => "a transfer makes a member the owner of an active team, and is refused from a non-owner, to a non-member or on a deleting team",
     AGroupGrantKeepsItsAudience => "a group grant reads back with the audience it was written with, in the share's list and in the group's list",
     ATeamGrantKeepsItsDirectoryId => "a team grant reads back with the directory id it was written with, in the share's list and in the team's list, and a grant to a person or to everyone has none",

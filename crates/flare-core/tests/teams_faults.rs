@@ -126,7 +126,10 @@ fn a_team_grant_that_fails_after_the_share_exists_answers_partly_shared_and_a_re
         MemoryCursorStore::new(),
         creators(),
     )
-    .with_teams(FlareTeams::new(MemoryTeamStore::new()))
+    .with_teams(FlareTeams::new(
+        MemoryTeamStore::new(),
+        flare_core::memory::sequential_team_bits,
+    ))
     .admitting(admission(), false);
     block_on(flares.create_team(&alice(), team("design"), at(1))).unwrap();
     fail.store(true, Ordering::SeqCst);
@@ -225,7 +228,10 @@ fn an_unavailable_team_store_answers_unavailable_to_a_reader_through_a_team_and_
  {
     let down = Arc::new(AtomicBool::new(false));
     let teams = SwitchedTeams {
-        inner: FlareTeams::new(MemoryTeamStore::new()),
+        inner: FlareTeams::new(
+            MemoryTeamStore::new(),
+            flare_core::memory::sequential_team_bits,
+        ),
         down: Arc::clone(&down),
     };
     let sequence = MemorySequence::new();
@@ -337,7 +343,10 @@ fn a_delete_that_stops_before_the_member_pairs_leaves_the_team_deleting_and_a_re
         MemoryCursorStore::new(),
         creators(),
     )
-    .with_teams(FlareTeams::new(store))
+    .with_teams(FlareTeams::new(
+        store,
+        flare_core::memory::sequential_team_bits,
+    ))
     .admitting(admission(), false);
     let owner = email("alice@example.com");
     let member = email("bob@example.com");

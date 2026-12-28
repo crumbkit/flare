@@ -10,8 +10,8 @@ use crate::codes::{Failed, TeamsFailed};
 use crate::config::TeamsSource;
 use flare_aws::{DynamoTeamStore, S3TeamsDocument, Stores, TeamsKind};
 use flare_core::{
-    DirectoryTeamId, DocumentRefused, DocumentTeams, DocumentUnreadable, FlareTeams, IdentityKind,
-    JoinedTeam, MAX_DOCUMENT_BYTES, Person, Team, TeamListing, TeamName, TeamView, Teams,
+    DocumentRefused, DocumentTeams, DocumentUnreadable, FlareTeams, IdentityKind, JoinedTeam,
+    MAX_DOCUMENT_BYTES, Person, Team, TeamId, TeamListing, TeamName, TeamView, Teams,
     TeamsDocument, TeamsError, Timestamp,
 };
 use std::path::{Path, PathBuf};
@@ -23,6 +23,12 @@ use std::time::Duration;
 /// later the last good copy is kept and the next read is tried once that
 /// copy is [`DOCUMENT_MAX_AGE`](flare_core::DOCUMENT_MAX_AGE) old again.
 pub(crate) const READ_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// Fills a new stored team's id with random bits from the operating
+/// system, and answers `false` when it gives none.
+fn random_team_bits(bytes: &mut [u8; 16]) -> bool {
+    aws_lc_rs::rand::fill(bytes).is_ok()
+}
 
 /// The teams that `source` records in the table's teams marker.
 pub(super) fn teams_kind(source: &TeamsSource) -> TeamsKind {
@@ -142,7 +148,10 @@ pub(super) async fn hosted_teams(
     kind: IdentityKind,
 ) -> Result<HostedTeams, Failed> {
     match source {
-        TeamsSource::Stored => Ok(HostedTeams::Stored(FlareTeams::new(stores.teams.clone()))),
+        TeamsSource::Stored => Ok(HostedTeams::Stored(FlareTeams::new(
+            stores.teams.clone(),
+            random_team_bits,
+        ))),
         TeamsSource::File(path) => Ok(HostedTeams::File(file_teams(path, kind).await?)),
         TeamsSource::Object(key) => {
             let document = Timed::new(stores.teams_document(key.clone()), READ_TIMEOUT);
@@ -190,7 +199,7 @@ impl Teams for HostedTeams {
         each!(self, teams => teams.members(team).await)
     }
 
-    async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<TeamId>, TeamsError> {
         each!(self, teams => teams.directory_id(team).await)
     }
 

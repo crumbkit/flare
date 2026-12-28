@@ -15,8 +15,8 @@ use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
 use flare_core::{
-    DirectoryTeamId, Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter,
-    ListKey, Listing, MAX_GRANTS, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId, Timestamp,
+    Grant, GrantRevoke, GrantStore, GrantStoreError, GrantWrite, Grantee, Granter, ListKey,
+    Listing, MAX_GRANTS, MAX_LISTED, PersonId, Reader, Revoker, Role, ShareId, TeamId, Timestamp,
 };
 
 /// Keeps the grants of shares in the table.
@@ -206,7 +206,7 @@ pub(crate) struct RevokeOp<'a> {
     pub(crate) grantee: Reader,
     pub(crate) expected: Role,
     pub(crate) by: Revoker,
-    pub(crate) team_id: Option<DirectoryTeamId>,
+    pub(crate) team_id: Option<TeamId>,
 }
 
 impl RevokeOp<'_> {

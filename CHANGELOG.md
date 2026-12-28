@@ -16,6 +16,14 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- Each team that flare creates gets an id, which a grant to the team
+  records. The grant opens only while the team of that name has that id.
+  A team created before this version has no id, and its grants keep
+  opening to its members. After a return to 0.1.0, a grant made there to
+  a team that has an id shows as `dormant` until the owner grants the
+  team again. `FlareTeams::new` takes the source of random bits for the
+  ids, and flare-core's `DirectoryTeamId` is now `TeamId`, with the old
+  name kept as a deprecated alias.
 - flare builds on crumbkit 0.9.5. `flare commands list` prints one row
   per group, `flare schemas list` one id per line, and a list that leaves
   rows out ends with a line that names the command printing the rest.

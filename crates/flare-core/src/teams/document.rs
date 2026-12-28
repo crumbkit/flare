@@ -21,7 +21,7 @@
 
 use super::directory::{Directory, DocumentRefused, DocumentUnreadable};
 use super::listing::{JoinedTeam, TeamListing};
-use super::names::{DirectoryTeamId, TeamName};
+use super::names::{TeamId, TeamName};
 use super::{Teams, TeamsError};
 use crate::moment::Moment;
 use crate::person::{IdentityKind, Person};
@@ -214,7 +214,7 @@ impl<D: TeamsDocument, N: Fn() -> Moment + Send + Sync> Teams for DocumentTeams<
         Ok(self.current().await?.exists(team))
     }
 
-    async fn directory_id(&self, team: &TeamName) -> Result<Option<DirectoryTeamId>, TeamsError> {
+    async fn directory_id(&self, team: &TeamName) -> Result<Option<TeamId>, TeamsError> {
         Ok(self.current().await?.directory_id(team).cloned())
     }
 

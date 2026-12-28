@@ -9,7 +9,7 @@ use crate::dynamodb::transact::{
     ABSENT, ItemRole, PRESENT, Transaction, delete, key_map, names, put, values,
 };
 use aws_sdk_dynamodb::types::{AttributeValue, ConditionCheck, Delete, TransactWriteItem, Update};
-use flare_core::{MAX_MEMBERS, Person, Team, TeamName, TeamState, Timestamp};
+use flare_core::{MAX_MEMBERS, Person, Team, TeamId, TeamName, TeamState, Timestamp};
 
 const ACTIVE: &str = "active";
 const DELETING: &str = "deleting";
@@ -21,9 +21,9 @@ fn state_name(state: TeamState) -> &'static str {
     }
 }
 
-/// A team's item.
+/// A team's item, with its id when it has one.
 pub(super) fn team_item(team: &Team) -> Item {
-    keyed(
+    let mut item = keyed(
         &Key::team(team.name()),
         [
             (attr::OWNER, text(team.owner().as_str())),
@@ -34,7 +34,11 @@ pub(super) fn team_item(team: &Team) -> Item {
                 number(u64::try_from(team.members()).unwrap_or(u64::MAX)),
             ),
         ],
-    )
+    );
+    if let Some(id) = team.id() {
+        item.insert(attr::TEAM_ID.to_owned(), text(id.as_str()));
+    }
+    item
 }
 
 /// The team that the item of team `name` holds.
@@ -49,13 +53,20 @@ pub(super) fn team_from(item: &Item, name: &TeamName) -> Result<Team, Malformed>
     };
     let members =
         usize::try_from(read_number(item, attr::COUNT, kind)?).map_err(|_| Malformed(kind))?;
+    let id = match item.get(attr::TEAM_ID) {
+        None => None,
+        Some(_) => Some(
+            TeamId::try_from(read_text(item, attr::TEAM_ID, kind)?).map_err(|_| Malformed(kind))?,
+        ),
+    };
     Ok(Team::new(
         name.clone(),
         owner,
         Timestamp::from_secs(read_number(item, attr::CREATED, kind)?),
         state,
         members,
-    ))
+    )
+    .with_id(id))
 }
 
 /// Puts both items of the pair of `member` in `team`, each only if absent.
@@ -237,3 +248,6 @@ pub(super) fn transfer(
     );
     Some(transaction)
 }
+
+#[cfg(test)]
+mod tests;
