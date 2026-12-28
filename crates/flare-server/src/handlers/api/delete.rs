@@ -15,8 +15,8 @@
 //! The task logs one line naming the share id and the counts, and no title
 //! or address, and writes the `SharesDeleted` metric line. A delete that a
 //! store, a server stop or a panic cuts off logs one line naming the share
-//! id, so an operator who restores the table finds the share in the log
-//! unless the process was killed or frozen first.
+//! id. A process that is killed or frozen first logs nothing, and neither
+//! does a mark that got no answer from the store.
 
 use super::super::Ctx;
 use crate::metrics::Event;
