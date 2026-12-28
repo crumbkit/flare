@@ -95,10 +95,6 @@ impl Proxied {
             .with_sharing(share_api(admit, Arc::clone(&tokens)))
             .with_sealing_keys(MemorySealingKeys::new());
         let (sender, receiver) = oneshot::channel::<()>();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test server's task ends with the test's runtime"
-        )]
         let task = tokio::spawn(listeners.serve(app, async {
             let _ = receiver.await;
         }));

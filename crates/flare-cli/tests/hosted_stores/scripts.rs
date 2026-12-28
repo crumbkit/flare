@@ -47,17 +47,9 @@ fn a_browser_draws_comments_an_inbox_row_and_the_share_dialog_from_the_programs_
         (owner, reader)
     });
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the Release workflow names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_PROGRAM_JOURNEY") else {
         return;
     };
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-    )]
     let status = std::process::Command::new("pnpm")
         .args(["exec", "playwright", "test", "--project=light"])
         .arg("tests/acceptance/program.spec.ts")

@@ -28,10 +28,6 @@ impl std::fmt::Debug for Journey {
 /// the journey is `spec` without `.spec.ts`.
 pub fn journey(ui: impl AsRef<Path>, spec: &str) -> Journey {
     let name = spec.strip_suffix(".spec.ts").unwrap_or(spec);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-    )]
     let mut command = Command::new("pnpm");
     command
         .args(["exec", "playwright", "test"])
@@ -62,10 +58,6 @@ impl Journey {
     ///
     /// Returns the error of starting pnpm.
     pub fn status(mut self) -> io::Result<ExitStatus> {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test runs Playwright, which drives a browser against this server, and waits for it to exit"
-        )]
         self.0.status()
     }
 }

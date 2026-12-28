@@ -13,6 +13,7 @@
 //! `error:` label. The tests hold that, and hold the rule for a later
 //! change that adds colour.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(
@@ -51,10 +52,6 @@ fn fresh() -> Home {
     let home = Home::new();
     for name in ["review.md", "flare.log", "flare.log.1"] {
         let fixture = std::path::Path::new("tests/fixtures/examples").join(name);
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test copies its fixture files directly"
-        )]
         std::fs::copy(fixture, home.path().join(name)).unwrap();
     }
     home
@@ -69,7 +66,6 @@ fn neutral(home: &Home, text: &str) -> String {
 /// Runs `args` in a fresh home with both streams on pipes.
 fn in_a_pipe(args: &[&str]) -> Printed {
     let home = fresh();
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(args)
         .current_dir(home.path())
@@ -115,7 +111,6 @@ fn at_a_terminal(args: &[&str], streams: Streams, no_color: bool) -> Printed {
     if no_color {
         command.env("NO_COLOR", "1");
     }
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let mut child = command.spawn().unwrap();
     // The command holds the slave's only other copy, which the `Command`
     // dropped with itself, so the master reads to its end once the run
@@ -123,10 +118,6 @@ fn at_a_terminal(args: &[&str], streams: Streams, no_color: bool) -> Printed {
     // command runs.
     drop(command);
     let mut master = std::fs::File::from(pty.master);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test joins its one reader thread before it returns"
-    )]
     let reader = std::thread::spawn(move || {
         let mut bytes = Vec::new();
         let mut buffer = [0_u8; 4096];

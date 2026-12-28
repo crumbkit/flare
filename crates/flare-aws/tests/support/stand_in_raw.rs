@@ -23,12 +23,7 @@ pub const TEMPLATE: &str = include_str!("../../../../infra/flare-stores.template
 /// Reads one stand-in's URL from the environment.
 #[must_use]
 pub fn stand_in_url(variable: &str) -> String {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test reads its own settings from the environment"
-    )]
-    let value = std::env::var(variable);
-    value.unwrap_or_else(|_| {
+    std::env::var(variable).unwrap_or_else(|_| {
         panic!(
             "these tests need {variable}: start the stand-ins as \
              crates/flare-aws/README.md says and set {variable} to the URL"
@@ -48,7 +43,6 @@ pub fn random_name(prefix: &str) -> String {
 /// A DynamoDB client for the stand-in, which only test support builds.
 #[expect(
     clippy::disallowed_types,
-    clippy::disallowed_methods,
     reason = "test support creates and inspects tables on the stand-in directly"
 )]
 #[must_use]
@@ -71,7 +65,6 @@ pub fn dynamodb_client() -> aws_sdk_dynamodb::Client {
 /// An S3 client for the stand-in, which only test support builds.
 #[expect(
     clippy::disallowed_types,
-    clippy::disallowed_methods,
     reason = "test support creates buckets and writes foreign objects on the stand-in directly"
 )]
 #[must_use]

@@ -61,10 +61,6 @@ fn restore(path: &Path) {
 }
 
 /// Writes `bytes` to `path`, replacing what is there.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes its fixture files directly, outside the state module"
-)]
 pub fn write(path: &Path, bytes: &[u8]) {
     std::fs::write(path, bytes).unwrap();
 }

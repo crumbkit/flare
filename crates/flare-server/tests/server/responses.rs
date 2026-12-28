@@ -277,10 +277,6 @@ async fn a_reader_sees_two_responses_newest_first_in_a_browser() {
         "{}",
         page.body
     );
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_RESPONSES_JOURNEY") else {
         return;
     };

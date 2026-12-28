@@ -38,10 +38,6 @@ fn an_empty_variable_counts_as_unset() {
 #[test]
 fn a_configured_program_gets_exactly_the_snapshots_variables() {
     let env = Snapshot::with_var(Var::Home, "/home/ana");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test builds a command to read its variables and never starts it"
-    )]
     let mut command = Command::new("true");
     command.env("STRAY", "1");
     env.hand_to(&mut command);

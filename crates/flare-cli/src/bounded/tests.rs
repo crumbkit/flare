@@ -6,10 +6,6 @@ use std::io::Write as _;
 use std::path::PathBuf;
 
 /// A file of `length` bytes of `a`, in a folder for the test `test`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes the file that the bounded read opens"
-)]
 fn file(test: &str, length: usize) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("flare-bounded-{}-{test}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();

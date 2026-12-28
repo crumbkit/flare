@@ -363,10 +363,6 @@ async fn a_request_that_waited_for_a_failed_count_answers_its_error_without_coun
 /// each request, so a test can cancel it as a closed connection does.
 fn request(usage: &Arc<UsagePage>, clock: &Hand) -> JoinHandle<Result<Counted, UsageError>> {
     let (usage, clock) = (usage.clone(), clock.clone());
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test aborts this task as a closed connection drops its request"
-    )]
     tokio::spawn(async move { counts(&usage, &clock).await })
 }
 

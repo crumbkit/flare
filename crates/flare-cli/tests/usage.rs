@@ -3,6 +3,7 @@
 //! environment and a home of its own, and reads the lines that the runs
 //! appended to `flare/usage.jsonl` in that home's state directory.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(
@@ -48,7 +49,6 @@ fn lines(home: &Home) -> Vec<serde_json::Value> {
 fn run_in(home: &Home, dir: &Path, vars: &[(&str, &str)], args: &[&str]) -> Ran {
     let mut command = home.command(args);
     command.current_dir(dir).envs(vars.iter().copied());
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = command.output().unwrap();
     Ran::from(output)
 }

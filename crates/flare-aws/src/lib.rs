@@ -24,6 +24,7 @@
 //!
 //! No public item names a type of the AWS SDK. The `testing` feature adds
 //! `Stores::connect_at`, which points the stores at local stand-ins.
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 mod config;
 mod connect;

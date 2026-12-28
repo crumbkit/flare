@@ -31,6 +31,7 @@
 //! The tests need `FLARE_TEST_DYNAMODB` and `FLARE_TEST_S3`, as flare-aws's
 //! tests do, and fail naming the one that is unset.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[cfg(target_os = "linux")]
 #[path = "support/api.rs"]
@@ -225,10 +226,6 @@ mod linux {
         let png = base64::engine::general_purpose::STANDARD
             .decode(PNG)
             .unwrap();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test writes its fixture files directly"
-        )]
         let mut image = std::fs::File::create(rig.home.path().join("chart.png")).unwrap();
         image.write_all(&png).unwrap();
         let shared = rig

@@ -1,6 +1,7 @@
 //! Sign-ins against the fake provider: the good path and each refusal, with
 //! the admitted case beside each refusal.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

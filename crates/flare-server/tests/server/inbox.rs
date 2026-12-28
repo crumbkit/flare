@@ -369,10 +369,6 @@ async fn a_reader_sees_a_new_share_clear_after_opening_it_and_a_new_comment_in_a
     let bob = api.session("bob").await;
     let page = api.hosted.get("/inbox").cookie(&bob).send().await;
     assert!(page.body.contains("id=\"inbox\""), "{}", page.body);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_INBOX_JOURNEY") else {
         return;
     };

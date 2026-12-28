@@ -33,7 +33,6 @@ fn hosted(table: &str, bucket: &str) -> Home {
 /// endpoints, which the shipped `Stores::connect` reads from the
 /// environment.
 fn sweep(home: &Home) -> Ran {
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["files", "sweep", "--yes", "--json"])
         .env(

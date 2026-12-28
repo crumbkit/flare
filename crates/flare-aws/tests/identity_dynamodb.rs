@@ -3,6 +3,7 @@
 //! usernames reading back as the same person, and a username's items
 //! keeping the verified email beside it.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

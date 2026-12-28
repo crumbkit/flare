@@ -21,10 +21,6 @@ async fn writes_that_go_on_more_slowly_than_the_write_time_in_all_are_never_cut_
         let mut got = Vec::new();
         let mut chunk = [0; 64];
         while got.len() < 1024 {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the reader is slow on purpose, so each write waits on it"
-            )]
             tokio::time::sleep(Duration::from_millis(20)).await;
             let read = far.read(&mut chunk).await.unwrap();
             got.extend_from_slice(&chunk[..read]);

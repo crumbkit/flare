@@ -212,10 +212,6 @@ impl Hosted {
         let debug = format!("{app:?}");
         let kept = app.clone();
         let (sender, receiver) = oneshot::channel::<()>();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test server's task is joined by Hosted::stop or ends with the test's runtime"
-        )]
         let task = tokio::spawn(listeners.serve(app, async {
             let _ = receiver.await;
         }));

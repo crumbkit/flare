@@ -4,6 +4,7 @@
 //! empty `.agents/skills` directory, so no test touches the real home
 //! directory.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(

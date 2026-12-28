@@ -3,6 +3,7 @@
 //! and its admit rules still judge the verified email. Every refusal test
 //! has a twin that shows the admitted case.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_provider.rs"]
 #[expect(

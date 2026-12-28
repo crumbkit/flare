@@ -69,17 +69,9 @@ impl TlsFront {
     pub fn forward_to(self, backend: u16) {
         let listener = TcpListener::from_std(self.listener).expect("a Tokio listener");
         let acceptor = TlsAcceptor::from(self.config);
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the front's tasks end with the test's runtime"
-        )]
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let acceptor = acceptor.clone();
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "each connection's task ends with the connection or the test's runtime"
-                )]
                 tokio::spawn(async move {
                     let Ok(mut outside) = acceptor.accept(stream).await else {
                         return;

@@ -49,10 +49,6 @@ fn put_names(home: &Path, names: serde_json::Value) -> PathBuf {
 }
 
 /// Writes `cursors.json` with `content`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes the cursors file that an earlier command would have saved"
-)]
 fn put_content(home: &Path, content: serde_json::Value) -> PathBuf {
     let file = home.join("flare").join("cursors.json");
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();

@@ -239,10 +239,6 @@ async fn a_code_issuance_that_checked_its_session_before_the_sign_out_and_writes
         .browser_post_under(page.header("referrer-policy"))
         .form(&pairs);
     kept.issue_hold.arm();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test awaits the Allow's task"
-    )]
     let allowed = tokio::spawn(async move { allow.send().await });
     kept.issue_hold.arrived().await;
 
@@ -269,10 +265,6 @@ async fn an_exchange_whose_token_write_is_held_past_the_sign_out_is_refused_unde
     let alice = signed_in(&kept, &site, "alice", None).await;
     kept.hold.arm();
     let call = exchange_call(&site, &alice.code);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test awaits the exchange's task"
-    )]
     let exchange = tokio::spawn(async move { call.send().await });
     kept.hold.arrived().await;
 

@@ -95,10 +95,6 @@ impl Table {
             sends: 0,
         })));
         let served = table.clone();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the fake table's thread answers until the test process ends"
-        )]
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 served.answer(stream);

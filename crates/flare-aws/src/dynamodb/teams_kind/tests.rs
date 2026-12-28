@@ -51,10 +51,6 @@ fn serve(stream: TcpStream, scans: Scans) {
     let mut pages = 0;
     while let Some(target) = request(&mut reader) {
         let body = if target.ends_with(".Scan") {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the stand-in delays each page of a scan, as a large table does"
-            )]
             std::thread::sleep(scans.delay);
             pages += 1;
             if scans.pages.is_some_and(|last| pages >= last) {
@@ -80,16 +76,8 @@ fn serve(stream: TcpStream, scans: Scans) {
 fn table(scans: Scans, deadline: Duration) -> Table {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let endpoint = format!("http://{}", listener.local_addr().unwrap());
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the stand-in answers on its own threads, which end with the test process"
-    )]
     std::thread::spawn(move || {
         for stream in listener.incoming().flatten() {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the stand-in answers each connection on its own thread"
-            )]
             std::thread::spawn(move || serve(stream, scans));
         }
     });

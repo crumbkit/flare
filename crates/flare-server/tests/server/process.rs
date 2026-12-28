@@ -15,10 +15,6 @@ async fn held_callback(hosted: &Hosted) -> tokio::task::JoinHandle<crate::harnes
     let before = hosted.fake.token_requests();
     let raw = hosted.callback(&query).cookie(&kept).bytes();
     let port = hosted.port;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test awaits the request's task"
-    )]
     let request = tokio::spawn(async move { exchange(port, &raw).await });
     let started = crumbkit_clock::now();
     while hosted.fake.token_requests() == before {
@@ -38,10 +34,6 @@ async fn shutdown_lets_a_slow_hosted_request_finish_and_closes_the_listener() {
     let request = held_callback(&hosted).await;
     let fake = hosted.fake.clone();
     let release = async move {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the provider answers once shutdown has begun"
-        )]
         tokio::time::sleep(Duration::from_millis(200)).await;
         fake.token_reply(TokenReply::Normal);
     };

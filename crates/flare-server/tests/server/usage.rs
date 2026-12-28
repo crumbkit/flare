@@ -673,10 +673,6 @@ async fn an_admin_sees_the_usage_page_and_another_person_the_refusal_in_a_browse
     let bob = api.session("bob").await;
     assert_eq!(usage(&api, &carol).await.status, 200);
     assert_eq!(usage(&api, &bob).await.status, 403);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_USAGE_JOURNEY") else {
         return;
     };

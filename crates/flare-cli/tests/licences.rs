@@ -5,6 +5,7 @@
 //! it a fixture on standard input, so they need neither pnpm nor the
 //! workspace's packages.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(
@@ -38,10 +39,6 @@ fn check(listing: &serde_json::Value) -> Output {
 }
 
 /// Runs the script with `text` on standard input.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs the workflow's script on a fixture"
-)]
 fn check_text(text: &str) -> Output {
     let mut child = std::process::Command::new("sh")
         .arg(root().join("scripts/shipped-licences.sh"))
@@ -72,10 +69,6 @@ fn licences_step() -> String {
 
 /// Runs the licences step's command as GitHub runs a `shell: bash` step,
 /// in ui/, with a stand-in `pnpm` first on `PATH` whose body is `pnpm`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs the workflow step's command with a stand-in pnpm"
-)]
 fn run_step(pnpm: &str) -> Output {
     let step = licences_step();
     let command = step

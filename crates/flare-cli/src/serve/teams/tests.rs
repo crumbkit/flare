@@ -9,10 +9,6 @@ fn scratch(name: &str) -> PathBuf {
     dir.join("teams.json")
 }
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes the teams document that the deployment's sync job would write"
-)]
 fn write(path: &Path, bytes: &[u8]) {
     let mut file = std::fs::File::create(path).unwrap();
     file.write_all(bytes).unwrap();

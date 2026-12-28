@@ -2,6 +2,7 @@
 //! defines, and names the missing or mismatched part otherwise, so a server
 //! can refuse to start.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

@@ -301,10 +301,6 @@ pub async fn first_reply<F: std::future::Future<Output = Reply>>(
         if wanted(&reply) || crumbkit_clock::since(started) >= limit {
             return reply;
         }
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test asks the server again until its answer changes, which it shows no other sign of"
-        )]
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
 }

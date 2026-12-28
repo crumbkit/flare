@@ -53,7 +53,6 @@ fn hosted(table: &str, bucket: &str) -> Home {
 /// `s3` as the AWS endpoints, which the shipped `Stores::connect` reads
 /// from the environment.
 fn sign_out(home: &Home, person: &str, (dynamodb, s3): (&str, &str)) -> Ran {
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["people", "sign-out", person, "--yes", "--json"])
         .env("AWS_ENDPOINT_URL_DYNAMODB", dynamodb)

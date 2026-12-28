@@ -5,6 +5,7 @@
 //! The script runs here against a fake `objdump` that prints a fixture file,
 //! so these tests need no Linux binary.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/scratch.rs"]
 #[expect(
@@ -39,10 +40,6 @@ fn symbols(versions: &[&str]) -> String {
 
 /// Runs scripts/glibc-floor.sh on a binary whose dynamic symbols name
 /// `versions`, with the floor `floor`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs the workflow's script with a fake objdump"
-)]
 fn floor_check(versions: &[&str], floor: &str) -> Output {
     let scratch = Scratch::new();
     let bin = scratch.path().join("bin");

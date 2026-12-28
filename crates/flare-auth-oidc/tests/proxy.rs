@@ -3,6 +3,7 @@
 //! and each check refuses its own fault. Every refusal test has a twin that
 //! shows the admitted case.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/fake_proxy.rs"]
 #[expect(

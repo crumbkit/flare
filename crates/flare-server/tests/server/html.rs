@@ -466,10 +466,6 @@ async fn uploaded(api: &Api, token: &str, page: &[u8]) -> String {
 /// reading page frames the uploaded file.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_flightdeck_compliance_file_draws_in_the_frame_in_a_browser() {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let ui = std::env::var_os("FLARE_HTML_JOURNEY");
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../ui/flare/tests/fixtures/compliance/compliance.html");

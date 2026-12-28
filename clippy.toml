@@ -7,8 +7,15 @@
 # come from the durable-state profile. The flare command replaces its saved
 # login in crates/flare-cli/src/login/saved.rs through crumbkit-durable.
 # flare-auth-oidc's file_secret.rs suppresses OpenOptions::new to open the
-# client secret file read-only. Tests that write fixture files suppress
-# them too, each with its reason.
+# client secret file read-only.
+#
+# The disallowed-methods entries apply to all code except code compiled
+# only for tests, which calls them with no exception, because each crate
+# root and integration test file whose tests make such calls lifts
+# disallowed_methods under cfg(test) with one line (BASE-5). The `testing`
+# features build code for other crates' tests without cfg(test), so that
+# code keeps its exceptions. The disallowed-types entries apply to tests
+# too.
 #
 # crumbkit-standards.toml adopts the crumbkit-durable and crumbkit-process
 # profiles of crumbkit's standard. The DUR-1 and DUR-2 entries hold every
@@ -36,8 +43,7 @@ disallowed-methods = [
     { path = "std::fs::File::create", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
     { path = "std::fs::OpenOptions::new", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
     # KIT-DUR-1: the one entry of crumbkit-durable's fragment that DUR-1
-    # lacks. Only a test of flare-cli makes a hard link, under #[expect]
-    # with a reason.
+    # lacks. Only a test of flare-cli makes a hard link.
     { path = "std::fs::hard_link", reason = "replace durable files with crumbkit-durable, as flare-cli's login/saved.rs does" },
     # DUR-2: flare takes no file lock. A crate that needs one names its lock
     # module, which owns the deadline, in these reasons.

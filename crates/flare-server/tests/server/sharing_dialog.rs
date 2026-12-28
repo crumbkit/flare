@@ -307,17 +307,9 @@ async fn an_owner_shares_from_the_dialog_and_removes_a_grant_in_a_browser() {
         .send()
         .await;
     assert!(page.body.contains("data-share-flare"), "{}", page.body);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_SHARING_JOURNEY") else {
         return;
     };
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a local run names the directory for the journey's screenshots"
-    )]
     let shots = std::env::var_os("FLARE_JOURNEY_SHOTS").unwrap_or_default();
     let origin = api.hosted.origin.clone();
     let status = tokio::task::block_in_place(|| {

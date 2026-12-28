@@ -2,6 +2,7 @@
 //! bucket under `teams/`, read through `Stores::teams_document` on the S3
 //! stand-in.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/stand_in.rs"]
 #[expect(

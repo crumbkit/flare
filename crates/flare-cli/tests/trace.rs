@@ -3,6 +3,7 @@
 //! trace, and each child names that run as its parent, so the child's own
 //! trace joins the run that flare's usage log records.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 #[path = "support/api.rs"]
 #[expect(
@@ -47,7 +48,6 @@ fn traced(command: std::process::Command) -> Ran {
 /// Runs `command` with `TRACEPARENT` set to `caller`, to its end.
 fn traced_by(mut command: std::process::Command, caller: &str) -> Ran {
     command.env("TRACEPARENT", caller);
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = command.output().unwrap();
     Ran::from(output)
 }

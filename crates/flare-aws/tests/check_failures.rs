@@ -3,6 +3,7 @@
 //! These tests answer from a fake server on a local port, and need no
 //! stand-in.
 #![cfg(test)]
+#![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
 use flare_aws::{BucketName, CallFailure, CheckError, EndpointUrl, Endpoints, Fault, HostedConfig};
 use flare_aws::{Region, Stores, TableName};
@@ -21,10 +22,6 @@ const DENIED: &str =
 fn answering(status: u16, headers: &'static str, body: &'static str) -> EndpointUrl {
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the fake server's thread answers until the test process ends"
-    )]
     std::thread::spawn(move || {
         for stream in listener.incoming() {
             let Ok(stream) = stream else { return };
