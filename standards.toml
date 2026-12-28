@@ -69,9 +69,10 @@ cases = ["lane", "flare", "reading", "ui", "hosted"]
 # file-size.yml, in the `file-size` job, judges repo-standards' REPO-12.
 # Each `[[job]]` below lists the rules its job judges, and each entry of a
 # job that the ruleset requires then lists its job's case of the suite
-# `gates`. CI's `compliance` job passes GitHub's `needs` to trew, which
-# gives each id below its job's result. A new job gets a `[[job]]` here and
-# a place in the `needs` of `compliance`.
+# `gates`. CI's `standards` and `compliance` jobs pass GitHub's `needs` to
+# trew, which gives each id below its job's result. A new job gets a
+# `[[job]]` here and a place in the `needs` of `standards` and
+# `compliance`.
 
 [[job]]
 name = "lane"

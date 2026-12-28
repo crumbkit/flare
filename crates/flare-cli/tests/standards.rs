@@ -65,10 +65,10 @@ const PINNED_TYPESCRIPT_RULE: &str = "typescript-standards/BASE-35";
 /// its job's `[[job]]` in standards.toml.
 const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 
-/// The CI jobs whose results the `compliance` job passes to trew, in the
-/// order of their `[[job]]` entries in standards.toml: the cases of the
-/// suite `gates`, and the `skill` and `file-size` jobs, which are not
-/// required.
+/// The CI jobs whose results the `standards` and `compliance` jobs pass to
+/// trew, in the order of their `[[job]]` entries in standards.toml: the
+/// cases of the suite `gates`, and the `skill` and `file-size` jobs, whose
+/// checks the ruleset does not require.
 const JOBS: [&str; 7] = [
     "lane",
     "flare",
@@ -596,21 +596,34 @@ fn every_index_names_the_same_commit_of_crumbkit_standards() {
     );
 }
 
+/// The ruleset requires `standards / compliance`, so the `standards` job
+/// waits for the jobs that `compliance` waits for and passes their results
+/// to trew's gate: a failed, cancelled or skipped `file-size` job fails
+/// REPO-12 or leaves it unreadable, and the gate fails either way.
 #[test]
-fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_v0_9_0() {
+fn the_standards_job_gates_each_pull_request_on_the_jobs_results_and_compliance_calls_the_same_trew_v0_9_0()
+ {
     let call = "uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2";
     let standards = ci_job("standards");
+    let needs = format!("    needs: [{}]\n", JOBS.join(", "));
     assert!(
-        standards.contains("    if: github.event_name == 'pull_request'"),
-        "the `standards` job runs on pull requests: {standards}"
+        standards.contains(&needs),
+        "the `standards` job runs after each job whose result trew takes: {standards}"
+    );
+    assert!(
+        standards.contains(
+            "    if: >-\n      !cancelled()\n      && github.event_name == 'pull_request'\n    \
+             permissions:\n"
+        ),
+        "the `standards` job runs on each pull request unless the run is cancelled: {standards}"
     );
     assert!(
         standards.contains(call),
         "the `standards` job calls trew's compliance.yml at v0.9.0: {standards}"
     );
     assert!(
-        standards.contains("      gate: true"),
-        "the `standards` job fails when a rule fails: {standards}"
+        standards.contains("    with:\n      needs: ${{ toJSON(needs) }}\n      gate: true"),
+        "the `standards` job passes GitHub's `needs` to trew's gate: {standards}"
     );
     let compliance = ci_job("compliance");
     assert!(

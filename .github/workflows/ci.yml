@@ -20,7 +20,9 @@
 # the results of the skill and file-size jobs and of the jobs that the
 # ruleset of main requires: lane, flare, reading, ui and hosted. Those
 # seven jobs run on the daily schedule too, because the scheduled run
-# uploads a report.
+# uploads a report. The standards job judges each pull request with the
+# results of the same seven jobs, so a failed skill or file-size job
+# blocks the merge.
 name: CI
 
 on:
@@ -507,7 +509,8 @@ jobs:
   # with its base, and a run on main compares the newest commit with its
   # first parent. file-size.yml fails a run on any other ref, so a run
   # started by hand on another branch skips it; the `compliance` job runs on
-  # main alone, so every run that reports has its result.
+  # main alone, so every run that reports has its result. The `standards`
+  # job needs it, so a failed `file-size` job blocks the merge.
   file-size:
     if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     permissions:
@@ -517,16 +520,24 @@ jobs:
   # trew's judgement of the rules that the indexes in standards/ declare a
   # limit or a pin for, such as REPO-1's limit of 200 words on each
   # AGENTS.md (repo-standards.toml). The reusable workflow runs `trew
-  # validate` and `trew report --gate`, which fails when a rule is failing
-  # or not_readable, and uploads nothing. It runs on each pull request,
-  # and the ruleset requires its check, `standards / compliance`. It calls
-  # the same commit as `compliance`.
+  # validate`, `trew results from-jobs` and `trew report --gate`, which
+  # fails when a rule is failing or not_readable, and uploads nothing. It
+  # runs on each pull request, and the ruleset requires its check,
+  # `standards / compliance`. It calls the same commit as `compliance`,
+  # after the same jobs, whatever their results unless the run was
+  # cancelled, and passes GitHub's `needs` to trew, so a failed, cancelled
+  # or skipped `file-size` job fails REPO-12 or leaves it not_readable, and
+  # the check fails. A failed `skill` job fails KIT-SKILL-1 the same way.
   standards:
-    if: github.event_name == 'pull_request'
+    needs: [lane, flare, reading, ui, hosted, skill, file-size]
+    if: >-
+      !cancelled()
+      && github.event_name == 'pull_request'
     permissions:
       contents: read # The reusable workflow's actions/checkout reads the repository.
     uses: crumbkit/trew/.github/workflows/compliance.yml@16e6aa0a8a2824a3da36bc54a9dad624fff3eac2 # v0.9.0
     with:
+      needs: ${{ toJSON(needs) }}
       gate: true
 
   # trew's report of standards.toml, which compliance-site's
