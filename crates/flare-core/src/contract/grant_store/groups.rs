@@ -1,6 +1,6 @@
 //! The clauses about group grants: a grant to a group keeps the audience it
-//! was written with, a grant to a team keeps the directory id it was
-//! written with, and a revoke that names a directory id ends only a grant
+//! was written with, a grant to a team keeps the team id it was
+//! written with, and a revoke that names a team id ends only a grant
 //! that records it.
 
 use super::{GrantFixture, share, write, write_to};
@@ -63,7 +63,7 @@ async fn kept_audience<G: GrantStore>(
     })
 }
 
-/// A team grant reads back with its directory id from every read, and a
+/// A team grant reads back with its team id from every read, and a
 /// grant to a person or to everyone reads back with none.
 ///
 /// # Errors
@@ -115,7 +115,7 @@ pub async fn a_team_grant_keeps_its_directory_id<G: GrantStore>(
     })
 }
 
-/// A revoke that names a directory id leaves a grant that records another
+/// A revoke that names a team id leaves a grant that records another
 /// id or none and answers `Changed` with its role, and ends one that
 /// records it.
 ///

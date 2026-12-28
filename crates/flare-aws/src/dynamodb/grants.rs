@@ -226,7 +226,7 @@ impl Attempt for RevokeOp<'_> {
             .map_err(|_| Sent::Unavailable)?;
         let current = held.as_ref().map(|held| held.grant.role());
         let folded_stale = self.folded() && current != Some(Role::Admin);
-        // A revoke that names a directory id leaves a grant that records
+        // A revoke that names a team id leaves a grant that records
         // another. The transaction writes at the `rev` read here, so a grant
         // written in between cancels it and the retry reads the new id.
         let other_id = self.team_id.is_some()

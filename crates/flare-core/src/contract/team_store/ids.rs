@@ -31,8 +31,8 @@ pub async fn a_team_keeps_its_id_through_every_change<S: TeamStore>(
     unexpected(store.add(&fixture.name, &fixture.bob).await)?;
     steps.push(("add", read_id(store, fixture).await?));
     unexpected(store.remove(&fixture.name, &fixture.bob).await)?;
-    unexpected(store.add(&fixture.name, &fixture.carol).await)?;
     steps.push(("remove", read_id(store, fixture).await?));
+    unexpected(store.add(&fixture.name, &fixture.carol).await)?;
     let (name, owner, carol) = (&fixture.name, &fixture.owner, &fixture.carol);
     unexpected(store.transfer(name, owner, carol).await)?;
     steps.push(("transfer", read_id(store, fixture).await?));

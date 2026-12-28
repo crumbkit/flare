@@ -175,7 +175,9 @@ impl Attempt for TeamOp<'_> {
             Op::Create(team) => {
                 let read = read_team(table, team.name()).await.map(|found| {
                     found.is_some_and(|found| {
-                        found.owner() == team.owner() && found.created() == team.created()
+                        found.owner() == team.owner()
+                            && found.created() == team.created()
+                            && found.id() == team.id()
                     })
                 });
                 settled(read, true)

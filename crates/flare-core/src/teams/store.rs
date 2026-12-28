@@ -2,6 +2,7 @@
 
 use super::names::{TeamId, TeamName};
 use crate::person::Person;
+use crate::share::HiddenPrincipal;
 use crate::time::Timestamp;
 use std::fmt;
 use std::future::Future;
@@ -102,7 +103,7 @@ impl fmt::Debug for Team {
             .field("created", &self.created)
             .field("state", &self.state)
             .field("members", &self.members)
-            .field("id", &self.id)
+            .field("id", &self.id.as_ref().map(|_| HiddenPrincipal))
             .finish()
     }
 }

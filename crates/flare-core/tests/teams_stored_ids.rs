@@ -19,15 +19,18 @@ use flare_core::{
     TeamStore, Teams, TeamsError, Timestamp,
 };
 use sharing_stores::Shared;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 type Action = Box<dyn FnOnce() + Send>;
 
 /// A grant store that runs an action right after the next grant it
-/// writes, before the service reads the team again.
+/// writes, before the service reads the team again, and answers
+/// unavailable to every revoke while `refuse_revokes` is set.
 struct AfterWrite {
     inner: Shared<MemoryGrantStore>,
     action: Mutex<Option<Action>>,
+    refuse_revokes: AtomicBool,
 }
 
 impl AfterWrite {
@@ -35,6 +38,7 @@ impl AfterWrite {
         Self {
             inner,
             action: Mutex::new(None),
+            refuse_revokes: AtomicBool::new(false),
         }
     }
 }
@@ -50,6 +54,9 @@ impl GrantStore for AfterWrite {
     }
 
     async fn revoke(&self, revoke: GrantRevoke) -> Result<(), GrantStoreError> {
+        if self.refuse_revokes.load(Ordering::SeqCst) {
+            return Err(GrantStoreError::Unavailable);
+        }
         self.inner.revoke(revoke).await
     }
 
@@ -157,6 +164,53 @@ fn a_grant_recorded_for_a_removed_team_does_not_open_to_a_new_team_of_its_name()
     assert_eq!(opened.err(), Some(ShareError::NotFound));
     let listed = block_on(shares.listed_grants(&person("alice"), &share_id())).unwrap();
     assert_eq!(listed.len(), 1, "{listed:?}");
+    assert!(listed[0].dormant, "{listed:?}");
+}
+
+#[test]
+fn a_grant_that_records_no_id_does_not_open_to_a_new_team_of_its_name() {
+    let store = MemoryTeamStore::new();
+    let older = Team::new(name(), email("alice"), at(), TeamState::Active, 1);
+    block_on(store.create(&older)).unwrap();
+    let share_store = Shared(Arc::new(MemoryShareStore::new()));
+    let shares = shares(&share_store, MemoryGrantStore::new(), &store);
+    let content = ShareContent::Document(DocumentText::try_from("# Notes\n").unwrap());
+    let title = ShareTitle::try_from("Plan").unwrap();
+    block_on(shares.create(&person("alice"), share_id(), title, content, at())).unwrap();
+    let granted =
+        block_on(shares.grant_group(&person("alice"), &share_id(), &design(), at())).unwrap();
+    assert_eq!(granted.team_id(), None);
+    replace_design(&store);
+    let opened = block_on(shares.open(&person("dave"), &share_id(), None));
+    assert_eq!(opened.err(), Some(ShareError::NotFound));
+    let listed = block_on(shares.listed_grants(&person("alice"), &share_id())).unwrap();
+    assert!(listed[0].dormant, "{listed:?}");
+}
+
+#[test]
+fn a_grant_whose_removal_fails_after_its_team_was_replaced_opens_nothing_to_the_new_team() {
+    let store = MemoryTeamStore::new();
+    let share_store = Shared(Arc::new(MemoryShareStore::new()));
+    let grant_store = Shared(Arc::new(MemoryGrantStore::new()));
+    let after = Shared(Arc::new(AfterWrite::new(grant_store.clone())));
+    let alices = shares(&share_store, after.clone(), &store);
+    let team = alices_share(&alices);
+    after.0.refuse_revokes.store(true, Ordering::SeqCst);
+    let replaced = store.clone();
+    *flare_core::lock::recovered(&after.0.action) = Some(Box::new(move || {
+        replace_design(&replaced);
+    }));
+    let refused = block_on(alices.grant_group(&person("alice"), &share_id(), &design(), at()));
+    assert_eq!(refused.err(), Some(ShareError::Unavailable));
+    let left = block_on(grant_store.get(&share_id(), &Reader::Group(design()))).unwrap();
+    assert_eq!(
+        left.as_ref().and_then(Grant::team_id),
+        team.id(),
+        "{left:?}"
+    );
+    let opened = block_on(alices.open(&person("dave"), &share_id(), None));
+    assert_eq!(opened.err(), Some(ShareError::NotFound));
+    let listed = block_on(alices.listed_grants(&person("alice"), &share_id())).unwrap();
     assert!(listed[0].dormant, "{listed:?}");
 }
 
