@@ -22,7 +22,9 @@ pub mod stand_in;
 )]
 pub mod deletes;
 
-use deletes::{Seeded, files_naming, items_naming, keys_naming, principal, seed, service};
+use deletes::{
+    Seeded, all_keys, create, files_naming, items_naming, keys_naming, principal, seed, service,
+};
 use flare_aws::{HostedConfig, Stores};
 use flare_core::contract::People;
 use flare_core::contract::share_delete::{self, DeleteFixture, DeleteStores};
@@ -182,11 +184,11 @@ async fn a_share_with_more_items_than_a_query_page_and_a_write_batch_is_deleted_
     seed(&stores, &big, &target).await;
     let owner = principal(&big.owner);
     let service = service(&stores);
-    // 40 grants hold 80 items, and 60 comments by 60 authors hold 241
-    // items in one partition, past the delete's page of 100 items. A page
-    // of comments and their 100 pointers are more deletes than one
-    // transaction of 100 holds.
-    for number in 0..60_u8 {
+    // 40 grants hold 80 items, and 120 comments by 120 authors hold 120
+    // comment items, so the delete reads them in two pages of at most 100.
+    // The first page and its 100 pointers are 200 deletes, two
+    // transactions of 100.
+    for number in 0..120_u8 {
         let address = format!("person{number}@example.com");
         let person = PersonId::try_from(address.as_str()).unwrap();
         if number < 40 {
@@ -223,4 +225,57 @@ async fn a_share_with_more_items_than_a_query_page_and_a_write_batch_is_deleted_
         Vec::<String>::new()
     );
     assert!(!items_naming(&config, &target).await.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_delete_keeps_every_item_whose_key_holds_the_share_id_inside_a_persons_text() {
+    let (config, stores) = stores().await;
+    let deleted = Seeded::new([0x3d; 16], 1);
+    let target = ShareId::from_random([0x3e; 16]);
+    seed(&stores, &deleted, &target).await;
+    // A person whose address holds the deleted share's id owns a share,
+    // holds a grant on the target, and comments there with the id as the
+    // comment's key.
+    let id = deleted.share.as_str();
+    let address = format!("x{id}@example.com");
+    let person = PersonId::try_from(address.as_str()).unwrap();
+    create(&stores, &ShareId::from_random([0x3f; 16]), &person).await;
+    let target_owner = PersonId::try_from("target@example.com").unwrap();
+    service(&stores)
+        .grant(
+            &principal(&target_owner),
+            &target,
+            &Person::try_from(address.as_str()).unwrap(),
+            Role::Reader,
+            Timestamp::from_secs(40),
+        )
+        .await
+        .unwrap();
+    let comment = NewComment::new(
+        CommentId::from_random([0x3c; 16]),
+        target.clone(),
+        None,
+        person,
+        CommentBody::try_from("A comment").unwrap(),
+        CommentKey::try_from(id).unwrap(),
+        Timestamp::from_secs(50),
+    );
+    stores.comments.add(comment).await.unwrap();
+    let theirs = |keys: Vec<String>| -> Vec<String> {
+        let mut theirs: Vec<String> = keys
+            .into_iter()
+            .filter(|key| {
+                key.contains(&address)
+                    || (key.starts_with("CMTF#") && key.ends_with(&format!("#{id}")))
+            })
+            .collect();
+        theirs.sort();
+        theirs
+    };
+    let before = theirs(all_keys(&config).await);
+    assert!(before.len() >= 5, "{before:?}");
+
+    delete(&stores, &deleted.share).await;
+
+    assert_eq!(theirs(all_keys(&config).await), before);
 }

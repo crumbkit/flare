@@ -7,6 +7,7 @@
 //! fault answers a conflict itself while another of its sends names one of
 //! the same items.
 
+use crate::dynamodb::items::attr;
 use aws_sdk_dynamodb::types::TransactWriteItem;
 use flare_core::lock;
 use std::collections::HashSet;
@@ -59,5 +60,5 @@ fn key_of(item: &TransactWriteItem) -> Option<String> {
         .or_else(|| item.delete().map(|delete| delete.key()))
         .or_else(|| item.condition_check().map(|check| check.key()))?;
     let part = |name: &str| key.get(name).and_then(|value| value.as_s().ok()).cloned();
-    Some(format!("{}\n{}", part("pk")?, part("sk")?))
+    Some(format!("{}\n{}", part(attr::PK)?, part(attr::SK)?))
 }

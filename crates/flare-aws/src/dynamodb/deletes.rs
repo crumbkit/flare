@@ -13,6 +13,7 @@
 
 mod batch;
 mod mark;
+mod shapes;
 mod steps;
 
 use crate::dynamodb::Table;

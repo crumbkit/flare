@@ -187,6 +187,21 @@ fn holds(value: &AttributeValue, id: &str) -> bool {
     }
 }
 
+/// The partition and sort key of every item in the table, as `pk sk`.
+pub async fn all_keys(config: &HostedConfig) -> Vec<String> {
+    let text = |item: &BTreeMap<String, AttributeValue>, name: &str| {
+        item.get(name)
+            .and_then(|value| value.as_s().ok())
+            .cloned()
+            .unwrap_or_default()
+    };
+    all_items(config)
+        .await
+        .iter()
+        .map(|item| format!("{} {}", text(item, "pk"), text(item, "sk")))
+        .collect()
+}
+
 /// Every item that holds `share`'s id in its key or in any attribute,
 /// written out whole and sorted, so two reads compare.
 pub async fn items_naming(config: &HostedConfig, share: &ShareId) -> Vec<String> {

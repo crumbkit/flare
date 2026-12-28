@@ -4,17 +4,19 @@
 //! finds the rest when it runs again.
 
 use super::batch::{delete_keys, key_of, page, scan_naming};
+use super::shapes::names_share;
 use crate::dynamodb::Table;
 use crate::dynamodb::access::{flare_partition as asks_partition, owner_key, request_of};
 use crate::dynamodb::items::{
     Item, ItemKind, Malformed, attr, grant_from, read_number, read_text, share_from,
 };
 use crate::dynamodb::keys::{
-    GRANT_PREFIX, INDEX_ENTRY_PREFIX, INDEX_MARKER_PREFIX, Key, LINK_PREFIX, PAIR_PREFIX,
-    comment_partition, flare_partition, index_entry_sort_key, response_partition, share_partition,
+    GRANT_PREFIX, INDEX_MARKER_PREFIX, Key, LINK_PREFIX, PAIR_PREFIX, comment_partition,
+    flare_partition, index_entry_sort_key, response_partition, share_partition,
 };
 use crate::dynamodb::settle::malformed;
 use flare_core::{CommentId, Position, ShareDeletesError, ShareId};
+use std::collections::HashSet;
 
 /// A malformed item stops the step, which a rerun meets again.
 fn unreadable(error: Malformed) -> ShareDeletesError {
@@ -139,18 +141,18 @@ pub(super) async fn owner_entry(table: &Table, share: &ShareId) -> Result<u64, S
     delete_keys(table, &[entry]).await
 }
 
-/// Every other item whose key names the share, such as readers' activity
-/// entries and markers and their seen markers, except the share's item and
-/// its mark, which the last step removes. An activity marker names the
-/// entry it belongs to by the entry's flare and position, and that entry
-/// goes first.
+/// Every other item whose key names the share where a share id goes, such
+/// as readers' activity entries and markers and their seen markers, except
+/// the share's item and its mark, which the last step removes. An
+/// activity marker names the entry it belongs to by the entry's flare and
+/// position, and that entry goes first.
 pub(super) async fn remains(table: &Table, share: &ShareId) -> Result<u64, ShareDeletesError> {
     let kept = [Key::share(share), Key::delete_mark(share)];
     let mut first = Vec::new();
     let mut keys = Vec::new();
     for item in scan_naming(table, share).await? {
         let key = key_of(&item)?;
-        if kept.contains(&key) {
+        if kept.contains(&key) || !names_share(&key, share) {
             continue;
         }
         if key.pk.starts_with("ACT#") && key.sk.starts_with(INDEX_MARKER_PREFIX) {
@@ -169,7 +171,11 @@ pub(super) async fn remains(table: &Table, share: &ShareId) -> Result<u64, Share
         }
         keys.push(key);
     }
-    keys.retain(|key| !(key.sk.starts_with(INDEX_ENTRY_PREFIX) && first.contains(key)));
+    let firsts: HashSet<(&str, &str)> = first
+        .iter()
+        .map(|key| (key.pk.as_str(), key.sk.as_str()))
+        .collect();
+    keys.retain(|key| !firsts.contains(&(key.pk.as_str(), key.sk.as_str())));
     let entries = delete_keys(table, &first).await?;
     let named = delete_keys(table, &keys).await?;
     Ok(entries.saturating_add(named))
