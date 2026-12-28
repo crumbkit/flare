@@ -4,11 +4,13 @@
 # with each job's result, as GitHub Actions reports it in `needs`:
 #
 #   sh scripts/compliance-results.sh lane=success flare=success \
-#     reading=success ui=success hosted=success skill=success
+#     reading=success ui=success hosted=success skill=success \
+#     file-size=success
 #
 # The shared lane's clippy, deny and tests, in the `lane` job, judge the
-# rules in `lane_rules`, and the `skill` job's skill check judges the rule in
-# `skill_rules`, so each rule takes its job's result.
+# rules in `lane_rules`, the `skill` job's skill check judges the rule in
+# `skill_rules`, and the `file-size` job judges the rule in
+# `file_size_rules`, so each rule takes its job's result.
 # KIT-1, KIT-3 and KIT-USE-1 have no lane check in full, so a review in
 # standards.toml judges them. Each job in `gates` is also the case `gates/<job>` of
 # standards.toml's suite `gates`, printed after the rules.
@@ -25,7 +27,7 @@ set -eu
 gates="lane flare reading ui hosted"
 
 # Every job whose result the script takes.
-jobs="$gates skill"
+jobs="$gates skill file-size"
 
 # The rules that each job checks, in the order printed. `lane` runs clippy,
 # deny and the tests of the default filter, which include the BASE-24 owners
@@ -42,20 +44,31 @@ skill_rules="crumbkit/KIT-SKILL-1"
 # The `ui` job's Biome lint and tests, flare/src/owners.test.ts among them,
 # judge typescript-standards' BASE-7.
 ui_rules="typescript-standards/BASE-7"
+# crumbkit/standards' file-size.yml, in the `file-size` job, judges
+# repo-standards' REPO-12: no source file crosses 400 lines or grows while
+# over it.
+file_size_rules="repo-standards/REPO-12"
 
 refuse() {
   echo "compliance-results: $1" >&2
   exit 2
 }
 
+# Prints the name of the variable that holds the result of the job $1:
+# result_<job>, with each `-` of the job's name as `_`, because a shell
+# variable's name holds no `-`.
+slot() {
+  echo "result_$1" | tr - _
+}
+
 # A result_<job> inherited from the environment would stand in for a missing
 # argument, so only the arguments set them.
 for job in $jobs; do
-  unset "result_$job"
+  unset "$(slot "$job")"
 done
 
-# Stores each job's result in the variable result_<job>. `eval` sees only
-# the name of a known job.
+# Stores each job's result in the variable that `slot` names. `eval` sees
+# only the variable of a known job.
 for argument in "$@"; do
   job="${argument%%=*}"
   result="${argument#*=}"
@@ -68,18 +81,18 @@ for argument in "$@"; do
   if [ "$known" = no ]; then
     refuse "the job '$job' judges nothing; the jobs are: $jobs"
   fi
-  if eval "[ -n \"\${result_$job+set}\" ]"; then
+  if eval "[ -n \"\${$(slot "$job")+set}\" ]"; then
     refuse "the job '$job' is given twice"
   fi
   case "$result" in
     success | failure | cancelled | skipped) ;;
     *) refuse "the job '$job' has the result '$result'; a result is success, failure, cancelled or skipped" ;;
   esac
-  eval "result_$job=\$result"
+  eval "$(slot "$job")=\$result"
 done
 
 for job in $jobs; do
-  if eval "[ -z \"\${result_$job+set}\" ]"; then
+  if eval "[ -z \"\${$(slot "$job")+set}\" ]"; then
     refuse "the job '$job' has no result; give $job=<result>"
   fi
 done
@@ -93,7 +106,7 @@ add() {
   judge=""
   result=success
   for job in $2; do
-    eval "given=\$result_$job"
+    eval "given=\$$(slot "$job")"
     case "$given:$result" in
       success:* | *:failure) ;;
       failure:* | *:success)
@@ -119,6 +132,9 @@ for rule in $skill_rules; do
 done
 for rule in $ui_rules; do
   add "$rule" ui
+done
+for rule in $file_size_rules; do
+  add "$rule" file-size
 done
 for job in $gates; do
   add "gates/$job" "$job"
