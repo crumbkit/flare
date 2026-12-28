@@ -2,6 +2,7 @@
 // them: the page field under the thread (artboards 01 to 05) and the
 // one-line reply field under each top-level comment. The React binding
 // gives every label, state and word; these components only lay them out.
+import { copyText } from "@crumbkit/web/clipboard";
 import {
   type Comment,
   type Posted,
@@ -9,7 +10,6 @@ import {
   replyTarget,
 } from "@flare/headless/comments/thread";
 import { type ComposerProps, useComposer } from "@flare/react/useComposer";
-import { writeClipboard } from "../clipboard.ts";
 import { useSend } from "./send.ts";
 
 /** The most characters a post may hold, as flare-server's comment store allows. */
@@ -45,7 +45,7 @@ export function PageField({ flare, owner, threadIsEmpty, onSent }: PageFieldProp
     owner,
     threadIsEmpty,
     onSent,
-    writeClipboard,
+    writeClipboard: copyText,
   });
   // Artboard 01 draws the empty section's idle field with no audience line.
   const audience =
@@ -87,7 +87,7 @@ export function ReplyField({ flare, owner, parent, onSent }: ReplyFieldProps) {
     maxLength: MAX_LENGTH,
     owner,
     onSent,
-    writeClipboard,
+    writeClipboard: copyText,
   });
   return (
     <>

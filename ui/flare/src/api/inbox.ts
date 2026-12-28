@@ -3,8 +3,8 @@
 // reader's Inbox into the headless Inbox's rows, and the write that stores a
 // reading page's seen marker. Both answer a result for every outcome, so
 // neither the Inbox nor the reading page sees a thrown error.
+import { z } from "@crumbkit/web/zod";
 import type { InboxResult, InboxRow } from "@flare/headless/inbox/list";
-import { z } from "zod";
 import { ApiError, request } from "./client.ts";
 
 const wireFlareRef = z.object({ id: z.string(), title: z.string() });

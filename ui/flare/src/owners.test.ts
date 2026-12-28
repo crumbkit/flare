@@ -15,17 +15,19 @@ const PACKAGES = ["flare/src", "react/src", "headless/src"];
 
 /**
  * Each effect, the call texts that perform it, and the one file allowed
- * them. A text is a string, or a pattern where a plain string would also
- * match another name, as `fetch(` matches `refetch(`.
+ * them, or none when @crumbkit/web performs the effect (the clipboard and
+ * the clock) or nothing does (storage and the console). A text is a string,
+ * or a pattern where a plain string would also match another name, as
+ * `fetch(` matches `refetch(`.
  */
 const EFFECTS = [
   { effect: "the network", calls: [/(?<![\w.])fetch\(/], owner: "flare/src/api/client.ts" },
   { effect: "storage", calls: ["localStorage", "sessionStorage"], owner: undefined },
-  { effect: "the clipboard", calls: ["navigator."], owner: "flare/src/clipboard.ts" },
+  { effect: "the clipboard", calls: ["navigator."], owner: undefined },
   {
     effect: "the clock",
     calls: ["Date.now", "performance.now", "setTimeout", "setInterval", "requestAnimationFrame"],
-    owner: "flare/src/clock.ts",
+    owner: undefined,
   },
   { effect: "the console", calls: ["console."], owner: undefined },
 ] as const;
@@ -47,7 +49,7 @@ const SHIPPED = PACKAGES.flatMap((name) => files(join(UI, name)));
 
 describe("each effect of ui/ has one owning module (BASE-7)", () => {
   it("finds the shipped files of all three packages", () => {
-    expect(SHIPPED).toContain("flare/src/clock.ts");
+    expect(SHIPPED).toContain("flare/src/copy.ts");
     expect(SHIPPED).toContain("react/src/useComposer.ts");
     expect(SHIPPED.some((file) => file.startsWith("headless/src/"))).toBe(true);
   });

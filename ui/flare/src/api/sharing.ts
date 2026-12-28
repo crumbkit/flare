@@ -4,6 +4,7 @@
 // headless dialog calls, each answering a result for every outcome so the
 // dialog never sees a thrown error. A refused grant keeps the problem
 // document's code and the recipient it refused, when it names one.
+import { z } from "@crumbkit/web/zod";
 import type { GrantOutcome, GrantRequest } from "@flare/headless/sharing/dialog";
 import type {
   GrantEntry,
@@ -12,7 +13,6 @@ import type {
   RevokeResult,
 } from "@flare/headless/sharing/grants";
 import type { SuggestionSource, TeamOption } from "@flare/headless/sharing/suggestions";
-import { z } from "zod";
 import { request, send } from "./client.ts";
 
 /** How many past recipients one suggestion read asks for. */

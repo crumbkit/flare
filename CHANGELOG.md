@@ -42,6 +42,10 @@ This file records the notable changes to flare. The format follows
   `FlareTeams::new` takes the source of random bits for the ids, and
   flare-core's `DirectoryTeamId` is now `TeamId`, with the old name kept
   as a deprecated alias.
+- The reading page takes its clock, its clipboard and its zod setup from
+  `@crumbkit/web` 0.1.1. The page looks the same. A Copy button in a
+  browser that offers no clipboard now says `Copy failed`, where before
+  its label did not change.
 - flare builds on crumbkit 0.9.5. `flare commands list` prints one row
   per group, `flare schemas list` one id per line, and a list that leaves
   rows out ends with a line that names the command printing the rest.

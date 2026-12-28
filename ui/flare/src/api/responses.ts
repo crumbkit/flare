@@ -2,8 +2,8 @@
 // ResponseRow (schema/flare-api.schema.json), and the loader that reads one
 // page of a flare's responses into the headless list's rows. The loader
 // answers a result for every outcome, so the list never sees a thrown error.
+import { z } from "@crumbkit/web/zod";
 import type { LoadResponses, LoadResult, ResponseRow } from "@flare/headless/responses/list";
-import { z } from "zod";
 import { ApiError, request } from "./client.ts";
 
 const wireFlareRef = z.object({ id: z.string(), title: z.string() });

@@ -11,6 +11,7 @@
     "acceptance": "playwright test"
   },
   "dependencies": {
+    "@crumbkit/web": "github:crumbkit/crumbkit-web#v0.1.1",
     "@flare/headless": "workspace:*",
     "@flare/react": "workspace:*",
     "@shikijs/langs": "4.6.1",

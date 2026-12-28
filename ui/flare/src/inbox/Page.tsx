@@ -4,6 +4,7 @@
 // New and Responses to mine with their counts, and the list of flares,
 // newest activity first. A new row has a dot and one chip that says what is
 // new; any other row shows its comment count.
+import { now as clockNow } from "@crumbkit/web/clock";
 import {
   commentCount,
   freshChip,
@@ -16,7 +17,6 @@ import { formatLabel } from "@flare/headless/responses/a11y";
 import { useInbox } from "@flare/react/useInbox";
 import { Fragment, useState } from "react";
 import { inboxLoader } from "../api/inbox.ts";
-import { now as clockNow } from "../clock.ts";
 import { shownTime } from "../comments/format.ts";
 
 export interface InboxPageProps {
