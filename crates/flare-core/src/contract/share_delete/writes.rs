@@ -116,12 +116,13 @@ where
     ])
 }
 
-/// Names each item that a write of [`write_all`] would add under `share`
-/// and that the stores read back.
+/// Names each item that a write of [`write_all`] would add under `share`,
+/// or under `other` for the activity entry of the link from `share`, and
+/// that the stores read back.
 async fn written<S, G, C, A, R, N>(
     stores: (&S, &G, &C, &A, &R, &N),
     people: &DeleteFixture,
-    share: &ShareId,
+    (share, other): (&ShareId, &ShareId),
 ) -> Result<Vec<&'static str>, Violation>
 where
     S: ShareStore,
@@ -153,6 +154,10 @@ where
     let reader = Reader::Person(people.reader.clone());
     if !unexpected(responses.latest_visible(&reader, share, 10).await)?.is_empty() {
         found.push("an activity entry");
+    }
+    let on_other = unexpected(responses.latest_visible(&reader, other, 10).await)?;
+    if on_other.iter().any(|entry| &entry.response == share) {
+        found.push("an activity entry from it");
     }
     let markers = unexpected(
         seen.get_many(&people.reader, std::slice::from_ref(share))
@@ -254,7 +259,7 @@ where
         stores.seen,
     );
     let answers = write_all(all, people, &share, &other).await?;
-    let left = written(all, people, &share).await?;
+    let left = written(all, people, (&share, &other)).await?;
     ensure(answers == refused() && left.is_empty(), clause, || {
         format!("answers {answers:?}, written {left:?}")
     })
@@ -294,7 +299,7 @@ where
         stores.seen,
     );
     let answers = write_all(all, people, &share, &other).await?;
-    let left = written(all, people, &share).await?;
+    let left = written(all, people, (&share, &other)).await?;
     ensure(answers == refused() && left.is_empty(), clause, || {
         format!("answers {answers:?}, written {left:?}")
     })
@@ -335,10 +340,10 @@ where
         .iter()
         .filter(|answer| answer.starts_with("Err"))
         .count();
-    let found = written(all, people, &share).await?;
+    let found = written(all, people, (&share, &other)).await?;
     // A grant, two comments, an access request, a link each way, an
-    // activity entry and a seen marker.
-    ensure(refused == 0 && found.len() == 8, clause, || {
+    // activity entry for a link each way and a seen marker.
+    ensure(refused == 0 && found.len() == 9, clause, || {
         format!("answers {answers:?}, written {found:?}")
     })
 }

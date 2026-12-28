@@ -9,9 +9,9 @@ use flare_core::memory::{
     MemoryResponseStore, MemorySeenStore, MemoryShareDeletes, MemoryShareStore,
 };
 use flare_core::{
-    DeleteStep, Listing, Marked, NewShare, NewVersion, PersonId, Share, ShareDeletes,
-    ShareDeletesError, ShareId, ShareStore, ShareStoreError, ShareVersion, SharedVersion,
-    Timestamp,
+    DeleteStep, Listing, Marked, NewShare, NewVersion, PersonId, Reader, ResponseStore, Share,
+    ShareDeletes, ShareDeletesError, ShareId, ShareStore, ShareStoreError, ShareVersion,
+    SharedVersion, Timestamp,
 };
 
 /// How a [`Flawed`] delete breaks its contract.
@@ -25,12 +25,16 @@ enum Flaw {
     StopsEveryMark,
     /// `remove` runs with any mark it is given, by putting one on first.
     IgnoresTheStoredMark,
+    /// The responses step also removes the reader's activity entry of
+    /// another share: the one for the link from that share's responder.
+    AlsoUnindexes([u8; 16]),
 }
 
 /// The memory deletes with one flaw.
 #[derive(Debug)]
 struct Flawed {
     inner: MemoryShareDeletes,
+    responses: MemoryResponseStore,
     flaw: Flaw,
 }
 
@@ -60,6 +64,15 @@ impl ShareDeletes for Flawed {
                 let held = self.inner.mark(mark.share(), mark.started()).await?;
                 self.inner.remove(&held, step).await
             }
+            Flaw::AlsoUnindexes(responder) if step == DeleteStep::Responses => {
+                let removed = self.inner.remove(mark, step).await?;
+                let reader = Reader::Person(PersonId::try_from("reader@example.com").unwrap());
+                self.responses
+                    .unindex(&reader, &ShareId::from_random(responder))
+                    .await
+                    .map_err(|_| ShareDeletesError::Unavailable)?;
+                Ok(removed)
+            }
             _ => self.inner.remove(mark, step).await,
         }
     }
@@ -79,7 +92,11 @@ macro_rules! failed {
         let files = MemoryFileStore::new();
         let inner =
             MemoryShareDeletes::new(&shares, &grants, &comments, &requests, &responses, &seen);
-        let deletes = Flawed { inner, flaw: $flaw };
+        let deletes = Flawed {
+            inner,
+            responses: responses.clone(),
+            flaw: $flaw,
+        };
         let stores = DeleteStores::new(
             &shares, &grants, &comments, &requests, &responses, &seen, &files, &deletes,
         );
@@ -110,6 +127,16 @@ fn deletes_that_skip_any_step_fail_the_no_item_clause() {
             "{step:?}"
         );
     }
+}
+
+/// The suite's second share, numbered 2, has a responder whose link to it
+/// is listed to the reader; a delete of the first share that also removes
+/// that entry changes what the second share reads.
+#[test]
+fn a_delete_that_also_removes_an_item_of_another_share_fails_the_other_share_clause() {
+    let flaw = Flaw::AlsoUnindexes([2; 16]);
+    let clause = failed!(flaw, a_delete_leaves_every_other_share_unchanged);
+    assert_eq!(clause, Clause::ADeleteLeavesEveryOtherShareUnchanged);
 }
 
 #[test]
