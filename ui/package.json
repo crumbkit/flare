@@ -11,7 +11,8 @@
     "knip": "knip",
     "test": "pnpm --recursive --filter './*' run test",
     "build": "pnpm --recursive --filter './*' run build",
-    "acceptance": "pnpm --recursive --filter './*' run acceptance"
+    "acceptance": "pnpm --recursive --filter './*' run acceptance",
+    "schemas": "pnpm --filter @flare/reading run schemas"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

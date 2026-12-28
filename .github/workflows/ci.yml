@@ -363,6 +363,9 @@ jobs:
       - name: licences
         shell: bash
         run: pnpm -r licenses list --prod --json | sh ../scripts/shipped-licences.sh
+      # The committed zod schemas match schema/flare-api.schema.json (BASE-21).
+      - name: schemas
+        run: pnpm run schemas --check
       - name: lint
         run: pnpm run lint
       - name: typecheck
