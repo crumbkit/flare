@@ -2,8 +2,9 @@
 //! rules of crumbkit's standard for each crumbkit crate flare uses, that
 //! scripts/compliance-results.sh gives each rule that a CI job checks, and
 //! each case of the suite `gates`, its job's result, that each of those jobs
-//! runs in every run that reports, and that the `skill` job runs the skill
-//! check that KIT-SKILL-1 names.
+//! runs in every run that reports, that the `skill` job runs the skill
+//! check that KIT-SKILL-1 names, and that the `file-size` job runs the
+//! REPO-12 check at the commit that the repo-standards index names.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
@@ -16,9 +17,10 @@ use std::process::{Command, Output};
 /// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
 /// check is the `skill` job, and KIT-1, KIT-3 and KIT-USE-1, which a review
 /// in standards.toml judges instead. The shared lane's clippy, deny and tests
-/// judge the Rust standards' rules too, and the `ui` job's Biome lint and
-/// tests judge typescript-standards' BASE-7.
-const JOB_RULES: [(&str, &[&str]); 25] = [
+/// judge the Rust standards' rules too, the `ui` job's Biome lint and tests
+/// judge typescript-standards' BASE-7, and the `file-size` job judges
+/// repo-standards' REPO-12.
+const JOB_RULES: [(&str, &[&str]); 26] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -44,6 +46,7 @@ const JOB_RULES: [(&str, &[&str]); 25] = [
     ("rust-standards/SVC-5", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("typescript-standards/BASE-7", &["ui"]),
+    ("repo-standards/REPO-12", &["file-size"]),
 ];
 
 /// The rule bound in rust-standards.toml that `trew report` judges by the
@@ -60,8 +63,24 @@ const PINNED_TYPESCRIPT_RULE: &str = "typescript-standards/BASE-35";
 const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 
 /// The jobs whose results the script takes, in the order CI passes them:
-/// the cases of the suite `gates` and the `skill` job, which is not required.
-const JOBS: [&str; 6] = ["lane", "flare", "reading", "ui", "hosted", "skill"];
+/// the cases of the suite `gates`, and the `skill` and `file-size` jobs,
+/// which are not required.
+const JOBS: [&str; 7] = [
+    "lane",
+    "flare",
+    "reading",
+    "ui",
+    "hosted",
+    "skill",
+    "file-size",
+];
+
+/// The condition of the `file-size` job. crumbkit/standards' file-size.yml
+/// fails a run on a ref other than main that is not a pull request, so the
+/// job skips one; the `results` job runs on main alone, so the job runs in
+/// every run that reports.
+const FILE_SIZE_IF: &str =
+    "    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'";
 
 /// Each profile of crumbkit 0.9.5 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
@@ -428,7 +447,7 @@ fn each_job_whose_result_the_script_takes_runs_in_every_run_and_hides_no_failure
     for job in JOBS {
         for line in ci_job(job).lines() {
             assert!(
-                !line.starts_with("    if:"),
+                !line.starts_with("    if:") || (job == "file-size" && line == FILE_SIZE_IF),
                 "the `{job}` job skips some runs, such as the daily schedule, and the report of a \
                  run on main that skips it has no result for what it judges: {line}"
             );
@@ -446,7 +465,7 @@ fn the_results_job_needs_each_job_and_gives_the_script_its_result() {
     let needs = format!("needs: [{}]", JOBS.join(", "));
     assert!(results.contains(&needs), "no `{needs}`");
     for job in JOBS {
-        let variable = job.to_uppercase();
+        let variable = job.to_uppercase().replace('-', "_");
         let env = format!(" {variable}: ${{{{ needs.{job}.result }}}}");
         assert!(results.contains(&env), "no `{env}`");
         let argument = format!("\"{job}=${variable}\"");
@@ -508,21 +527,57 @@ fn the_standards_job_gates_each_pull_request_and_compliance_calls_the_same_trew_
 }
 
 #[test]
-fn repo_standards_toml_binds_repo_1_to_agents_md_with_no_exception() {
+fn repo_standards_toml_binds_repo_1_and_repo_12_with_no_exception() {
     let map = table("repo-standards.toml");
     assert_eq!(string(&map, "schema"), "repo-standards/adoption/v1");
     let bindings = tables(&map, "binding");
-    let [binding] = bindings.as_slice() else {
-        panic!("repo-standards.toml binds one rule: {bindings:?}");
+    let [repo_1, repo_12] = bindings.as_slice() else {
+        panic!("repo-standards.toml binds two rules: {bindings:?}");
     };
-    assert_eq!(string(binding, "rule"), "REPO-1");
+    assert_eq!(string(repo_1, "rule"), "REPO-1");
     assert_eq!(
-        strings(binding, "owners"),
+        strings(repo_1, "owners"),
         BTreeSet::from(["AGENTS.md".to_owned()])
+    );
+    assert_eq!(string(repo_12, "rule"), "REPO-12");
+    assert_eq!(
+        strings(repo_12, "owners"),
+        BTreeSet::from([
+            ".github/workflows/ci.yml".to_owned(),
+            "every source file".to_owned()
+        ])
     );
     assert!(
         tables(&map, "exception").is_empty(),
-        "REPO-1 holds every AGENTS.md to its limit"
+        "REPO-1 holds every AGENTS.md to its limit, and REPO-12 every source file to 400 lines"
+    );
+}
+
+#[test]
+fn the_file_size_job_calls_file_size_yml_at_the_commit_that_the_index_names() {
+    let index = table("standards/repo-standards.toml");
+    let rules = index
+        .get("rules")
+        .and_then(toml::Value::as_table)
+        .expect("the index lists its rules under [rules]");
+    assert!(
+        rules.contains_key("REPO-12"),
+        "the index's commit of crumbkit/standards holds REPO-12"
+    );
+    let call = format!(
+        "uses: crumbkit/standards/.github/workflows/file-size.yml@{}",
+        string(&index, "commit")
+    );
+    let file_size = ci_job("file-size");
+    assert!(
+        file_size.contains(&call),
+        "the `file-size` job calls file-size.yml at the commit that \
+         standards/repo-standards.toml names, so the workflow and the \
+         bin/file-size it downloads move together: no `{call}`"
+    );
+    assert!(
+        file_size.lines().any(|line| line == FILE_SIZE_IF),
+        "the `file-size` job runs on each pull request and in each run on main: {file_size}"
     );
 }
 
