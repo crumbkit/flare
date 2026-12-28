@@ -144,7 +144,7 @@ async fn writes_that_meet_a_running_or_finished_delete_leave_nothing_in_the_tabl
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_delete_leaves_a_share_whose_id_shares_its_first_30_characters_as_it_was() {
+async fn a_delete_leaves_a_share_whose_id_begins_with_the_same_30_characters_as_it_was() {
     let (config, stores) = stores().await;
     let deleted = Seeded::new([7; 16], 3);
     let mut kept_id = [7; 16];
