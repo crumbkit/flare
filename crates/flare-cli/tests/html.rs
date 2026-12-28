@@ -125,10 +125,6 @@ fn share_refuses_an_empty_an_oversized_and_a_non_utf8_html_file_before_any_reque
     let empty = page(&home, "empty.html", "");
     let big = page(&home, "big.html", &"a".repeat(4 * 1024 * 1024 + 1));
     let binary = home.path().join("binary.html");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test writes its fixture files directly"
-    )]
     std::fs::write(&binary, [0xff_u8, 0xfe, b'<']).unwrap();
     let cases: [(&PathBuf, &str); 3] = [
         (&empty, "flare::shares::invalid"),
@@ -220,10 +216,6 @@ fn an_oversized_or_non_utf8_html_file_asks_for_the_repair_then_the_same_share() 
     let home = logged_in(&api);
     let big = page(&home, "big.html", &"a".repeat(4 * 1024 * 1024 + 1));
     let binary = home.path().join("binary.html");
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test writes its fixture files directly"
-    )]
     std::fs::write(&binary, [0xff_u8, 0xfe, b'<']).unwrap();
     let cases: [(&PathBuf, &str, &str); 2] = [
         (

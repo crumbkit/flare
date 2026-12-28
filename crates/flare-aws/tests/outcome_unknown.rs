@@ -304,10 +304,6 @@ async fn a_lost_revoke_by_an_admin_whose_role_ends_meanwhile_does_not_answer_suc
         .unwrap();
     let dropping = Shares::new(faulty.shares, faulty.grants);
     let (revoked, ()) = tokio::join!(dropping.revoke(&admin, &id, &bob), async {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test lets the admin's revoke start before the owner's revokes"
-        )]
         tokio::time::sleep(std::time::Duration::from_millis(400)).await;
         working.revoke(&owner, &id, &admin_email).await.unwrap();
         working.revoke(&owner, &id, &bob).await.unwrap();

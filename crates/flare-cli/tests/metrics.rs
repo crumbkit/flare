@@ -210,10 +210,6 @@ fn flare_metrics_refuses_a_file_it_cannot_read_and_reads_one_it_can() {
 
 /// Runs the binary with `args` and `input` on its standard input.
 fn run_with_input(home: &Home, args: &[&str], input: &str) -> Ran {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the built binary with input on a pipe"
-    )]
     let mut child = home
         .command(args)
         .stdin(Stdio::piped())

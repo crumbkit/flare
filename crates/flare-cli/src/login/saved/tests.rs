@@ -381,18 +381,10 @@ fn a_label_change_waits_for_another_commands_lock_on_the_labels_file() {
     .unwrap();
     let changing = {
         let env = env.clone();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test joins the thread before it ends"
-        )]
         std::thread::spawn(move || {
             remember_label(&env, &origin("https://flare.example"), &good("label"))
         })
     };
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test shows that nothing is written while the lock is held, which no signal shows"
-    )]
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
         !flare.join("labels.json").exists(),
@@ -446,18 +438,10 @@ fn a_cursor_save_waits_for_another_commands_lock_on_the_cursors_file() {
     let cursor = flare_contract::Cursor::try_from("fc1.AAAAAAAAAAE").unwrap();
     let saving = {
         let env = env.clone();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test joins the thread before it ends"
-        )]
         std::thread::spawn(move || {
             crate::cursors::save(&env, &origin("https://flare.example"), &inbox(), cursor)
         })
     };
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test shows that nothing is written while the lock is held, which no signal shows"
-    )]
     std::thread::sleep(std::time::Duration::from_millis(300));
     assert!(
         !flare.join("cursors.json").exists(),

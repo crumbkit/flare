@@ -349,10 +349,6 @@ async fn a_person_without_access_asks_in_a_browser_and_the_owner_sees_who_asked(
         "{}",
         page.body
     );
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_ACCESS_JOURNEY") else {
         return;
     };

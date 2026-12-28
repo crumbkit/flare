@@ -133,10 +133,6 @@ fn the_grant_line_renders_against_flares_own_grant_command_and_quotes_each_value
 /// in a fresh directory that prints each argument followed by a NUL, and
 /// the names of the files the line made in that directory.
 #[cfg(unix)]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test writes a stub program and runs the grant line through a shell, as an owner would paste it"
-)]
 fn run_in_shell(line: &str, name: &str) -> (Vec<String>, Vec<String>) {
     use std::os::unix::fs::PermissionsExt as _;
     let dir = std::env::temp_dir().join(format!(

@@ -354,7 +354,6 @@ fn a_login_whose_keychain_refuses_the_token_gives_its_label_to_the_next_login() 
     let home = Home::new();
     let refusing = home.script("refusing-security", "exit 1\n");
     api.issue();
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let refused = home
         .command(&["login", &api.origin, "--json"])
         .env("FLARE_KEYCHAIN", refusing)
@@ -380,7 +379,6 @@ fn a_login_with_no_keychain_program_opens_no_browser_and_makes_no_exchange_and_n
     let home = Home::new();
     let missing = home.path().join("no-such-security");
     api.issue();
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let refused = home
         .command(&["login", &api.origin, "--json"])
         .env("FLARE_KEYCHAIN", &missing)
@@ -1957,7 +1955,6 @@ fn a_login_whose_browser_opener_or_keychain_save_fails_hands_the_sign_in_to_a_pe
     let terminal = json!({"kind": "terminal", "call": format!("flare login {}", api.origin)});
 
     let failing = home.script("failing-opener", "exit 3\n");
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["login", &api.origin, "--json"])
         .env("FLARE_KEYCHAIN", home.keychain())
@@ -1973,7 +1970,6 @@ fn a_login_whose_browser_opener_or_keychain_save_fails_hands_the_sign_in_to_a_pe
         "[ \"$1\" = \"-i\" ] && exit 51\nexit 44\n",
     );
     api.issue();
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["login", &api.origin, "--json"])
         .env("FLARE_KEYCHAIN", refusing)

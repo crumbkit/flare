@@ -224,10 +224,6 @@ fn crumbkit_standards_toml_binds_each_rule_of_each_adopted_profile_once() {
 /// workspace names as a normal or build dependency: the crates whose
 /// profiles KIT-7 asks flare to adopt. A dev-dependency such as
 /// crumbkit-test needs none.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs cargo metadata, as KIT-7's check names it"
-)]
 fn profiled_dependencies() -> BTreeSet<String> {
     let output = Command::new(env!("CARGO"))
         .args([
@@ -530,10 +526,6 @@ fn repo_standards_toml_binds_repo_1_to_agents_md_with_no_exception() {
 }
 
 /// Runs scripts/compliance-results.sh with `args`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs the script as CI's results job does"
-)]
 fn script(args: &[&str]) -> Output {
     Command::new("sh")
         .arg(root().join("scripts/compliance-results.sh"))

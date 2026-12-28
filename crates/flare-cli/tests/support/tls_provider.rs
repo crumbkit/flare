@@ -134,18 +134,10 @@ impl Provider {
             redeemed: HashSet::new(),
             next_code: 0,
         }));
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the provider's tasks end with the test's runtime"
-        )]
         tokio::spawn(async move {
             while let Ok((stream, _)) = listener.accept().await {
                 let acceptor = acceptor.clone();
                 let state = Arc::clone(&state);
-                #[expect(
-                    clippy::disallowed_methods,
-                    reason = "each connection's task ends with the connection or the test's runtime"
-                )]
                 tokio::spawn(async move {
                     let Ok(stream) = acceptor.accept(stream).await else {
                         return;

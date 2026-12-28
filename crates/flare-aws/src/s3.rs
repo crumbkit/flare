@@ -75,10 +75,6 @@ impl Bucket {
 
     /// A bucket on a port that nothing listens on.
     #[cfg(test)]
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "s3.rs owns the S3 client (SVC-12), and its tests build one that reaches nothing"
-    )]
     pub(crate) fn unreachable() -> Self {
         let config = aws_sdk_s3::Config::builder()
             .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())

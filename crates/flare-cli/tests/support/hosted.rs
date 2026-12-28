@@ -121,10 +121,6 @@ impl Server {
     /// Ctrl-C, and waits for it to end.
     pub fn stop_with(mut self, signal: &str) -> Stopped {
         let id = self.guard.child().id().to_string();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test stops the built binary with a signal"
-        )]
         let status = Command::new("kill")
             .args([&format!("-{signal}"), &id])
             .status()
@@ -160,10 +156,6 @@ pub fn wait_for(what: &str, mut ready: impl FnMut() -> bool) {
             crumbkit_clock::since(start) < WAIT,
             "timed out waiting for {what}"
         );
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test polls a child process and a file it cannot wait on"
-        )]
         std::thread::sleep(Duration::from_millis(50));
     }
 }
@@ -361,7 +353,6 @@ impl Rig {
 
     /// Runs `flare serve` with `args` after `serve` to its end.
     pub fn serve_to_end_with(&self, args: &[&str]) -> Ran {
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let output = self.serve_command(args).output().unwrap();
         Ran::from(output)
     }
@@ -382,10 +373,6 @@ impl Rig {
     pub fn serve_where(&self, args: &[&str], vars: &[(&str, &str)]) -> Server {
         let log = self.home.path().join("serve.log");
         let out = self.home.path().join("serve.out");
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes the server's log and document to scratch files"
-        )]
         let (file, printed) = (
             std::fs::File::create(&log).unwrap(),
             std::fs::File::create(&out).unwrap(),
@@ -395,7 +382,6 @@ impl Rig {
         command
             .stdout(Stdio::from(printed))
             .stderr(Stdio::from(file));
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let guard = Guard::new(command.spawn().unwrap());
         let mut server = Server { guard, log, out };
         let client = Client::new();
@@ -595,7 +581,6 @@ impl Rig {
     pub fn sharing(&self, args: &[&str]) -> Ran {
         let mut command = self.command(args);
         command.env("FLARE_KEYCHAIN", self.home.keychain());
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let output = command.output().unwrap();
         Ran::from(output)
     }
@@ -609,7 +594,6 @@ impl Rig {
             .env("FLARE_KEYCHAIN", self.home.keychain())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let child = Guard::new(command.spawn().unwrap());
         wait_for("flare login to open the browser", || {
             !self.home.opened().is_empty()

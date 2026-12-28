@@ -39,10 +39,6 @@ fn symbols(versions: &[&str]) -> String {
 
 /// Runs scripts/glibc-floor.sh on a binary whose dynamic symbols name
 /// `versions`, with the floor `floor`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test runs the workflow's script with a fake objdump"
-)]
 fn floor_check(versions: &[&str], floor: &str) -> Output {
     let scratch = Scratch::new();
     let bin = scratch.path().join("bin");

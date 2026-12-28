@@ -63,10 +63,6 @@ impl Bundle {
         self.scratch.path().join("dist")
     }
 
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test writes its fixture files directly"
-    )]
     fn write(&self, file: &str, text: &str) {
         std::fs::write(self.dist().join(file), text).unwrap();
     }

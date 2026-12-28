@@ -284,10 +284,6 @@ async fn a_reader_picks_an_older_version_sees_the_banner_and_compares_it_with_th
     let folded = get(&api, &bob, &format!("/s/{long}/compare?from=1&to=15")).await;
     assert_eq!(folded.status, 200, "{}", folded.body);
     assert_eq!(folded.body.matches("<details class=\"fold\">").count(), 1);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_VERSIONS_JOURNEY") else {
         return;
     };

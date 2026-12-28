@@ -47,7 +47,6 @@ fn traced(command: std::process::Command) -> Ran {
 /// Runs `command` with `TRACEPARENT` set to `caller`, to its end.
 fn traced_by(mut command: std::process::Command, caller: &str) -> Ran {
     command.env("TRACEPARENT", caller);
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = command.output().unwrap();
     Ran::from(output)
 }

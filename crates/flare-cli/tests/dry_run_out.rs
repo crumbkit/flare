@@ -44,7 +44,6 @@ fn home() -> (Home, PathBuf) {
 fn dry_run(home: &Home, work: &Path, file: &str, out: &str, extra: &[&str]) -> Ran {
     let mut args = vec!["share", file, "--dry-run", "--out", out];
     args.extend_from_slice(extra);
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home.command(&args).current_dir(work).output().unwrap();
     Ran::from(output)
 }
@@ -127,10 +126,6 @@ fn out_that_reaches_the_shared_file_through_a_linked_folder_is_refused() {
 fn out_that_is_a_hard_link_to_the_shared_file_is_refused() {
     let (home, work) = home();
     for (file, link) in [("notes.md", "hard.md"), ("page.html", "hard.html")] {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test gives the shared file a second name"
-        )]
         std::fs::hard_link(work.join(file), work.join(link)).unwrap();
         refused(&home, &work, file, link);
     }
@@ -179,7 +174,6 @@ fn out_that_is_an_image_of_the_shared_document_is_refused_by_path_and_by_link() 
     let png = b"\x89PNG\r\n\x1a\n and more bytes";
     std::fs::create_dir(work.join("img")).unwrap();
     let image = work.join("img").join("chart.png");
-    #[expect(clippy::disallowed_methods, reason = "the test writes its image")]
     std::fs::write(&image, png).unwrap();
     write(&work.join("shown.md"), "# Chart\n\n![c](img/chart.png)\n");
     symlink("img/chart.png", work.join("link.png")).unwrap();
@@ -248,7 +242,6 @@ fn a_dry_run_that_wrote_a_file_names_it_and_does_not_say_that_nothing_changed() 
         assert_eq!(json.stderr, "");
     }
     // Without --out the dry run writes nothing, and says so.
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["share", "notes.md", "--dry-run"])
         .current_dir(&work)

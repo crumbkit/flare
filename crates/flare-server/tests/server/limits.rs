@@ -357,10 +357,6 @@ async fn a_hosted_request_past_the_in_work_limit_answers_503_and_the_next_reques
     hosted.fake.token_reply(TokenReply::Hold);
     let held = hosted.callback(&query).cookie(&kept).bytes();
     let port = hosted.port;
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test awaits the request's task"
-    )]
     let first = tokio::spawn(async move { exchange(port, &held).await });
     let busy = first_reply(
         Duration::from_secs(5),
@@ -428,10 +424,6 @@ async fn a_hosted_client_that_reads_none_of_a_reply_loses_its_connection_after_t
     let mut requests = kept.repeat(PIPELINED - 1);
     requests.extend_from_slice(&one);
     stream.write_all(&requests).await.unwrap();
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the client reads nothing on purpose for longer than the write time"
-    )]
     tokio::time::sleep(Duration::from_secs(2)).await;
     let mut raw = Vec::new();
     let _ = tokio::time::timeout(Duration::from_secs(30), stream.read_to_end(&mut raw))

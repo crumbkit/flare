@@ -238,10 +238,6 @@ async fn an_owner_of_51_flares_follows_show_the_next_50_to_the_oldest_in_a_brows
     let alice = api.session("alice").await;
     let page = mine(&api, &alice, "/mine").await;
     assert_eq!(linked(&page.body).len(), 50, "{}", page.body);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_MINE_JOURNEY") else {
         return;
     };

@@ -16,10 +16,6 @@ use std::process::{Command, Output, Stdio};
 /// The program that the tests run: the one that `FLARE_TEST_PROGRAM` names,
 /// or the binary that Cargo built.
 pub fn program() -> OsString {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test reads its own settings from the environment"
-    )]
     std::env::var_os("FLARE_TEST_PROGRAM").unwrap_or_else(|| env!("CARGO_BIN_EXE_flare").into())
 }
 
@@ -77,7 +73,6 @@ impl Home {
     /// directories. The opener is a script that records the file it is
     /// given, so no test starts a browser.
     pub fn command(&self, args: &[&str]) -> Command {
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let mut command = Command::new(program());
         command
             .args(args)
@@ -94,7 +89,6 @@ impl Home {
 
     /// Runs the binary with `args` to its end.
     pub fn run(&self, args: &[&str]) -> Ran {
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let output = self.command(args).output().unwrap();
         Ran::from(output)
     }
@@ -132,19 +126,11 @@ impl Home {
 
 /// The `PATH` the binary gets.
 pub fn search_path() -> OsString {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test passes its own PATH on to the binary"
-    )]
     std::env::var_os("PATH").unwrap_or_default()
 }
 
 /// Writes a fixture file.
 pub fn write(path: &Path, text: &str) {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "a test writes its fixture files directly"
-    )]
     let mut file = std::fs::File::create(path).unwrap();
     file.write_all(text.as_bytes()).unwrap();
 }

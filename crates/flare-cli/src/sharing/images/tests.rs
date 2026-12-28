@@ -13,10 +13,6 @@ fn folder(name: &str) -> std::path::PathBuf {
 }
 
 /// Writes a GIF of `length` bytes at `path`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes the image file that a person would share"
-)]
 fn gif(path: &Path, length: usize) {
     let mut bytes = b"GIF89a".to_vec();
     bytes.resize(length, 0);
@@ -43,10 +39,6 @@ fn the_command_and_the_server_share_one_image_limit() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes a text file that the Markdown shows as an image"
-)]
 fn each_image_refusal_before_any_request_names_the_image_in_a_field() {
     let dir = folder("fields");
     let file = dir.join("doc.md");
@@ -74,10 +66,6 @@ fn each_image_refusal_before_any_request_names_the_image_in_a_field() {
 /// on disk is 0, so only the bounded read can refuse it; a writer feeds it
 /// one byte more than the limit.
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test makes its FIFO with mkfifo and writes into it as the growing image"
-)]
 fn an_image_that_grows_past_the_limit_is_refused_in_one_sentence() {
     let dir = folder("grows");
     let file = dir.join("doc.md");

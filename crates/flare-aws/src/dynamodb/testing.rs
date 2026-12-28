@@ -10,10 +10,6 @@ use aws_sdk_dynamodb::types::{
     AttributeDefinition, BillingMode, KeySchemaElement, KeyType, ScalarAttributeType,
 };
 
-#[expect(
-    clippy::disallowed_methods,
-    reason = "dynamodb.rs owns the DynamoDB client (SVC-12), and its tests build one for the stand-in"
-)]
 fn client(endpoint: &str) -> DynamoClient {
     let config = aws_sdk_dynamodb::Config::builder()
         .behavior_version(BehaviorVersion::latest())
@@ -37,10 +33,6 @@ impl Table {
     ///
     /// Panics when the variable is unset or the stand-in refuses the table.
     pub(crate) async fn fresh_on_stand_in() -> Self {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test reads its own settings from the environment"
-        )]
         let endpoint = std::env::var("FLARE_TEST_DYNAMODB").expect(
             "the flare-aws tests need FLARE_TEST_DYNAMODB: start the stand-ins as \
              crates/flare-aws/README.md says and set it to DynamoDB Local's URL",

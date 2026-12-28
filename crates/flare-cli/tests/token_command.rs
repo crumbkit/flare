@@ -185,10 +185,6 @@ fn a_helper_that_does_not_exist_fails_with_token_command_failed() {
 
 /// Whether the process `pid` still runs, as `kill -0` reads it.
 fn running(pid: &str) -> bool {
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test asks kill whether the helper that flare stopped still runs"
-    )]
     let status = std::process::Command::new("kill")
         .args(["-0", pid])
         .stderr(std::process::Stdio::null())

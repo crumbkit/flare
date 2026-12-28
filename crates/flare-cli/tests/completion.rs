@@ -37,7 +37,6 @@ fn root_verbs() -> Vec<String> {
 fn completing(home: &Home, words: &[&str]) -> Ran {
     let mut args = vec!["--", "flare"];
     args.extend_from_slice(words);
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&args)
         .env("COMPLETE", "fish")
@@ -78,7 +77,6 @@ fn completion_print_without_a_shell_and_without_shell_set_names_the_flag() {
     unset.assert_failed("flare::shell::unset");
     assert!(unset.all().contains("--shell"), "{}", unset.all());
     // The twin: SHELL names the shell.
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["completion", "print"])
         .env("SHELL", "/bin/zsh")

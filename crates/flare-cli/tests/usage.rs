@@ -48,7 +48,6 @@ fn lines(home: &Home) -> Vec<serde_json::Value> {
 fn run_in(home: &Home, dir: &Path, vars: &[(&str, &str)], args: &[&str]) -> Ran {
     let mut command = home.command(args);
     command.current_dir(dir).envs(vars.iter().copied());
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = command.output().unwrap();
     Ran::from(output)
 }

@@ -21,10 +21,6 @@ fn scratch(name: &str) -> PathBuf {
 }
 
 /// Writes `contents` to `name` in `directory` with `mode`.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "a test writes its fixture file directly, outside the atomic writer"
-)]
 fn file(directory: &Path, name: &str, contents: &[u8], mode: u32) -> PathBuf {
     let path = directory.join(name);
     fs::write(&path, contents).unwrap();
@@ -108,10 +104,6 @@ fn a_directory_is_refused_and_a_file_in_it_is_read() {
 }
 
 #[test]
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test makes its FIFO with mkfifo, because the crate forbids the unsafe libc call"
-)]
 fn a_fifo_is_refused_without_blocking_and_a_file_in_its_place_is_read() {
     let directory = scratch("fifo");
     let fifo = directory.join("secret");

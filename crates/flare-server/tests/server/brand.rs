@@ -350,10 +350,6 @@ async fn a_reader_sees_the_brand_and_picks_dark_light_and_system_appearance_in_a
         assert_eq!(page.status, status, "{path}: {}", page.body);
         assert!(page.body.contains("Acme Research</span>"), "{}", page.body);
     }
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_BRAND_JOURNEY") else {
         return;
     };

@@ -60,10 +60,6 @@ fn usage(home: &Home) -> Vec<Value> {
 }
 
 /// Waits up to `limit` for `done`, checking every 20 ms.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test polls a process and a file that another process changes, which no signal reports"
-)]
 fn within(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
     let started = crumbkit_clock::now();
     while crumbkit_clock::since(started) < limit {
@@ -76,10 +72,6 @@ fn within(limit: Duration, mut done: impl FnMut() -> bool) -> bool {
 }
 
 /// Whether a process with the id `pid` still runs.
-#[expect(
-    clippy::disallowed_methods,
-    reason = "the test asks kill whether the token command still runs"
-)]
 fn alive(pid: &str) -> bool {
     Command::new("kill")
         .args(["-0", pid])
@@ -94,7 +86,6 @@ fn alive(pid: &str) -> bool {
 /// SIGINT ends a program, that the program has ended, and that flare wrote
 /// one usage line marked as interrupted.
 #[expect(
-    clippy::disallowed_methods,
     clippy::disallowed_types,
     reason = "the test starts the built binary, sends it SIGINT with kill and waits for it"
 )]

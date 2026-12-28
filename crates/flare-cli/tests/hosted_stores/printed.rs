@@ -369,10 +369,6 @@ fn the_stand_ins_logs_print_the_source_lines_settings_and_exceptions_and_no_key_
     let mut path = std::ffi::OsString::from(&fake);
     path.push(":");
     path.push(search_path());
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the test runs the workflow's script with a fake docker"
-    )]
     let output = std::process::Command::new("sh")
         .arg(root().join("scripts/stand-in-logs.sh"))
         .env("PATH", path)

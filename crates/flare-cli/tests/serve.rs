@@ -159,7 +159,6 @@ fn closed_port() -> u16 {
 /// never reaches AWS.
 fn serve_hosted(home: &Home) -> Ran {
     let closed = format!("http://127.0.0.1:{}", closed_port());
-    #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = home
         .command(&["serve"])
         .current_dir(home.path())

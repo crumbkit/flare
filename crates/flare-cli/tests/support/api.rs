@@ -87,10 +87,6 @@ impl FakeApi {
             requests: Arc::new(Mutex::new(Vec::new())),
         };
         let served = api.clone();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the fake API's thread answers until the test process ends"
-        )]
         std::thread::spawn(move || {
             for stream in listener.incoming().flatten() {
                 served.answer(stream);
@@ -244,10 +240,6 @@ impl FakeApi {
             // A server that reads the request and never answers. This
             // thread answers nothing more for a minute, which outlasts
             // every test that uses it.
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the fake stands for a server that hangs, which only a held connection shows"
-            )]
             std::thread::sleep(std::time::Duration::from_secs(60));
             drop(stream);
             return;
@@ -404,7 +396,6 @@ curl -s --max-time 5 "http://127.0.0.1:$port/callback?state=$state&cancelled=1" 
         } else {
             self.login_opener(None)
         };
-        #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
         let output = self
             .command(args)
             .env("FLARE_KEYCHAIN", keychain)

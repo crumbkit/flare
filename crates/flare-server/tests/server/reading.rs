@@ -378,10 +378,6 @@ async fn the_sample_share_renders_for_the_acceptance_journey() {
     assert!(page.body.contains(BADGE), "{}", page.body);
     let style = api.hosted.get("/flare/style.css").send().await;
     assert_eq!(style.status, 200);
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "the acceptance journey names the directory for this test's output"
-    )]
     let Some(directory) = std::env::var_os("FLARE_READING_SAMPLE") else {
         return;
     };
@@ -393,10 +389,6 @@ async fn the_sample_share_renders_for_the_acceptance_journey() {
         ("policy.txt", policy.as_str()),
         ("style.css", style.body.as_str()),
     ] {
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "the test writes fixture files for the acceptance journey, which nothing else reads"
-        )]
         std::fs::write(directory.join(name), text).unwrap();
     }
 }
@@ -505,10 +497,6 @@ async fn a_reader_comments_and_replies_in_a_browser_and_sees_both_after_a_reload
         "{}",
         page.body
     );
-    #[expect(
-        clippy::disallowed_methods,
-        reason = "CI names the ui/flare directory for the journey this test starts"
-    )]
     let Some(ui) = std::env::var_os("FLARE_COMMENTS_JOURNEY") else {
         return;
     };
@@ -636,10 +624,6 @@ async fn the_thread_that_answers_requests_keeps_running_while_a_reading_page_ren
     let beats = async {
         let (mut last, mut longest) = (crumbkit_clock::now(), Duration::ZERO);
         while !done.get() {
-            #[expect(
-                clippy::disallowed_methods,
-                reason = "the beat measures how long the thread stands still, so it waits on time itself"
-            )]
             tokio::time::sleep(Duration::from_millis(5)).await;
             longest = longest.max(crumbkit_clock::since(last));
             last = crumbkit_clock::now();

@@ -225,10 +225,6 @@ mod linux {
         let png = base64::engine::general_purpose::STANDARD
             .decode(PNG)
             .unwrap();
-        #[expect(
-            clippy::disallowed_methods,
-            reason = "a test writes its fixture files directly"
-        )]
         let mut image = std::fs::File::create(rig.home.path().join("chart.png")).unwrap();
         image.write_all(&png).unwrap();
         let shared = rig
