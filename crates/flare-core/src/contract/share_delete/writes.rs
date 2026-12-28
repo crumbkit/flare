@@ -14,7 +14,7 @@ use crate::{
 
 /// What each write answered, as text, in the order [`write_all`] runs
 /// them.
-type Answers = [String; 9];
+type Answers = [String; 10];
 
 /// The comment that [`two_shares`] writes on the share before any mark, so
 /// a reply has a parent.
@@ -43,9 +43,9 @@ fn comment(
 }
 
 /// Runs a publish, a grant, a comment, a reply, an access request, a link
-/// from the share, a link to it, an activity entry and a seen mark on
-/// `share`, whose response target is `other`, and writes down each
-/// answer.
+/// from the share, a link to it, an activity entry for a link each way and
+/// a seen mark on `share`, whose response target is `other`, and writes
+/// down each answer.
 async fn write_all<S, G, C, A, R, N>(
     stores: (&S, &G, &C, &A, &R, &N),
     people: &DeleteFixture,
@@ -97,6 +97,9 @@ where
     let link = NewLink::new(other.clone(), share.clone(), first, at).at_position(Position::new(1));
     let entry = NewEntry::new(Reader::Person(people.reader.clone()), link);
     let indexed = responses.index(vec![entry]).await;
+    let link = NewLink::new(share.clone(), other.clone(), first, at).at_position(Position::new(1));
+    let entry = NewEntry::new(Reader::Person(people.reader.clone()), link);
+    let indexed_from = responses.index(vec![entry]).await;
     let mark = SeenMark::new(Position::new(1), first, at);
     let marked = seen.mark(&people.reader, share, mark).await;
     Ok([
@@ -108,6 +111,7 @@ where
         format!("{from:?}"),
         format!("{to:?}"),
         format!("{indexed:?}"),
+        format!("{indexed_from:?}"),
         format!("{marked:?}"),
     ])
 }
@@ -211,13 +215,14 @@ fn refused() -> Answers {
         response(),
         response(),
         response(),
+        response(),
         format!("{:?}", Err::<(), _>(SeenStoreError::ShareMissingOrDeleting)),
     ]
 }
 
 /// After a share's mark, a publish answers not found, and a grant, a
 /// comment, a reply, an access request, a link from or to it, an activity
-/// entry and a seen mark each answer that the share does not exist or is
+/// entry for a link either way and a seen mark each answer that the share does not exist or is
 /// being deleted; none of them writes anything.
 ///
 /// # Errors

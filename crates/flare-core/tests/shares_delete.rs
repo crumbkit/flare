@@ -279,3 +279,12 @@ fn a_store_that_stops_answering_leaves_the_share_marked_and_unreadable() {
     block_on(finish_delete(&site.deletes, &site.files, &mark)).unwrap();
     assert_eq!(site.marked(1), None);
 }
+
+#[test]
+fn a_marks_debug_text_names_the_share_and_not_the_owner() {
+    let site = site();
+    let mark = site.begin(&alice(), 1).unwrap();
+    let text = format!("{mark:?}");
+    assert!(text.contains(id(1).as_str()), "{text}");
+    assert!(!text.contains("alice"), "{text}");
+}
