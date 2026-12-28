@@ -34,7 +34,7 @@ flare share notes/outside.md --dry-run
   fails with flare::images::outside_folder
   hint
 
-flare share dotted.md --dry-run
+flare share spaced.md --dry-run
   fails with flare::images::bad_path
   hint
 

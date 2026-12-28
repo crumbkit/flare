@@ -118,17 +118,26 @@ const STARTS: &[Failing<'_>] = &[
             "missing/review.html",
         ],
     ),
-    Failing::new(code("flare::images::missing"), &["share", "missing.md", "--dry-run"])
-        .dir(IMAGES),
+    Failing::new(
+        code("flare::images::missing"),
+        &["share", "missing.md", "--dry-run"],
+    )
+    .dir(IMAGES),
     Failing::new(
         code("flare::images::outside_folder"),
         &["share", "notes/outside.md", "--dry-run"],
     )
     .dir(IMAGES),
-    Failing::new(code("flare::images::bad_path"), &["share", "dotted.md", "--dry-run"])
-        .dir(IMAGES),
-    Failing::new(code("flare::images::too_many"), &["share", "many.md", "--dry-run"])
-        .dir(IMAGES),
+    Failing::new(
+        code("flare::images::bad_path"),
+        &["share", "spaced.md", "--dry-run"],
+    )
+    .dir(IMAGES),
+    Failing::new(
+        code("flare::images::too_many"),
+        &["share", "many.md", "--dry-run"],
+    )
+    .dir(IMAGES),
     Failing::new(
         code("flare::images::format_refused"),
         &["share", "text.md", "--dry-run"],
@@ -149,8 +158,9 @@ const STARTS: &[Failing<'_>] = &[
 ];
 
 /// The invented Markdown files whose images the dry runs of `flare share`
-/// refuse. Each image path points at no file, at a file outside the
-/// document's folder, or at a text file, and a dry run writes nothing.
+/// refuse. Their image paths point at no file, at a file outside the
+/// document's folder or at a text file, one path holds a space, and one
+/// document shows eleven images. A dry run writes nothing.
 const IMAGES: &str = "tests/fixtures/images";
 
 /// The reason for each image code that only the server's decoding or its
@@ -159,7 +169,8 @@ const IMAGE_ANSWER: &str = "Only a flare server's answer carries it, because onl
 
 /// The reason for each image code that only an image larger than a fixture
 /// should be provokes.
-const IMAGE_SIZE: &str = "Only an image file of more than 4 MiB provokes it, and the suite keeps no fixture that large.";
+const IMAGE_SIZE: &str =
+    "Only an image file of more than 4 MiB provokes it, and the suite keeps no fixture that large.";
 
 /// The reason for each area whose codes only a flare server's answer
 /// carries.

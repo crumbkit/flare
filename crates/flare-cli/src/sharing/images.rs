@@ -51,9 +51,12 @@ pub(crate) struct LocalPart {
     pub(crate) bytes: Vec<u8>,
 }
 
-/// The refusal `code` that the server would send for `image`.
+/// The refusal `code` that the server would send for `image`, which
+/// carries the image's path in its `image` field.
 fn refused(code: ApiCode, image: &str, problem: &str) -> Failed {
-    Refused::new(code, Some(format!("the image {image} {problem}")), "").into()
+    Refused::new(code, Some(format!("the image {image} {problem}")), "")
+        .for_image(image)
+        .into()
 }
 
 /// The refusal of `image`, which grew past `limit` bytes after its length
