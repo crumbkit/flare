@@ -520,14 +520,14 @@ jobs:
   # trew's judgement of the rules that the indexes in standards/ declare a
   # limit or a pin for, such as REPO-1's limit of 200 words on each
   # AGENTS.md (repo-standards.toml). The reusable workflow runs `trew
-  # validate` and `trew report --gate`, which fails when a rule is failing
-  # or not_readable, and uploads nothing. It runs on each pull request,
-  # and the ruleset requires its check, `standards / compliance`. It calls
-  # the same commit as `compliance`, after the same jobs, whatever their
-  # results unless the run was cancelled, and passes GitHub's `needs` to
-  # trew, so a failed, cancelled or skipped `file-size` job fails REPO-12
-  # or leaves it not_readable, and the check fails. A failed `skill` job
-  # fails KIT-SKILL-1 the same way.
+  # validate`, `trew results from-jobs` and `trew report --gate`, which
+  # fails when a rule is failing or not_readable, and uploads nothing. It
+  # runs on each pull request, and the ruleset requires its check,
+  # `standards / compliance`. It calls the same commit as `compliance`,
+  # after the same jobs, whatever their results unless the run was
+  # cancelled, and passes GitHub's `needs` to trew, so a failed, cancelled
+  # or skipped `file-size` job fails REPO-12 or leaves it not_readable, and
+  # the check fails. A failed `skill` job fails KIT-SKILL-1 the same way.
   standards:
     needs: [lane, flare, reading, ui, hosted, skill, file-size]
     if: >-
