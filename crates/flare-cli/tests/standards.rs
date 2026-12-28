@@ -1,8 +1,9 @@
 //! The checks that flare's standards.toml adopts the Rust standards and the
 //! rules of crumbkit's standard for each crumbkit crate flare uses, that
-//! scripts/compliance-results.sh gives each rule that a CI job checks, and
-//! each case of the suite `gates`, its job's result, that each of those jobs
-//! runs in every run that reports, that the `skill` job runs the skill
+//! its `[[job]]` entries give each rule that a CI job checks, and each case
+//! of the suite `gates`, its job's result, that the `compliance` job passes
+//! those jobs' results to trew, that each of those jobs runs in every run
+//! that reports, that the `skill` job runs the skill
 //! check that KIT-SKILL-1 names, and that the `file-size` job runs the
 //! REPO-12 check at the commit that the repo-standards index names.
 #![cfg(test)]
@@ -10,10 +11,10 @@
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Output};
+use std::process::Command;
 
 /// Each rule that CI judges, with every job that runs one of its checks, in
-/// the order the script prints them. The shared lane's clippy and tests
+/// the order that each job's `[[job]]` in standards.toml lists them. The shared lane's clippy and tests
 /// judge every adopted rule of crumbkit's standard but KIT-SKILL-1, whose
 /// check is the `skill` job, and KIT-1, KIT-3 and KIT-USE-1, which a review
 /// in standards.toml judges instead. The shared lane's clippy, deny and tests
@@ -57,14 +58,15 @@ const PINNED_RULE: &str = "rust-standards/BASE-58";
 /// by the version pin in its index, which it reads as ui/.node-version.
 const PINNED_TYPESCRIPT_RULE: &str = "typescript-standards/BASE-35";
 
-/// The cases of the suite `gates`, in the order the script prints them. Each
-/// is the job of ci.yml with that name, and the ruleset of main requires all
-/// of them.
+/// The cases of the suite `gates`. Each is the job of ci.yml with that name,
+/// and the ruleset of main requires all of them. Each case is the last id of
+/// its job's `[[job]]` in standards.toml.
 const GATES: [&str; 5] = ["lane", "flare", "reading", "ui", "hosted"];
 
-/// The jobs whose results the script takes, in the order CI passes them:
-/// the cases of the suite `gates`, and the `skill` and `file-size` jobs,
-/// which are not required.
+/// The CI jobs whose results the `compliance` job passes to trew, in the
+/// order of their `[[job]]` entries in standards.toml: the cases of the
+/// suite `gates`, and the `skill` and `file-size` jobs, which are not
+/// required.
 const JOBS: [&str; 7] = [
     "lane",
     "flare",
@@ -77,8 +79,8 @@ const JOBS: [&str; 7] = [
 
 /// The condition of the `file-size` job. crumbkit/standards' file-size.yml
 /// fails a run on a ref other than main that is not a pull request, so the
-/// job skips one; the `results` job runs on main alone, so the job runs in
-/// every run that reports.
+/// job skips one; the `compliance` job runs on main alone, so the job runs
+/// in every run that reports.
 const FILE_SIZE_IF: &str =
     "    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'";
 
@@ -188,7 +190,7 @@ fn reviewed_rules() -> BTreeSet<String> {
 #[test]
 fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_indexes() {
     let standards = table("standards.toml");
-    assert_eq!(string(&standards, "schema"), "trew/standards/v2");
+    assert_eq!(string(&standards, "schema"), "trew/standards/v3");
     assert_eq!(string(&standards, "repository"), "crumbkit/flare");
     let adopted: Vec<(&str, &str)> = tables(&standards, "adopt")
         .into_iter()
@@ -443,7 +445,7 @@ fn the_skill_job_installs_the_cargo_crumbkit_of_the_crumbkit_release_that_the_ma
 }
 
 #[test]
-fn each_job_whose_result_the_script_takes_runs_in_every_run_and_hides_no_failure() {
+fn each_job_whose_result_trew_takes_runs_in_every_run_and_hides_no_failure() {
     for job in JOBS {
         for line in ci_job(job).lines() {
             assert!(
@@ -460,21 +462,92 @@ fn each_job_whose_result_the_script_takes_runs_in_every_run_and_hides_no_failure
 }
 
 #[test]
-fn the_results_job_needs_each_job_and_gives_the_script_its_result() {
-    let results = ci_job("results");
-    let needs = format!("needs: [{}]", JOBS.join(", "));
-    assert!(results.contains(&needs), "no `{needs}`");
-    for job in JOBS {
-        let variable = job.to_uppercase().replace('-', "_");
-        let env = format!(" {variable}: ${{{{ needs.{job}.result }}}}");
-        assert!(results.contains(&env), "no `{env}`");
-        let argument = format!("\"{job}=${variable}\"");
-        assert!(results.contains(&argument), "no `{argument}`");
+fn the_compliance_job_passes_each_jobs_result_to_trew_on_main() {
+    let compliance = ci_job("compliance");
+    let needs = JOBS.join(", ");
+    assert!(
+        compliance.contains(&format!("    needs: [{needs}]\n")),
+        "the `compliance` job runs after {needs}: {compliance}"
+    );
+    for condition in [
+        "!cancelled()",
+        "github.event_name != 'pull_request'",
+        "github.event_name != 'merge_group'",
+        "github.ref == 'refs/heads/main'",
+    ] {
+        assert!(
+            compliance.contains(condition),
+            "the `compliance` job runs only when {condition}: {compliance}"
+        );
     }
+    assert!(
+        compliance.contains("    with:\n      needs: ${{ toJSON(needs) }}"),
+        "the `compliance` job passes GitHub's `needs` to trew: {compliance}"
+    );
+    assert!(
+        !compliance.contains("results-artifact"),
+        "the `compliance` job reports with no results artifact: {compliance}"
+    );
 }
 
 #[test]
-fn standards_toml_declares_the_suite_gates_with_the_cases_that_the_script_prints() {
+fn each_jobs_entry_judges_the_rules_that_the_job_checks_and_then_its_case() {
+    let standards = table("standards.toml");
+    let entries: Vec<(&str, Vec<String>)> = tables(&standards, "job")
+        .into_iter()
+        .map(|entry| {
+            let judges = entry
+                .get("judges")
+                .and_then(toml::Value::as_array)
+                .map(|ids| {
+                    ids.iter()
+                        .filter_map(|id| id.as_str().map(str::to_owned))
+                        .collect()
+                })
+                .unwrap_or_default();
+            (string(entry, "name"), judges)
+        })
+        .collect();
+    let expected: Vec<(&str, Vec<String>)> = JOBS
+        .iter()
+        .map(|name| {
+            let mut judged: Vec<String> = JOB_RULES
+                .iter()
+                .filter(|(_, jobs)| jobs.contains(name))
+                .map(|(rule, _)| (*rule).to_owned())
+                .collect();
+            if GATES.contains(name) {
+                judged.push(format!("gates/{name}"));
+            }
+            (*name, judged)
+        })
+        .collect();
+    assert_eq!(
+        entries, expected,
+        "standards.toml has a `[[job]]` for each job of `compliance`'s `needs`, in that order, \
+         and each judges the rules that the job checks and then its case of the suite `gates`"
+    );
+}
+
+#[test]
+fn no_job_or_script_of_flare_writes_a_results_file() {
+    let ci = text(".github/workflows/ci.yml");
+    assert!(
+        !ci.contains("\n  results:\n"),
+        "ci.yml has no `results` job that writes a results file"
+    );
+    assert!(
+        !ci.contains("compliance-results"),
+        "ci.yml names no results script or artifact"
+    );
+    assert!(
+        !root().join("scripts/compliance-results.sh").exists(),
+        "trew's `results from-jobs` takes the place of scripts/compliance-results.sh"
+    );
+}
+
+#[test]
+fn standards_toml_declares_the_suite_gates_with_a_case_for_each_required_job() {
     let standards = table("standards.toml");
     let suites = tables(&standards, "suite");
     let [suite] = suites.as_slice() else {
@@ -579,143 +652,6 @@ fn the_file_size_job_calls_file_size_yml_at_the_commit_that_the_index_names() {
         file_size.lines().any(|line| line == FILE_SIZE_IF),
         "the `file-size` job runs on each pull request and in each run on main: {file_size}"
     );
-}
-
-/// Runs scripts/compliance-results.sh with `args`.
-fn script(args: &[&str]) -> Output {
-    Command::new("sh")
-        .arg(root().join("scripts/compliance-results.sh"))
-        .args(args)
-        .env_clear()
-        .output()
-        .expect("sh starts")
-}
-
-/// Returns the results document that the script prints for `args`.
-fn results(args: &[&str]) -> serde_json::Value {
-    let output = script(args);
-    assert!(output.status.success(), "{output:?}");
-    serde_json::from_slice(&output.stdout).expect("the script prints JSON")
-}
-
-/// Returns the entries of `document`, one for each rule.
-fn entries(document: &serde_json::Value) -> Vec<serde_json::Value> {
-    assert_eq!(document["schema"], "trew/results/v1");
-    document["rules"].as_array().expect("a rules array").clone()
-}
-
-/// Returns the script's arguments that give `job` the result `result` and
-/// every other job `others`.
-fn job_results(job: &str, result: &str, others: &str) -> Vec<String> {
-    JOBS.iter()
-        .map(|name| format!("{name}={}", if *name == job { result } else { others }))
-        .collect()
-}
-
-/// Returns the entries that the script prints when `job` has the result
-/// `result` and every other job `others`.
-fn entries_for(job: &str, result: &str, others: &str) -> Vec<serde_json::Value> {
-    let args = job_results(job, result, others);
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    entries(&results(&args))
-}
-
-/// Returns each id that the script prints with the jobs whose results it
-/// takes, in the order printed: the rules, then the cases of the suite
-/// `gates`.
-fn judged() -> Vec<(String, Vec<&'static str>)> {
-    let rules = JOB_RULES
-        .iter()
-        .map(|(rule, jobs)| ((*rule).to_owned(), jobs.to_vec()));
-    let cases = GATES
-        .iter()
-        .map(|case| (format!("gates/{case}"), vec![*case]));
-    rules.chain(cases).collect()
-}
-
-#[test]
-fn the_script_passes_an_id_only_when_every_job_of_it_passed() {
-    for job in JOBS {
-        for (result, others) in [("success", "failure"), ("failure", "success")] {
-            let entries = entries_for(job, result, others);
-            let ids: Vec<&str> = entries
-                .iter()
-                .map(|entry| entry["id"].as_str().expect("an id"))
-                .collect();
-            let judged = judged();
-            let expected_ids: Vec<&str> = judged.iter().map(|(id, _)| id.as_str()).collect();
-            assert_eq!(ids, expected_ids);
-            for (entry, (id, judges)) in entries.iter().zip(&judged) {
-                let passed = judges
-                    .iter()
-                    .all(|judge| (if *judge == job { result } else { others }) == "success");
-                let expected = if passed { "pass" } else { "fail" };
-                assert_eq!(entry["result"], expected, "{job}={result}: {id}");
-            }
-        }
-    }
-}
-
-#[test]
-fn the_script_marks_each_id_not_run_when_one_of_its_jobs_did_not_finish() {
-    for unfinished in JOBS {
-        for result in ["skipped", "cancelled"] {
-            let entries = entries_for(unfinished, result, "success");
-            for (entry, (_, judges)) in entries.iter().zip(judged()) {
-                if judges.contains(&unfinished) {
-                    assert_eq!(entry["result"], "not_run", "{unfinished}={result}: {entry}");
-                    assert_eq!(
-                        entry["code"],
-                        format!("flare::lanes::{result}"),
-                        "{unfinished}={result}: {entry}"
-                    );
-                } else {
-                    assert_eq!(entry["result"], "pass", "{unfinished}={result}: {entry}");
-                }
-            }
-        }
-    }
-}
-
-/// Checks that the script refuses `args`: it exits with 2, says why on
-/// standard error and prints nothing on standard output.
-fn assert_refused(args: &[String]) {
-    let args: Vec<&str> = args.iter().map(String::as_str).collect();
-    let output = script(&args);
-    assert_eq!(output.status.code(), Some(2), "{args:?}: {output:?}");
-    assert!(output.stdout.is_empty(), "{args:?}: {output:?}");
-    assert!(!output.stderr.is_empty(), "{args:?}: {output:?}");
-}
-
-#[test]
-fn the_script_refuses_a_missing_repeated_or_unknown_job_and_admits_each_job_once() {
-    let all = job_results("lane", "success", "success");
-    assert_refused(&[]);
-    for (at, job) in JOBS.iter().enumerate() {
-        let mut missing = all.clone();
-        missing.remove(at);
-        assert_refused(&missing);
-        let mut repeated = all.clone();
-        repeated.push(format!("{job}=success"));
-        assert_refused(&repeated);
-        for wrong in [format!("{job}=done"), format!("{job}="), (*job).to_owned()] {
-            let mut args = all.clone();
-            args[at] = wrong;
-            assert_refused(&args);
-        }
-    }
-    for unknown in ["advisories=success", "=success", "lane flare=success"] {
-        let mut args = all.clone();
-        args.push(unknown.to_owned());
-        assert_refused(&args);
-    }
-    let mut reversed = all.clone();
-    reversed.reverse();
-    for args in [all, reversed] {
-        let args: Vec<&str> = args.iter().map(String::as_str).collect();
-        let output = script(&args);
-        assert_eq!(output.status.code(), Some(0), "{args:?}: {output:?}");
-    }
 }
 
 /// The method of `secrecy::ExposeSecret` that reads a secret's value. Rule
