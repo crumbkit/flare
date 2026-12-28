@@ -4,12 +4,12 @@
 // handler comes from useSharingDialog; this file only lays them out with
 // the class names of the server's stylesheet. On a narrow screen the
 // stylesheet turns the dialog into a full-screen sheet.
+import { copyText as copyToClipboard } from "@crumbkit/web/clipboard";
+import { now as clockNow } from "@crumbkit/web/clock";
 import { copiedText, copyText, roleLabel, youText } from "@flare/headless/sharing/a11y";
 import { type GrantRow, HIDDEN_TEAM } from "@flare/headless/sharing/grants";
 import { type SharingDialogOptions, useSharingDialog } from "@flare/react/useSharingDialog";
 import { useState } from "react";
-import { writeClipboard } from "../clipboard.ts";
-import { now as clockNow } from "../clock.ts";
 import { initials } from "../initials.ts";
 import type { ShareButtonProps } from "./ShareButton.tsx";
 
@@ -62,7 +62,7 @@ function CopyLink({ link }: { readonly link: string }) {
         type="button"
         className="text-btn"
         onClick={() => {
-          void writeClipboard(link).then(() => setCopied(true));
+          void copyToClipboard(link).then(() => setCopied(true));
         }}
       >
         {copied ? copiedText : copyText}

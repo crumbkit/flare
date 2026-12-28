@@ -1,5 +1,5 @@
+import { z } from "@crumbkit/web/zod";
 import { describe, expect, it, vi } from "vitest";
-import { z } from "zod";
 import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
 import { inboxLoader, markSeen, wireInboxList, wireInboxRow, wireSeenMarker } from "./inbox.ts";
 

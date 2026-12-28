@@ -5,12 +5,12 @@
 // reading page with an article, a comment on page text shows beside its text
 // in the margin instead (Margin.tsx), and the section holds only the
 // comments on the whole page, and on a phone those whose text is gone.
+import { now as clockNow } from "@crumbkit/web/clock";
 import type { ThreadLoad } from "@flare/headless/comments/thread";
 import { useThread } from "@flare/react/useThread";
 import { useQuery } from "@tanstack/react-query";
 import { ApiError } from "../api/client.ts";
 import { commentsQuery } from "../api/comments.ts";
-import { now as clockNow } from "../clock.ts";
 import { CommentCard } from "./cards.tsx";
 import { PageField } from "./fields.tsx";
 import type { ReadingHost } from "./host.ts";

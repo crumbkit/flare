@@ -2,6 +2,7 @@
 // (schema/flare-api.schema.json), the query of one flare's thread and the
 // write of a comment or a reply. Both turn the contract's form into the
 // headless core's thread, with each author named by their identifier.
+import { z } from "@crumbkit/web/zod";
 import type { Anchor } from "@flare/headless/comments/anchor";
 import {
   type Comment,
@@ -12,7 +13,6 @@ import {
   type Thread,
 } from "@flare/headless/comments/thread";
 import { queryOptions } from "@tanstack/react-query";
-import { z } from "zod";
 import { ApiError, request } from "./client.ts";
 
 const commentId = z.string().refine(isCommentId);

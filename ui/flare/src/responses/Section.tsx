@@ -3,6 +3,8 @@
 // draws it: the heading with the count of shares that respond, a list of
 // the responses the reader can open, newest first, Show more for the next
 // page, and the command that responds to this page with a Copy button.
+import { copyText as copyToClipboard } from "@crumbkit/web/clipboard";
+import { after, now as clockNow } from "@crumbkit/web/clock";
 import {
   alsoText,
   cliLabel,
@@ -18,8 +20,6 @@ import type { ResponseRow } from "@flare/headless/responses/list";
 import { useResponses } from "@flare/react/useResponses";
 import { Fragment, useEffect, useState } from "react";
 import { responsesLoader } from "../api/responses.ts";
-import { writeClipboard } from "../clipboard.ts";
-import { after, now as clockNow } from "../clock.ts";
 import { shownTime } from "../comments/format.ts";
 
 const HEADING = "responses-heading";
@@ -81,7 +81,7 @@ function Command({ flare }: { readonly flare: string }) {
   const command = commandFor(flare);
   const [label, setLabel] = useState(copyText);
   const copy = () => {
-    writeClipboard(command).then(
+    copyToClipboard(command).then(
       () => {
         setLabel(copiedText);
         after(COPIED_FOR_MS, () => setLabel(copyText));

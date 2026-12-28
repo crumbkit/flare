@@ -2,12 +2,12 @@
 // artboards 08 and 09 draw it: the quote, the labelled field, Cancel and
 // Comment. It opens with focus left in the page, so copying still works.
 // Escape in its field and Cancel close it.
+import { copyText } from "@crumbkit/web/clipboard";
 import type { Anchor } from "@flare/headless/comments/anchor";
 import { cancelText, quoteText } from "@flare/headless/comments/passage";
 import type { Comment, Posted } from "@flare/headless/comments/thread";
 import { useComposer } from "@flare/react/useComposer";
 import { type KeyboardEvent, useEffect } from "react";
-import { writeClipboard } from "../clipboard.ts";
 import { FailureAlert, MAX_LENGTH } from "./fields.tsx";
 import { useSend } from "./send.ts";
 
@@ -41,7 +41,7 @@ export function PassageCard({
     maxLength: MAX_LENGTH,
     owner,
     onSent,
-    writeClipboard,
+    writeClipboard: copyText,
   });
   const text = "draft" in composer.state ? composer.state.draft.text : "";
   useEffect(() => onText(text), [onText, text]);

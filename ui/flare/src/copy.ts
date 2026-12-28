@@ -1,5 +1,5 @@
-import { writeClipboard } from "./clipboard.ts";
-import { after } from "./clock.ts";
+import { copyText } from "@crumbkit/web/clipboard";
+import { after } from "@crumbkit/web/clock";
 
 const COPIED_FOR_MS = 1500;
 
@@ -14,7 +14,7 @@ export function wireCopyButtons(root: ParentNode): void {
     button.hidden = false;
     button.addEventListener("click", () => {
       const text = block?.querySelector("pre")?.textContent ?? "";
-      writeClipboard(text).then(
+      copyText(text).then(
         () => {
           button.textContent = "Copied";
           after(COPIED_FOR_MS, () => {
