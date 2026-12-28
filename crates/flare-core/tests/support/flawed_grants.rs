@@ -43,9 +43,6 @@ pub(crate) enum GrantFlaw {
     RewritesCreated,
     /// A revoke keeps the item aside, and a grant from no grant revives it.
     RevivesARevokedGrant,
-    /// A grant on a share with no grants answers `Unavailable`, as a store
-    /// that looked for the share would.
-    RefusesAnUnseenShare,
     /// `granted_page` cuts the list before it learns whether more exist.
     WrongTruncation,
     /// `granted_page` lists the oldest first.
@@ -126,11 +123,6 @@ impl GrantStore for FlawedGrants {
     async fn grant(&self, write: GrantWrite) -> Result<Grant, GrantStoreError> {
         let mut state = flare_core::lock::recovered(&self.state);
         let key = (write.share().clone(), write.grantee().principal_id());
-        if self.is(GrantFlaw::RefusesAnUnseenShare)
-            && state.counts.get(write.share()).copied().unwrap_or(0) == 0
-        {
-            return Err(GrantStoreError::Unavailable);
-        }
         let current = state.items.get(&key).cloned();
         let current_role = current.as_ref().map(Grant::role);
         let ignore_expected = self.is(GrantFlaw::IgnoresExpectedOnGrant);

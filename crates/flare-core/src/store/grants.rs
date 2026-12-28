@@ -25,6 +25,10 @@ pub enum GrantStoreError {
     /// grantee holds none. Nothing was written.
     #[error("the share has as many grants as one share may have")]
     TooMany,
+    /// The share does not exist or is being deleted, so the write was
+    /// refused and wrote nothing.
+    #[error("the share does not exist or is being deleted")]
+    ShareMissingOrDeleting,
     /// The store could not answer. After a write the outcome is unknown: the
     /// write may have been applied.
     #[error("the grant store is unavailable")]
@@ -34,9 +38,9 @@ pub enum GrantStoreError {
 /// Keeps the grants of shares.
 ///
 /// Every read returns every write that completed before it started,
-/// including both lists, so a revoke is visible to the next read. A store
-/// holds no shares: a grant on a share it holds nothing for is applied, and
-/// no method answers that a share does not exist.
+/// including both lists, so a revoke is visible to the next read. A read
+/// of a share the store holds no grants for answers no grants, and never
+/// that the share does not exist.
 ///
 /// A write applies only when the grant item is unchanged since the store
 /// read it, so a revoke and a re-grant of the same role between the
@@ -45,6 +49,10 @@ pub enum GrantStoreError {
 /// least three times before it answers
 /// [`GrantStoreError::Unavailable`]; with two writers running together it
 /// never gives up.
+///
+/// A grant on a share that does not exist or that a delete marked is
+/// refused and writes nothing, so nothing is left under a share that a
+/// delete removed.
 pub trait GrantStore: Send + Sync {
     /// Gives the grantee the role, when their current role equals the
     /// write's expected role. A role change keeps the grant's time of first
@@ -52,8 +60,10 @@ pub trait GrantStore: Send + Sync {
     /// applies only while that person holds an Admin grant on the share.
     ///
     /// When more than one error applies, the store answers the first of
-    /// [`GrantStoreError::Unavailable`], [`GrantStoreError::StaleAuthority`],
-    /// [`GrantStoreError::Changed`] and [`GrantStoreError::TooMany`].
+    /// [`GrantStoreError::Unavailable`],
+    /// [`GrantStoreError::ShareMissingOrDeleting`],
+    /// [`GrantStoreError::StaleAuthority`], [`GrantStoreError::Changed`]
+    /// and [`GrantStoreError::TooMany`].
     ///
     /// # Errors
     ///
@@ -61,8 +71,10 @@ pub trait GrantStore: Send + Sync {
     /// longer holds the Admin grant, [`GrantStoreError::Changed`] with the
     /// current role when it differs from the expected one,
     /// [`GrantStoreError::TooMany`] for a new grantee on a share with
-    /// [`MAX_GRANTS`](crate::MAX_GRANTS) grants and
-    /// [`GrantStoreError::Unavailable`] when the store cannot answer.
+    /// [`MAX_GRANTS`](crate::MAX_GRANTS) grants,
+    /// [`GrantStoreError::ShareMissingOrDeleting`] for a share that does not
+    /// exist or that a delete marked, and [`GrantStoreError::Unavailable`]
+    /// when the store cannot answer.
     fn grant(
         &self,
         write: GrantWrite,

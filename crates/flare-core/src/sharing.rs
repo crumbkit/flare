@@ -60,7 +60,10 @@ mod service;
 
 pub use error::ShareError;
 pub(crate) use service::CallerTeams;
-pub use service::{ListedGrant, Opened, OwnedPage, Reach, SharedWithMe, Shares};
+pub(crate) use service::delete_files;
+pub use service::{
+    Deleted, ListedGrant, Opened, OwnedPage, Reach, SharedWithMe, Shares, finish_delete,
+};
 
 use crate::grant::Role;
 

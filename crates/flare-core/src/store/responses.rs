@@ -8,6 +8,10 @@ use std::future::Future;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 #[non_exhaustive]
 pub enum ResponseStoreError {
+    /// The share does not exist or is being deleted, so the write was
+    /// refused and wrote nothing.
+    #[error("the share does not exist or is being deleted")]
+    ShareMissingOrDeleting,
     /// The store could not answer. After a write the outcome is unknown.
     #[error("the response store is unavailable")]
     Unavailable,
@@ -21,15 +25,22 @@ pub enum ResponseStoreError {
 /// soon as its position is the head, so a reader that reads the head and
 /// then the links or entries up to it misses none at or below that head.
 ///
-/// The store keeps whatever entries it is given: the caller decides who can
-/// open what, and a reader of the index opens each response again.
+/// The caller decides who can open what, and a reader of the index opens
+/// each response again. The store checks only that the shares an entry
+/// names exist and are not being deleted.
+///
+/// A link or an index entry that names a share that does not exist or
+/// that a delete marked is refused and writes nothing, so nothing is left
+/// that names a share a delete removed.
 pub trait ResponseStore: Send + Sync {
     /// Writes a link, once per response and flare. A repeat answers the
     /// first link unchanged.
     ///
     /// # Errors
     ///
-    /// Returns [`ResponseStoreError::Unavailable`].
+    /// Returns [`ResponseStoreError::ShareMissingOrDeleting`] when the
+    /// response or the flare does not exist or a delete marked it, and
+    /// [`ResponseStoreError::Unavailable`].
     fn link(
         &self,
         link: NewLink,
@@ -83,8 +94,11 @@ pub trait ResponseStore: Send + Sync {
     ///
     /// # Errors
     ///
-    /// Returns [`ResponseStoreError::Unavailable`]. Entries written before
-    /// the failure stay, and a repeat writes only the missing ones.
+    /// Returns [`ResponseStoreError::ShareMissingOrDeleting`], and writes
+    /// none of the entries, when the response or the flare of any of them
+    /// does not exist or a delete marked it. Returns
+    /// [`ResponseStoreError::Unavailable`]. Entries written before the
+    /// failure stay, and a repeat writes only the missing ones.
     fn index(
         &self,
         entries: Vec<NewEntry>,

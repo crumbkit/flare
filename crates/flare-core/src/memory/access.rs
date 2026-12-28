@@ -1,13 +1,15 @@
 //! The in-memory [`AccessRequests`].
 
+use super::MemoryShareStore;
 use super::locked;
+use super::share_link::ShareLink;
 use crate::access::{AccessRequest, Asked, MAX_NEW_REQUESTS_PER_DAY, RequestList};
 use crate::person::PersonId;
 use crate::share::ShareId;
 use crate::store::{AccessRequests, AccessRequestsError};
 use crate::time::Timestamp;
 use std::collections::HashMap;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 /// An [`AccessRequests`] that keeps one request per flare and requester in
 /// memory. An ask is one step under one lock. It counts a person's new
@@ -15,16 +17,22 @@ use std::sync::Mutex;
 /// more for the day's limit. A request that no longer
 /// lives stays in the map until an ask replaces it, and every read skips
 /// it, as the table's time-to-live leaves an expired item until it removes
-/// it.
+/// it. A clone reads and writes the same requests.
+///
+/// Until a [`MemoryShareDeletes`](super::MemoryShareDeletes) links it to a
+/// share store, the store cannot see shares and writes under any share id.
+#[derive(Clone)]
 pub struct MemoryAccessRequests {
-    requests: Mutex<HashMap<(ShareId, String), AccessRequest>>,
+    requests: Arc<Mutex<HashMap<(ShareId, String), AccessRequest>>>,
+    shares: ShareLink,
     day_limit: usize,
 }
 
 impl Default for MemoryAccessRequests {
     fn default() -> Self {
         Self {
-            requests: Mutex::default(),
+            requests: Arc::default(),
+            shares: ShareLink::default(),
             day_limit: MAX_NEW_REQUESTS_PER_DAY,
         }
     }
@@ -53,6 +61,21 @@ impl MemoryAccessRequests {
         self
     }
 
+    /// Refuses asks on a share that `shares` does not hold or that a
+    /// delete marked, from now on.
+    pub(super) fn link_shares(&self, shares: &MemoryShareStore) {
+        self.shares.link(shares);
+    }
+
+    /// Removes every request on `flare`, live or expired, and answers how
+    /// many there were.
+    pub(super) fn forget(&self, flare: &ShareId) -> Option<u64> {
+        let mut requests = locked(&self.requests)?;
+        let before = requests.len();
+        requests.retain(|(held, _), _| held != flare);
+        Some(u64::try_from(before.saturating_sub(requests.len())).unwrap_or(u64::MAX))
+    }
+
     /// The live requests that `keep` admits at `now`, newest first, at
     /// most [`MAX_LISTED_REQUESTS`](crate::MAX_LISTED_REQUESTS).
     fn list(
@@ -78,6 +101,13 @@ fn key(flare: &ShareId, requester: &PersonId) -> (ShareId, String) {
 impl AccessRequests for MemoryAccessRequests {
     async fn ask(&self, request: AccessRequest) -> Result<Asked, AccessRequestsError> {
         let mut requests = locked(&self.requests).ok_or(AccessRequestsError::Unavailable)?;
+        if self
+            .shares
+            .refuses(&request.flare)
+            .ok_or(AccessRequestsError::Unavailable)?
+        {
+            return Err(AccessRequestsError::ShareMissingOrDeleting);
+        }
         let slot = key(&request.flare, &request.requester);
         if let Some(held) = requests.get(&slot)
             && held.lives_at(request.asked)

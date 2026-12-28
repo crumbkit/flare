@@ -144,7 +144,6 @@ mod grants {
         a_persons_list_holds_their_grants_newest_first,
         a_role_change_keeps_the_first_grant_time,
         a_revoke_and_a_regrant_leave_no_stale_entry,
-        a_grant_on_an_unseen_share_is_applied,
         a_leave_applies_under_the_expected_role_alone,
         stale_authority_comes_before_changed,
         a_list_shows_its_truncation_and_order,

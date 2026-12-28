@@ -4,10 +4,11 @@
 //! reader and the requester and these cover the admin.
 
 use super::super::{Api, Call, Sharing};
+use super::AskRefusal;
 use flare_auth_oidc::Admit;
 use flare_core::memory::{
     MemoryAccessRequests, MemoryCommentStore, MemoryCursorStore, MemoryGrantStore,
-    MemoryResponseStore, MemoryShareStore, MemoryTokenStore,
+    MemoryResponseStore, MemorySeenStore, MemoryShareDeletes, MemoryShareStore, MemoryTokenStore,
 };
 use flare_core::{
     AllAdmitted, ByIdentity, DocumentText, Email, Flares, IdentityKind, NewFlare, Person,
@@ -81,4 +82,43 @@ async fn an_admin_sees_no_request_that_the_owner_sees() {
     let by_admin = api.read(&bob, ID, None, NOW).await.unwrap();
     assert!(by_admin.asked.is_empty(), "{:?}", by_admin.asked);
     assert!(listed(&api, &bob).await.is_empty());
+}
+
+#[tokio::test]
+async fn an_ask_that_the_store_refuses_for_a_missing_flare_answers_not_found() {
+    let (ana, carol) = (person("ana@example.org"), person("carol@example.org"));
+    let flares = Flares::new(
+        MemoryShareStore::new(),
+        MemoryGrantStore::new(),
+        MemoryResponseStore::new(),
+        MemoryCommentStore::new(),
+        MemoryCursorStore::new(),
+        AllAdmitted,
+    );
+    let new = NewFlare::new(
+        ShareId::try_from(ID).unwrap(),
+        ShareTitle::try_from("Plan").unwrap(),
+        ShareContent::Document(DocumentText::try_from("# Plan\n").unwrap()),
+        Vec::new(),
+        Vec::new(),
+    );
+    flares.share(&ana, new, NOW).await.unwrap();
+    // The request store reads a share store that holds no flare.
+    let requests = MemoryAccessRequests::new();
+    let _linked = MemoryShareDeletes::new(
+        &MemoryShareStore::new(),
+        &MemoryGrantStore::new(),
+        &MemoryCommentStore::new(),
+        &requests,
+        &MemoryResponseStore::new(),
+        &MemorySeenStore::new(),
+    );
+    let api = Sharing::new(
+        flares,
+        MemoryTokenStore::default(),
+        ByIdentity(IdentityKind::Email),
+        Admit::Anyone,
+    )
+    .with_access_requests(requests);
+    assert_eq!(api.ask(&carol, ID, NOW).await, Err(AskRefusal::NotFound));
 }

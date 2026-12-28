@@ -31,6 +31,7 @@ pub mod response_store;
 pub mod sealing_keys;
 pub mod seen_store;
 pub mod session_store;
+pub mod share_delete;
 pub mod share_store;
 pub mod team_store;
 pub mod teams;
@@ -92,7 +93,6 @@ clauses! {
     APersonsListHoldsTheirGrantsNewestFirst => "a person's list holds that person's grants across shares, newest first, with the truncation flag",
     ARoleChangeKeepsTheFirstGrantTime => "a role change keeps the grant's time of first grant",
     ARevokeAndARegrantLeaveNoStaleEntry => "a revoke and a re-grant with the same role do not leave a stale list entry or a wrong-role entry",
-    AGrantOnAnUnseenShareIsApplied => "a grant on a share the store holds no grants for is applied, and the grant store never answers not found",
     ALeaveAppliesUnderTheExpectedRoleAlone => "a revoke under the grantee's own authority applies under the expected role alone, including for an admin ending their own grant",
     StaleAuthorityComesBeforeChanged => "a revoke under a revoked admin answers stale authority and keeps the grant, and stale authority wins over changed",
     AListShowsItsTruncationAndOrder => "a list shows its truncation flag and its order",
@@ -212,6 +212,15 @@ clauses! {
     AListHoldsTheNewestHundred => "a list holds at most 100 requests, the newest, and says when more exist",
     ConcurrentAsksStoreOneRequest => "two asks of one person on one flare that run together store one request",
     TheDailyLimitHolds => "a person's new request past the day's limit answers limit reached and writes nothing, a repeat still answers the first request, another person can ask, the next UTC day accepts again, and two asks that run together at one below the limit store one",
+    AShareCarriesNoMarkUntilADelete => "a share that no delete marked carries no mark, a mark of a missing share answers not found, and the stopped list is empty",
+    AMarkedShareIsGoneFromEveryRead => "from its mark on, a share and its versions answer not found and its owner's list leaves it out, and a second mark answers the first with its owner and time",
+    ADeletedShareLeavesNoItemThatNamesIt => "a finished delete leaves no share, version, grant, grantee entry, comment, event, response link, activity entry, access request, seen marker, file or mark of the share",
+    ADeleteLeavesEveryOtherShareUnchanged => "a delete leaves every read of another share as it was",
+    AStoppedDeleteIsFinishedByARerun => "a delete stopped after any step leaves the share unreadable and marked, and a run of every step again leaves nothing of it",
+    AWriteAfterTheMarkIsRefused => "after a share's mark, a publish, a grant, a comment, a reply, an access request, a response link either way, an activity entry for a link either way and a seen mark on it are refused and write nothing, and the same writes before the mark succeed",
+    AWriteAfterTheDeleteIsRefused => "after a finished delete, a publish, a grant, a comment, a reply, an access request, a response link either way, an activity entry for a link either way and a seen mark on the removed share are refused and write nothing",
+    AStepNeedsTheStoredMark => "a step of a delete with a mark that the store does not hold, for a share no delete marked or with another start time, answers not found and removes nothing",
+    StoppedDeletesAreFoundByAge => "the stopped list holds each mark put on before the given time, oldest first, and no younger mark",
     FixtureIsUnusable => "the fixture holds a value that its type refuses",
     TheStoreFailedUnexpectedly => "the store returned an error that no clause expects",
 }

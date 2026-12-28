@@ -70,8 +70,8 @@ pub(crate) enum Asking {
 /// Why the ask behind the no-access page's button wrote nothing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum AskRefusal {
-    /// The deployment shows no no-access page, the flare is missing, or the
-    /// caller already has standing in it.
+    /// The deployment shows no no-access page, the flare is missing or
+    /// being deleted, or the caller already has standing in it.
     NotFound,
     /// A store did not answer, so the request may not have been stored.
     Unavailable,
@@ -192,6 +192,7 @@ where
             Ok(Asked::Sent(_)) => Ok(Asking::Sent),
             Ok(Asked::LimitReached) => Ok(Asking::LimitReached),
             Ok(_) => Ok(Asking::AlreadySent),
+            Err(AccessRequestsError::ShareMissingOrDeleting) => Err(AskRefusal::NotFound),
             Err(_) => Err(AskRefusal::Unavailable),
         }
     }

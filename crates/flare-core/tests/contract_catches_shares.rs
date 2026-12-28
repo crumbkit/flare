@@ -164,8 +164,6 @@ grant_catches! {
         RewritesCreated => ARoleChangeKeepsTheFirstGrantTime by a_role_change_keeps_the_first_grant_time;
     a_grant_store_that_revives_a_revoked_grant_fails_the_regrant_clause:
         RevivesARevokedGrant => ARevokeAndARegrantLeaveNoStaleEntry by a_revoke_and_a_regrant_leave_no_stale_entry;
-    a_grant_store_that_refuses_an_unseen_share_fails_the_unseen_share_clause:
-        RefusesAnUnseenShare => AGrantOnAnUnseenShareIsApplied by a_grant_on_an_unseen_share_is_applied;
     a_grant_store_that_cuts_a_list_before_counting_fails_the_truncation_clause:
         WrongTruncation => AListShowsItsTruncationAndOrder by a_list_shows_its_truncation_and_order;
     a_grant_store_that_lists_the_oldest_first_fails_the_truncation_and_order_clause:

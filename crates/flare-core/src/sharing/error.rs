@@ -104,12 +104,14 @@ impl From<ShareStoreError> for ShareError {
 
 impl From<GrantStoreError> for ShareError {
     /// A grant store's refusal of a write: a changed grant, an admin whose
-    /// authority ended, the limit, or `Unavailable`.
+    /// authority ended, the limit, a share being deleted, which answers as
+    /// a missing share, or `Unavailable`.
     fn from(error: GrantStoreError) -> Self {
         match error {
             GrantStoreError::Changed { .. } => Self::GrantChanged,
             GrantStoreError::StaleAuthority => Self::Forbidden,
             GrantStoreError::TooMany => Self::TooManyGrants,
+            GrantStoreError::ShareMissingOrDeleting => Self::NotFound,
             GrantStoreError::Unavailable => Self::Unavailable,
         }
     }

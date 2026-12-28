@@ -27,6 +27,10 @@ pub enum CommentStoreError {
     /// written.
     #[error("the author's limit on this flare is reached")]
     TooManyYours,
+    /// The share does not exist or is being deleted, so the write was
+    /// refused and wrote nothing.
+    #[error("the share does not exist or is being deleted")]
+    ShareMissingOrDeleting,
     /// The store could not answer. After a write the outcome is unknown.
     #[error("the comment store is unavailable")]
     Unavailable,
@@ -54,6 +58,10 @@ pub enum Added {
 /// [`MAX_COMMENTS_PER_PERSON`](crate::MAX_COMMENTS_PER_PERSON) by one
 /// author on one flare, unless [`NewComment::by_owner`] says the author
 /// owns it. A deleted comment still counts.
+///
+/// A comment or a reply on a flare that does not exist or that a delete
+/// marked is refused and writes nothing, so nothing is left under a flare
+/// that a delete removed.
 pub trait CommentStore: Send + Sync {
     /// Writes a comment, once per author, flare and key. A repeat answers
     /// the first comment as [`Added::Repeated`], before either limit is
@@ -62,7 +70,9 @@ pub trait CommentStore: Send + Sync {
     /// # Errors
     ///
     /// Returns [`CommentStoreError::TooMany`],
-    /// [`CommentStoreError::TooManyYours`] and
+    /// [`CommentStoreError::TooManyYours`],
+    /// [`CommentStoreError::ShareMissingOrDeleting`] for a flare that does
+    /// not exist or that a delete marked, and
     /// [`CommentStoreError::Unavailable`].
     fn add(
         &self,

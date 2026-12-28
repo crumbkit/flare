@@ -10,7 +10,7 @@
 //! - After a grant of person P on share S, which can be both a response
 //!   and a flare: for S as a response, each flare S links to that P can
 //!   open; for S as a flare, each share P owns or holds a grant on that
-//!   links to S.
+//!   links to S and that is not being deleted.
 //! - After a revoke or a leave of P on S: P's entries for S as a response
 //!   are removed.
 //!
@@ -133,11 +133,17 @@ impl<
             .pairs(&held, share)
             .await
             .map_err(|_| Unfinished)?;
-        entries.extend(
-            pairs
-                .into_iter()
-                .map(|link| NewEntry::new(reader.clone(), link)),
-        );
+        // `held` already shows that the person can open each response. A
+        // response that a delete marked still holds its grants until the
+        // delete removes them, reads as not found, and the index refuses an
+        // entry for it, so the grant leaves it out.
+        for link in pairs {
+            match self.shares.share_store().get(&link.response).await {
+                Ok(_) => entries.push(NewEntry::new(reader.clone(), link)),
+                Err(ShareStoreError::NotFound) => {}
+                Err(_) => return Err(Unfinished),
+            }
+        }
         self.write_entries(entries).await
     }
 

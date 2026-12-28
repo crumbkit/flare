@@ -102,14 +102,16 @@ pub use share::{
     ShareId, ShareKind, ShareTitle, ShareVersion, SharedVersion,
 };
 pub use sharing::{
-    ListedGrant, Opened, OwnedPage, Reach, ShareError, SharedWithMe, Shares, Standing,
+    Deleted, ListedGrant, Opened, OwnedPage, Reach, ShareError, SharedWithMe, Shares, Standing,
+    finish_delete,
 };
 pub use store::{
     AccessRequests, AccessRequestsError, Added, CommentStore, CommentStoreError, CursorStore,
-    FileCursor, FilePage, FileStore, FileStoreError, GrantStore, GrantStoreError, ListKey,
-    ListPage, ListedFile, MAX_FILE_PAGE, NoRecipients, RecipientStore, RecipientStoreError,
-    ResponseStore, ResponseStoreError, SeenStore, SeenStoreError, ShareStore, ShareStoreError,
-    TokenStore, TokenStoreError,
+    DeleteStep, FileCursor, FilePage, FileStore, FileStoreError, GrantStore, GrantStoreError,
+    ListKey, ListPage, ListedFile, MAX_FILE_PAGE, MAX_STOPPED, Marked, NoRecipients,
+    RecipientStore, RecipientStoreError, ResponseStore, ResponseStoreError, SeenStore,
+    SeenStoreError, ShareDeletes, ShareDeletesError, ShareStore, ShareStoreError, TokenStore,
+    TokenStoreError,
 };
 #[expect(deprecated, reason = "the old name of TeamId stays for 0.1.x")]
 pub use teams::DirectoryTeamId;
