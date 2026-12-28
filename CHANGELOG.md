@@ -46,6 +46,9 @@ This file records the notable changes to flare. The format follows
   `@crumbkit/web` 0.1.1. The page looks the same. In a browser that offers
   no clipboard, the Copy button of a code block and of the respond command
   now says `Copy failed`, where before its label did not change.
+- The reading page reads the API's replies through zod schemas generated
+  from `schema/flare-api.schema.json`. The page looks the same, and it now
+  also reads a reply that holds `null` where the schema allows it.
 - flare builds on crumbkit 0.9.5. `flare commands list` prints one row
   per group, `flare schemas list` one id per line, and a list that leaves
   rows out ends with a line that names the command printing the rest.

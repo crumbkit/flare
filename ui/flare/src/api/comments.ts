@@ -1,7 +1,8 @@
-// The comments resource: the schemas of the contract's comment types
-// (schema/flare-api.schema.json), the query of one flare's thread and the
-// write of a comment or a reply. Both turn the contract's form into the
-// headless core's thread, with each author named by their identifier.
+// The comments resource: the query of one flare's thread and the write of a
+// comment or a reply. Both read the contract's comment types through the
+// schemas that kubb generates from schema/flare-api.schema.json, and turn
+// them into the headless core's thread, with each author named by their
+// identifier. A post without a body is deleted: its absence alone says so.
 import { z } from "@crumbkit/web/zod";
 import type { Anchor } from "@flare/headless/comments/anchor";
 import {
@@ -14,45 +15,24 @@ import {
 } from "@flare/headless/comments/thread";
 import { queryOptions } from "@tanstack/react-query";
 import { ApiError, request } from "./client.ts";
+import { commentSchema } from "./generated/commentSchema.ts";
+import { commentThreadSchema } from "./generated/commentThreadSchema.ts";
+import { replySchema } from "./generated/replySchema.ts";
 
 const commentId = z.string().refine(isCommentId);
 const replyId = z.string().refine(isReplyId);
 
-export const wireReply = z.object({
-  id: replyId,
-  flare: z.string(),
-  parent: commentId,
-  by: z.string(),
-  at: z.string(),
-  edited: z.string().nullish(),
-  /** The text; absent once its author deleted it, and that absence alone says so. */
-  body: z.string().nullish(),
-});
+const wireReply = replySchema.extend({ id: replyId, parent: commentId });
 
-export const wireAnchor = z.strictObject({
-  quote: z.string(),
-  prefix: z.string(),
-  suffix: z.string(),
-  version: z.number().int().positive(),
-});
+const wireComment = commentSchema.extend({ id: commentId, replies: z.array(wireReply) });
 
-export const wireComment = z.object({
-  id: commentId,
-  flare: z.string(),
-  by: z.string(),
-  at: z.string(),
-  edited: z.string().nullish(),
-  /** The text; absent once its author deleted it, and that absence alone says so. */
-  body: z.string().nullish(),
-  anchor: wireAnchor.nullish(),
-  replies: z.array(wireReply),
-});
+const wireThread = commentThreadSchema.extend({ items: z.array(wireComment) });
 
-export const wireThread = z.object({
-  flare: z.string(),
-  items: z.array(wireComment),
-});
-
+/**
+ * The answer to a post. The contract's CommentOrReply tags it by `kind`,
+ * which kubb leaves out of the generated schema, so the tag is added here
+ * (the BASE-21 exception in ui/typescript-standards.toml).
+ */
 export const wirePosted = z.discriminatedUnion("kind", [
   wireComment.extend({ kind: z.literal("comment") }),
   wireReply.extend({ kind: z.literal("reply") }),

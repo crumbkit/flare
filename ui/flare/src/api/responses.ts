@@ -1,31 +1,15 @@
-// The responses resource: the schemas of the contract's ResponseList and
-// ResponseRow (schema/flare-api.schema.json), and the loader that reads one
-// page of a flare's responses into the headless list's rows. The loader
-// answers a result for every outcome, so the list never sees a thrown error.
-import { z } from "@crumbkit/web/zod";
+// The responses resource: the loader that reads one page of a flare's
+// responses into the headless list's rows, through the schema of the
+// contract's ResponseList that kubb generates from
+// schema/flare-api.schema.json. The loader answers a result for every
+// outcome, so the list never sees a thrown error.
+import type { z } from "@crumbkit/web/zod";
 import type { LoadResponses, LoadResult, ResponseRow } from "@flare/headless/responses/list";
 import { ApiError, request } from "./client.ts";
+import { responseListSchema } from "./generated/responseListSchema.ts";
+import type { responseRowSchema } from "./generated/responseRowSchema.ts";
 
-const wireFlareRef = z.object({ id: z.string(), title: z.string() });
-
-export const wireResponseRow = z.object({
-  id: z.string(),
-  title: z.string(),
-  format: z.enum(["markdown", "html"]),
-  owner: z.string(),
-  version: z.number().int().positive(),
-  at: z.string(),
-  also: z.array(wireFlareRef),
-  comments: z.number().int().nonnegative(),
-});
-
-export const wireResponseList = z.object({
-  flare: z.string(),
-  items: z.array(wireResponseRow),
-  before: z.string().nullish(),
-});
-
-function row(wire: z.infer<typeof wireResponseRow>): ResponseRow {
+function row(wire: z.infer<typeof responseRowSchema>): ResponseRow {
   return {
     id: wire.id,
     title: wire.title,
@@ -55,7 +39,7 @@ export function responsesLoader(flare: string): LoadResponses {
   return async (before) => {
     const query = before === undefined ? "" : `?before=${encodeURIComponent(before)}`;
     try {
-      const wire = await request(`${path}${query}`, wireResponseList);
+      const wire = await request(`${path}${query}`, responseListSchema);
       const rows = wire.items.map(row);
       return {
         kind: "page",

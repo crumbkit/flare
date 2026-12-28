@@ -1,28 +1,8 @@
-import { z } from "@crumbkit/web/zod";
 import { QueryClient } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
 import { ApiError } from "./client.ts";
-import {
-  commentsQuery,
-  postComment,
-  wireAnchor,
-  wireComment,
-  wirePosted,
-  wireReply,
-  wireThread,
-} from "./comments.ts";
-
-/** The property names and the required names of one contract type. */
-function shapeOf(schema: unknown): { properties: string[]; required: string[] } {
-  const parsed = z
-    .object({ properties: z.record(z.string(), z.unknown()), required: z.array(z.string()) })
-    .parse(schema);
-  return {
-    properties: Object.keys(parsed.properties).sort(),
-    required: [...parsed.required].sort(),
-  };
-}
+import { commentsQuery, postComment, wirePosted } from "./comments.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -71,18 +51,6 @@ const thread = {
 };
 
 describe("the comment schemas", () => {
-  it("have the properties and the required fields of the contract's comment types", () => {
-    const defs = contract.$defs;
-    for (const [name, schema] of [
-      ["Anchor", wireAnchor],
-      ["Comment", wireComment],
-      ["Reply", wireReply],
-      ["CommentThread", wireThread],
-    ] as const) {
-      expect(shapeOf(z.toJSONSchema(schema)), name).toEqual(shapeOf(defs[name]));
-    }
-  });
-
   it("tell a posted comment from a posted reply by the contract's kinds", () => {
     const kinds = contract.$defs.CommentOrReply.oneOf.map((one) => one.properties.kind.const);
     expect(kinds).toEqual(["comment", "reply"]);
@@ -173,6 +141,72 @@ describe("the comments query", () => {
       expect(failure, kind).toBeInstanceOf(ApiError);
       expect(failure instanceof ApiError && failure.kind, kind).toBe(kind);
     }
+  });
+});
+
+describe("a comment's optional fields", () => {
+  it("reads a comment and a reply whose anchor, edit time and text are null", async () => {
+    const [first] = thread.items;
+    const nulls = {
+      flare: "f1",
+      items: [
+        {
+          ...first,
+          anchor: null,
+          edited: null,
+          replies: [
+            { ...first?.replies[0], edited: null },
+            { ...first?.replies[1], body: null },
+          ],
+        },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, nulls)),
+    );
+    const loaded = await new QueryClient().fetchQuery(commentsQuery("f1"));
+    expect(loaded).toEqual([
+      {
+        kind: "comment",
+        id: "c1",
+        author: { name: "tomas.rivera@example.com" },
+        body: "Can the table also show which vessels carry vehicles?",
+        at: "2026-11-21T16:02:00Z",
+        deleted: false,
+        replies: [
+          {
+            kind: "reply",
+            id: "r1",
+            parent: "c1",
+            author: { name: "ana.okafor@example.com" },
+            body: "Yes. All three do.",
+            at: "2026-11-21T16:30:00Z",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("drops a field of an anchor that a newer server added", async () => {
+    const anchor = { quote: "held", prefix: "is ", suffix: " today", version: 1 };
+    const anchored = { ...thread.items[1], anchor: { ...anchor, colour: "amber" } };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { flare: "f1", items: [anchored] })),
+    );
+    const loaded = await new QueryClient().fetchQuery(commentsQuery("f1"));
+    expect(loaded.map((c) => !c.deleted && c.anchor)).toEqual([anchor]);
+  });
+
+  it("refuses a comment whose id is empty, because the headless core takes no empty id", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { flare: "f1", items: [{ ...thread.items[1], id: "" }] })),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const failure = await client.fetchQuery(commentsQuery("f1")).catch((error: unknown) => error);
+    expect(failure instanceof ApiError && failure.kind).toBe("malformed");
   });
 });
 

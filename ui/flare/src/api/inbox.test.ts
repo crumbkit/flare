@@ -1,18 +1,5 @@
-import { z } from "@crumbkit/web/zod";
 import { describe, expect, it, vi } from "vitest";
-import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
-import { inboxLoader, markSeen, wireInboxList, wireInboxRow, wireSeenMarker } from "./inbox.ts";
-
-/** The property names and the required names of one contract type. */
-function shapeOf(schema: unknown): { properties: string[]; required: string[] } {
-  const parsed = z
-    .object({ properties: z.record(z.string(), z.unknown()), required: z.array(z.string()) })
-    .parse(schema);
-  return {
-    properties: Object.keys(parsed.properties).sort(),
-    required: [...parsed.required].sort(),
-  };
-}
+import { inboxLoader, markSeen } from "./inbox.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -48,19 +35,6 @@ const list = {
   ],
   more: false,
 };
-
-describe("the Inbox schemas", () => {
-  it("have the properties and the required fields of the contract's Inbox types", () => {
-    const defs = contract.$defs;
-    for (const [name, schema] of [
-      ["InboxRow", wireInboxRow],
-      ["InboxList", wireInboxList],
-      ["SeenMarker", wireSeenMarker],
-    ] as const) {
-      expect(shapeOf(z.toJSONSchema(schema)), name).toEqual(shapeOf(defs[name]));
-    }
-  });
-});
 
 describe("the Inbox loader", () => {
   it("reads the Inbox as the headless Inbox's rows", async () => {
@@ -120,6 +94,46 @@ describe("the Inbox loader", () => {
       }),
     );
     expect(await inboxLoader()()).toEqual({ kind: "failed", failure: "no-answer" });
+  });
+});
+
+describe("the Inbox's optional fields", () => {
+  it("reads a row whose team and news are null as a row without them", async () => {
+    const [, second] = list.items;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { items: [{ ...second, team: null, new: null }], more: true })),
+    );
+    expect(await inboxLoader()()).toEqual({
+      kind: "page",
+      page: {
+        rows: [
+          {
+            id: "f2",
+            title: "Review: winter timetable, Sunday gaps",
+            format: "html",
+            owner: "jonas.weber@example.com",
+            version: 1,
+            newComments: 0,
+            comments: 0,
+            respondsTo: [{ id: "f9", title: "Winter timetable draft" }],
+            at: "2026-11-22T08:40:00Z",
+          },
+        ],
+        more: true,
+      },
+    });
+  });
+
+  it("drops a field of a row that a newer server added", async () => {
+    const [first] = list.items;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { items: [{ ...first, pinned: true }], more: false })),
+    );
+    const read = await inboxLoader()();
+    expect(read.kind === "page" && read.page.rows[0]).not.toHaveProperty("pinned");
+    expect(read.kind === "page" && read.page.rows[0]?.id).toBe("f1");
   });
 });
 
