@@ -99,13 +99,13 @@ owners = [
   "crates/flare-cli/src/sharing/dry_run.rs",
 ]
 checks = ["the KIT-DUR-1 entries of clippy.toml, which DUR-1's entries and the std::fs::hard_link entry make up"]
-note = "flare replaces a file only through crumbkit_durable::write_atomically: the saved login in login/saved.rs, and the preview that `flare share --dry-run --out` writes in sharing/dry_run.rs. No other flare code renames, copies or hard-links a file outside tests. A test in crates/flare-cli/tests/dry_run_out.rs hard-links a file under #[expect] with a reason, to check that `--out` refuses a hard link to the shared file."
+note = "flare replaces a file only through crumbkit_durable::write_atomically: the saved login in login/saved.rs, and the preview that `flare share --dry-run --out` writes in sharing/dry_run.rs. No other flare code renames, copies or hard-links a file outside tests. A test in crates/flare-cli/tests/dry_run_out.rs hard-links a file, with no exception because the file lifts disallowed_methods for test code (BASE-5 of the Rust standards), to check that `--out` refuses a hard link to the shared file."
 
 [[binding]]
 rule = "KIT-DUR-2"
 owners = ["clippy.toml"]
 checks = ["the DUR-2 entries of clippy.toml, which are the KIT-DUR-2 entries"]
-note = "flare takes no file lock, so it does not use crumbkit_durable::PathLock, and clippy.toml refuses each std::fs::File lock method everywhere."
+note = "flare takes no file lock, so it does not use crumbkit_durable::PathLock, and clippy.toml refuses each std::fs::File lock method in all code except code compiled only for tests."
 
 [[binding]]
 rule = "KIT-PROC-1"
@@ -115,7 +115,7 @@ owners = [
   "crates/flare-cli/src/token_command.rs",
 ]
 checks = ["the PROC-1 entries of clippy.toml, which cover the KIT-PROC-1 entries and also refuse std::process::Command::new outside the process modules"]
-note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. Every command but `flare serve` installs crumbkit-process's forwarder, so SIGINT, SIGTERM or SIGHUP stops the child's group before flare ends, as ctrl_c_ends_the_token_command_and_writes_the_usage_line in crates/flare-cli/tests/interrupt.rs shows. The tests that run the built binary, sh, kill, mkfifo or pnpm carry #[expect] with a reason."
+note = "Each of flare's child processes, the Keychain reads and writes, the browser opener and the token command, starts through crumbkit_process::run with a deadline and bounded output, from the one module that builds its Command under #[expect] with a reason. Every command but `flare serve` installs crumbkit-process's forwarder, so SIGINT, SIGTERM or SIGHUP stops the child's group before flare ends, as ctrl_c_ends_the_token_command_and_writes_the_usage_line in crates/flare-cli/tests/interrupt.rs shows. The tests that run the built binary, sh, kill, mkfifo or pnpm start them with no disallowed_methods exception, because their crate root or integration test file lifts that lint for code compiled only for tests (BASE-5 of the Rust standards). crates/flare-cli/tests/interrupt.rs and the hosted rig that crates/flare-cli/tests/hosted_stores.rs includes keep a disallowed_types expect, because they hold a std::process::Child."
 
 [[binding]]
 rule = "KIT-USE-1"
