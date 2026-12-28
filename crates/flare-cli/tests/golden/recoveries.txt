@@ -81,6 +81,20 @@ flare shares
   fails with flare::network::unreachable
   retry
 
+flare shares
+  fails with flare::state::unusable
+  hint
+
+flare login http://127.0.0.1:1 (with FLARE_KEYCHAIN=/nonexistent/keychain)
+  fails with flare::keychain::unavailable
+  hint
+  hint
+
+flare login http://127.0.0.1:1 (with FLARE_KEYCHAIN=/usr/bin/false, FLARE_OPENER=/usr/bin/false)
+  fails with flare::opener::failed
+  run flare login http://127.0.0.1:1
+    not run, because the chain ran it already
+
 flare metrics missing.log
   fails with flare::metrics::unreadable
   hint
@@ -97,9 +111,8 @@ flare serve --config review.md
   hint
 
 codes that no start provokes:
-  flare::activity::*: Only a flare server's answer carries it, and the suite runs no server.
-    flare::activity::bad_cursor
-    flare::activity::unavailable
+  flare::activity::bad_cursor: A flare activity --since with a token command provokes it, but its other recovery runs flare activity --since with a cursor that only a server's answer prints, and the suite runs no server.
+  flare::activity::unavailable: Only a flare server's answer carries it, and the suite runs no server.
   flare::comments::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::comments::not_found
     flare::comments::not_author
@@ -157,7 +170,7 @@ codes that no start provokes:
   flare::shares::no_email: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::no_username: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::unavailable: Only a flare server's answer carries it, and the suite runs no server.
-  flare::shares::bad_cursor: A flare shares --cursor with a token command provokes it, but its recovery runs flare shares with a cursor that only a server's answer prints, and the suite runs no server.
+  flare::shares::bad_cursor: A flare shares --cursor with a token command provokes it, but its other recovery runs flare shares --cursor with a cursor that only a server's answer prints, and the suite runs no server.
   flare::suggestions::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::suggestions::unavailable
   flare::teams::*: Only a flare server's answer, or a flare serve that starts with a teams document, provokes it, and the suite runs no server.
@@ -208,16 +221,10 @@ codes that no start provokes:
     flare::people::invalid_person
   flare::config::identity_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
   flare::config::teams_changed: Only flare serve, its stores or its identity provider provoke it, and the suite starts no server.
-  flare::state::*: Only another flare command that holds a state file's lock, or a state file that the operating system refuses, provokes it.
-    flare::state::busy
-    flare::state::unusable
+  flare::state::busy: Only another flare command that holds a state file's lock provokes it, and the suite runs one command at a time in each chain.
   flare::system::*: Only an operating system that refuses a socket, a thread or random bytes provokes it.
     flare::system::unavailable
-  flare::keychain::*: Only a Keychain that refuses a read or a write provokes it, and the suite touches no Keychain.
-    flare::keychain::unavailable
   flare::network::bad_answer: Only a server that answers with something other than the share API's answer provokes it, and the suite runs no server.
-  flare::opener::*: Only a flare login whose browser opener fails provokes it, and that login checks the Keychain before it opens a browser, and the suite touches no Keychain.
-    flare::opener::failed
   flare::login::failed: Only a flare login that a server refuses provokes it, and the suite runs no server.
 
 codes whose recoveries the check did not follow, because no declared code spells them: 0

@@ -93,6 +93,9 @@ const BUDGETS: Budgets = Budgets::new().root(
 /// tests/fixtures/client, whose token command fails, prints nothing or runs
 /// past its deadline, or whose server is a loopback port where nothing
 /// listens, so no run sends a request.
+/// tests/fixtures/state holds a saved login that is not JSON, and the
+/// Keychain and opener starts put a missing program or `/usr/bin/false` in
+/// place of the Keychain program and the browser opener.
 const STARTS: &[Failing<'_>] = &[
     Failing::new(code("flare::login::needed"), &["shares"]),
     Failing::new(code("flare::login::invalid_server"), &["login", "notaurl"]),
@@ -172,6 +175,20 @@ const STARTS: &[Failing<'_>] = &[
         .xdg("tests/fixtures/client/slow"),
     Failing::new(code("flare::network::unreachable"), &["shares"])
         .xdg("tests/fixtures/client/unreachable"),
+    Failing::new(code("flare::state::unusable"), &["shares"]).xdg("tests/fixtures/state"),
+    Failing::new(
+        code("flare::keychain::unavailable"),
+        &["login", "http://127.0.0.1:1"],
+    )
+    .env(&[("FLARE_KEYCHAIN", Some("/nonexistent/keychain"))]),
+    Failing::new(
+        code("flare::opener::failed"),
+        &["login", "http://127.0.0.1:1"],
+    )
+    .env(&[
+        ("FLARE_KEYCHAIN", Some("/usr/bin/false")),
+        ("FLARE_OPENER", Some("/usr/bin/false")),
+    ]),
     Failing::new(
         code("flare::metrics::unreadable"),
         &["metrics", "missing.log"],
@@ -218,7 +235,11 @@ const HOSTED: &str = "Only flare serve, its stores or its identity provider prov
 /// flare's declared codes that no command line provokes without a flare
 /// server, a Keychain, a browser or a failing system call.
 const UNPROVOKED: &[Unprovoked<'_>] = &[
-    Unprovoked::area("flare", "activity", ANSWER),
+    Unprovoked::new(
+        code("flare::activity::bad_cursor"),
+        "A flare activity --since with a token command provokes it, but its other recovery runs flare activity --since with a cursor that only a server's answer prints, and the suite runs no server.",
+    ),
+    Unprovoked::new(code("flare::activity::unavailable"), ANSWER),
     Unprovoked::area("flare", "comments", ANSWER),
     Unprovoked::area("flare", "creators", ANSWER),
     Unprovoked::area("flare", "cursors", ANSWER),
@@ -243,7 +264,7 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(code("flare::shares::unavailable"), ANSWER),
     Unprovoked::new(
         code("flare::shares::bad_cursor"),
-        "A flare shares --cursor with a token command provokes it, but its recovery runs flare shares with a cursor that only a server's answer prints, and the suite runs no server.",
+        "A flare shares --cursor with a token command provokes it, but its other recovery runs flare shares --cursor with a cursor that only a server's answer prints, and the suite runs no server.",
     ),
     Unprovoked::area("flare", "suggestions", ANSWER),
     Unprovoked::area(
@@ -268,29 +289,18 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::area("flare", "people", HOSTED),
     Unprovoked::new(code("flare::config::identity_changed"), HOSTED),
     Unprovoked::new(code("flare::config::teams_changed"), HOSTED),
-    Unprovoked::area(
-        "flare",
-        "state",
-        "Only another flare command that holds a state file's lock, or a state file that the operating system refuses, provokes it.",
+    Unprovoked::new(
+        code("flare::state::busy"),
+        "Only another flare command that holds a state file's lock provokes it, and the suite runs one command at a time in each chain.",
     ),
     Unprovoked::area(
         "flare",
         "system",
         "Only an operating system that refuses a socket, a thread or random bytes provokes it.",
     ),
-    Unprovoked::area(
-        "flare",
-        "keychain",
-        "Only a Keychain that refuses a read or a write provokes it, and the suite touches no Keychain.",
-    ),
     Unprovoked::new(
         code("flare::network::bad_answer"),
         "Only a server that answers with something other than the share API's answer provokes it, and the suite runs no server.",
-    ),
-    Unprovoked::area(
-        "flare",
-        "opener",
-        "Only a flare login whose browser opener fails provokes it, and that login checks the Keychain before it opens a browser, and the suite touches no Keychain.",
     ),
     Unprovoked::new(
         code("flare::login::failed"),
