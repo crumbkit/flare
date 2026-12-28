@@ -188,7 +188,7 @@ fn a_grant_that_records_no_id_does_not_open_to_a_new_team_of_its_name() {
 }
 
 #[test]
-fn a_grant_whose_removal_fails_after_its_team_was_replaced_opens_nothing_to_the_new_team() {
+fn a_grant_answered_unavailable_while_its_team_is_replaced_opens_nothing_to_the_new_team() {
     let store = MemoryTeamStore::new();
     let share_store = Shared(Arc::new(MemoryShareStore::new()));
     let grant_store = Shared(Arc::new(MemoryGrantStore::new()));
