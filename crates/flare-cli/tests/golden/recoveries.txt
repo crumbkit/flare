@@ -134,7 +134,7 @@ codes that no start provokes:
     flare::grants::too_many
     flare::grants::changed
     flare::grants::through_team
-  flare::html::too_large: Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::html::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
   flare::html::no_content_host: Only a flare server's answer carries it, and the suite runs no server.
   flare::html::needs_form: Only a flare server's answer carries it, and the suite runs no server.
   flare::inbox::*: Only a flare server's answer carries it, and the suite runs no server.
@@ -161,7 +161,7 @@ codes that no start provokes:
   flare::responses::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::responses::bad_cursor
   flare::search::unknown_person: Only a flare server's answer carries it, and the suite runs no server.
-  flare::shares::too_large: Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::shares::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
   flare::shares::not_a_creator: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::forbidden: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::too_many: Only a flare server's answer carries it, and the suite runs no server.
@@ -196,8 +196,8 @@ codes that no start provokes:
   flare::versions::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::versions::too_many
     flare::versions::kind_changed
-  flare::images::too_large: Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
-  flare::images::body_too_large: Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::images::too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
+  flare::images::body_too_large: Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.
   flare::images::duplicate: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
   flare::images::unused: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.
   flare::images::unreadable: Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.

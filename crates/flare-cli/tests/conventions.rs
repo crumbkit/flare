@@ -220,9 +220,9 @@ const HTML: &str = "tests/fixtures/html";
 /// checks of a request provoke.
 const IMAGE_ANSWER: &str = "Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.";
 
-/// The reason for each code that only a file larger than a fixture should
-/// be provokes.
-const SIZE: &str = "Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.";
+/// The reason for each code that only a file larger than any fixture
+/// provokes.
+const SIZE: &str = "Only a file larger than any fixture provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.";
 
 /// The reason for each area whose codes only a flare server's answer
 /// carries.
