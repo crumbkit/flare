@@ -88,7 +88,11 @@ const BUDGETS: Budgets = Budgets::new().root(
 /// The command lines that fail without a flare server, which start the
 /// recovery check's chains. Each runs with fresh XDG directories, so no
 /// login is saved, and in a fresh copy of tests/fixtures/examples, or in
-/// [`IMAGES`] for the image codes.
+/// [`IMAGES`] or [`HTML`] for the codes of a file's checks. A start that
+/// needs a token command reads a config fixture under
+/// tests/fixtures/client, whose token command fails, prints nothing or runs
+/// past its deadline, or whose server is a loopback port where nothing
+/// listens, so no run sends a request.
 const STARTS: &[Failing<'_>] = &[
     Failing::new(code("flare::login::needed"), &["shares"]),
     Failing::new(code("flare::login::invalid_server"), &["login", "notaurl"]),
@@ -144,6 +148,31 @@ const STARTS: &[Failing<'_>] = &[
     )
     .dir(IMAGES),
     Failing::new(
+        code("flare::html::not_utf8"),
+        &["share", "latin.html", "--dry-run"],
+    )
+    .dir(HTML),
+    Failing::new(
+        code("flare::shares::invalid"),
+        &["share", "review.md", "--dry-run", "--title", ""],
+    ),
+    Failing::new(
+        code("flare::shares::not_found"),
+        &["share", "review.md", "--dry-run", "--update", "nope"],
+    ),
+    Failing::new(
+        code("flare::search::invalid"),
+        &["search", "form:erin \"open"],
+    ),
+    Failing::new(code("flare::login::token_command_failed"), &["shares"])
+        .xdg("tests/fixtures/client/failed"),
+    Failing::new(code("flare::login::token_command_output"), &["shares"])
+        .xdg("tests/fixtures/client/silent"),
+    Failing::new(code("flare::login::token_command_timeout"), &["shares"])
+        .xdg("tests/fixtures/client/slow"),
+    Failing::new(code("flare::network::unreachable"), &["shares"])
+        .xdg("tests/fixtures/client/unreachable"),
+    Failing::new(
         code("flare::metrics::unreadable"),
         &["metrics", "missing.log"],
     ),
@@ -160,17 +189,23 @@ const STARTS: &[Failing<'_>] = &[
 /// The invented Markdown files whose images the dry runs of `flare share`
 /// refuse. Their image paths point at no file, at a file outside the
 /// document's folder or at a text file, one path holds a space, and one
-/// document shows eleven images. A dry run writes nothing.
+/// document shows eleven images. The bad_path start shows a path with a
+/// space: a `./` path also fails with bad_path and names its image in the
+/// `image` field, but its message's advice, "write it with no ./, .. or
+/// leading /", holds a `./` that crumbkit's message-value rule reads as a
+/// path. No start passes `--out`, so no run writes into the fixture.
 const IMAGES: &str = "tests/fixtures/images";
+
+/// The invented HTML file that is not UTF-8.
+const HTML: &str = "tests/fixtures/html";
 
 /// The reason for each image code that only the server's decoding or its
 /// checks of a request provoke.
 const IMAGE_ANSWER: &str = "Only a flare server's answer carries it, because only the server decodes an image and reads the request's form, and the suite runs no server.";
 
-/// The reason for each image code that only an image larger than a fixture
-/// should be provokes.
-const IMAGE_SIZE: &str =
-    "Only an image file of more than 4 MiB provokes it, and the suite keeps no fixture that large.";
+/// The reason for each code that only a file larger than a fixture should
+/// be provokes.
+const SIZE: &str = "Only a file larger than a fixture should be provokes it: an image of more than 5 MiB, images of more than 4 MiB with their document, a Markdown document of more than 256 KiB or an HTML file of more than 4 MiB.";
 
 /// The reason for each area whose codes only a flare server's answer
 /// carries.
@@ -188,14 +223,28 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::area("flare", "creators", ANSWER),
     Unprovoked::area("flare", "cursors", ANSWER),
     Unprovoked::area("flare", "grants", ANSWER),
-    Unprovoked::area("flare", "html", ANSWER),
+    Unprovoked::new(code("flare::html::too_large"), SIZE),
+    Unprovoked::new(code("flare::html::no_content_host"), ANSWER),
+    Unprovoked::new(code("flare::html::needs_form"), ANSWER),
     Unprovoked::area("flare", "inbox", ANSWER),
     Unprovoked::area("flare", "markers", ANSWER),
     Unprovoked::area("flare", "recipients", ANSWER),
     Unprovoked::area("flare", "requests", ANSWER),
     Unprovoked::area("flare", "responses", ANSWER),
-    Unprovoked::area("flare", "search", ANSWER),
-    Unprovoked::area("flare", "shares", ANSWER),
+    Unprovoked::new(code("flare::search::unknown_person"), ANSWER),
+    Unprovoked::new(code("flare::shares::too_large"), SIZE),
+    Unprovoked::new(code("flare::shares::not_a_creator"), ANSWER),
+    Unprovoked::new(code("flare::shares::forbidden"), ANSWER),
+    Unprovoked::new(code("flare::shares::too_many"), ANSWER),
+    Unprovoked::new(code("flare::shares::too_many_flares"), ANSWER),
+    Unprovoked::new(code("flare::shares::partly_shared"), ANSWER),
+    Unprovoked::new(code("flare::shares::no_email"), ANSWER),
+    Unprovoked::new(code("flare::shares::no_username"), ANSWER),
+    Unprovoked::new(code("flare::shares::unavailable"), ANSWER),
+    Unprovoked::new(
+        code("flare::shares::bad_cursor"),
+        "A flare shares --cursor with a token command provokes it, but its recovery runs flare shares with a cursor that only a server's answer prints, and the suite runs no server.",
+    ),
     Unprovoked::area("flare", "suggestions", ANSWER),
     Unprovoked::area(
         "flare",
@@ -204,8 +253,8 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     ),
     Unprovoked::area("flare", "tokens", ANSWER),
     Unprovoked::area("flare", "versions", ANSWER),
-    Unprovoked::new(code("flare::images::too_large"), IMAGE_SIZE),
-    Unprovoked::new(code("flare::images::body_too_large"), IMAGE_SIZE),
+    Unprovoked::new(code("flare::images::too_large"), SIZE),
+    Unprovoked::new(code("flare::images::body_too_large"), SIZE),
     Unprovoked::new(code("flare::images::duplicate"), IMAGE_ANSWER),
     Unprovoked::new(code("flare::images::unused"), IMAGE_ANSWER),
     Unprovoked::new(code("flare::images::unreadable"), IMAGE_ANSWER),
@@ -234,31 +283,18 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
         "keychain",
         "Only a Keychain that refuses a read or a write provokes it, and the suite touches no Keychain.",
     ),
-    Unprovoked::area(
-        "flare",
-        "network",
-        "Only a flare login against a server that cannot be reached or answers badly provokes it, and that login opens a browser or runs a token command first.",
+    Unprovoked::new(
+        code("flare::network::bad_answer"),
+        "Only a server that answers with something other than the share API's answer provokes it, and the suite runs no server.",
     ),
     Unprovoked::area(
         "flare",
         "opener",
-        "Only a flare login whose browser opener fails provokes it, and that login needs a reachable server.",
+        "Only a flare login whose browser opener fails provokes it, and that login checks the Keychain before it opens a browser, and the suite touches no Keychain.",
     ),
     Unprovoked::new(
         code("flare::login::failed"),
         "Only a flare login that a server refuses provokes it, and the suite runs no server.",
-    ),
-    Unprovoked::new(
-        code("flare::login::token_command_failed"),
-        "Only a token command against a reachable server provokes it.",
-    ),
-    Unprovoked::new(
-        code("flare::login::token_command_timeout"),
-        "Only a token command against a reachable server provokes it.",
-    ),
-    Unprovoked::new(
-        code("flare::login::token_command_output"),
-        "Only a token command against a reachable server provokes it.",
     ),
 ];
 

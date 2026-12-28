@@ -11,7 +11,9 @@
 //!   value with no shell.
 //! - **Environment.** The command's own environment, plus `FLARE_SERVER`
 //!   set to the origin of `client.server`, because a sign-in helper needs
-//!   the person's home, `PATH` and session to find its credentials.
+//!   the person's home, `PATH` and session to find its credentials. While
+//!   the usage log records the run, `TRACEPARENT` names flare's run as the
+//!   parent.
 //! - **Streams and deadline.** Standard input is empty. Standard output is
 //!   kept up to 16 KiB, which crumbkit-process clears from memory when it
 //!   drops. Standard error goes to the terminal, so the helper can tell the

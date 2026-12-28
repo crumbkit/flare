@@ -26,7 +26,11 @@ section on the usage log describes both.
 
 A token command, which [sign-in.md](sign-in.md) describes, runs with the
 same variables as flare, and with `FLARE_SERVER` set to the server that it
-gives a token for. The keychain program runs with no variables.
+gives a token for. While the usage log records the run, a token command and
+a browser opener also get a `TRACEPARENT` whose parent is flare's run, in
+the caller's trace when the caller's `TRACEPARENT` is valid. When the usage
+log is off, they get the caller's `TRACEPARENT` unchanged. The keychain
+program runs with no variables.
 
 The compiler reads the variables in the second table when it builds flare.
 Setting them when flare runs changes nothing.

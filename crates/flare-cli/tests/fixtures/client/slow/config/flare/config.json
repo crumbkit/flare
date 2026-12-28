@@ -1,0 +1,1 @@
+{"client": {"server": "https://flare.example.org", "token_command": ["/bin/sleep", "5"], "token_deadline_seconds": 1}}

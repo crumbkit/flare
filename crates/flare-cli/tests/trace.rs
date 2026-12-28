@@ -40,8 +40,13 @@ const CALLER: &str = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01";
 const TOKEN: &str = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJhZGEifQ.c2lnbmF0dXJl";
 
 /// Runs `command` with the caller's `TRACEPARENT` set, to its end.
-fn traced(mut command: std::process::Command) -> Ran {
-    command.env("TRACEPARENT", CALLER);
+fn traced(command: std::process::Command) -> Ran {
+    traced_by(command, CALLER)
+}
+
+/// Runs `command` with `TRACEPARENT` set to `caller`, to its end.
+fn traced_by(mut command: std::process::Command, caller: &str) -> Ran {
+    command.env("TRACEPARENT", caller);
     #[expect(clippy::disallowed_methods, reason = "the tests run the built binary")]
     let output = command.output().unwrap();
     Ran::from(output)
@@ -68,9 +73,10 @@ fn assert_child_of_the_run(home: &Home, seen: &str) {
     );
 }
 
-#[test]
-fn the_token_command_joins_the_callers_trace_as_a_child_of_flares_run() {
-    let api = FakeApi::start();
+/// A home whose config names `api` and a token command that writes the
+/// `TRACEPARENT` it sees to seen.txt and prints the token, and whose
+/// `flare shares` gets an empty list.
+fn token_command_home(api: &FakeApi) -> Home {
     let home = Home::new();
     let seen = home.path().join("seen.txt");
     let helper = home.script(
@@ -88,8 +94,46 @@ fn the_token_command_joins_the_callers_trace_as_a_child_of_flares_run() {
         200,
         &json!({"items": [], "more": false}),
     );
+    home
+}
+
+/// The `TRACEPARENT` that the token command saw in `home`.
+fn seen(home: &Home) -> String {
+    let seen = std::fs::read_to_string(home.path().join("seen.txt")).unwrap();
+    seen.trim_end().to_owned()
+}
+
+#[test]
+fn the_token_command_joins_the_callers_trace_as_a_child_of_flares_run() {
+    let api = FakeApi::start();
+    let home = token_command_home(&api);
     traced(home.command(&["shares"])).assert_ok();
     assert_child_of_the_run(&home, "seen.txt");
+}
+
+#[test]
+fn a_callers_invalid_traceparent_starts_a_new_trace_whose_parent_is_flares_run() {
+    let api = FakeApi::start();
+    let home = token_command_home(&api);
+    traced_by(home.command(&["shares"]), "00-not-a-trace-01\nX=1").assert_ok();
+    let line = last_line(&home);
+    let (trace, run) = (
+        line["trace"].as_str().unwrap(),
+        line["run"].as_str().unwrap(),
+    );
+    assert_eq!(trace.len(), 32, "{line}");
+    assert_ne!(trace, CALLER_TRACE, "{line}");
+    assert_eq!(seen(&home), format!("00-{trace}-{run}-03"));
+}
+
+#[test]
+fn with_the_usage_log_off_the_token_command_sees_the_callers_traceparent_unchanged() {
+    let api = FakeApi::start();
+    let home = token_command_home(&api);
+    let mut shares = home.command(&["shares"]);
+    shares.env("FLARE_USAGE_LOG", "off");
+    traced(shares).assert_ok();
+    assert_eq!(seen(&home), CALLER);
 }
 
 #[test]
