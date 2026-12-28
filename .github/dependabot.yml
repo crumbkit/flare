@@ -33,6 +33,14 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+  # @crumbkit/ui names exact versions of kubb and its plugins as peer
+  # dependencies, so they move with a new tag of @crumbkit/ui, and Dependabot
+  # leaves them out.
+  #
+  # Dependabot leaves @crumbkit/ui out too, so a person moves its git tag
+  # together with kubb. While the newest tags are inside the cooldown,
+  # Dependabot proposes the newest older tag, which moves the pin backwards,
+  # and no ignore rule stops only a downgrade.
   - package-ecosystem: npm
     directory: /ui
     schedule:
@@ -42,3 +50,7 @@ updates:
     groups:
       npm:
         patterns: ["*"]
+    ignore:
+      - dependency-name: kubb
+      - dependency-name: "@kubb/*"
+      - dependency-name: "@crumbkit/ui"
