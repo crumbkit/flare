@@ -25,10 +25,26 @@ checks = [
 ]
 note = "ui/.node-version names an exact Node release, and each setup-node step in ci.yml and release.yml reads it through `node-version-file: ui/.node-version`. It is the one place the Node version is written."
 
+[[binding]]
+rule = "BASE-21"
+owners = ["flare/kubb.config.ts", "flare/src/api/generated/"]
+checks = [
+  "`pnpm run schemas --check` in the `ui` job in ../.github/workflows/ci.yml, which fails when a file under flare/src/api/generated/ is edited, missing or extra",
+  "flare/src/api/schemas.test.ts, which runs the same check on a copy of the package and expects it to fail after a generated file is edited or deleted",
+]
+note = "kubb writes one zod schema for each type of ../schema/flare-api.schema.json, which crates/flare-contract publishes and its schema test holds equal to the Rust types. client.ts, comments.ts, inbox.ts, responses.ts and sharing.ts import those schemas and add only what is the page's own: the id checks of isCommentId and isReplyId, the fields of a problem document that the page reads, and the conversion to the headless core's types. Objects drop a field that they do not know, so an open tab outlives an upgrade of the server that adds one. The exception below names the one shape that stays by hand."
+
+[[exception]]
+rule = "BASE-21"
+paths = ["flare/src/api/comments.ts"]
+owner = "the owner"
+reason = "The contract's CommentOrReply puts its `kind` tag beside a `$ref` to Comment or Reply, and kubb drops properties that sit beside a `$ref`, so the generated commentOrReplySchema has no `kind`. comments.ts extends the generated Comment and Reply schemas with the tag by hand, so that the answer to a post tells a comment from a reply."
+correction = "Use the generated schema once kubb keeps the properties beside a `$ref`, or once the contract writes each member of CommentOrReply as an allOf of the `$ref` and the tag."
+
 [[decision]]
 id = "lanes"
 requirement = """
-- Lane: `ui` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in ../standards.toml. It runs the workflows check through the Rust lane's `zizmor .`, then install, the licence check of ../scripts/shipped-licences.sh (BASE-27), lint, typecheck, knip and test from this directory. Its budget is ten minutes, the job's timeout. A merge waits for it, because the ruleset of main requires it.
+- Lane: `ui` in .github/workflows/ci.yml, on each pull request, each push to main and the daily schedule at 06:43 UTC, whose report holds the job's result as a case of the suite `gates` in ../standards.toml. It runs the workflows check through the Rust lane's `zizmor .`, then install, the licence check of ../scripts/shipped-licences.sh (BASE-27), the generated schemas' check (BASE-21), lint, typecheck, knip and test from this directory. Its budget is ten minutes, the job's timeout. A merge waits for it, because the ruleset of main requires it.
 - The workspace has no `build` step, because neither package is bundled or published: an app in this workspace imports their TypeScript source and its own build bundles it.
 - Lane: `advisories` in .github/workflows/ci.yml runs `pnpm audit` in this directory daily at 06:43 UTC, on each push to main and on workflow_dispatch (BASE-17). Nothing waits for it.
 - Lane: `advisories` in .github/workflows/release.yml runs `pnpm audit` in this directory on each push of a `v*` tag and on each pull request that changes the file (BASE-17). The GitHub release waits for it.

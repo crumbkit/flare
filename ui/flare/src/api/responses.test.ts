@@ -1,18 +1,5 @@
-import { z } from "@crumbkit/web/zod";
 import { describe, expect, it, vi } from "vitest";
-import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
-import { responsesLoader, wireResponseList, wireResponseRow } from "./responses.ts";
-
-/** The property names and the required names of one contract type. */
-function shapeOf(schema: unknown): { properties: string[]; required: string[] } {
-  const parsed = z
-    .object({ properties: z.record(z.string(), z.unknown()), required: z.array(z.string()) })
-    .parse(schema);
-  return {
-    properties: Object.keys(parsed.properties).sort(),
-    required: [...parsed.required].sort(),
-  };
-}
+import { responsesLoader } from "./responses.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -37,18 +24,6 @@ const list = {
   ],
   before: "fr1.next",
 };
-
-describe("the responses schemas", () => {
-  it("have the properties and the required fields of the contract's response types", () => {
-    const defs = contract.$defs;
-    for (const [name, schema] of [
-      ["ResponseRow", wireResponseRow],
-      ["ResponseList", wireResponseList],
-    ] as const) {
-      expect(shapeOf(z.toJSONSchema(schema)), name).toEqual(shapeOf(defs[name]));
-    }
-  });
-});
 
 describe("the responses loader", () => {
   it("reads the newest page, then the page below a cursor, as the headless list's rows", async () => {
@@ -82,6 +57,15 @@ describe("the responses loader", () => {
       "/api/shares/f1/responses?before=fr1.next",
       expect.anything(),
     );
+  });
+
+  it("reads a page whose cursor is null as the last page", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => json(200, { ...list, before: null })),
+    );
+    const read = await responsesLoader("f1")(undefined);
+    expect(read.kind === "page" && Object.keys(read.page)).toEqual(["rows"]);
   });
 
   it("turns a refusal into gone, an ended session into signed out and the rest into no answer", async () => {

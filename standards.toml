@@ -64,7 +64,8 @@ cases = ["lane", "flare", "reading", "ui", "hosted"]
 # the owner and line tests of BASE-5, BASE-21 and BASE-50 in
 # crates/flare-cli/tests/standards.rs. The `skill` job's skill check judges
 # KIT-SKILL-1. The `ui` job's Biome lint and tests, flare/src/owners.test.ts
-# among them, judge the TypeScript standards' BASE-7. crumbkit/standards'
+# among them, judge the TypeScript standards' BASE-7, and its schemas check
+# judges their BASE-21. crumbkit/standards'
 # file-size.yml, in the `file-size` job, judges repo-standards' REPO-12.
 # Each `[[job]]` below lists the rules its job judges, and each entry of a
 # job that the ruleset requires then lists its job's case of the suite
@@ -111,7 +112,7 @@ judges = ["gates/reading"]
 
 [[job]]
 name = "ui"
-judges = ["typescript-standards/BASE-7", "gates/ui"]
+judges = ["typescript-standards/BASE-7", "typescript-standards/BASE-21", "gates/ui"]
 
 [[job]]
 name = "hosted"

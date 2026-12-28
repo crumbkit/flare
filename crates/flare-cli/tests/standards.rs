@@ -20,8 +20,9 @@ use std::process::Command;
 /// KIT-3 and KIT-USE-1, which a review in standards.toml judges instead.
 /// The shared lane's clippy, deny and tests judge the Rust standards' rules
 /// too, the `ui` job's Biome lint and tests judge typescript-standards'
-/// BASE-7, and the `file-size` job judges repo-standards' REPO-12.
-const JOB_RULES: [(&str, &[&str]); 26] = [
+/// BASE-7 and its schemas check judges BASE-21, and the `file-size` job
+/// judges repo-standards' REPO-12.
+const JOB_RULES: [(&str, &[&str]); 27] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -47,6 +48,7 @@ const JOB_RULES: [(&str, &[&str]); 26] = [
     ("rust-standards/SVC-5", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),
     ("typescript-standards/BASE-7", &["ui"]),
+    ("typescript-standards/BASE-21", &["ui"]),
     ("repo-standards/REPO-12", &["file-size"]),
 ];
 

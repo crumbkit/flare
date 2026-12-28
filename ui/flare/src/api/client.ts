@@ -8,7 +8,8 @@
 // reported as a policy violation; jitless parsing never makes it.
 // @crumbkit/web/zod sets it before any schema is built, so every module
 // that builds a schema imports `z` from there.
-import { z } from "@crumbkit/web/zod";
+import type { z } from "@crumbkit/web/zod";
+import { problemDocumentSchema } from "./generated/problemDocumentSchema.ts";
 
 /**
  * Why a request failed. A refusal (403 or 404), a full flare (409), a
@@ -55,7 +56,7 @@ function failureOf(status: number): ApiFailure {
 }
 
 /** The problem document's code, which only a 409 needs to tell its two limits apart. */
-const problemCode = z.object({ code: z.string() });
+const problemCode = problemDocumentSchema.pick({ code: true });
 
 /** The kind of a 409: the writer's own limit when its code says so, and a full flare otherwise. */
 async function conflictOf(response: Response): Promise<ApiFailure> {

@@ -1,10 +1,10 @@
-// The sharing dialog's resources: the schemas of the contract's GrantList,
-// GrantEntry, EveryoneChoice, RecipientList, RecipientEntry and
-// RecipientForgotten (schema/flare-api.schema.json), and the functions the
-// headless dialog calls, each answering a result for every outcome so the
-// dialog never sees a thrown error. A refused grant keeps the problem
-// document's code and the recipient it refused, when it names one.
-import { z } from "@crumbkit/web/zod";
+// The sharing dialog's resources: the functions the headless dialog calls,
+// each answering a result for every outcome so the dialog never sees a
+// thrown error. They read the contract's GrantList, RecipientList, TeamList
+// and ProblemDocument through the schemas that kubb generates from
+// schema/flare-api.schema.json. A refused grant keeps the problem document's
+// code and the recipient it refused, when it names one.
+import type { z } from "@crumbkit/web/zod";
 import type { GrantOutcome, GrantRequest } from "@flare/headless/sharing/dialog";
 import type {
   GrantEntry,
@@ -14,68 +14,23 @@ import type {
 } from "@flare/headless/sharing/grants";
 import type { SuggestionSource, TeamOption } from "@flare/headless/sharing/suggestions";
 import { request, send } from "./client.ts";
+import type { grantEntrySchema } from "./generated/grantEntrySchema.ts";
+import { grantListSchema } from "./generated/grantListSchema.ts";
+import { problemDocumentSchema } from "./generated/problemDocumentSchema.ts";
+import { recipientListSchema } from "./generated/recipientListSchema.ts";
+import { teamListSchema } from "./generated/teamListSchema.ts";
 
 /** How many past recipients one suggestion read asks for. */
 const SUGGESTED = 8;
 
-export const wireGrantEntry = z.object({
-  grantee: z.string(),
-  kind: z.enum(["person", "team", "everyone"]),
-  role: z.enum(["admin", "reader"]),
-  state: z.enum(["active", "dormant"]),
-  granted_by: z.string(),
-  created: z.string(),
-  audience: z.string().optional(),
-});
-
-export const wireEveryoneAvailable = z.object({
-  kind: z.literal("available"),
-  audience: z.string(),
-});
-
-export const wireEveryoneRefused = z.object({
-  kind: z.literal("refused"),
-  code: z.string(),
-});
-
-const wireEveryoneChoice = z.discriminatedUnion("kind", [
-  wireEveryoneAvailable,
-  wireEveryoneRefused,
-]);
-
-export const wireGrantList = z.object({
-  flare: z.string(),
-  items: z.array(wireGrantEntry),
-  everyone: wireEveryoneChoice.optional(),
-});
-
-export const wireRecipientEntry = z.object({
-  person: z.string(),
-  last_shared: z.string(),
-  shares: z.number().int().nonnegative(),
-});
-
-export const wireRecipientList = z.object({ items: z.array(wireRecipientEntry) });
-
-export const wireRecipientForgotten = z.object({ person: z.string(), forgotten: z.boolean() });
-
-const wireTeamList = z.object({
-  items: z.array(
-    z.object({
-      name: z.string(),
-      role: z.enum(["owner", "member"]),
-      members: z.number().int().nonnegative(),
-    }),
-  ),
-});
-
-const wireProblem = z.object({ code: z.string(), recipient: z.string().optional() });
+/** The fields of a refusal's problem document that the dialog reads. */
+const wireProblem = problemDocumentSchema.pick({ code: true, recipient: true });
 
 const JSON_HEADERS = { "Content-Type": "application/json" };
 
 const grantsPath = (id: string) => `/api/grants/${encodeURIComponent(id)}`;
 
-function entry(wire: z.infer<typeof wireGrantEntry>): GrantEntry {
+function entry(wire: z.infer<typeof grantEntrySchema>): GrantEntry {
   return {
     grantee: wire.grantee,
     kind: wire.kind,
@@ -83,7 +38,7 @@ function entry(wire: z.infer<typeof wireGrantEntry>): GrantEntry {
     state: wire.state,
     grantedBy: wire.granted_by,
     created: wire.created,
-    ...(wire.audience === undefined ? {} : { audience: wire.audience }),
+    ...(wire.audience == null ? {} : { audience: wire.audience }),
   };
 }
 
@@ -91,13 +46,13 @@ function entry(wire: z.infer<typeof wireGrantEntry>): GrantEntry {
 export function grantsLoader(id: string): () => Promise<GrantListResult> {
   return async () => {
     try {
-      const wire = await request(grantsPath(id), wireGrantList);
+      const wire = await request(grantsPath(id), grantListSchema);
       const everyone = wire.everyone;
       return {
         kind: "listed",
         list: {
           items: wire.items.map(entry),
-          ...(everyone === undefined
+          ...(everyone == null
             ? {}
             : {
                 everyone:
@@ -132,7 +87,7 @@ export function granter(id: string): (body: GrantRequest) => Promise<GrantOutcom
     return {
       kind: "refused",
       code: parsed.code,
-      ...(parsed.recipient === undefined ? {} : { recipient: parsed.recipient }),
+      ...(parsed.recipient == null ? {} : { recipient: parsed.recipient }),
     };
   };
 }
@@ -151,7 +106,7 @@ export function revoker(id: string): (body: RevokeBody) => Promise<RevokeResult>
 
 async function teams(): Promise<readonly TeamOption[] | undefined> {
   try {
-    const wire = await request("/api/teams", wireTeamList);
+    const wire = await request("/api/teams", teamListSchema);
     return wire.items.map(({ name, members, role }) => ({ name, members, role }));
   } catch {
     return undefined;
@@ -169,7 +124,7 @@ export function suggester(): (query: string) => Promise<SuggestionSource | undef
     known ??= teams();
     const pairs = new URLSearchParams({ q: query, limit: String(SUGGESTED) });
     const [recipients, mine] = await Promise.all([
-      request(`/api/recipients?${pairs}`, wireRecipientList).catch(() => undefined),
+      request(`/api/recipients?${pairs}`, recipientListSchema).catch(() => undefined),
       known,
     ]);
     if (mine === undefined) known = undefined;

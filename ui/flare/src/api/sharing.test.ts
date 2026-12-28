@@ -1,31 +1,7 @@
 import { z } from "@crumbkit/web/zod";
 import { describe, expect, it, vi } from "vitest";
 import contract from "../../../../schema/flare-api.schema.json" with { type: "json" };
-import {
-  forgetter,
-  granter,
-  grantsLoader,
-  revoker,
-  suggester,
-  wireEveryoneAvailable,
-  wireEveryoneRefused,
-  wireGrantEntry,
-  wireGrantList,
-  wireRecipientEntry,
-  wireRecipientForgotten,
-  wireRecipientList,
-} from "./sharing.ts";
-
-/** The property names and the required names of one contract type. */
-function shapeOf(schema: unknown): { properties: string[]; required: string[] } {
-  const parsed = z
-    .object({ properties: z.record(z.string(), z.unknown()), required: z.array(z.string()) })
-    .parse(schema);
-  return {
-    properties: Object.keys(parsed.properties).sort(),
-    required: [...parsed.required].sort(),
-  };
-}
+import { forgetter, granter, grantsLoader, revoker, suggester } from "./sharing.ts";
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -41,29 +17,6 @@ const problem = (code: string, status: number, recipient?: string) => ({
   code,
   detail: "a sentence the dialog does not read",
   ...(recipient === undefined ? {} : { recipient }),
-});
-
-describe("the sharing schemas", () => {
-  it("have the properties and the required fields of the contract's types", () => {
-    const defs = contract.$defs;
-    for (const [name, schema] of [
-      ["GrantList", wireGrantList],
-      ["GrantEntry", wireGrantEntry],
-      ["RecipientList", wireRecipientList],
-      ["RecipientEntry", wireRecipientEntry],
-      ["RecipientForgotten", wireRecipientForgotten],
-    ] as const) {
-      expect(shapeOf(z.toJSONSchema(schema)), name).toEqual(shapeOf(defs[name]));
-    }
-  });
-
-  it("have the kinds of the contract's EveryoneChoice, each with its properties and required fields", () => {
-    const kinds = contract.$defs.EveryoneChoice.oneOf;
-    const byKind = new Map(kinds.map((one) => [one.properties.kind.const, shapeOf(one)]));
-    expect([...byKind.keys()].sort()).toEqual(["available", "refused"]);
-    expect(shapeOf(z.toJSONSchema(wireEveryoneAvailable))).toEqual(byKind.get("available"));
-    expect(shapeOf(z.toJSONSchema(wireEveryoneRefused))).toEqual(byKind.get("refused"));
-  });
 });
 
 describe("the contract's schema of a code", () => {
@@ -152,6 +105,41 @@ describe("the grant list loader", () => {
     });
   });
 
+  it("reads a grant whose audience is null and a list whose everyone choice is null", async () => {
+    vi.stubGlobal("fetch", async () =>
+      json(200, {
+        flare: "f1",
+        items: [
+          {
+            grantee: "ana@example.org",
+            kind: "person",
+            role: "reader",
+            state: "active",
+            granted_by: "alex@example.org",
+            created: "2026-11-24T10:00:00Z",
+            audience: null,
+          },
+        ],
+        everyone: null,
+      }),
+    );
+    expect(await grantsLoader("f1")()).toEqual({
+      kind: "listed",
+      list: {
+        items: [
+          {
+            grantee: "ana@example.org",
+            kind: "person",
+            role: "reader",
+            state: "active",
+            grantedBy: "alex@example.org",
+            created: "2026-11-24T10:00:00Z",
+          },
+        ],
+      },
+    });
+  });
+
   it("answers failed for every failure", async () => {
     vi.stubGlobal("fetch", async () => json(503, {}));
     expect(await grantsLoader("f1")()).toEqual({ kind: "failed" });
@@ -186,6 +174,24 @@ describe("the granter", () => {
     expect(await granter("f1")({ with: ["ana@example.org"] })).toEqual({
       kind: "refused",
       code: "flare::grants::too_many",
+    });
+  });
+
+  it("keeps a refusal's code when the recipient it names is null", async () => {
+    vi.stubGlobal("fetch", async () =>
+      json(409, { ...problem("flare::grants::too_many", 409), recipient: null }),
+    );
+    expect(await granter("f1")({ with: ["ana@example.org"] })).toEqual({
+      kind: "refused",
+      code: "flare::grants::too_many",
+    });
+  });
+
+  it("keeps a refusal's code when the problem document carries no title or status", async () => {
+    vi.stubGlobal("fetch", async () => json(403, { code: "flare::shares::forbidden" }));
+    expect(await granter("f1")({ with: ["ana@example.org"] })).toEqual({
+      kind: "refused",
+      code: "flare::shares::forbidden",
     });
   });
 
@@ -225,7 +231,16 @@ describe("the suggester", () => {
             items: [{ person: "ana@example.org", last_shared: "2026-12-10T09:00:00Z", shares: 7 }],
           })
         : json(200, {
-            items: [{ name: "planning", role: "member", members: 12, managed_by: "flare" }],
+            items: [
+              {
+                name: "planning",
+                role: "member",
+                members: 12,
+                managed_by: "flare",
+                owner: "mei@example.org",
+                created: "2026-11-02T09:00:00Z",
+              },
+            ],
           }),
     );
     vi.stubGlobal("fetch", fetch);
@@ -235,6 +250,33 @@ describe("the suggester", () => {
     });
     expect(fetch).toHaveBeenCalledWith("/api/recipients?q=an&limit=8", {
       credentials: "same-origin",
+    });
+  });
+
+  it("reads a team that flare keeps and one that the directory keeps", async () => {
+    vi.stubGlobal("fetch", async (path: string) =>
+      path.startsWith("/api/recipients")
+        ? json(200, { items: [] })
+        : json(200, {
+            items: [
+              {
+                name: "planning",
+                role: "owner",
+                members: 3,
+                managed_by: "flare",
+                owner: "ana@example.org",
+                created: "2026-12-01T09:00:00Z",
+              },
+              { name: "staff", role: "member", members: 40, managed_by: "directory" },
+            ],
+          }),
+    );
+    expect(await suggester()("an")).toEqual({
+      recipients: [],
+      teams: [
+        { name: "planning", members: 3, role: "owner" },
+        { name: "staff", members: 40, role: "member" },
+      ],
     });
   });
 

@@ -3,7 +3,8 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     "flare": {
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "*.ts"]
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts", "*.ts"],
+      "entry": ["kubb.config.ts", "src/api/generated/**/*.ts"]
     },
     "headless": {
       "entry": ["src/**/*.test-d.ts"],
