@@ -16,6 +16,9 @@
 )]
 pub mod stand_in;
 
+#[path = "support/created.rs"]
+pub mod created;
+
 use flare_aws::{Fault, Stores};
 use flare_core::{
     PersonId, Position, SeenMark, SeenStore, SeenStoreError, ShareId, ShareVersion, Timestamp,
@@ -27,6 +30,7 @@ async fn pair(fault: Fault) -> (Stores, Stores) {
     let config = fresh_config().await;
     let healthy = Stores::connect_at(&config, &endpoints());
     let faulty = Stores::connect_at_with_fault(&config, &endpoints(), fault);
+    created::create(&healthy, &[&flare()]).await;
     (healthy, faulty)
 }
 

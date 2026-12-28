@@ -11,6 +11,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, keyed, number, read_number};
 use crate::dynamodb::keys::Key;
+use crate::dynamodb::live;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, names, put, values};
@@ -125,6 +126,8 @@ impl Attempt for MarkOp<'_> {
         .ok_or(Sent::Unavailable)?;
         let mut transaction = Transaction::default();
         transaction.push(ItemRole::SeenMarker, written);
+        let transaction = live::guarded(self.table.name(), &[self.flare], transaction)
+            .ok_or(Sent::Unavailable)?;
         Ok(BuiltMark { transaction, after })
     }
 
@@ -146,10 +149,14 @@ impl Attempt for MarkOp<'_> {
     }
 }
 
-/// What a failed mark means. Another mark moved the marker since the
-/// read, so a fresh read merges with what it wrote.
+/// What a failed mark means. A flare that is missing or being deleted is
+/// a refusal. Otherwise another mark moved the marker since the read, so
+/// a fresh read merges with what it wrote.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, SeenStoreError> {
-    classified.sent(|_, _| Sent::Again)
+    classified.sent(|role, _| match role {
+        ItemRole::LiveShare => Sent::Refused(SeenStoreError::ShareMissingOrDeleting),
+        _ => Sent::Again,
+    })
 }
 
 impl SeenStore for DynamoSeenStore {

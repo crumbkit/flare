@@ -7,8 +7,8 @@ use crate::dynamodb::retry::{Policy, bounded};
 use crate::dynamodb::{
     DynamoAccessRequests, DynamoClient, DynamoCommentStore, DynamoCursorStore, DynamoGrantStore,
     DynamoRecipientStore, DynamoResponseStore, DynamoSealingKeys, DynamoSeenStore,
-    DynamoSessionStore, DynamoShareStore, DynamoTeamStore, DynamoTokenStore, DynamoUsageCounts,
-    Faults, Table,
+    DynamoSessionStore, DynamoShareDeletes, DynamoShareStore, DynamoTeamStore, DynamoTokenStore,
+    DynamoUsageCounts, Faults, Table,
 };
 use crate::dynamodb::{IdentityError, TeamsKind, TeamsKindError};
 use crate::s3::{Bucket, S3Client, S3FileStore, S3TeamsDocument, TeamsObjectKey};
@@ -64,6 +64,8 @@ pub struct Stores {
     pub keys: DynamoSealingKeys,
     /// The usage page's counts, from one scan of the table.
     pub usage: DynamoUsageCounts,
+    /// The deletes of shares and everything stored under them, in the table.
+    pub deletes: DynamoShareDeletes,
     table: Table,
     bucket: Bucket,
 }
@@ -226,6 +228,7 @@ impl Stores {
             access: DynamoAccessRequests::from_table(table.clone()),
             sessions: DynamoSessionStore::from_table(table.clone()),
             keys: DynamoSealingKeys::from_table(table.clone()),
+            deletes: DynamoShareDeletes::from_table(table.clone()),
             table,
             bucket,
         }

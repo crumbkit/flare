@@ -12,6 +12,10 @@
 )]
 pub mod stand_in;
 
+#[path = "support/created.rs"]
+pub mod created;
+
+use created::Created;
 use flare_aws::{Fault, Stores};
 use flare_core::contract::access_requests::{self, AccessFixture};
 use flare_core::{
@@ -25,7 +29,8 @@ macro_rules! suite {
         async fn $name() {
             let fixture = AccessFixture::standard().unwrap();
             let stores = fresh().await;
-            access_requests::$name(&stores.access, &fixture).await.unwrap();
+            let store = Created::new(&stores, &stores.access);
+            access_requests::$name(&store, &fixture).await.unwrap();
         }
     )*};
 }
@@ -42,7 +47,8 @@ suite!(
 async fn concurrent_asks_store_one_request() {
     let fixture = AccessFixture::standard().unwrap();
     let stores = fresh().await;
-    access_requests::concurrent_asks_store_one_request(&stores.access, &fixture, &Joined)
+    let store = Created::new(&stores, &stores.access);
+    access_requests::concurrent_asks_store_one_request(&store, &fixture, &Joined)
         .await
         .unwrap();
 }
@@ -51,7 +57,8 @@ async fn concurrent_asks_store_one_request() {
 async fn the_daily_limit_holds() {
     let fixture = AccessFixture::standard().unwrap();
     let stores = fresh().await;
-    let store = stores.access.clone().with_day_limit(3);
+    let limited = stores.access.clone().with_day_limit(3);
+    let store = Created::new(&stores, &limited);
     access_requests::the_daily_limit_holds(&store, &fixture, 3, &Joined)
         .await
         .unwrap();
@@ -61,6 +68,7 @@ async fn the_daily_limit_holds() {
 async fn a_days_count_expires_two_days_after_the_day_starts() {
     let config = fresh_config().await;
     let stores = Stores::connect_at(&config, &endpoints());
+    created::create(&stores, &[&request(0).flare]).await;
     let day = 20_810;
     stores
         .access
@@ -112,6 +120,7 @@ async fn pair(fault: Fault) -> (Stores, Stores) {
     let config = fresh_config().await;
     let healthy = Stores::connect_at(&config, &endpoints());
     let faulty = Stores::connect_at_with_fault(&config, &endpoints(), fault);
+    created::create(&healthy, &[&request(0).flare]).await;
     (healthy, faulty)
 }
 
@@ -120,6 +129,7 @@ async fn a_second_store_on_the_table_sees_the_request() {
     let config = fresh_config().await;
     let one = Stores::connect_at(&config, &endpoints());
     let two = Stores::connect_at(&config, &endpoints());
+    created::create(&one, &[&request(0).flare]).await;
     one.access.ask(request(100)).await.unwrap();
     let held = two
         .access
@@ -235,6 +245,7 @@ async fn past_a_thousand_requests_on_one_flare_its_list_and_the_owners_list_hold
  {
     const COUNT: u64 = 1_200;
     let stores = std::sync::Arc::new(fresh().await);
+    created::create(&stores, &[&numbered(0).flare]).await;
     ask_all(&stores, (0..COUNT).map(numbered).collect()).await;
     let now = Timestamp::from_secs(1_000 + COUNT);
 
@@ -275,6 +286,7 @@ async fn past_a_thousand_requests_on_one_flare_its_list_and_the_owners_list_hold
 async fn a_flares_list_reads_past_more_than_a_thousand_newer_requests_on_the_owners_other_flare() {
     const COUNT: u64 = 1_100;
     let stores = std::sync::Arc::new(fresh().await);
+    created::create(&stores, &[&numbered(0).flare, &elsewhere(0).flare]).await;
     let mut requests: Vec<AccessRequest> = (0..150).map(numbered).collect();
     requests.extend((0..COUNT).map(elsewhere));
     ask_all(&stores, requests).await;

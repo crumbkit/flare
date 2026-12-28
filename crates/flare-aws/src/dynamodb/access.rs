@@ -24,6 +24,7 @@ use crate::dynamodb::items::{
     Item, ItemKind, Malformed, attr, keyed, number, read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
+use crate::dynamodb::live;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::{ABSENT, ItemRole, Transaction, key_map, names, put, values};
@@ -84,7 +85,7 @@ fn day_count(table: &str, request: &AccessRequest, limit: usize) -> Option<Trans
 }
 
 /// The partition of a flare's requests.
-fn flare_partition(flare: &ShareId) -> String {
+pub(crate) fn flare_partition(flare: &ShareId) -> String {
     format!("ASK#{}", flare.as_str())
 }
 
@@ -113,7 +114,7 @@ fn flare_key(flare: &ShareId, requester: &PersonId) -> Key {
 
 /// `A#<inverted time>#<flare>#<requester>`. The time is `u64::MAX - asked`
 /// in 20 digits, so an ascending query lists the newest first.
-fn owner_key(request: &AccessRequest) -> Key {
+pub(crate) fn owner_key(request: &AccessRequest) -> Key {
     let inverted = u64::MAX - request.asked.as_secs();
     Key {
         pk: owner_partition(&request.owner),
@@ -138,7 +139,7 @@ fn item(key: &Key, request: &AccessRequest) -> Item {
     )
 }
 
-fn request_of(item: &Item) -> Result<AccessRequest, Malformed> {
+pub(crate) fn request_of(item: &Item) -> Result<AccessRequest, Malformed> {
     let kind = ItemKind::AccessRequest;
     let flare =
         ShareId::try_from(read_text(item, attr::FLARE, kind)?).map_err(|_| Malformed(kind))?;
@@ -215,7 +216,7 @@ impl Attempt for AskOp<'_> {
             ItemRole::AccessRequestDay,
             day_count(name, request, self.day_limit).ok_or(Sent::Unavailable)?,
         );
-        Ok(transaction)
+        live::guarded(name, &[&request.flare], transaction).ok_or(Sent::Unavailable)
     }
 
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<Asked, AccessRequestsError> {
@@ -244,6 +245,7 @@ impl Attempt for AskOp<'_> {
 pub(super) fn ask_failed(classified: Classified) -> Sent<Asked, AccessRequestsError> {
     classified.sent(|role, _| match role {
         ItemRole::AccessRequestDay => Sent::Done(Asked::LimitReached),
+        ItemRole::LiveShare => Sent::Refused(AccessRequestsError::ShareMissingOrDeleting),
         _ => Sent::Again,
     })
 }

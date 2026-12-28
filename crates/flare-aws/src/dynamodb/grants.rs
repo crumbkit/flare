@@ -11,6 +11,7 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::{Held, ItemKind, Rev, grant_from, grantee_entry_from, role_of};
 use crate::dynamodb::keys::{ENTRY_PREFIX, GRANT_PREFIX, Key, grantee_partition, share_partition};
+use crate::dynamodb::live;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
 use crate::dynamodb::transact::{self, GrantPlan, ItemRole, RevokePlan, Transaction};
@@ -107,6 +108,7 @@ pub(super) fn refusal<T>(
             }
         }
         ItemRole::GrantCount => Sent::Refused(GrantStoreError::TooMany),
+        ItemRole::LiveShare => Sent::Refused(GrantStoreError::ShareMissingOrDeleting),
         _ => Sent::Unavailable,
     })
 }
@@ -168,7 +170,9 @@ impl Attempt for GrantOp<'_> {
             read: held.as_ref().map(|held| &held.rev),
             rev: &rev,
         };
-        let transaction = transact::grant(self.table.name(), &plan).ok_or(Sent::Unavailable)?;
+        let transaction = transact::grant(self.table.name(), &plan)
+            .and_then(|built| live::guarded(self.table.name(), &[&self.share], built))
+            .ok_or(Sent::Unavailable)?;
         let grant = Grant::new(
             self.share.clone(),
             self.grantee.clone(),

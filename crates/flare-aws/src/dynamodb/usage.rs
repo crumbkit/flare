@@ -6,8 +6,10 @@
 //! creation time, the state and the comment body. [`kind_of`] sorts each
 //! item by its key: a share's item, a version, an everyone grant, a
 //! comment, a response's link and a team's item count; every other item is
-//! read and skipped. Each page reports its items to the tally, which fails
-//! the count once the items pass the budget or its deadline passes.
+//! read and skipped. A share whose item a delete marked is left out, with
+//! its versions, everyone grant, comments and responses. Each page reports
+//! its items to the tally, which fails the count once the items pass the
+//! budget or its deadline passes.
 
 use crate::dynamodb::items::{Item, ItemKind, attr, read_number, read_text};
 use crate::dynamodb::keys::{COMMENT_PREFIX, GRANT_PREFIX, PAIR_PREFIX, share_from_partition};
@@ -17,7 +19,7 @@ use aws_sdk_dynamodb::types::AttributeValue;
 use flare_core::{
     Budget, Group, PersonId, ShareId, Tally, Timestamp, Usage, UsageCounts, UsageError, Weeks,
 };
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The sort key prefix of a version under its share's partition.
 const VERSION_PREFIX: &str = "V#";
@@ -50,7 +52,7 @@ impl DynamoUsageCounts {
 }
 
 /// What one item of the table is, for a count.
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Counted {
     /// A share's item.
     Share,
@@ -106,24 +108,59 @@ fn key_text<'a>(item: &'a Item, name: &str) -> &'a str {
     }
 }
 
-/// Adds one item to `tally`. A share item without a readable owner or
-/// creation time fails the count, because a number without it would be
-/// wrong.
-fn add(tally: &mut Tally<'_>, item: &Item) -> Result<(), UsageError> {
-    match kind_of(key_text(item, attr::PK), key_text(item, attr::SK)) {
-        Counted::Share => {
+/// The counts of a share's versions, everyone grant, comments and
+/// responses, which wait for the end of the scan, so that a share whose
+/// item a delete marked is left out with all of them.
+#[derive(Debug, Default)]
+struct Waiting {
+    marked: HashSet<ShareId>,
+    items: Vec<(ShareId, Counted)>,
+}
+
+impl Waiting {
+    /// Adds each waiting count whose share no delete marked to `tally`.
+    fn apply(self, tally: &mut Tally<'_>) {
+        for (share, counted) in self.items {
+            if self.marked.contains(&share) {
+                continue;
+            }
+            match counted {
+                Counted::Version => tally.versions(1),
+                Counted::Everyone => tally.everyone(),
+                Counted::Comment => tally.comment(),
+                Counted::Response(id) => tally.response(&id),
+                Counted::Share | Counted::Team | Counted::Other => {}
+            }
+        }
+    }
+}
+
+/// Adds one item to `tally`, or to `waiting` when its count depends on
+/// whether its share is being deleted. A share item without a readable
+/// owner or creation time fails the count, because a number without it
+/// would be wrong.
+fn add(tally: &mut Tally<'_>, waiting: &mut Waiting, item: &Item) -> Result<(), UsageError> {
+    let pk = key_text(item, attr::PK);
+    let share = share_from_partition(pk)
+        .or_else(|| ShareId::try_from(pk.strip_prefix(COMMENT_PARTITION)?).ok());
+    match (kind_of(pk, key_text(item, attr::SK)), share) {
+        (Counted::Share, Some(share)) if item.contains_key(attr::DELETING) => {
+            waiting.marked.insert(share);
+        }
+        (Counted::Share, _) => {
             let malformed = |_| UsageError::Unavailable;
             let owner = read_text(item, attr::OWNER, ItemKind::Share).map_err(malformed)?;
             let owner = PersonId::try_from(owner).map_err(|_| UsageError::Unavailable)?;
             let created = read_number(item, attr::CREATED, ItemKind::Share).map_err(malformed)?;
             tally.share(&owner, Timestamp::from_secs(created));
         }
-        Counted::Version => tally.versions(1),
-        Counted::Everyone => tally.everyone(),
-        Counted::Comment if item.contains_key(attr::BODY) => tally.comment(),
-        Counted::Response(id) => tally.response(&id),
-        Counted::Team if key_text(item, attr::STATE) == ACTIVE => tally.team(),
-        Counted::Comment | Counted::Team | Counted::Other => {}
+        (Counted::Comment, _) if !item.contains_key(attr::BODY) => {}
+        (Counted::Response(id), _) => waiting.items.push((id.clone(), Counted::Response(id))),
+        (counted @ (Counted::Version | Counted::Everyone | Counted::Comment), Some(share)) => {
+            waiting.items.push((share, counted));
+        }
+        (Counted::Team, _) if key_text(item, attr::STATE) == ACTIVE => tally.team(),
+        _ => {}
     }
     Ok(())
 }
@@ -131,6 +168,7 @@ fn add(tally: &mut Tally<'_>, item: &Item) -> Result<(), UsageError> {
 impl UsageCounts for DynamoUsageCounts {
     async fn count(&self, weeks: &Weeks, budget: &Budget) -> Result<Usage, UsageError> {
         let mut tally = Tally::new(weeks, budget);
+        let mut waiting = Waiting::default();
         tally.read(0)?;
         let mut start: Option<HashMap<String, AttributeValue>> = None;
         loop {
@@ -139,13 +177,14 @@ impl UsageCounts for DynamoUsageCounts {
                 .client()
                 .scan()
                 .table_name(self.table.name())
-                .projection_expression("#pk, #sk, #owner, #created, #state, #body")
+                .projection_expression("#pk, #sk, #owner, #created, #state, #body, #deleting")
                 .expression_attribute_names("#pk", attr::PK)
                 .expression_attribute_names("#sk", attr::SK)
                 .expression_attribute_names("#owner", attr::OWNER)
                 .expression_attribute_names("#created", attr::CREATED)
                 .expression_attribute_names("#state", attr::STATE)
                 .expression_attribute_names("#body", attr::BODY)
+                .expression_attribute_names("#deleting", attr::DELETING)
                 .set_exclusive_start_key(start.take())
                 .send()
                 .await;
@@ -164,11 +203,14 @@ impl UsageCounts for DynamoUsageCounts {
             let items = page.items.unwrap_or_default();
             tally.read(u64::try_from(items.len()).unwrap_or(u64::MAX))?;
             for item in &items {
-                add(&mut tally, item)?;
+                add(&mut tally, &mut waiting, item)?;
             }
             match page.last_evaluated_key {
                 Some(next) if !next.is_empty() => start = Some(next),
-                _ => return Ok(tally.finish()),
+                _ => {
+                    waiting.apply(&mut tally);
+                    return Ok(tally.finish());
+                }
             }
         }
     }

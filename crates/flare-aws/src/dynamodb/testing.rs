@@ -68,6 +68,23 @@ impl Table {
         Self::new(client, name, Policy::STORE, Faults::None)
     }
 
+    /// Puts the item of `share` with nothing else on it, so writes under the
+    /// share find it.
+    ///
+    /// # Panics
+    ///
+    /// Panics when the stand-in refuses the put.
+    pub(crate) async fn put_share(&self, share: &flare_core::ShareId) {
+        let key = crate::dynamodb::transact::key_map(&crate::dynamodb::keys::Key::share(share));
+        self.client()
+            .put_item()
+            .table_name(self.name())
+            .set_item(Some(key))
+            .send()
+            .await
+            .unwrap();
+    }
+
     /// A table at `endpoint`, such as a test's own stand-in, under
     /// `policy`.
     pub(crate) fn at(endpoint: &str, policy: Policy) -> Self {

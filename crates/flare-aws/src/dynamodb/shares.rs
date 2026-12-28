@@ -2,7 +2,7 @@
 
 use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
-use crate::dynamodb::items::{ItemKind, owner_entry_from, share_from, version_from};
+use crate::dynamodb::items::{Item, ItemKind, attr, owner_entry_from, share_from, version_from};
 use crate::dynamodb::keys::{ENTRY_PREFIX, Key, owner_partition};
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::{self, malformed};
@@ -33,12 +33,15 @@ impl DynamoShareStore {
     }
 }
 
+/// The share `id` as the table holds it, or `None` for a share that does
+/// not exist or that a delete marked.
 async fn read_share(table: &Table, id: &ShareId) -> Result<Option<Share>, ShareStoreError> {
     let item = table
         .get(&Key::share(id), ItemKind::Share)
         .await
         .map_err(|_| ShareStoreError::Unavailable)?;
-    item.map(|item| share_from(&item, id))
+    item.filter(|item| !item.contains_key(attr::DELETING))
+        .map(|item| share_from(&item, id))
         .transpose()
         .map_err(|error| {
             malformed(error);
@@ -185,13 +188,25 @@ impl ShareStore for DynamoShareStore {
         id: &ShareId,
         number: ShareVersion,
     ) -> Result<SharedVersion, ShareStoreError> {
-        let item = self
+        // One batch reads the version with the share's item, whose mark
+        // hides every version of a share being deleted.
+        let share = Key::share(id);
+        let wanted = [share.clone(), Key::version(id, number)];
+        let items = self
             .table
-            .get(&Key::version(id, number), ItemKind::Version)
+            .get_many(&wanted, ItemKind::Version)
             .await
-            .map_err(|_| ShareStoreError::Unavailable)?
+            .map_err(|_| ShareStoreError::Unavailable)?;
+        let (shares, versions): (Vec<&Item>, Vec<&Item>) = items
+            .iter()
+            .partition(|item| item.get(attr::SK).and_then(|sk| sk.as_s().ok()) == Some(&share.sk));
+        let live = shares.iter().any(|item| !item.contains_key(attr::DELETING));
+        let item = versions
+            .into_iter()
+            .next()
+            .filter(|_| live)
             .ok_or(ShareStoreError::NotFound)?;
-        version_from(&item, id, number).map_err(|error| {
+        version_from(item, id, number).map_err(|error| {
             malformed(error);
             ShareStoreError::Unavailable
         })
@@ -221,3 +236,6 @@ impl ShareStore for DynamoShareStore {
         Ok(Listing::new(shares))
     }
 }
+
+#[cfg(test)]
+mod tests;

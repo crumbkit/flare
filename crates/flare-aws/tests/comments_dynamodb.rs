@@ -13,6 +13,10 @@
 )]
 pub mod stand_in;
 
+#[path = "support/created.rs"]
+pub mod created;
+
+use created::Created;
 use flare_aws::{Fault, Stores};
 use flare_core::contract::comment_store::{self, CommentFixture};
 use flare_core::contract::cursor_store::{self, CursorFixture};
@@ -25,6 +29,15 @@ use flare_core::{
 use stand_in::{Joined, endpoints, fresh, fresh_config};
 
 macro_rules! suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            let fixture = $fixture::standard().unwrap();
+            let stores = fresh().await;
+            let store = Created::new(&stores, &stores.$field);
+            $module::$name(&store, &fixture).await.unwrap();
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -36,6 +49,15 @@ macro_rules! suite {
 }
 
 macro_rules! concurrent_suite {
+    ($module:ident, created $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
+        #[tokio::test(flavor = "multi_thread")]
+        async fn $name() {
+            let fixture = $fixture::standard().unwrap();
+            let stores = fresh().await;
+            let store = Created::new(&stores, &stores.$field);
+            $module::$name(&store, &fixture, &Joined).await.unwrap();
+        }
+    )*};
     ($module:ident, $field:ident, $fixture:ident; $($name:ident),* $(,)?) => {$(
         #[tokio::test(flavor = "multi_thread")]
         async fn $name() {
@@ -49,7 +71,7 @@ macro_rules! concurrent_suite {
 mod comments {
     use super::*;
 
-    suite!(comment_store, comments, CommentFixture;
+    suite!(comment_store, created comments, CommentFixture;
         a_comment_reads_back,
         a_flares_list_holds_only_its_comments,
         every_change_is_an_event_at_a_larger_position,
@@ -62,7 +84,7 @@ mod comments {
         the_latest_comments_list_holds_a_flares_comments_newest_first,
     );
 
-    concurrent_suite!(comment_store, comments, CommentFixture;
+    concurrent_suite!(comment_store, created comments, CommentFixture;
         concurrent_comments_get_distinct_positions,
         concurrent_edit_and_delete_leave_one_consistent_state,
     );
@@ -71,7 +93,8 @@ mod comments {
     async fn the_flare_limit_holds() {
         let fixture = CommentFixture::standard().unwrap();
         let stores = fresh().await;
-        let store = stores.comments.clone().with_flare_limit(3);
+        let limited = stores.comments.clone().with_flare_limit(3);
+        let store = Created::new(&stores, &limited);
         comment_store::the_flare_limit_holds(&store, &fixture, 3)
             .await
             .unwrap();
@@ -81,7 +104,8 @@ mod comments {
     async fn the_person_limit_holds() {
         let fixture = CommentFixture::standard().unwrap();
         let stores = fresh().await;
-        let store = stores.comments.clone().with_person_limit(3);
+        let limited = stores.comments.clone().with_person_limit(3);
+        let store = Created::new(&stores, &limited);
         comment_store::the_person_limit_holds(&store, &fixture, 3)
             .await
             .unwrap();
@@ -111,14 +135,14 @@ mod cursors {
 mod seen {
     use super::*;
 
-    suite!(seen_store, seen, SeenFixture;
+    suite!(seen_store, created seen, SeenFixture;
         a_mark_reads_back,
         a_marker_never_moves_back,
         markers_are_kept_apart,
         a_read_of_many_flares_answers_each_in_order,
     );
 
-    concurrent_suite!(seen_store, seen, SeenFixture;
+    concurrent_suite!(seen_store, created seen, SeenFixture;
         concurrent_marks_keep_the_largest,
     );
 }
@@ -142,6 +166,7 @@ fn new_comment(tag: u8, key: &str) -> NewComment {
 #[tokio::test(flavor = "multi_thread")]
 async fn comments_and_response_links_take_positions_from_one_counter() {
     let stores = fresh().await;
+    created::create(&stores, &[&ShareId::from_random([2; 16]), &flare()]).await;
     let link = NewLink::new(
         ShareId::from_random([2; 16]),
         flare(),
@@ -179,6 +204,7 @@ async fn a_second_store_on_the_same_table_sees_a_comment_its_edit_and_a_cursor()
     let config = fresh_config().await;
     let one = Stores::connect_at(&config, &endpoints());
     let two = Stores::connect_at(&config, &endpoints());
+    created::create(&one, &[&flare()]).await;
     let Added::Created(comment) = one.comments.add(new_comment(1, "one")).await.unwrap() else {
         panic!("not created");
     };
@@ -210,6 +236,7 @@ async fn a_comment_edit_delete_and_cursor_whose_answers_are_lost_answer_success(
     let config = fresh_config().await;
     let healthy = Stores::connect_at(&config, &endpoints());
     let faulty = Stores::connect_at_with_fault(&config, &endpoints(), Fault::LoseEveryAnswer);
+    created::create(&healthy, &[&flare()]).await;
     let added = faulty.comments.add(new_comment(1, "one")).await.unwrap();
     assert!(matches!(added, Added::Created(_)));
     let id = CommentId::from_random([1; 16]);

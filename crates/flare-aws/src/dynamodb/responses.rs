@@ -7,9 +7,10 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, flare_partition, link_sort_key, response_partition};
+use crate::dynamodb::live;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
-use crate::dynamodb::transact::Transaction;
+use crate::dynamodb::transact::{ItemRole, Transaction};
 use flare_core::{
     IndexEntry, NewEntry, NewLink, Position, Reader, ResponseLink, ResponseStore,
     ResponseStoreError, ShareId,
@@ -91,7 +92,10 @@ impl Attempt for LinkOp<'_> {
             .map_err(|()| Sent::Unavailable)?;
         let next = head.get().checked_add(1).ok_or(Sent::Unavailable)?;
         let link = self.link.clone().at_position(Position::new(next));
-        let transaction = items::link(self.table.name(), &link, head).ok_or(Sent::Unavailable)?;
+        let shares = [&link.response, &link.flare];
+        let transaction = items::link(self.table.name(), &link, head)
+            .and_then(|built| live::guarded(self.table.name(), &shares, built))
+            .ok_or(Sent::Unavailable)?;
         Ok(BuiltLink { transaction, link })
     }
 
@@ -117,11 +121,15 @@ impl Attempt for LinkOp<'_> {
     }
 }
 
-/// What a failed link means. Another link moved the counter, or wrote
-/// this pair, since the read, so a fresh read takes the next position or
-/// finds the pair.
+/// What a failed link, index or unindex means. A share that is missing
+/// or being deleted is a refusal. Otherwise another write moved the
+/// counter, or wrote this pair or these markers, since the read, so a
+/// fresh read takes the next position or finds what was written.
 pub(super) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
-    classified.sent(|_, _| Sent::Again)
+    classified.sent(|role, _| match role {
+        ItemRole::LiveShare => Sent::Refused(ResponseStoreError::ShareMissingOrDeleting),
+        _ => Sent::Again,
+    })
 }
 
 /// Reads links and turns a failure into the store's.

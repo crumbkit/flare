@@ -12,6 +12,7 @@ use crate::dynamodb::items::{
     Item, ItemKind, Malformed, Rev, attr, keyed, number, read_number, read_text, text,
 };
 use crate::dynamodb::keys::Key;
+use crate::dynamodb::live;
 use crate::dynamodb::responses::items::sequence_update;
 use crate::dynamodb::transact::{
     ABSENT, ItemRole, Transaction, count, key_map, names, put, values,
@@ -260,7 +261,7 @@ pub(crate) fn add(
         ItemRole::CommentEvent,
         put(table, event_item(&event)?, Some(ABSENT))?,
     );
-    Some(transaction)
+    live::guarded(table, &[&comment.flare], transaction)
 }
 
 /// The transaction of an edit or a delete that takes the position `event`

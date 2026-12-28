@@ -9,10 +9,13 @@ mod access;
 mod cancel;
 mod comments;
 mod cursors;
+mod deletes;
 mod grants;
+mod held;
 pub(crate) mod identity;
 pub(crate) mod items;
 mod keys;
+mod live;
 mod read;
 mod recipients;
 mod responses;
@@ -32,6 +35,7 @@ mod usage;
 pub use access::DynamoAccessRequests;
 pub use comments::DynamoCommentStore;
 pub use cursors::DynamoCursorStore;
+pub use deletes::DynamoShareDeletes;
 pub use grants::DynamoGrantStore;
 pub use identity::IdentityError;
 pub use recipients::DynamoRecipientStore;
@@ -47,7 +51,7 @@ pub use usage::DynamoUsageCounts;
 
 use crate::config::TableName;
 use crate::dynamodb::cancel::{Classified, Failure, Reason, classify};
-use crate::dynamodb::retry::{Policy, Resend, Token};
+use crate::dynamodb::retry::{Busy, Policy, Resend, Token};
 use crate::dynamodb::transact::Transaction;
 use aws_sdk_dynamodb::config::retry::RetryConfig;
 use aws_sdk_dynamodb::error::{ProvideErrorMetadata, SdkError};
@@ -70,6 +74,9 @@ pub(crate) enum Faults {
     /// answer is replaced with a 500 inside the SDK, so the SDK's own retry
     /// sends it again.
     FailFirstPutAttempts,
+    /// A send that names an item another send in flight names is answered
+    /// as a transaction conflict, as DynamoDB answers it.
+    ConflictWhileHeld,
 }
 
 /// The table, its client, the retry policy and the injected fault.
@@ -81,6 +88,7 @@ struct TableParts {
     name: TableName,
     policy: Policy,
     faults: Faults,
+    held: held::Held,
 }
 
 #[expect(
@@ -111,6 +119,7 @@ impl Table {
             name,
             policy,
             faults,
+            held: held::Held::default(),
         }))
     }
 
@@ -141,6 +150,14 @@ impl Table {
         if self.0.faults == Faults::DropRequests {
             return Err(Classified::Unknown(Resend::AfterGap));
         }
+        let _hold = if self.0.faults == Faults::ConflictWhileHeld {
+            let Some(hold) = self.0.held.hold(&transaction.items) else {
+                return Err(Classified::Busy(Busy::Conflict));
+            };
+            Some(hold)
+        } else {
+            None
+        };
         let sent = self
             .client()
             .transact_write_items()

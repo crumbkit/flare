@@ -331,7 +331,7 @@ fn a_create_writes_the_share_its_first_version_its_entry_and_the_count_together(
 }
 
 #[test]
-fn a_publish_moves_latest_only_from_the_number_it_read() {
+fn a_publish_moves_latest_only_from_the_number_it_read_on_a_share_no_delete_marked() {
     let transaction = publish(TABLE, &share(4), &version(5)).unwrap();
     let ops = ops(&transaction);
     assert_eq!(
@@ -340,7 +340,7 @@ fn a_publish_moves_latest_only_from_the_number_it_read() {
     );
     assert_eq!(
         ops[0].condition.as_deref(),
-        Some("#l = :read AND #l < :max")
+        Some("#l = :read AND #l < :max AND attribute_not_exists(#d)")
     );
     assert_eq!(
         ops[0].values.get(":read"),

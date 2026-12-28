@@ -215,6 +215,15 @@ impl Key {
         )
     }
 
+    /// The mark of a delete of `share` that began: `DELETING` /
+    /// `F#<share>`.
+    pub(crate) fn delete_mark(share: &ShareId) -> Self {
+        Self::new(
+            DELETING_PARTITION.to_owned(),
+            format!("F#{}", share.as_str()),
+        )
+    }
+
     /// A reader's seen marker on a flare: `SEEN#<reader>` / `F#<flare>`.
     pub(crate) fn seen(reader: &PersonId, flare: &ShareId) -> Self {
         Self::new(
@@ -289,6 +298,9 @@ pub(crate) fn flare_partition(flare: &ShareId) -> String {
 pub(crate) fn link_sort_key(position: Position) -> String {
     format!("{LINK_PREFIX}{:020}", position.get())
 }
+
+/// The partition of every delete mark.
+pub(crate) const DELETING_PARTITION: &str = "DELETING";
 
 /// The prefix of a share's partition.
 const SHARE_PARTITION: &str = "SHARE#";

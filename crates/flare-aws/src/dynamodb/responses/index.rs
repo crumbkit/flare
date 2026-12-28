@@ -14,14 +14,16 @@ use crate::dynamodb::Table;
 use crate::dynamodb::cancel::Classified;
 use crate::dynamodb::items::ItemKind;
 use crate::dynamodb::keys::{Key, index_entry_sort_key, index_markers_of, index_partition};
+use crate::dynamodb::live;
 use crate::dynamodb::retry::{Attempt, Sent, Settled, Token, run};
 use crate::dynamodb::settle::malformed;
 use crate::dynamodb::transact::Transaction;
 use flare_core::{IndexEntry, NewEntry, Position, Reader, ResponseStoreError, ShareId};
 
-/// The most entries one transaction writes. With a marker for each and the
-/// counter, that is 99 items of DynamoDB's 100.
-const ENTRIES_PER_TRANSACTION: usize = 49;
+/// The most entries one transaction writes. With a marker for each, the
+/// counter, and a check of each entry's flare and response, that is at
+/// most 97 items of DynamoDB's 100.
+const ENTRIES_PER_TRANSACTION: usize = 24;
 
 /// The most markers a removal reads for one reader and response: one per
 /// flare the response links to, which is at most the links a response's
@@ -39,11 +41,12 @@ async fn marked(table: &Table, entry: &NewEntry) -> Result<bool, ()> {
 }
 
 /// One transaction's worth of entries to write.
-/// What a failed index or unindex means. Another writer moved the counter
-/// or changed one of these markers since the read, so a fresh read skips
-/// what it wrote and takes the next positions.
+/// What a failed index or unindex means. A flare or a response that is
+/// missing or being deleted is a refusal. Otherwise another writer moved
+/// the counter or changed one of these markers since the read, so a fresh
+/// read skips what it wrote and takes the next positions.
 pub(in crate::dynamodb) fn failed<T>(classified: Classified) -> Sent<T, ResponseStoreError> {
-    classified.sent(|_, _| Sent::Again)
+    super::failed(classified)
 }
 
 struct IndexOp<'a> {
@@ -78,7 +81,13 @@ impl Attempt for IndexOp<'_> {
             next = next.checked_add(1).ok_or(Sent::Unavailable)?;
             stored.push(entry.at_position(Position::new(next)));
         }
-        items::index(self.table.name(), &stored, head).ok_or(Sent::Unavailable)
+        let shares: Vec<&ShareId> = stored
+            .iter()
+            .flat_map(|entry| [&entry.response, &entry.flare])
+            .collect();
+        items::index(self.table.name(), &stored, head)
+            .and_then(|built| live::guarded(self.table.name(), &shares, built))
+            .ok_or(Sent::Unavailable)
     }
 
     async fn send(&self, built: &Transaction, token: &Token) -> Sent<(), ResponseStoreError> {
