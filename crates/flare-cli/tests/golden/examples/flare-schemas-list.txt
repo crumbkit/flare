@@ -7,6 +7,7 @@ flare/show/v1
 flare/grant/v1
 flare/revoke/v1
 flare/grants/v1
+flare/share-delete/v1
 flare/requests/v1
 flare/teams-create/v1
 flare/teams-add/v1
@@ -17,4 +18,3 @@ flare/teams-transfer/v1
 flare/teams-delete/v1
 flare/recipients-list/v1
 flare/recipients-forget/v1
-flare/shares/v1

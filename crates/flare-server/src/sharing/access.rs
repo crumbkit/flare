@@ -101,6 +101,7 @@ impl<S, G, R, C, U, T, X, M, K, F, E, P, A> Sharing<S, G, R, C, U, T, X, M, K, F
             get_flare: self.get_flare,
             access,
             ask_owner: true,
+            deletes: self.deletes,
         }
     }
 }

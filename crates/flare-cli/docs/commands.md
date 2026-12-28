@@ -16,6 +16,7 @@ Share files with named people through a flare server, and run that server behind
 - [`flare grant`](#flare-grant): Grant a share to readers
 - [`flare revoke`](#flare-revoke): End grants on a share
 - [`flare grants`](#flare-grants): List grants
+- [`flare delete`](#flare-delete): Delete a share you own and everything stored under it
 - [`flare requests`](#flare-requests): List the requests for access to the flares you own
 - [`flare teams`](#flare-teams): Manage teams
 - [`flare recipients`](#flare-recipients): List or forget the people you shared with before
@@ -319,6 +320,41 @@ flare grants 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
 - `audience`: This field gives the audience of an everyone grant: a mail domain, `admitted` for the server's email list, or `signed-in` for every account holder.
 
 Effects: read-only, open-world.
+
+## `flare delete`
+
+Delete a share you own and everything stored under it
+
+It deletes the text, every version, the images, the comments and every grant, for everyone, and cannot be undone. With --config the site's operator deletes any owner's share on the stores that the config names. A delete that stopped part way is finished by the same command, or by a flare files sweep run at least 30 minutes after the delete began.
+
+### Arguments
+
+- `<SHARE>`: The share's id. Required.
+- `--config <PATH>`: Delete on the stores that this config file's hosted.stores names, as the site's operator, for a share of any owner
+- `--yes`: Proceed without asking for confirmation
+
+### Examples
+
+Delete a share you own, after a question.
+
+```sh
+flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
+```
+
+Delete any owner's share on the stores that /etc/flare/config.json names, without a question.
+
+```sh
+flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --config /etc/flare/config.json --yes
+```
+
+### Columns
+
+- `id`: The share's id.
+- `items_deleted`: The stored items that the delete removed, the share's own item included.
+- `files_deleted`: The share's files that the delete removed.
+- `finished`: Whether the delete ended before the command did. A server that answered first goes on deleting, and the counts are then 0.
+
+Effects: destructive, idempotent, open-world.
 
 ## `flare requests`
 
@@ -943,7 +979,7 @@ Manage a hosted site's image files
 
 Delete the image files that no version lists from the hosted site's bucket
 
-A failed or interrupted share can leave image files in the bucket that no version lists, and no reader can open them. The sweep deletes each such file stored at least 30 minutes ago, and keeps every file a version lists. One run examines at most 10,000 files. Run it on a schedule, such as hourly; flare serve runs no sweep.
+A failed or interrupted share can leave image files in the bucket that no version lists, and no reader can open them. The sweep deletes each such file stored at least 30 minutes ago, and keeps every file a version lists. One run examines at most 10,000 files. It first finishes each delete of a share that stopped part way at least 30 minutes ago, at most 100 in one run. Run it on a schedule, such as hourly; flare serve runs no sweep.
 
 ### Arguments
 
@@ -964,6 +1000,9 @@ flare files sweep --config /etc/flare/config.json --yes
 - `deleted`: The files it deleted, which no version listed.
 - `undecided`: The files it left because the table or the bucket did not answer; the next run examines them again.
 - `stopped_early`: Whether it stopped at 10,000 files before it examined every file; the next run starts at another random share.
+- `deletes_finished`: The deletes of shares that stopped part way, which it finished.
+- `deletes_failed`: The stopped deletes it could not finish, because a store did not answer or held an item it could not read. Their shares stay unreadable, and the next run tries them again.
+- `unreadable_marks`: The marks of stopped deletes that it could not read, which it skipped.
 
 Effects: destructive, idempotent, open-world.
 

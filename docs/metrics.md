@@ -1,6 +1,6 @@
 # Metrics
 
-A flare site can count the shares it created, the pages it served, the
+A flare site can count the shares it created and deleted, the pages it served, the
 people who signed in and the requests it refused. Each counted event is one
 line on the server's log on standard error, in CloudWatch Embedded Metric
 Format (EMF). flare keeps no counter in memory and writes no record for a
@@ -67,6 +67,7 @@ and has the value 1 on each line.
 | --- | --- | --- |
 | `Requests` | `Route`, `StatusClass` | Every request the server answered, refusals included. |
 | `SharesCreated` | none | Each `POST /api/shares` that created a share. |
+| `SharesDeleted` | none | Each delete of a share that the server finished. The server's log line for it names the share id, and the metric line names no share. A delete that `flare delete --config` or `flare files sweep` finishes writes no metric line. |
 | `SignIns` | none | Each OpenID Connect callback that signed a browser in. |
 | `SignInsRefused` | `Reason` | Each OpenID Connect callback that refused a sign-in. |
 | `TokensExchanged` | none | Each login code that `POST /api/tokens/exchange` traded for a token. |

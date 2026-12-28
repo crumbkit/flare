@@ -1,7 +1,7 @@
 //! How the file store builds a put and reads S3's answers.
 
 use super::{delete_failure, get_failure, put_failure};
-use crate::dynamodb::retry::{Resend, Sent};
+use crate::dynamodb::retry::{Busy, Resend, Sent};
 use crate::s3::Bucket;
 use crate::s3::keys::file_of_key;
 use flare_core::{FileBytes, FileId, FileStoreError, MediaType, NewFile, ShareId};
@@ -29,12 +29,13 @@ fn a_put_creates_only_and_sets_the_content_type_under_the_files_key() {
 }
 
 #[test]
-fn a_taken_key_is_id_taken_and_a_conflicting_put_is_retried() {
+fn a_taken_key_is_id_taken_and_a_put_that_meets_another_put_of_its_key_is_retried_on_its_own_count()
+{
     assert_eq!(
         put_failure(Some(412)),
         Sent::Refused(FileStoreError::IdTaken)
     );
-    assert_eq!(put_failure(Some(409)), Sent::Again);
+    assert_eq!(put_failure(Some(409)), Sent::Busy(Busy::Taken));
 }
 
 #[test]

@@ -7,9 +7,9 @@
 //! item by its key: a share's item, a version, an everyone grant, a
 //! comment, a response's link and a team's item count; every other item is
 //! read and skipped. A share whose item a delete marked is left out, with
-//! its versions, everyone grant, comments and responses. Each page reports
-//! its items to the tally, which fails the count once the items pass the
-//! budget or its deadline passes.
+//! its versions, everyone grant and comments and every response link to
+//! or from it. Each page reports its items to the tally, which fails the
+//! count once the items pass the budget or its deadline passes.
 
 use crate::dynamodb::items::{Item, ItemKind, attr, read_number, read_text};
 use crate::dynamodb::keys::{COMMENT_PREFIX, GRANT_PREFIX, PAIR_PREFIX, share_from_partition};
@@ -62,8 +62,8 @@ pub(crate) enum Counted {
     Everyone,
     /// A comment or reply.
     Comment,
-    /// A link from this response to a flare.
-    Response(ShareId),
+    /// A link from this response to the flare it names.
+    Response(ShareId, ShareId),
     /// A team's item.
     Team,
     /// Any other item.
@@ -90,10 +90,10 @@ pub(crate) fn kind_of(pk: &str, sk: &str) -> Counted {
         return Counted::Comment;
     }
     if let Some(response) = pk.strip_prefix(RESPONSE_PARTITION)
-        && sk.starts_with(PAIR_PREFIX)
-        && let Ok(id) = ShareId::try_from(response)
+        && let Some(flare) = sk.strip_prefix(PAIR_PREFIX)
+        && let (Ok(response), Ok(flare)) = (ShareId::try_from(response), ShareId::try_from(flare))
     {
-        return Counted::Response(id);
+        return Counted::Response(response, flare);
     }
     if pk.starts_with(TEAM_PARTITION) && sk == META {
         return Counted::Team;
@@ -110,16 +110,17 @@ fn key_text<'a>(item: &'a Item, name: &str) -> &'a str {
 
 /// The counts of a share's versions, everyone grant, comments and
 /// responses, which wait for the end of the scan, so that a share whose
-/// item a delete marked is left out with all of them.
+/// item a delete marked is left out with all of them. A link counts only
+/// when neither its response nor its flare is marked.
 #[derive(Debug, Default)]
-struct Waiting {
+pub(crate) struct Waiting {
     marked: HashSet<ShareId>,
     items: Vec<(ShareId, Counted)>,
 }
 
 impl Waiting {
-    /// Adds each waiting count whose share no delete marked to `tally`.
-    fn apply(self, tally: &mut Tally<'_>) {
+    /// Adds each waiting count whose shares no delete marked to `tally`.
+    pub(crate) fn apply(self, tally: &mut Tally<'_>) {
         for (share, counted) in self.items {
             if self.marked.contains(&share) {
                 continue;
@@ -128,7 +129,8 @@ impl Waiting {
                 Counted::Version => tally.versions(1),
                 Counted::Everyone => tally.everyone(),
                 Counted::Comment => tally.comment(),
-                Counted::Response(id) => tally.response(&id),
+                Counted::Response(_, flare) if self.marked.contains(&flare) => {}
+                Counted::Response(id, _) => tally.response(&id),
                 Counted::Share | Counted::Team | Counted::Other => {}
             }
         }
@@ -139,7 +141,11 @@ impl Waiting {
 /// whether its share is being deleted. A share item without a readable
 /// owner or creation time fails the count, because a number without it
 /// would be wrong.
-fn add(tally: &mut Tally<'_>, waiting: &mut Waiting, item: &Item) -> Result<(), UsageError> {
+pub(crate) fn add(
+    tally: &mut Tally<'_>,
+    waiting: &mut Waiting,
+    item: &Item,
+) -> Result<(), UsageError> {
     let pk = key_text(item, attr::PK);
     let share = share_from_partition(pk)
         .or_else(|| ShareId::try_from(pk.strip_prefix(COMMENT_PARTITION)?).ok());
@@ -155,7 +161,11 @@ fn add(tally: &mut Tally<'_>, waiting: &mut Waiting, item: &Item) -> Result<(), 
             tally.share(&owner, Timestamp::from_secs(created));
         }
         (Counted::Comment, _) if !item.contains_key(attr::BODY) => {}
-        (Counted::Response(id), _) => waiting.items.push((id.clone(), Counted::Response(id))),
+        (Counted::Response(id, flare), _) => {
+            waiting
+                .items
+                .push((id.clone(), Counted::Response(id, flare)));
+        }
         (counted @ (Counted::Version | Counted::Everyone | Counted::Comment), Some(share)) => {
             waiting.items.push((share, counted));
         }

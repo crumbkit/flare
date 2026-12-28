@@ -22,11 +22,12 @@
 //! a timeout starts at the gap and stops growing at [`MAX_RESEND_WAIT`]
 //! times the gap. A call retries transaction conflicts and failed
 //! conditions for up to 5 seconds together, from the first of either, with
-//! waits that never exceed 400 milliseconds, and meets at most
-//! [`Policy::throttles`] throttles; [`waits`] says how. When the tries or
-//! the deadline end with the outcome unknown, the loop settles it with a
-//! consistent read: a match is success, and anything else is unavailable,
-//! which for a write means the outcome is unknown.
+//! waits that never exceed 400 milliseconds. It meets at most
+//! [`Policy::throttles`] throttles, and separately at most that many S3
+//! puts that meet another put of the same object; [`waits`] says how.
+//! When the tries or the deadline end with the outcome unknown, the loop
+//! settles it with a consistent read: a match is success, and anything
+//! else is unavailable, which for a write means the outcome is unknown.
 //!
 //! One deadline bounds the whole call: the policy's own, or what remains
 //! of the deadline of the request that the call serves when that comes
@@ -123,6 +124,8 @@ pub(crate) enum Busy {
     Conflict,
     /// The table or an item was throttled.
     Throttled,
+    /// Another put of the same S3 object was in flight.
+    Taken,
 }
 
 /// When a send whose outcome is unknown is sent again.

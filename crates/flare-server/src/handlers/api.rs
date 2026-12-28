@@ -21,14 +21,14 @@
 use super::Ctx;
 use super::body::{Senders, read_body};
 use crate::metrics::{Event, Limit};
-use crate::problem::{Code, Problem, document_reply};
+use crate::problem::{Code, Problem};
 use crate::reply::Reply;
 use crate::sharing::{
-    Answer, Api, Call, Refusal, comment_id, cursor_name, search_call, share_id, team_name, token_id,
+    Api, Call, Refusal, comment_id, cursor_name, search_call, share_id, team_name, token_id,
 };
 use crate::sign_in::HostedSignIn;
 use flare_auth_oidc::Clock as OidcClock;
-use flare_contract::{ApiCode, ExchangeRequest, ProblemDocument};
+use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{Credential, Timestamp};
 use http::StatusCode;
 use hyper::body::Incoming;
@@ -36,11 +36,13 @@ use serde::de::DeserializeOwned;
 use std::time::UNIX_EPOCH;
 
 mod caller;
+mod delete;
 mod file;
 mod login;
 mod multipart;
 mod query;
 mod reads;
+mod reply;
 mod upload;
 
 pub(super) use caller::token_holder;
@@ -48,6 +50,7 @@ use caller::{caller, own_revoke};
 pub(crate) use login::CLI_LOGIN_CSS;
 use login::{cli_answer, cli_login};
 use query::{every, flag, number, version};
+use reply::{refused, reply_of};
 
 /// The share API's routes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +62,8 @@ pub(crate) enum ApiRoute {
     /// `GET /api/shares/{id}`, with `?version=n` for a version other than
     /// the latest.
     OpenShare,
+    /// `DELETE /api/shares/{id}`.
+    DeleteShare,
     /// `POST /api/shares/{id}/versions`.
     PublishVersion,
     /// `GET /api/shares/{id}/versions/{n}/files/{file}`.
@@ -126,24 +131,6 @@ pub(crate) enum ApiRoute {
 /// The most entries a share list holds, and its default.
 const MAX_LIST: usize = 500;
 const DEFAULT_LIST: usize = 50;
-
-/// The problem document of `refusal` as a reply.
-fn refused(refusal: Refusal, origin: &str) -> Reply {
-    let mut document = ProblemDocument::new(refusal.code, origin);
-    if let Some(detail) = refusal.detail {
-        document = document.with_detail(detail);
-    }
-    if let Some(share) = refusal.share {
-        document = document.with_flare(share);
-    }
-    if let Some(recipient) = refusal.recipient {
-        document = document.with_recipient(recipient);
-    }
-    let document = document
-        .with_errors(refusal.errors)
-        .with_changed(refusal.changed);
-    document_reply(&document)
-}
 
 /// The server's wall-clock time as a [`Timestamp`].
 fn timestamp<K: OidcClock, H: HostedSignIn<K>>(ctx: &Ctx<'_, K, H>) -> Timestamp {
@@ -261,6 +248,10 @@ where
             };
             return Ok(served.unwrap_or_else(|refusal| refused(refusal, origin)));
         }
+        ApiRoute::DeleteShare => match caller(ctx, api, credential.as_ref(), now).await {
+            Ok(who) => delete::run(ctx, &who, name, now).await,
+            Err(refusal) => Err(refusal),
+        },
         _ => match caller(ctx, api, credential.as_ref(), now).await {
             Err(refusal) => Err(refusal),
             Ok(who) => {
@@ -288,20 +279,6 @@ where
         },
     };
     Ok(reply_of(answer, origin))
-}
-
-/// The reply that carries `answer`.
-fn reply_of(answer: Answer, origin: &str) -> Reply {
-    match answer {
-        Ok((status, body)) => {
-            let status = StatusCode::from_u16(status).unwrap_or(StatusCode::OK);
-            match body {
-                Some(body) => Reply::with_body(status, "application/json", body),
-                None => Reply::empty(status),
-            }
-        }
-        Err(refusal) => refused(refusal, origin),
-    }
 }
 
 /// Parses an authenticated route's request. The ids in the path and the
@@ -380,8 +357,10 @@ where
             .and_then(|marker| Ok(Call::Seen(share()?, marker))),
         ApiRoute::Recipients => reads::recipients(ctx),
         ApiRoute::ForgetRecipient => Ok(Call::Forget(name.to_owned())),
-        ApiRoute::Exchange | ApiRoute::CliLogin | ApiRoute::CliAnswer | ApiRoute::ShareFile => {
-            Err(ApiCode::BadQuery.into())
-        }
+        ApiRoute::Exchange
+        | ApiRoute::CliLogin
+        | ApiRoute::CliAnswer
+        | ApiRoute::ShareFile
+        | ApiRoute::DeleteShare => Err(ApiCode::BadQuery.into()),
     })
 }

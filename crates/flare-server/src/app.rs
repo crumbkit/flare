@@ -93,6 +93,10 @@ pub(crate) struct Shared<K: OidcClock, H: HostedSignIn<K>> {
     /// Usage page requests that wait for a first count: at most
     /// [`Limits::usage_waiters`].
     pub(crate) usage_waiters: Semaphore,
+    /// The deletes of shares that outlast the request that began them.
+    pub(crate) deletes: tasks::Background,
+    /// The shares whose delete runs, each of which runs once at a time.
+    pub(crate) deleting: Arc<std::sync::Mutex<std::collections::HashSet<flare_core::ShareId>>>,
     next_request: AtomicU64,
 }
 
@@ -128,6 +132,8 @@ where
             limits,
             clock: Arc::new(SystemClock),
             next_request: AtomicU64::new(1),
+            deletes: tasks::Background::default(),
+            deleting: Arc::default(),
         };
         Self {
             shared: Arc::new(shared),
@@ -234,6 +240,14 @@ where
             shared.brand = Branding::new(brand);
         }
         self
+    }
+
+    /// Aborts the deletes still running and waits for each to end. A
+    /// delete stopped here keeps its mark, so its share stays unreadable
+    /// until the owner or `flare files sweep` finishes it. `serve` calls it
+    /// before it returns.
+    pub(crate) async fn stop_deletes(&self) {
+        self.shared.deletes.abort().await;
     }
 
     pub(crate) fn limits(&self) -> &Limits {

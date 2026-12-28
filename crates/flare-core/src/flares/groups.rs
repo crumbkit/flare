@@ -167,12 +167,16 @@ impl<
         if let Err(cause) = self.grant_owners(who, id, &flares, at).await {
             return Err(failed(id, written, cause));
         }
-        if self.link(id, &flares, at).await.is_err() {
-            return Err(FlareError::PartlyShared {
-                share: id.clone(),
-                granted: written,
-                cause: ShareError::Unavailable,
-            });
+        match self.link(id, &flares, at).await {
+            Ok(()) => {}
+            Err(ShareError::NotFound) => return Err(failed(id, written, ShareError::NotFound)),
+            Err(cause) => {
+                return Err(FlareError::PartlyShared {
+                    share: id.clone(),
+                    granted: written,
+                    cause,
+                });
+            }
         }
         Ok(Flared {
             share: opened.share,

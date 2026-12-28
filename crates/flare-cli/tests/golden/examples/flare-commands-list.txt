@@ -7,6 +7,7 @@ show                   1  Show one version of a share you can open, or its lateâ
 grant                  1  Grant a share to readers
 revoke                 1  End grants on a share
 grants                 1  List grants
+delete                 1  Delete a share you own and everything stored under it
 requests               1  List the requests for access to the flares you own
 teams                  7  Manage teams
 recipients             2  List or forget the people you shared with before
@@ -18,4 +19,3 @@ reply                  1  Reply to a comment
 comment-edit           1  Edit a comment or reply you wrote
 comment-delete         1  Delete a comment or reply you wrote
 search                 1  Search the shares you can open, newest first
-files                  1  Manage a hosted site's image files

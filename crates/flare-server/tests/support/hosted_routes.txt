@@ -21,6 +21,7 @@ GET /api/shares token
 GET /api/shares/<name>/versions/<n>/files/<file> token-or-cookie
 GET /api/shares/<name>/responses token-or-cookie
 GET /api/shares/<name> token
+DELETE /api/shares/<name> token
 POST /api/shares/<name>/versions token
 POST /api/grants/<name> token-or-cookie
 GET /api/grants/<name> token-or-cookie

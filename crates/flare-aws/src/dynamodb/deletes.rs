@@ -21,14 +21,16 @@ use crate::dynamodb::items::{Item, ItemKind, Malformed, attr, read_number, read_
 use crate::dynamodb::keys::{DELETING_PARTITION, Key};
 use crate::dynamodb::retry::run;
 use crate::dynamodb::settle::malformed;
+use batch::key_of;
 use flare_core::{
-    DeleteStep, MAX_STOPPED, Marked, PersonId, ShareDeletes, ShareDeletesError, ShareId, Timestamp,
+    DeleteStep, MAX_STOPPED, Marked, PersonId, ShareDeletes, ShareDeletesError, ShareId, Stopped,
+    Timestamp,
 };
 
-/// The most delete marks that one call of `stopped` reads before it sorts
-/// them by age. A mark lives only while its delete runs or after it
-/// stopped, so the table holds few.
-const MAX_MARKS_READ: usize = 10_000;
+/// The most delete marks that one query page of `stopped` reads. The call
+/// reads page after page until it has read every mark, because the marks
+/// sort by share id and the oldest may be on any page.
+const MARKS_PAGE: usize = 1_000;
 
 /// Deletes shares from the table, a step at a time.
 #[derive(Debug, Clone)]
@@ -49,6 +51,14 @@ fn mark_from(item: &Item, share: &ShareId) -> Result<Marked, Malformed> {
         PersonId::try_from(read_text(item, attr::OWNER, kind)?).map_err(|_| Malformed(kind))?;
     let started = Timestamp::from_secs(read_number(item, attr::DELETING, kind)?);
     Ok(Marked::new(share.clone(), owner, started))
+}
+
+/// The mark that one item of the `DELETING` partition holds.
+fn stopped_mark(item: &Item) -> Result<Marked, Malformed> {
+    let kind = ItemKind::DeleteMark;
+    let share = read_text(item, attr::FLARE, kind)?;
+    let share = ShareId::try_from(share).map_err(|_| Malformed(kind))?;
+    mark_from(item, &share)
 }
 
 /// The mark of `share` that the table holds, or `None`.
@@ -84,37 +94,42 @@ impl ShareDeletes for DynamoShareDeletes {
         read_mark(&self.table, share).await
     }
 
-    async fn stopped(&self, before: Timestamp) -> Result<Vec<Marked>, ShareDeletesError> {
-        let items = self
-            .table
-            .query(
-                DELETING_PARTITION,
-                "F#",
-                MAX_MARKS_READ,
-                None,
-                ItemKind::DeleteMark,
-            )
-            .await
-            .map_err(|_| ShareDeletesError::Unavailable)?;
-        let mut marks = Vec::with_capacity(items.len());
-        for item in &items {
-            let kind = ItemKind::DeleteMark;
-            let share = read_text(item, attr::FLARE, kind)
-                .ok()
-                .and_then(|share| ShareId::try_from(share).ok())
-                .ok_or(Malformed(kind))
-                .and_then(|share| mark_from(item, &share))
-                .map_err(|error| {
-                    malformed(error);
-                    ShareDeletesError::Unavailable
-                })?;
-            if share.started() < before {
-                marks.push(share);
+    async fn stopped(&self, before: Timestamp) -> Result<Stopped, ShareDeletesError> {
+        let mut marks = Vec::new();
+        let mut unreadable: u64 = 0;
+        let mut start: Option<Key> = None;
+        loop {
+            let items = self
+                .table
+                .query(
+                    DELETING_PARTITION,
+                    "F#",
+                    MARKS_PAGE,
+                    start.as_ref(),
+                    ItemKind::DeleteMark,
+                )
+                .await
+                .map_err(|_| ShareDeletesError::Unavailable)?;
+            for item in &items {
+                match stopped_mark(item) {
+                    Ok(mark) if mark.started() < before => marks.push(mark),
+                    Ok(_) => {}
+                    Err(error) => {
+                        malformed(error);
+                        unreadable = unreadable.saturating_add(1);
+                    }
+                }
             }
+            if items.len() < MARKS_PAGE {
+                break;
+            }
+            start = items.last().map(key_of).transpose()?;
         }
         marks.sort_by_key(|mark| (mark.started(), mark.share().clone()));
         marks.truncate(MAX_STOPPED);
-        Ok(marks)
+        let mut stopped = Stopped::new(marks);
+        stopped.unreadable = unreadable;
+        Ok(stopped)
     }
 
     async fn remove(&self, mark: &Marked, step: DeleteStep) -> Result<u64, ShareDeletesError> {

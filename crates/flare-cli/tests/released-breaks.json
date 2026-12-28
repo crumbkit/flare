@@ -1,5 +1,7 @@
 {
-  "unreleased": [],
+  "unreleased": [
+    "flare/share-delete/v1"
+  ],
   "breaks": [
     {
       "date": "2026-12-27",
@@ -477,6 +479,28 @@
               }
             ]
           }
+        }
+      ]
+    },
+    {
+      "date": "2026-12-28",
+      "documents": [
+        "flare/files-sweep/v1"
+      ],
+      "reason": "flare files sweep also finishes the deletes of shares that stopped part way, and counts them in three new fields; every field that 0.1.0 printed keeps its name and meaning, so a reader of 0.1.0's documents reads the same values.",
+      "changes": [
+        {
+          "op": "replace",
+          "path": "/$defs/Swept/required",
+          "value": [
+            "examined",
+            "deleted",
+            "undecided",
+            "stopped_early",
+            "deletes_finished",
+            "deletes_failed",
+            "unreadable_marks"
+          ]
         }
       ]
     }

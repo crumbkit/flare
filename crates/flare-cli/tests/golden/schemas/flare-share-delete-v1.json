@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare/share-delete/v1",
+  "description": "How many stored items and files a delete of one share removed, and whether it finished.",
+  "type": "object",
+  "properties": {
+    "data": {
+      "$ref": "#/$defs/Deleted"
+    },
+    "dry_run": {
+      "description": "Present, and true, when the run was a dry run that changed nothing.",
+      "const": true
+    },
+    "schema": {
+      "description": "The id of this document.",
+      "const": "flare/share-delete/v1"
+    }
+  },
+  "required": [
+    "schema",
+    "data"
+  ],
+  "$defs": {
+    "Deleted": {
+      "description": "What `flare delete` removed. It holds no title or address.",
+      "type": "object",
+      "properties": {
+        "files_deleted": {
+          "description": "The share's files that the delete removed.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        },
+        "finished": {
+          "description": "Whether the delete ended before the command did. A server that\nanswered first goes on deleting, and the counts are then 0.",
+          "type": "boolean"
+        },
+        "id": {
+          "description": "The share's id.",
+          "type": "string"
+        },
+        "items_deleted": {
+          "description": "The stored items that the delete removed, the share's own item\nincluded.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "items_deleted",
+        "files_deleted",
+        "finished"
+      ]
+    }
+  }
+}

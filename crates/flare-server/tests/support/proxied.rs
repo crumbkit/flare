@@ -8,8 +8,9 @@ use crate::faulty::{FaultyRecipients, FaultySeen, FaultyShares, FaultyTokens};
 use crate::harness::{Call, cookie_pair};
 use flare_auth_oidc::{Admit, ProxyAuthenticator, ProxyConfig, ProxyLink, TestClock};
 use flare_core::memory::{
-    MemoryCommentStore, MemoryCursorStore, MemoryGrantStore, MemoryResponseStore,
-    MemorySealingKeys, MemoryTokenStore,
+    MemoryAccessRequests, MemoryCommentStore, MemoryCursorStore, MemoryGrantStore,
+    MemoryResponseStore, MemorySealingKeys, MemorySeenStore, MemoryShareDeletes, MemoryShareStore,
+    MemoryTokenStore,
 };
 use flare_core::{CreatorList, Email, Flares};
 use flare_server::{App, Limits, Listeners, PublicOrigin, ServeError, Sharing, Site, Stopped};
@@ -208,6 +209,20 @@ fn share_api(
         admit,
     )
     .with_seen(FaultySeen::default())
+    .with_deletes(no_shares_to_delete())
+}
+
+/// A delete store over empty memory stores, which holds no share, so a
+/// delete answers as for a missing share and no route answers unavailable.
+pub fn no_shares_to_delete() -> MemoryShareDeletes {
+    MemoryShareDeletes::new(
+        &MemoryShareStore::new(),
+        &MemoryGrantStore::new(),
+        &MemoryCommentStore::new(),
+        &MemoryAccessRequests::new(),
+        &MemoryResponseStore::new(),
+        &MemorySeenStore::new(),
+    )
 }
 
 /// The cookie pair `name` that `reply` sets, if any.

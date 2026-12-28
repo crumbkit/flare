@@ -267,7 +267,8 @@ fn share_api(
     let api = Sharing::new(flares, stores.tokens, config.recipients, admit)
         .with_everyone_signed_in(config.everyone_signed_in)
         .with_files(stores.files)
-        .with_seen(stores.seen);
+        .with_seen(stores.seen)
+        .with_deletes(stores.deletes);
     let api = match config.get_flare {
         Some(address) => api.with_get_flare(address),
         None => api,

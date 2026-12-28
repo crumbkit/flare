@@ -29,6 +29,7 @@ mod checks;
 mod comments;
 mod compare;
 mod convert;
+mod deletes;
 mod files;
 mod grants;
 mod inbox;
@@ -70,8 +71,8 @@ use crumbkit_clock::Clock;
 use flare_auth_oidc::{Admit, AdmitRefusal};
 use flare_contract::{ApiCode, ExchangeRequest};
 use flare_core::{
-    Admission, AllAdmitted, Digest, Flares, MailDomain, NoRecipients, NoTeams, Principal, ShareId,
-    ShareVersion, StoredFile, Timestamp, TokenId,
+    Admission, AllAdmitted, Deleted, Digest, Flares, MailDomain, Marked, NoRecipients, NoTeams,
+    Principal, ShareError, ShareId, ShareVersion, StoredFile, Timestamp, TokenId,
 };
 use secrecy::SecretString;
 use std::fmt;
@@ -113,6 +114,7 @@ pub struct Sharing<
     recipients: X,
     admit: Admit,
     get_flare: Option<GetFlare>,
+    deletes: Option<deletes::Deletes>,
 }
 
 /// The share service's view of the site's admit rule, which an everyone
@@ -160,6 +162,7 @@ impl<S, G, R, C, U, T, X, M, K, P> Sharing<S, G, R, C, U, T, X, M, K, NoFiles, N
             recipients,
             admit,
             get_flare: None,
+            deletes: None,
         }
     }
 }
@@ -330,6 +333,18 @@ pub(crate) trait Api: Send + Sync {
         version: &'a str,
         file: &'a str,
     ) -> Boxed<'a, Result<StoredFile, ReadRefusal>>;
+
+    /// Checks that `who` owns share `id` and marks it as being deleted at
+    /// `now`; every other caller gets the not found a missing share gets.
+    fn begin_delete<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a ShareId,
+        now: Timestamp,
+    ) -> Boxed<'a, Result<Marked, Refusal>>;
+
+    /// Runs every step of the delete that `mark` began.
+    fn finish_delete<'a>(&'a self, mark: &'a Marked) -> Boxed<'a, Result<Deleted, ShareError>>;
 
     /// The HTML file of version `version` of share `id`, for a viewer whom
     /// the site's admit rule still admits and who may open that version.

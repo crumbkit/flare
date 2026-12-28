@@ -11,7 +11,8 @@ use flare_core::memory::{
 use flare_core::{
     Admission, DeleteStep, DocumentText, Email, FileBytes, FileId, FileStore, Group, IdentityKind,
     Marked, MediaType, NewFile, Person, Principal, PrincipalId, Role, ShareContent, ShareDeletes,
-    ShareDeletesError, ShareError, ShareId, ShareTitle, Shares, Timestamp, Username, finish_delete,
+    ShareDeletesError, ShareError, ShareId, ShareTitle, Shares, Stopped, Timestamp, Username,
+    finish_delete,
 };
 
 type Memory = Shares<MemoryShareStore, MemoryGrantStore>;
@@ -254,7 +255,7 @@ impl ShareDeletes for StopsAt {
         self.0.marked(share).await
     }
 
-    async fn stopped(&self, before: Timestamp) -> Result<Vec<Marked>, ShareDeletesError> {
+    async fn stopped(&self, before: Timestamp) -> Result<Stopped, ShareDeletesError> {
         self.0.stopped(before).await
     }
 

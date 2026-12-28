@@ -156,18 +156,17 @@ pub(super) async fn remains(table: &Table, share: &ShareId) -> Result<u64, Share
             continue;
         }
         if key.pk.starts_with("ACT#") && key.sk.starts_with(INDEX_MARKER_PREFIX) {
+            // A marker that names no entry fails the step, which leaves
+            // the marker and the share's mark for a rerun to find.
             let kind = ItemKind::IndexMarker;
-            let flare = read_text(&item, attr::FLARE, kind)
-                .ok()
-                .and_then(|flare| ShareId::try_from(flare).ok());
-            let position = read_number(&item, attr::POSITION, kind).ok();
-            if let (Some(flare), Some(position)) = (flare, position) {
-                let sk = index_entry_sort_key(&flare, Position::new(position));
-                first.push(Key {
-                    pk: key.pk.clone(),
-                    sk,
-                });
-            }
+            let flare = read_text(&item, attr::FLARE, kind).map_err(unreadable)?;
+            let flare = ShareId::try_from(flare).map_err(|_| unreadable(Malformed(kind)))?;
+            let position = read_number(&item, attr::POSITION, kind).map_err(unreadable)?;
+            let sk = index_entry_sort_key(&flare, Position::new(position));
+            first.push(Key {
+                pk: key.pk.clone(),
+                sk,
+            });
         }
         keys.push(key);
     }

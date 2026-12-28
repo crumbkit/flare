@@ -11,7 +11,7 @@ use flare_core::memory::{
 use flare_core::{
     DeleteStep, Listing, Marked, NewShare, NewVersion, PersonId, Reader, ResponseStore, Share,
     ShareDeletes, ShareDeletesError, ShareId, ShareStore, ShareStoreError, ShareVersion,
-    SharedVersion, Timestamp,
+    SharedVersion, Stopped, Timestamp,
 };
 
 /// How a [`Flawed`] delete breaks its contract.
@@ -50,7 +50,7 @@ impl ShareDeletes for Flawed {
         }
     }
 
-    async fn stopped(&self, before: Timestamp) -> Result<Vec<Marked>, ShareDeletesError> {
+    async fn stopped(&self, before: Timestamp) -> Result<Stopped, ShareDeletesError> {
         match self.flaw {
             Flaw::StopsEveryMark => self.inner.stopped(Timestamp::from_secs(u64::MAX)).await,
             _ => self.inner.stopped(before).await,

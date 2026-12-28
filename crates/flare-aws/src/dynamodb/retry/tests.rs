@@ -123,6 +123,26 @@ async fn throttles_stop_after_five_attempts_with_unavailable() {
 }
 
 #[tokio::test]
+async fn a_put_that_meets_another_put_of_its_object_ends_after_five_sends() {
+    let mut attempt = Scripted::new(Vec::new());
+    attempt.then = Some(Sent::Busy(Busy::Taken));
+    assert_eq!(run(&quick(5_000), &attempt).await, Final::Unavailable);
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 5);
+    assert_eq!(attempt.tokens().len(), 5);
+}
+
+#[tokio::test]
+async fn conflicts_and_throttles_do_not_count_toward_the_five_sends_of_a_taken_object() {
+    let mut sends = vec![Sent::Busy(Busy::Conflict); 6];
+    sends.extend(vec![Sent::Busy(Busy::Throttled); 4]);
+    sends.extend(vec![Sent::Busy(Busy::Taken); 4]);
+    sends.push(Sent::Done(9));
+    let attempt = Scripted::new(sends);
+    assert_eq!(run(&quick(5_000), &attempt).await, Final::Done(9));
+    assert_eq!(*flare_core::lock::recovered(&attempt.builds), 15);
+}
+
+#[tokio::test]
 async fn conflicts_alone_are_retried_past_five_attempts_until_their_time_limit() {
     let mut attempt = Scripted::new(Vec::new());
     attempt.then = Some(Sent::Busy(Busy::Conflict));

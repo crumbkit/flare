@@ -385,3 +385,16 @@ fn a_refusal_of_one_recipient_names_it_as_sent_and_other_problems_carry_no_recip
     .unwrap();
     assert_eq!(older.recipient, None);
 }
+
+#[test]
+fn a_share_being_deleted_answers_410_and_names_the_delete_that_finishes_it() {
+    let code = ApiCode::ShareDeleting;
+    assert_eq!(
+        (code.text(), code.status()),
+        ("flare::shares::deleting", 410)
+    );
+    let Recovery::Hint { text } = code.recovery("https://f.example") else {
+        panic!("{code:?}");
+    };
+    assert!(text.contains("flare delete"), "{text}");
+}

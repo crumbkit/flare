@@ -262,6 +262,7 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(code("flare::shares::no_email"), ANSWER),
     Unprovoked::new(code("flare::shares::no_username"), ANSWER),
     Unprovoked::new(code("flare::shares::unavailable"), ANSWER),
+    Unprovoked::new(code("flare::shares::deleting"), ANSWER),
     Unprovoked::new(
         code("flare::shares::bad_cursor"),
         "A flare shares --cursor with a token command provokes it, but its other recovery runs flare shares --cursor with a cursor that only a server's answer prints, and the suite runs no server.",

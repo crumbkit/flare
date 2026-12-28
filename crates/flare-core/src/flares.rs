@@ -58,7 +58,8 @@ use crate::response::NewLink;
 use crate::share::{Share, ShareContent, ShareId, ShareTitle};
 use crate::sharing::{ShareError, Shares};
 use crate::store::{
-    CommentStore, CursorStore, GrantStore, NoRecipients, RecipientStore, ResponseStore, ShareStore,
+    CommentStore, CursorStore, GrantStore, NoRecipients, RecipientStore, ResponseStore,
+    ResponseStoreError, ShareStore,
 };
 use crate::teams::{Group, NoTeams, Teams};
 use crate::time::Timestamp;
@@ -235,17 +236,29 @@ impl<
 
     /// Writes a link from `response` to each flare, then the index entries
     /// of each link. A repeated link keeps its first position, and its
-    /// entries are written again where they are missing.
+    /// entries are written again where they are missing. A link that the
+    /// store refuses because one of the two shares is missing or being
+    /// deleted fails with [`ShareError::NotFound`], and every other
+    /// failure with [`ShareError::Unavailable`].
     async fn link(
         &self,
         response: &ShareId,
         flares: &[Responded],
         at: Timestamp,
-    ) -> Result<(), Unfinished> {
+    ) -> Result<(), ShareError> {
         for Responded { flare, version, .. } in flares {
             let link = NewLink::new(response.clone(), flare.clone(), *version, at);
-            let stored = self.responses.link(link).await.map_err(|_| Unfinished)?;
-            self.index_link(&stored).await?;
+            let stored = self
+                .responses
+                .link(link)
+                .await
+                .map_err(|error| match error {
+                    ResponseStoreError::ShareMissingOrDeleting => ShareError::NotFound,
+                    _ => ShareError::Unavailable,
+                })?;
+            self.index_link(&stored)
+                .await
+                .map_err(|Unfinished| ShareError::Unavailable)?;
         }
         Ok(())
     }
@@ -355,8 +368,8 @@ impl<
         if let Err(cause) = self.grant_owners(who, share.id(), &flares, at).await {
             return Err(partly(written, cause));
         }
-        if self.link(share.id(), &flares, at).await.is_err() {
-            return Err(partly(written, ShareError::Unavailable));
+        if let Err(cause) = self.link(share.id(), &flares, at).await {
+            return Err(partly(written, cause));
         }
         Ok(Flared {
             share,

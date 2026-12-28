@@ -8,7 +8,7 @@
 //! once into a snapshot, and each command builds the stores and the
 //! authenticator it needs and calls flare-server. `login`, `logout`, `share`, `show`, `grant`,
 //! `shares`, `activity`, `comments`, `comment`, `reply`, `comment-edit`,
-//! `comment-delete`, `search`, `teams` and `recipients` call a flare server's share API with the token that
+//! `comment-delete`, `delete`, `search`, `teams` and `recipients` call a flare server's share API with the token that
 //! `login` keeps in the Keychain; `share --dry-run` calls no server.
 //! `metrics` totals the metric lines of a server's log. `files sweep`
 //! deletes the image files that no version lists from a hosted site's
@@ -26,6 +26,7 @@ pub mod codes;
 mod comments;
 mod config;
 mod cursors;
+mod delete;
 mod documents;
 mod env;
 mod files;
@@ -131,6 +132,7 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
             let result = block_on(false, sharing::revoke(&args, &env));
             crumbkit::finish(run, documents::REVOKE, result)
         }
+        Verb::Delete(args) => delete::run(run, &args, &env),
         Verb::Grants(args) => {
             let result = block_on(false, sharing::grants(&args, &env));
             crumbkit::finish(run, documents::GRANTS, result)
@@ -172,14 +174,7 @@ pub fn run(interrupted: impl Fn()) -> ExitCode {
         }
         Verb::Files {
             command: FilesVerb::Sweep(args),
-        } => {
-            let question = "Delete the image files in the bucket that no version lists?";
-            if let Err(refused) = run.confirm(args.yes, question) {
-                return crumbkit::finish(run, files::FILES_SWEEP, Err(refused));
-            }
-            let result = block_on(false, files::sweep(&args, &env));
-            crumbkit::finish(run, files::FILES_SWEEP, result)
-        }
+        } => files::run(run, &args, &env),
         Verb::People {
             command: PeopleVerb::SignOut(args),
         } => {

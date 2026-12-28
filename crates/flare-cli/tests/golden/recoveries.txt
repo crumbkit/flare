@@ -170,6 +170,7 @@ codes that no start provokes:
   flare::shares::no_email: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::no_username: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::unavailable: Only a flare server's answer carries it, and the suite runs no server.
+  flare::shares::deleting: Only a flare server's answer carries it, and the suite runs no server.
   flare::shares::bad_cursor: A flare shares --cursor with a token command provokes it, but its other recovery runs flare shares --cursor with a cursor that only a server's answer prints, and the suite runs no server.
   flare::suggestions::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::suggestions::unavailable

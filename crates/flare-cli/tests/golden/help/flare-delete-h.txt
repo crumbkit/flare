@@ -1,0 +1,19 @@
+Delete a share you own and everything stored under it
+
+Usage: flare delete [OPTIONS] <SHARE>
+
+Arguments:
+  <SHARE>  The share's id
+
+Options:
+      --config <PATH>  Delete on the stores that this config file's hosted.stores names, as the site's operator, for a share of any owner
+      --yes            Proceed without asking for confirmation
+  -h, --help           Print help (see more with '--help')
+
+Examples:
+  flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6
+  flare delete 3f9c0a17e2b44d6f8a1c5b7e9d20f4a6 --config /etc/flare/config.json --yes
+
+Effects: destructive, idempotent, open-world.
+Global flags: --json, --fields <FIELD>, --full, --no-input. `flare delete --help` describes them.
+Next: flare delete --help explains each column.

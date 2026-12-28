@@ -136,11 +136,16 @@ fn at_a_terminal(args: &[&str], streams: Streams, no_color: bool) -> Printed {
     }
     let status = child.wait().unwrap();
     let stdout = reader.join().unwrap();
+    // The terminal writes each newline as `\r\n`. On macOS a newline that
+    // falls on the 1,024th byte of the terminal's buffer comes out as
+    // `\r\r\n`, so both read as one newline.
     Printed {
         code: status.code(),
         stdout: neutral(
             &home,
-            &String::from_utf8_lossy(&stdout).replace("\r\n", "\n"),
+            &String::from_utf8_lossy(&stdout)
+                .replace("\r\r\n", "\n")
+                .replace("\r\n", "\n"),
         ),
         stderr: neutral(&home, &stderr),
     }

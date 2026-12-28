@@ -8,6 +8,16 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- `flare delete <share>` deletes a share you own and everything stored
+  under it, through `DELETE /api/shares/<id>`.
+- `flare delete <share> --config <path>` lets the site's operator delete
+  any owner's share on the stores.
+- A share whose delete stopped part way stays unreadable. Its owner
+  finishes the delete with the same command, and `flare files sweep`
+  finishes a delete that began at least 30 minutes ago.
+- `flare files sweep` reports `deletes_finished`, `deletes_failed` and
+  `unreadable_marks`.
+- The server counts the metric `SharesDeleted`.
 - flare-core's `PageName`, `SlotName`, `FieldName` and `PrincipalId`, and
   flare-aws's `Region`, `TableName` and `BucketName`, implement `FromStr`,
   `TryFrom<String>` and `From<Name> for String`, and the three flare-aws
@@ -16,6 +26,12 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `flare files sweep` asks whether to finish the deletes of shares that
+  stopped part way, as well as whether to delete unlisted image files.
+- A response link to or from a share that is being deleted is refused as
+  not found.
+- An S3 put that keeps meeting another put of the same object stops after
+  5 sends.
 - Each team that flare creates gets an id, which a grant to the team
   records. The grant opens only while the team of that name has that id.
   A team created before this version has no id, and its grants keep

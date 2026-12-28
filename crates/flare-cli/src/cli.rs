@@ -2,7 +2,9 @@
 
 pub(crate) mod comments;
 mod completion;
+mod delete;
 mod files;
+mod own;
 mod people;
 mod recipients;
 mod requests;
@@ -17,7 +19,9 @@ pub(crate) use comments::{
     CommentArgs, CommentDeleteArgs, CommentEditArgs, CommentsArgs, ReplyArgs,
 };
 pub(crate) use completion::CompletionVerb;
+pub(crate) use delete::DeleteArgs;
 pub(crate) use files::{FilesVerb, SweepArgs};
+pub(crate) use own::{CommandsVerb, FiguresVerb, RunsVerb, SelfVerb};
 pub(crate) use people::{PeopleVerb, SignOutArgs};
 pub(crate) use recipients::{ListRecipientsArgs, RecipientsVerb};
 pub(crate) use requests::RequestsArgs;
@@ -34,14 +38,11 @@ pub(crate) use teams::{ListTeamsArgs, TeamsVerb};
 use crate::built_in;
 use crate::documents::{LOGIN, LOGOUT, METRICS, SERVE, SHOW};
 use clap::{Args, Parser, Subcommand};
-use crumbkit::commands::{COMMANDS_LIST, CommandsList};
+use crumbkit::commands::COMMANDS_LIST;
 use crumbkit::help::{Effects, Example, Help, Leaf};
 use crumbkit::tool::{Exit, Failures};
 use crumbkit::{NoInput, Tool, ViewFlags};
-use crumbkit_usage::{
-    SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST, SelfFigures, SelfRuns, SelfRunsExport,
-    SelfUsage,
-};
+use crumbkit_usage::{SELF_FIGURES_LIST, SELF_RUNS_EXPORT, SELF_RUNS_LIST};
 use std::path::PathBuf;
 
 /// Share files with named people through a flare server, and run that
@@ -88,6 +89,15 @@ pub(crate) enum Verb {
     Revoke(RevokeArgs),
     /// List grants
     Grants(GrantsArgs),
+    /// Delete a share you own and everything stored under it
+    ///
+    /// It deletes the text, every version, the images, the comments and
+    /// every grant, for everyone, and cannot be undone. With --config the
+    /// site's operator deletes any owner's share on the stores that the
+    /// config names. A delete that stopped part way is finished by the same
+    /// command, or by a flare files sweep run at least 30 minutes after the
+    /// delete began.
+    Delete(DeleteArgs),
     /// List the requests for access to the flares you own
     ///
     /// A request lives 30 days. The list holds the 100 newest, and each
@@ -187,48 +197,6 @@ pub(crate) enum Verb {
     },
 }
 
-/// The commands for flare's own commands.
-#[derive(Debug, Subcommand)]
-pub(crate) enum CommandsVerb {
-    /// List a branch of flare's commands with their arguments and examples
-    List(CommandsList),
-}
-
-/// The commands that review flare itself.
-#[derive(Debug, Subcommand)]
-pub(crate) enum SelfVerb {
-    /// Report the patterns in flare's usage log where callers waste effort
-    Usage(SelfUsage),
-    /// Work with the figures of each command in flare's usage log
-    Figures {
-        /// What to do with the figures.
-        #[command(subcommand)]
-        command: FiguresVerb,
-    },
-    /// Work with each run in flare's usage log
-    Runs {
-        /// What to do with the runs.
-        #[command(subcommand)]
-        command: RunsVerb,
-    },
-}
-
-/// The commands for the figures in flare's usage log.
-#[derive(Debug, Subcommand)]
-pub(crate) enum FiguresVerb {
-    /// List the figures of each command in flare's usage log
-    List(SelfFigures),
-}
-
-/// The commands for the runs in flare's usage log.
-#[derive(Debug, Subcommand)]
-pub(crate) enum RunsVerb {
-    /// List each run in flare's usage log, grouped by session
-    List(SelfRuns),
-    /// Print the records of flare's usage log after a run, oldest first
-    Export(SelfRunsExport),
-}
-
 /// The arguments of `flare serve`.
 #[derive(Debug, Args)]
 pub(crate) struct ServeArgs {
@@ -258,7 +226,7 @@ pub const TOOL: Tool = Tool::new()
             .root_verbs(
                 &[
                     "serve", "login", "logout", "share", "show",
-                    "grant", "revoke", "grants", "requests", "shares", "activity", "comments", "comment",
+                    "grant", "revoke", "grants", "delete", "requests", "shares", "activity", "comments", "comment",
                     "reply", "comment-edit", "comment-delete", "search", "metrics",
                 ],
                 ROOT,
@@ -307,6 +275,7 @@ pub const TOOL: Tool = Tool::new()
     sharing::GRANT_LEAF,
     sharing::REVOKE_LEAF,
     sharing::GRANTS_LEAF,
+    delete::LEAF,
     requests::LEAF,
     teams::CREATE_LEAF,
     teams::ADD_LEAF,

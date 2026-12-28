@@ -12,7 +12,7 @@ use flare_core::memory::{
 };
 use flare_core::{
     AllAdmitted, DocumentText, FlareError, Flares, MAX_EXAMINED, NewFlare, NoTeams, Person,
-    Position, Principal, PrincipalId, ResponsesPage, ShareContent, ShareId, ShareTitle,
+    Position, Principal, PrincipalId, ResponsesPage, ShareContent, ShareError, ShareId, ShareTitle,
     ShareVersion, Timestamp,
 };
 use instrumented_responses::Instrumented;
@@ -336,5 +336,44 @@ fn the_count_of_a_first_page_agrees_with_the_page_and_skips_what_the_reader_cann
     assert_eq!(
         block_on(flares.responses_counted(&stranger, &id(1), 50)).unwrap_err(),
         FlareError::NotFound
+    );
+}
+
+#[test]
+fn a_response_link_that_the_store_refuses_as_deleting_answers_not_found() {
+    let flares = with_flare();
+    flares.responses().refuse_link.store(true, Ordering::SeqCst);
+    let created = block_on(flares.share(&bob(), new_flare(id(2), &[], &[id(1)]), at(3)));
+    assert!(
+        matches!(
+            created,
+            Err(FlareError::PartlyShared {
+                ref share,
+                cause: ShareError::NotFound,
+                ..
+            }) if share == &id(2)
+        ),
+        "{created:?}"
+    );
+    block_on(flares.share(&bob(), new_flare(id(3), &[], &[]), at(4))).unwrap();
+    let linked = block_on(flares.grant_all(&bob(), &id(3), &[], &[], &[id(1)], at(5)));
+    assert_eq!(linked.unwrap_err(), FlareError::Share(ShareError::NotFound));
+}
+
+#[test]
+fn a_response_link_whose_index_cannot_be_written_stays_partly_shared() {
+    let flares = with_flare();
+    block_on(flares.share(&bob(), new_flare(id(3), &[], &[]), at(4))).unwrap();
+    flares.responses().fail_index.store(true, Ordering::SeqCst);
+    let linked = block_on(flares.grant_all(&bob(), &id(3), &[], &[], &[id(1)], at(5)));
+    assert!(
+        matches!(
+            linked,
+            Err(FlareError::PartlyShared {
+                cause: ShareError::Unavailable,
+                ..
+            })
+        ),
+        "{linked:?}"
     );
 }
