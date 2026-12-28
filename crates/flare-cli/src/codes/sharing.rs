@@ -175,7 +175,7 @@ pub enum SharingFailed {
         hint = "set FLARE_KEYCHAIN to a program that takes the same commands as macOS's /usr/bin/security",
         field(program = program),
         field(action = *action),
-        alternative = Recovery::hint("name a token command as client.token_command in flare's config file, and flare keeps no token and needs no flare login")
+        alternative = Recovery::hint("name a token command as client.token_command in flare's config file, and flare keeps no token and needs no sign-in through the browser")
     )]
     KeychainNotStarted {
         /// The program: `FLARE_KEYCHAIN`, or `/usr/bin/security`.
