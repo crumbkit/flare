@@ -989,10 +989,9 @@ table by hand before you go back to 0.1.0.
 A share whose delete meets an item that flare cannot read keeps its mark,
 and every sweep counts it in `deletes_failed` again. To find it, list the
 items whose partition key is `DELETING` and run `flare delete <share>
---config <path> --yes` for the share id in each sort key. A share whose
-run fails again while the table and the bucket answer holds such an
-item. Remove that
-share's remaining items by hand.
+--config <path> --yes` for the share id in each sort key. If the run
+fails again while the table and the bucket both answer, the share holds
+such an item. Remove that share's remaining items by hand.
 
 ### Backups
 
@@ -1001,8 +1000,9 @@ deleted share can be restored for 35 days. A restore brings back every
 share deleted after its restore point.
 
 A point-in-time restore writes a new table and leaves the current table
-as it is. Two kinds of share in the restored table must be deleted again
-before flare uses it:
+as it is. Stop every flare process that uses the current table before
+you compare the two tables. Two kinds of share must then be deleted
+again in the restored table before flare uses it:
 
 - A share whose item (partition key `SHARE#<id>`, sort key `META`) is in
   the restored table and not in the current table. Its delete finished
@@ -1013,7 +1013,11 @@ before flare uses it:
   restore point and has not finished.
 
 For each, run `flare delete <share> --config <path> --yes` with a config
-that names the restored table. The restored table has a new name, so the
+that names the restored table. A share created after the restore point
+is not in the restored table, so the command answers
+`flare::shares::not_found` for it, and it needs nothing more. A share
+whose mark is in both tables needs nothing either, because the sweep
+finishes its delete. The restored table has a new name, so the
 command's credentials need the same table actions on it that the
 template's managed policy grants on the current table. The `deleted a
 share` and `a delete of a share stopped` log lines, and the output of
