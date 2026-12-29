@@ -25,10 +25,10 @@ impl RecordPath {
     }
 }
 
-impl TryFrom<&str> for RecordPath {
-    type Error = ParseError;
+impl std::str::FromStr for RecordPath {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::RecordPath;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -63,6 +63,7 @@ impl TryFrom<&str> for RecordPath {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(RecordPath);
 
 impl fmt::Display for RecordPath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -83,10 +84,10 @@ impl RecordType {
     }
 }
 
-impl TryFrom<&str> for RecordType {
-    type Error = ParseError;
+impl std::str::FromStr for RecordType {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::RecordType;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -113,6 +114,7 @@ impl TryFrom<&str> for RecordType {
         }
     }
 }
+crate::try_from_str!(RecordType);
 
 impl fmt::Display for RecordType {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -133,10 +135,10 @@ impl Blob {
     }
 }
 
-impl TryFrom<&str> for Blob {
-    type Error = ParseError;
+impl std::str::FromStr for Blob {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::Blob;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -154,6 +156,7 @@ impl TryFrom<&str> for Blob {
         }
     }
 }
+crate::try_from_str!(Blob);
 
 impl fmt::Display for Blob {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -173,10 +176,10 @@ impl RecordBody {
     }
 }
 
-impl TryFrom<&str> for RecordBody {
-    type Error = ParseError;
+impl std::str::FromStr for RecordBody {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         if text.len() > MAX_RECORD_BYTES {
             return Err(ParseError::TooLong {
                 subject: Subject::RecordBody,
@@ -186,6 +189,7 @@ impl TryFrom<&str> for RecordBody {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(RecordBody);
 
 /// A board record as a store returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]

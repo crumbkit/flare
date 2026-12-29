@@ -18,11 +18,11 @@ use std::future::Future;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CreatorDomain(String);
 
-impl TryFrom<&str> for CreatorDomain {
-    type Error = ParseError;
+impl std::str::FromStr for CreatorDomain {
+    type Err = ParseError;
 
     /// Admits `@` and a domain, such as `@example.com`.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let malformed = ParseError::Malformed {
             subject: Subject::Email,
             rule: "a domain entry is an @ and a domain, such as @example.com, without a * or a second @",
@@ -39,6 +39,7 @@ impl TryFrom<&str> for CreatorDomain {
         Ok(Self(domain.to_ascii_lowercase()))
     }
 }
+crate::try_from_str!(CreatorDomain);
 
 impl CreatorDomain {
     /// Whether `email` is at exactly this domain.
@@ -188,12 +189,12 @@ impl Recipients for ByIdentity {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct RecipientName(String);
 
-impl TryFrom<&str> for RecipientName {
-    type Error = ParseError;
+impl std::str::FromStr for RecipientName {
+    type Err = ParseError;
 
     /// Admits 1 or more lower-case ASCII letters, digits, dots, hyphens
     /// and underscores.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         if text.is_empty() {
             return Err(ParseError::Empty {
                 subject: Subject::RecipientName,
@@ -212,6 +213,7 @@ impl TryFrom<&str> for RecipientName {
         }
     }
 }
+crate::try_from_str!(RecipientName);
 
 impl RecipientName {
     /// The name.

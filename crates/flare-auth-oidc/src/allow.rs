@@ -115,12 +115,12 @@ fn is_label(label: &str) -> bool {
         && bytes.last() != Some(&b'-')
 }
 
-impl TryFrom<&str> for WorkspaceDomain {
-    type Error = ConfigError;
+impl std::str::FromStr for WorkspaceDomain {
+    type Err = ConfigError;
 
     /// Admits 1 to 253 ASCII bytes of at least two labels joined by single
     /// dots, and keeps them in lower case.
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         let labels = text.split('.').count();
         if text.len() > MAX_DOMAIN || labels < 2 || !text.split('.').all(is_label) {
             return Err(ConfigError::Domain);
@@ -131,6 +131,7 @@ impl TryFrom<&str> for WorkspaceDomain {
             .map_err(|_| ConfigError::Domain)
     }
 }
+flare_core::try_from_str!(WorkspaceDomain);
 
 impl WorkspaceDomain {
     /// The domain in lower case.

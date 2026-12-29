@@ -90,14 +90,15 @@ impl ShareId {
     }
 }
 
-impl TryFrom<&str> for ShareId {
-    type Error = ParseError;
+impl std::str::FromStr for ShareId {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_hex_id(Subject::ShareId, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(ShareId);
 
 impl fmt::Display for ShareId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -119,10 +120,10 @@ impl ShareTitle {
     }
 }
 
-impl TryFrom<&str> for ShareTitle {
-    type Error = ParseError;
+impl std::str::FromStr for ShareTitle {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::ShareTitle;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -142,6 +143,7 @@ impl TryFrom<&str> for ShareTitle {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(ShareTitle);
 
 impl fmt::Debug for ShareTitle {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -211,10 +213,10 @@ impl DocumentText {
     }
 }
 
-impl TryFrom<&str> for DocumentText {
-    type Error = ParseError;
+impl std::str::FromStr for DocumentText {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::DocumentText;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -234,6 +236,7 @@ impl TryFrom<&str> for DocumentText {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(DocumentText);
 
 impl fmt::Debug for DocumentText {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

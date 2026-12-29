@@ -25,10 +25,10 @@ impl ReturnPath {
     }
 }
 
-impl TryFrom<&str> for ReturnPath {
-    type Error = ReturnPathError;
+impl std::str::FromStr for ReturnPath {
+    type Err = ReturnPathError;
 
-    fn try_from(text: &str) -> Result<Self, ReturnPathError> {
+    fn from_str(text: &str) -> Result<Self, ReturnPathError> {
         if text.len() > MAX_RETURN_PATH {
             return Err(ReturnPathError::TooLong);
         }
@@ -43,6 +43,7 @@ impl TryFrom<&str> for ReturnPath {
         }
     }
 }
+flare_core::try_from_str!(ReturnPath);
 
 /// Why a return path was refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]

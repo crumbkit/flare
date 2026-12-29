@@ -51,14 +51,15 @@ impl FileId {
     }
 }
 
-impl TryFrom<&str> for FileId {
-    type Error = ParseError;
+impl std::str::FromStr for FileId {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_hex_id(Subject::FileId, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(FileId);
 
 /// Whether `name` is 1 or more of the characters that a media type's type
 /// and subtype names may hold, in lower case.
@@ -86,10 +87,10 @@ impl MediaType {
     }
 }
 
-impl TryFrom<&str> for MediaType {
-    type Error = ParseError;
+impl std::str::FromStr for MediaType {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::MediaType;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -113,6 +114,7 @@ impl TryFrom<&str> for MediaType {
         }
     }
 }
+crate::try_from_str!(MediaType);
 
 /// The bytes of one file: at most [`MAX_FILE_BYTES`]. Its `Debug` output
 /// gives only its length.

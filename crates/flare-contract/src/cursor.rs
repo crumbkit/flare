@@ -51,14 +51,22 @@ impl fmt::Display for Cursor {
     }
 }
 
-impl TryFrom<&str> for Cursor {
-    type Error = CursorError;
+impl std::str::FromStr for Cursor {
+    type Err = CursorError;
 
-    fn try_from(text: &str) -> Result<Self, CursorError> {
+    fn from_str(text: &str) -> Result<Self, CursorError> {
         let body = text.strip_prefix(PREFIX).ok_or(CursorError)?;
         let bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| CursorError)?;
         let bytes: [u8; 8] = bytes.try_into().map_err(|_| CursorError)?;
         Ok(Self(u64::from_be_bytes(bytes)))
+    }
+}
+
+impl TryFrom<&str> for Cursor {
+    type Error = CursorError;
+
+    fn try_from(text: &str) -> Result<Self, CursorError> {
+        text.parse()
     }
 }
 
@@ -217,10 +225,10 @@ impl fmt::Display for ShareCursor {
     }
 }
 
-impl TryFrom<&str> for ShareCursor {
-    type Error = CursorError;
+impl std::str::FromStr for ShareCursor {
+    type Err = CursorError;
 
-    fn try_from(text: &str) -> Result<Self, CursorError> {
+    fn from_str(text: &str) -> Result<Self, CursorError> {
         let body = text.strip_prefix(SHARE_PREFIX).ok_or(CursorError)?;
         let bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| CursorError)?;
         let bytes: [u8; SHARE_CURSOR_BYTES] = bytes.try_into().map_err(|_| CursorError)?;
@@ -234,6 +242,14 @@ impl TryFrom<&str> for ShareCursor {
         let seconds: [u8; 8] = seconds.try_into().map_err(|_| CursorError)?;
         let share: [u8; SHARE_BYTES] = share.try_into().map_err(|_| CursorError)?;
         Ok(Self::new(scope, u64::from_be_bytes(seconds), share))
+    }
+}
+
+impl TryFrom<&str> for ShareCursor {
+    type Error = CursorError;
+
+    fn try_from(text: &str) -> Result<Self, CursorError> {
+        text.parse()
     }
 }
 
@@ -294,10 +310,10 @@ impl fmt::Display for ResponseCursor {
     }
 }
 
-impl TryFrom<&str> for ResponseCursor {
-    type Error = CursorError;
+impl std::str::FromStr for ResponseCursor {
+    type Err = CursorError;
 
-    fn try_from(text: &str) -> Result<Self, CursorError> {
+    fn from_str(text: &str) -> Result<Self, CursorError> {
         let body = text.strip_prefix(RESPONSE_PREFIX).ok_or(CursorError)?;
         let bytes = URL_SAFE_NO_PAD.decode(body).map_err(|_| CursorError)?;
         let bytes: [u8; RESPONSE_CURSOR_BYTES] = bytes.try_into().map_err(|_| CursorError)?;
@@ -308,6 +324,14 @@ impl TryFrom<&str> for ResponseCursor {
             flare,
             position: u64::from_be_bytes(position),
         })
+    }
+}
+
+impl TryFrom<&str> for ResponseCursor {
+    type Error = CursorError;
+
+    fn try_from(text: &str) -> Result<Self, CursorError> {
+        text.parse()
     }
 }
 

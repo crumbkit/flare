@@ -91,10 +91,10 @@ pub(crate) struct LoginState(String);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) struct NotALoginState;
 
-impl TryFrom<&str> for LoginState {
-    type Error = NotALoginState;
+impl std::str::FromStr for LoginState {
+    type Err = NotALoginState;
 
-    fn try_from(text: &str) -> Result<Self, NotALoginState> {
+    fn from_str(text: &str) -> Result<Self, NotALoginState> {
         let admitted = STATE_CHARS.contains(&text.len())
             && text
                 .bytes()
@@ -106,6 +106,7 @@ impl TryFrom<&str> for LoginState {
         }
     }
 }
+flare_core::try_from_str!(LoginState);
 
 impl LoginState {
     /// The state's text.

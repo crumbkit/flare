@@ -57,19 +57,20 @@ impl fmt::Display for NotBrandName {
 
 impl std::error::Error for NotBrandName {}
 
-impl TryFrom<&str> for BrandName {
-    type Error = NotBrandName;
+impl std::str::FromStr for BrandName {
+    type Err = NotBrandName;
 
     /// # Errors
     ///
     /// Returns [`NotBrandName`] for an empty or long name, or one with a
     /// control character.
-    fn try_from(text: &str) -> Result<Self, NotBrandName> {
+    fn from_str(text: &str) -> Result<Self, NotBrandName> {
         plain(text, MAX_NAME)
             .then(|| Self(text.to_owned()))
             .ok_or(NotBrandName)
     }
 }
+flare_core::try_from_str!(BrandName);
 
 impl BrandName {
     /// The name.
@@ -97,13 +98,13 @@ impl fmt::Display for NotAccent {
 
 impl std::error::Error for NotAccent {}
 
-impl TryFrom<&str> for Accent {
-    type Error = NotAccent;
+impl std::str::FromStr for Accent {
+    type Err = NotAccent;
 
     /// # Errors
     ///
     /// Returns [`NotAccent`] for anything but `#` and six hex digits.
-    fn try_from(text: &str) -> Result<Self, NotAccent> {
+    fn from_str(text: &str) -> Result<Self, NotAccent> {
         let digits = text.strip_prefix('#').ok_or(NotAccent)?;
         if digits.len() != 6 || !digits.bytes().all(|byte| byte.is_ascii_hexdigit()) {
             return Err(NotAccent);
@@ -119,6 +120,7 @@ impl TryFrom<&str> for Accent {
         })
     }
 }
+flare_core::try_from_str!(Accent);
 
 /// Too many header links: a brand holds at most [`MAX_LINKS`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

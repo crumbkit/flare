@@ -49,14 +49,15 @@ impl TokenId {
     }
 }
 
-impl TryFrom<&str> for TokenId {
-    type Error = ParseError;
+impl std::str::FromStr for TokenId {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_hex_id(Subject::TokenId, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(TokenId);
 
 /// What a person calls a token, such as the name of the Mac it lives on:
 /// 1 to 64 bytes of visible ASCII and spaces. One owner holds at most one
@@ -72,10 +73,10 @@ impl TokenLabel {
     }
 }
 
-impl TryFrom<&str> for TokenLabel {
-    type Error = ParseError;
+impl std::str::FromStr for TokenLabel {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::TokenLabel;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -98,6 +99,7 @@ impl TryFrom<&str> for TokenLabel {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(TokenLabel);
 
 /// A token as a store keeps it.
 #[derive(Clone, PartialEq, Eq)]

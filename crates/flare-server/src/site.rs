@@ -97,15 +97,16 @@ pub struct PublicOrigin {
     authority: String,
 }
 
-impl TryFrom<&str> for PublicOrigin {
-    type Error = OriginError;
+impl std::str::FromStr for PublicOrigin {
+    type Err = OriginError;
 
     /// Admits `https://<host>` or `https://<host>:<port>` and nothing more,
     /// with a host that does not end with a dot.
-    fn try_from(text: &str) -> Result<Self, OriginError> {
+    fn from_str(text: &str) -> Result<Self, OriginError> {
         Self::parse(text, "https")
     }
 }
+flare_core::try_from_str!(PublicOrigin);
 
 impl PublicOrigin {
     fn parse(text: &str, scheme: &str) -> Result<Self, OriginError> {

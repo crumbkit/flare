@@ -29,10 +29,10 @@ const TEAM_PREFIX: &str = "team:";
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct TeamName(String);
 
-impl TryFrom<&str> for TeamName {
-    type Error = ParseError;
+impl std::str::FromStr for TeamName {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::TeamName;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -55,6 +55,7 @@ impl TryFrom<&str> for TeamName {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(TeamName);
 
 impl TeamName {
     /// The name as text.
@@ -128,10 +129,10 @@ pub struct TeamId(String);
 #[deprecated(note = "use TeamId")]
 pub type DirectoryTeamId = TeamId;
 
-impl TryFrom<&str> for TeamId {
-    type Error = ParseError;
+impl std::str::FromStr for TeamId {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::DirectoryTeamId;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -151,6 +152,7 @@ impl TryFrom<&str> for TeamId {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(TeamId);
 
 /// The digits of a stored team's id: lowercase base32 without the letters
 /// i, l, o and u.
@@ -190,10 +192,10 @@ impl TeamId {
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct MailDomain(String);
 
-impl TryFrom<&str> for MailDomain {
-    type Error = ParseError;
+impl std::str::FromStr for MailDomain {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::MailDomain;
         let clean = text
             .bytes()
@@ -207,6 +209,7 @@ impl TryFrom<&str> for MailDomain {
         Ok(Self(text.to_ascii_lowercase()))
     }
 }
+crate::try_from_str!(MailDomain);
 
 impl MailDomain {
     /// The domain in lower case.
@@ -261,10 +264,10 @@ impl Audience {
     }
 }
 
-impl TryFrom<&str> for Audience {
-    type Error = ParseError;
+impl std::str::FromStr for Audience {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         match text {
             ADMITTED => return Ok(Self::Admitted),
             SIGNED_IN => return Ok(Self::SignedIn),
@@ -278,6 +281,7 @@ impl TryFrom<&str> for Audience {
             })
     }
 }
+crate::try_from_str!(Audience);
 
 /// The deployment's admit rule, as the share service needs it to write and
 /// to read everyone grants.

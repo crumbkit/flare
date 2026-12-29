@@ -31,10 +31,10 @@ pub struct TeamsObjectKey(String);
 )]
 pub struct TeamsKeyError;
 
-impl TryFrom<&str> for TeamsObjectKey {
-    type Error = TeamsKeyError;
+impl std::str::FromStr for TeamsObjectKey {
+    type Err = TeamsKeyError;
 
-    fn try_from(text: &str) -> Result<Self, TeamsKeyError> {
+    fn from_str(text: &str) -> Result<Self, TeamsKeyError> {
         let named = text
             .strip_prefix(TEAMS_PREFIX)
             .is_some_and(|rest| !rest.is_empty());
@@ -44,6 +44,7 @@ impl TryFrom<&str> for TeamsObjectKey {
         Ok(Self(text.to_owned()))
     }
 }
+flare_core::try_from_str!(TeamsObjectKey);
 
 impl TeamsObjectKey {
     /// The key.
