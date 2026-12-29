@@ -59,14 +59,15 @@ impl CommentId {
     }
 }
 
-impl TryFrom<&str> for CommentId {
-    type Error = ParseError;
+impl std::str::FromStr for CommentId {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_hex_id(Subject::CommentId, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(CommentId);
 
 impl fmt::Display for CommentId {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -89,10 +90,10 @@ impl CommentBody {
     }
 }
 
-impl TryFrom<&str> for CommentBody {
-    type Error = ParseError;
+impl std::str::FromStr for CommentBody {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::CommentBody;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -115,6 +116,7 @@ impl TryFrom<&str> for CommentBody {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(CommentBody);
 
 impl fmt::Debug for CommentBody {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -160,14 +162,15 @@ impl CommentKey {
     }
 }
 
-impl TryFrom<&str> for CommentKey {
-    type Error = ParseError;
+impl std::str::FromStr for CommentKey {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_name(Subject::CommentKey, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(CommentKey);
 
 /// The name of a cursor: 1 to 64 characters of letters, digits, `.`, `_`
 /// and `-`.
@@ -182,14 +185,15 @@ impl CursorName {
     }
 }
 
-impl TryFrom<&str> for CursorName {
-    type Error = ParseError;
+impl std::str::FromStr for CursorName {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         check_name(Subject::CursorName, text)?;
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(CursorName);
 
 impl fmt::Display for CursorName {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

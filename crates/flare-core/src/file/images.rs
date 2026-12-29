@@ -27,10 +27,10 @@ impl ImagePath {
     }
 }
 
-impl TryFrom<&str> for ImagePath {
-    type Error = ParseError;
+impl std::str::FromStr for ImagePath {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::ImagePath;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -56,6 +56,7 @@ impl TryFrom<&str> for ImagePath {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(ImagePath);
 
 impl fmt::Debug for ImagePath {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {

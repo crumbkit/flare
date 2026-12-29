@@ -14,11 +14,11 @@ pub enum ProxyAlgorithm {
     Es256,
 }
 
-impl TryFrom<&str> for ProxyAlgorithm {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for ProxyAlgorithm {
+    type Err = ProxyConfigError;
 
     /// Admits `RS256` and `ES256`, exactly as written.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         match text {
             "RS256" => Ok(Self::Rs256),
             "ES256" => Ok(Self::Es256),
@@ -26,6 +26,7 @@ impl TryFrom<&str> for ProxyAlgorithm {
         }
     }
 }
+flare_core::try_from_str!(ProxyAlgorithm);
 
 /// The algorithms a token's header may name: RS256, ES256 or both.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

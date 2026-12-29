@@ -26,11 +26,11 @@ const MAX_EMAIL: usize = 254;
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Email(PrincipalId);
 
-impl TryFrom<&str> for Email {
-    type Error = ParseError;
+impl std::str::FromStr for Email {
+    type Err = ParseError;
 
     /// Admits one address and keeps it in lower case.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::Email;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -67,6 +67,7 @@ impl TryFrom<&str> for Email {
             .map_err(|_| malformed)
     }
 }
+crate::try_from_str!(Email);
 
 impl Email {
     /// The address in lower case.

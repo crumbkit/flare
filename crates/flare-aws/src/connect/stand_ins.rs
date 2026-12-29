@@ -30,10 +30,10 @@ const MAX_ENDPOINT: usize = 2_048;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct EndpointUrl(String);
 
-impl TryFrom<&str> for EndpointUrl {
-    type Error = ConfigError;
+impl std::str::FromStr for EndpointUrl {
+    type Err = ConfigError;
 
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         let rest = text
             .strip_prefix("http://")
             .or_else(|| text.strip_prefix("https://"));
@@ -50,6 +50,7 @@ impl TryFrom<&str> for EndpointUrl {
         }
     }
 }
+flare_core::try_from_str!(EndpointUrl);
 
 /// The endpoints of the DynamoDB stand-in and the S3 stand-in.
 #[derive(Debug, Clone, PartialEq, Eq)]

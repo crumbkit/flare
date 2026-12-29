@@ -25,11 +25,11 @@ const RESERVED: [&str; 2] = ["everyone", "me"];
 #[derive(Clone, PartialEq, Eq, Hash)]
 pub struct Username(PrincipalId);
 
-impl TryFrom<&str> for Username {
-    type Error = ParseError;
+impl std::str::FromStr for Username {
+    type Err = ParseError;
 
     /// Admits one username and keeps it in lower case.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::Username;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -66,6 +66,7 @@ impl TryFrom<&str> for Username {
             .map_err(|_| malformed)
     }
 }
+crate::try_from_str!(Username);
 
 impl Username {
     /// The username in lower case.
@@ -118,10 +119,10 @@ impl IdentityKind {
     }
 }
 
-impl TryFrom<&str> for IdentityKind {
-    type Error = ParseError;
+impl std::str::FromStr for IdentityKind {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         match text {
             "email" => Ok(Self::Email),
             "username" => Ok(Self::Username),
@@ -132,6 +133,7 @@ impl TryFrom<&str> for IdentityKind {
         }
     }
 }
+crate::try_from_str!(IdentityKind);
 
 /// One person as a deployment names them: by address or by username.
 ///
@@ -148,11 +150,11 @@ pub enum Person {
     Username(Username),
 }
 
-impl TryFrom<&str> for Person {
-    type Error = ParseError;
+impl std::str::FromStr for Person {
+    type Err = ParseError;
 
     /// Reads an address when `text` holds an `@` and a username otherwise.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         if text.contains('@') {
             IdentityKind::Email.person(text)
         } else {
@@ -160,6 +162,7 @@ impl TryFrom<&str> for Person {
         }
     }
 }
+crate::try_from_str!(Person);
 
 impl From<Email> for Person {
     fn from(email: Email) -> Self {
@@ -234,14 +237,14 @@ pub(crate) fn names_a_group(text: &str) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct PersonId(PrincipalId);
 
-impl TryFrom<&str> for PersonId {
-    type Error = ParseError;
+impl std::str::FromStr for PersonId {
+    type Err = ParseError;
 
     /// Admits any principal id that is not a group's id, as a store reads
     /// one back. It does not parse the id as a [`Person`], so an id that is
     /// not a valid address or username still reads, unless it is `everyone`
     /// or starts with `team:`.
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let id = PrincipalId::try_from(text)?;
         if names_a_group(text) {
             return Err(ParseError::Malformed {
@@ -252,6 +255,7 @@ impl TryFrom<&str> for PersonId {
         Ok(Self(id))
     }
 }
+crate::try_from_str!(PersonId);
 
 impl PersonId {
     /// The id as text.

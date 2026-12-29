@@ -31,14 +31,14 @@ impl fmt::Display for NotGetFlare {
 
 impl std::error::Error for NotGetFlare {}
 
-impl TryFrom<&str> for GetFlare {
-    type Error = NotGetFlare;
+impl std::str::FromStr for GetFlare {
+    type Err = NotGetFlare;
 
     /// Admits an absolute `https` URL, written with a lower-case scheme,
     /// whose host is not empty and which names no user. The text kept is
     /// the URL as `url::Url` writes it. The check on the text comes first
     /// because `url::Url` reads `https:///x` as the host `x`.
-    fn try_from(text: &str) -> Result<Self, NotGetFlare> {
+    fn from_str(text: &str) -> Result<Self, NotGetFlare> {
         let rest = text.strip_prefix("https://").ok_or(NotGetFlare)?;
         if rest.starts_with(['/', '\\']) {
             return Err(NotGetFlare);
@@ -53,6 +53,7 @@ impl TryFrom<&str> for GetFlare {
         }
     }
 }
+flare_core::try_from_str!(GetFlare);
 
 impl GetFlare {
     /// The address, as the link's `href` holds it before escaping.

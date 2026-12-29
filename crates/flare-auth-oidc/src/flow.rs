@@ -47,17 +47,18 @@ pub(crate) fn challenge(verifier: &str) -> String {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReturnTo(String);
 
-impl TryFrom<&str> for ReturnTo {
-    type Error = ConfigError;
+impl std::str::FromStr for ReturnTo {
+    type Err = ConfigError;
 
     /// Admits at most 2,048 bytes.
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         if text.len() > MAX_RETURN_TO {
             return Err(ConfigError::ReturnTo);
         }
         Ok(Self(text.to_owned()))
     }
 }
+flare_core::try_from_str!(ReturnTo);
 
 impl ReturnTo {
     /// The value the server gave.

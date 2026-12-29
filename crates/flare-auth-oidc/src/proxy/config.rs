@@ -55,16 +55,17 @@ fn visible(text: &str, max: usize) -> bool {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProxyIssuer(String);
 
-impl TryFrom<&str> for ProxyIssuer {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for ProxyIssuer {
+    type Err = ProxyConfigError;
 
     /// Admits 1 to 512 visible ASCII characters.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         visible(text, 512)
             .then(|| Self(text.to_owned()))
             .ok_or(ProxyConfigError::Issuer)
     }
 }
+flare_core::try_from_str!(ProxyIssuer);
 
 impl ProxyIssuer {
     /// The issuer as written.
@@ -79,16 +80,17 @@ impl ProxyIssuer {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Audience(String);
 
-impl TryFrom<&str> for Audience {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for Audience {
+    type Err = ProxyConfigError;
 
     /// Admits 1 to 512 visible ASCII characters.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         visible(text, 512)
             .then(|| Self(text.to_owned()))
             .ok_or(ProxyConfigError::Audience)
     }
 }
+flare_core::try_from_str!(Audience);
 
 impl Audience {
     /// The audience as written.
@@ -109,11 +111,11 @@ fn plain(url: &Url) -> bool {
         && url.fragment().is_none()
 }
 
-impl TryFrom<&str> for KeySetUrl {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for KeySetUrl {
+    type Err = ProxyConfigError;
 
     /// Admits an https URL with a host and no user or fragment.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         let url = Url::parse(text).map_err(|_| ProxyConfigError::KeySetUrl)?;
         if url.scheme() != "https" || !plain(&url) {
             return Err(ProxyConfigError::KeySetUrl);
@@ -121,6 +123,7 @@ impl TryFrom<&str> for KeySetUrl {
         Ok(Self(url))
     }
 }
+flare_core::try_from_str!(KeySetUrl);
 
 impl KeySetUrl {
     /// Admits an http URL on 127.0.0.1, such as a fake issuer's in a test.
@@ -153,12 +156,12 @@ impl KeySetUrl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CookieName(String);
 
-impl TryFrom<&str> for CookieName {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for CookieName {
+    type Err = ProxyConfigError;
 
     /// Admits 1 to 128 visible ASCII characters with none of the
     /// separators that RFC 6265 keeps out of a cookie name.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         let separator = |byte: u8| b"()<>@,;:\\\"/[]?={}".contains(&byte);
         let token = visible(text, 128) && !text.bytes().any(separator);
         token
@@ -166,6 +169,7 @@ impl TryFrom<&str> for CookieName {
             .ok_or(ProxyConfigError::Cookie)
     }
 }
+flare_core::try_from_str!(CookieName);
 
 impl CookieName {
     /// The cookie's name.
@@ -186,17 +190,18 @@ impl Default for IdentityClaim {
     }
 }
 
-impl TryFrom<&str> for IdentityClaim {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for IdentityClaim {
+    type Err = ProxyConfigError;
 
     /// Admits 1 to 64 letters, digits, dots, hyphens, underscores or colons.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         let allowed = |byte: u8| byte.is_ascii_alphanumeric() || b".-_:".contains(&byte);
         let name = (1..=64).contains(&text.len()) && text.bytes().all(allowed);
         name.then(|| Self(text.to_owned()))
             .ok_or(ProxyConfigError::IdentityClaim)
     }
 }
+flare_core::try_from_str!(IdentityClaim);
 
 impl IdentityClaim {
     /// The claim's name.
@@ -210,11 +215,11 @@ impl IdentityClaim {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProxyLink(Url);
 
-impl TryFrom<&str> for ProxyLink {
-    type Error = ProxyConfigError;
+impl std::str::FromStr for ProxyLink {
+    type Err = ProxyConfigError;
 
     /// Admits an https URL with a host and no user.
-    fn try_from(text: &str) -> Result<Self, ProxyConfigError> {
+    fn from_str(text: &str) -> Result<Self, ProxyConfigError> {
         let url = Url::parse(text).map_err(|_| ProxyConfigError::Link)?;
         let userless = url.username().is_empty() && url.password().is_none();
         if url.scheme() != "https" || !url.has_host() || !userless {
@@ -223,6 +228,7 @@ impl TryFrom<&str> for ProxyLink {
         Ok(Self(url))
     }
 }
+flare_core::try_from_str!(ProxyLink);
 
 impl ProxyLink {
     /// The address.

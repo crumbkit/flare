@@ -51,6 +51,22 @@ mod time;
 mod token;
 mod usage;
 
+/// Implements `TryFrom<&str>` for each named type by calling the type's
+/// `FromStr`, which holds the parser, so `Type::try_from(text)` and
+/// `text.parse::<Type>()` give the same result.
+#[macro_export]
+macro_rules! try_from_str {
+    ($($name:ty),+ $(,)?) => {$(
+        impl ::core::convert::TryFrom<&str> for $name {
+            type Error = <$name as ::core::str::FromStr>::Err;
+
+            fn try_from(text: &str) -> ::core::result::Result<Self, Self::Error> {
+                text.parse()
+            }
+        }
+    )+};
+}
+
 pub use access::{
     ACCESS_REQUEST_LIFE, AccessRequest, Asked, MAX_LISTED_REQUESTS, MAX_NEW_REQUESTS_PER_DAY,
     RequestList,

@@ -68,11 +68,11 @@ pub struct IssuerUrl {
     loopback_http: bool,
 }
 
-impl TryFrom<&str> for IssuerUrl {
-    type Error = ConfigError;
+impl std::str::FromStr for IssuerUrl {
+    type Err = ConfigError;
 
     /// Admits an https URL with a host and no user, query or fragment.
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         let url = Url::parse(text).map_err(|_| ConfigError::Issuer)?;
         if url.scheme() != "https" || !plain(&url) || url.query().is_some() {
             return Err(ConfigError::Issuer);
@@ -84,6 +84,7 @@ impl TryFrom<&str> for IssuerUrl {
         })
     }
 }
+flare_core::try_from_str!(IssuerUrl);
 
 impl IssuerUrl {
     /// Admits an http URL on a loopback address, such as a fake provider's
@@ -130,11 +131,11 @@ impl IssuerUrl {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClientId(String);
 
-impl TryFrom<&str> for ClientId {
-    type Error = ConfigError;
+impl std::str::FromStr for ClientId {
+    type Err = ConfigError;
 
     /// Admits 1 to 256 visible ASCII characters.
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         let visible = text.bytes().all(|byte| byte.is_ascii_graphic());
         if text.is_empty() || text.len() > 256 || !visible {
             return Err(ConfigError::ClientId);
@@ -142,6 +143,7 @@ impl TryFrom<&str> for ClientId {
         Ok(Self(text.to_owned()))
     }
 }
+flare_core::try_from_str!(ClientId);
 
 impl ClientId {
     /// The client ID.
@@ -156,12 +158,12 @@ impl ClientId {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RedirectUri(Url);
 
-impl TryFrom<&str> for RedirectUri {
-    type Error = ConfigError;
+impl std::str::FromStr for RedirectUri {
+    type Err = ConfigError;
 
     /// Admits an https URL, or an http URL on a loopback host, with no user
     /// or fragment.
-    fn try_from(text: &str) -> Result<Self, ConfigError> {
+    fn from_str(text: &str) -> Result<Self, ConfigError> {
         let url = Url::parse(text).map_err(|_| ConfigError::RedirectUri)?;
         let scheme = url.scheme() == "https" || (url.scheme() == "http" && is_loopback(&url));
         if !scheme || !plain(&url) {
@@ -170,6 +172,7 @@ impl TryFrom<&str> for RedirectUri {
         Ok(Self(url))
     }
 }
+flare_core::try_from_str!(RedirectUri);
 
 impl RedirectUri {
     /// The redirect URI.

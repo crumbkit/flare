@@ -23,6 +23,10 @@ This file records the notable changes to flare. The format follows
   `TryFrom<String>` and `From<Name> for String`, and the three flare-aws
   names implement `Display`. Each name accepts and refuses the same text
   as before, with the same refusal.
+- Every other flare type that converts from `&str` also implements
+  `FromStr`, so `text.parse()` works on it and gives what `try_from` gives.
+- flare-core exports the macro `try_from_str!`, which implements
+  `TryFrom<&str>` for a type by calling its `FromStr`.
 
 ### Changed
 

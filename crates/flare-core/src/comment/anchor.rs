@@ -46,10 +46,10 @@ impl Quote {
     }
 }
 
-impl TryFrom<&str> for Quote {
-    type Error = ParseError;
+impl std::str::FromStr for Quote {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::AnchorQuote;
         if text.is_empty() {
             return Err(ParseError::Empty { subject });
@@ -71,6 +71,7 @@ impl TryFrom<&str> for Quote {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(Quote);
 
 impl fmt::Debug for Quote {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -92,10 +93,10 @@ impl QuoteContext {
     }
 }
 
-impl TryFrom<&str> for QuoteContext {
-    type Error = ParseError;
+impl std::str::FromStr for QuoteContext {
+    type Err = ParseError;
 
-    fn try_from(text: &str) -> Result<Self, ParseError> {
+    fn from_str(text: &str) -> Result<Self, ParseError> {
         let subject = Subject::AnchorContext;
         if text.chars().count() > MAX_CONTEXT_CHARS {
             return Err(ParseError::TooLong {
@@ -107,6 +108,7 @@ impl TryFrom<&str> for QuoteContext {
         Ok(Self(text.to_owned()))
     }
 }
+crate::try_from_str!(QuoteContext);
 
 impl fmt::Debug for QuoteContext {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
