@@ -40,7 +40,7 @@ pub(crate) struct ShareOut {
     pub(crate) version: Option<u32>,
     /// The addresses that now hold a role on it; none after `--update` or a dry run.
     #[row(column)]
-    pub(crate) granted: Option<Vec<String>>,
+    pub(crate) granted: Option<Changed>,
     /// The flares it responds to; none after `--update` or a dry run.
     #[row(column)]
     pub(crate) responds_to: Option<Vec<String>>,

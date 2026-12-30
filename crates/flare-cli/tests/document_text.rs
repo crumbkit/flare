@@ -1,8 +1,8 @@
 //! The text that `flare grants`, `flare teams list`, `flare shares`,
-//! `flare show`, `flare activity`, `flare grant`, `flare revoke`,
-//! `flare teams add` and `flare teams remove` print, byte for byte, against
-//! a fake share API, and the `--json` output of the same runs. Their
-//! documents hold typed values, and the text and the JSON name each value as the
+//! `flare show`, `flare activity`, `flare share`, `flare grant`,
+//! `flare revoke`, `flare teams add` and `flare teams remove` print, byte
+//! for byte, against a fake share API, and the `--json` output of the same
+//! runs. Their documents hold typed values, and the text and the JSON name each value as the
 //! share API spells it.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
@@ -309,5 +309,54 @@ fn grant_prints_none_when_it_grants_nobody_and_the_addresses_otherwise() {
         &[],
         "ID                                TITLE  VERSION  GRANTED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        none\n",
         "{\"schema\":\"flare/grant/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[],\"responds_to\":[]}}\n",
+    );
+}
+
+/// Runs `flare share review.md` with `options` against a server that
+/// answers `answer` at `path`, and checks its text and its `--json` output.
+fn share_prints(options: &[&str], path: &str, answer: &serde_json::Value, expected: (&str, &str)) {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let file = home.path().join("review.md");
+    run::write(&file, "# Plan\n");
+    let args = [&["share", file.to_str().unwrap()], options].concat();
+    api.route("POST", path, 201, answer);
+    prints(&home, &args, expected.0);
+    api.route("POST", path, 201, answer);
+    prints(&home, &[&args[..], &["--json"]].concat(), expected.1);
+}
+
+#[test]
+fn share_prints_none_when_it_grants_nobody_and_no_column_for_an_update() {
+    let summary = json!({"id": FLARE, "title": "Plan", "format": "markdown",
+                         "owner": "ana@example.org", "role": "owner", "version": 2,
+                         "created": "2026-11-23T10:00:00Z"});
+    let created = |people: &[&str]| json!({"share": summary, "granted": people, "responds_to": []});
+    share_prints(
+        &["--with", "jo@example.org"],
+        "/api/shares",
+        &created(&["jo@example.org"]),
+        (
+            "ID                                TITLE  VERSION  GRANTED             IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        [\"jo@example.org\"]  0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[\"jo@example.org\"],\"responds_to\":[],\"images\":0,\"checks\":[]}}\n",
+        ),
+    );
+    share_prints(
+        &["--update", FLARE],
+        &format!("/api/shares/{FLARE}/versions"),
+        &summary,
+        (
+            "ID                                TITLE  VERSION  IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":null,\"responds_to\":null,\"images\":0,\"checks\":[]}}\n",
+        ),
+    );
+    share_prints(
+        &["--with", "ana@example.org"],
+        "/api/shares",
+        &created(&[]),
+        (
+            "ID                                TITLE  VERSION  GRANTED  IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        none     0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[],\"responds_to\":[],\"images\":0,\"checks\":[]}}\n",
+        ),
     );
 }

@@ -209,7 +209,7 @@ pub(crate) async fn share(
                 id: Some(shared.share.id),
                 title: Some(shared.share.title),
                 version: Some(shared.share.version),
-                granted: Some(shared.granted),
+                granted: Some(Changed(shared.granted)),
                 responds_to: Some(shared.responds_to),
                 images: sent_images,
                 checks: Vec::new(),
