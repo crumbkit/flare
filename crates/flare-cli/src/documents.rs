@@ -1,12 +1,14 @@
 //! The documents that `flare`'s commands print (CLI-2). None holds a
 //! token, a login code, a launch host or a launch URL.
 
+mod changed;
 mod grants;
 mod metrics;
 pub(crate) mod recipients;
 mod shares;
 pub(crate) mod teams;
 
+pub(crate) use changed::Changed;
 pub(crate) use grants::{GRANTS, GrantRow, REVOKE, RevokedOut};
 pub(crate) use metrics::{METRICS, MetricRow, MetricTotal, MetricTotals};
 pub(crate) use shares::{GRANT, SHARE, SHOW, ShareOut, SharedOut, Shown};

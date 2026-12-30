@@ -1,5 +1,6 @@
 //! The documents that `flare revoke` and `flare grants` print.
 
+use super::Changed;
 use crumbkit::{Document, Listing, Row};
 use flare_contract::{GrantRole, GrantState, GranteeKind};
 use schemars::JsonSchema;
@@ -13,7 +14,7 @@ pub(crate) struct RevokedOut {
     pub(crate) flare: String,
     /// The addresses, `team:<name>` and `everyone` whose grant ended; one that held no grant is left out.
     #[row(column)]
-    pub(crate) revoked: Vec<String>,
+    pub(crate) revoked: Changed,
 }
 
 /// The document of `flare revoke`.

@@ -53,9 +53,16 @@ This file records the notable changes to flare. The format follows
 - The reading page reads the API's replies through zod schemas generated
   from `schema/flare-api.schema.json`. The page looks the same, and it now
   also reads a reply that holds `null` where the schema allows it.
-- flare builds on crumbkit 0.9.5. `flare commands list` prints one row
+- flare builds on crumbkit 0.10.0. `flare commands list` prints one row
   per group, `flare schemas list` one id per line, and a list that leaves
   rows out ends with a line that names the command printing the rest.
+- A table in flare's text leaves out a column that is empty in every row,
+  such as `also` in `flare activity`. `--json` still holds the field.
+- `flare share`, `flare grant`, `flare revoke`, `flare teams add` and
+  `flare teams remove` print `none` in their text when they grant, revoke,
+  add or remove nobody. `--json` holds an empty array.
+- At a terminal that allows colour, the label of a failure is bold red and
+  the commands that flare suggests are bold. Text in a pipe has no colour.
 - `flare grants`, `flare requests` and `flare comments` take `--limit` and
   `--all`. Their text prints at most 20 rows, and `--json` keeps every row
   the server sends.

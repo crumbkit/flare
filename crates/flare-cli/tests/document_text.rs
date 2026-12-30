@@ -1,7 +1,8 @@
 //! The text that `flare grants`, `flare teams list`, `flare shares`,
-//! `flare show` and `flare activity` print, byte for byte, against a fake
-//! share API, and the `--json` output of the same runs. Their documents
-//! hold typed values, and the text and the JSON name each value as the
+//! `flare show`, `flare activity`, `flare share`, `flare grant`,
+//! `flare revoke`, `flare teams add` and `flare teams remove` print, byte
+//! for byte, against a fake share API, and the `--json` output of the same
+//! runs. Their documents hold typed values, and the text and the JSON name each value as the
 //! share API spells it.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
@@ -53,7 +54,7 @@ const TEAMS: &str = "NAME    OWNER            MANAGED_BY  ROLE    MEMBERS\ndesig
 const SHARES: &str = "ID                                TITLE  OWNER            ROLE    VERSION  CREATED\n0123456789abcdef0123456789abcdef  Plan   ana@example.org  owner   2        2026-11-23T10:00:00Z\n1123456789abcdef0123456789abcdef  Plan   ana@example.org  admin   2        2026-11-23T10:00:00Z\n2123456789abcdef0123456789abcdef  Plan   ana@example.org  reader  2        2026-11-23T10:00:00Z\n";
 const SHOW_MARKDOWN: &str = "ID                                TITLE  OWNER            ROLE    VERSION  LATEST  FORMAT\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   ana@example.org  reader  2        3       markdown\n  # Plan\n  \n  Ship it.\n";
 const SHOW_HTML: &str = "ID                                TITLE  OWNER            ROLE   VERSION  LATEST  FORMAT\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   ana@example.org  admin  2        3       html\n  An HTML share: the reading page shows its file in a sandboxed frame.\n";
-const ACTIVITY: &str = "FLARE                             KIND      RESPONSE                          TITLE   COMMENT                           PARENT                            BY               VERSION  BODY       AT                    ALSO\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  response  0123456789abcdef0123456789abcdec  Answer  -                                 -                                 jo@example.org   1        -          2026-11-23T10:00:00Z  []\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  comment   -                                 -       0123456789abcdef0123456789abcdee  -                                 jo@example.org   -        A comment  2026-11-23T11:00:00Z  []\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  reply     -                                 -       0123456789abcdef0123456789abcded  0123456789abcdef0123456789abcdee  ana@example.org  -        A reply    2026-11-23T12:00:00Z  []\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  edited    -                                 -       0123456789abcdef0123456789abcdee  -                                 jo@example.org   -        An edit    2026-11-23T13:00:00Z  []\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  deleted   -                                 -       0123456789abcdef0123456789abcded  0123456789abcdef0123456789abcdee  ana@example.org  -        -          2026-11-23T14:00:00Z  []\n";
+const ACTIVITY: &str = "FLARE                             KIND      RESPONSE                          TITLE   COMMENT                           PARENT                            BY               VERSION  BODY       AT\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  response  0123456789abcdef0123456789abcdec  Answer  -                                 -                                 jo@example.org   1        -          2026-11-23T10:00:00Z\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  comment   -                                 -       0123456789abcdef0123456789abcdee  -                                 jo@example.org   -        A comment  2026-11-23T11:00:00Z\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  reply     -                                 -       0123456789abcdef0123456789abcded  0123456789abcdef0123456789abcdee  ana@example.org  -        A reply    2026-11-23T12:00:00Z\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  edited    -                                 -       0123456789abcdef0123456789abcdee  -                                 jo@example.org   -        An edit    2026-11-23T13:00:00Z\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  deleted   -                                 -       0123456789abcdef0123456789abcded  0123456789abcdef0123456789abcdee  ana@example.org  -        -          2026-11-23T14:00:00Z\n";
 
 // The --json output of the same runs, as flare printed it before its
 // documents held typed values.
@@ -187,4 +188,175 @@ fn the_text_of_flare_activity_is_unchanged() {
     }
     prints(&home, &["activity", FLARE], ACTIVITY);
     prints(&home, &["activity", FLARE, "--json"], ACTIVITY_JSON);
+}
+
+/// The arguments of `flare revoke`, `flare teams add` and `flare teams
+/// remove`, each naming jo, with the method and path of its request.
+const CHANGES: [(&[&str], &str, &str); 3] = [
+    (
+        &["revoke", FLARE, "--with", "jo@example.org", "--yes"],
+        "DELETE",
+        "/api/grants/3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
+    ),
+    (
+        &["teams", "add", "design", "--with", "jo@example.org"],
+        "POST",
+        "/api/teams/design/members",
+    ),
+    (
+        &[
+            "teams",
+            "remove",
+            "design",
+            "--with",
+            "jo@example.org",
+            "--yes",
+        ],
+        "DELETE",
+        "/api/teams/design/members",
+    ),
+];
+
+/// Runs each command of [`CHANGES`] against a server that answers that it
+/// changed `people`, and checks its text and its `--json` output.
+fn changes_print(people: &[&str], expected: [(&str, &str); 3]) {
+    for ((args, method, path), (text, document)) in CHANGES.into_iter().zip(expected) {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        let answer = if path.starts_with("/api/grants/") {
+            json!({"flare": FLARE, "revoked": people})
+        } else {
+            json!({"team": {"name": "design", "owner": "ana@example.org", "managed_by": "flare",
+                            "role": "owner", "members": 2, "created": "2026-11-23T10:00:00Z"},
+                   "changed": people})
+        };
+        api.route(method, path, 200, &answer);
+        prints(&home, args, text);
+        api.route(method, path, 200, &answer);
+        prints(&home, &[args, &["--json"]].concat(), document);
+    }
+}
+
+#[test]
+fn revoke_teams_add_and_teams_remove_print_none_when_they_change_nobody() {
+    changes_print(
+        &[],
+        [
+            (
+                "FLARE                             REVOKED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  none\n",
+                "{\"schema\":\"flare/revoke/v1\",\"data\":{\"flare\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"revoked\":[]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        none\n",
+                "{\"schema\":\"flare/teams-add/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        none\n",
+                "{\"schema\":\"flare/teams-remove/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[]}}\n",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn revoke_teams_add_and_teams_remove_print_the_addresses_they_changed() {
+    changes_print(
+        &["jo@example.org", "kim@example.org"],
+        [
+            (
+                "FLARE                             REVOKED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/revoke/v1\",\"data\":{\"flare\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"revoked\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/teams-add/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/teams-remove/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+        ],
+    );
+}
+
+/// Runs `flare grant` against a server that answers that it granted the
+/// flare to `people`, and checks its text and its `--json` output.
+fn grant_prints(people: &[&str], text: &str, document: &str) {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let args = ["grant", FLARE, "--with", "ana@example.org"];
+    let answer = json!({
+        "share": {"id": FLARE, "title": "Plan", "format": "markdown", "owner": "ana@example.org",
+                  "role": "owner", "version": 2, "created": "2026-11-23T10:00:00Z"},
+        "granted": people,
+        "responds_to": [],
+    });
+    let path = format!("/api/grants/{FLARE}");
+    api.route("POST", &path, 200, &answer);
+    prints(&home, &args, text);
+    api.route("POST", &path, 200, &answer);
+    prints(&home, &[&args[..], &["--json"]].concat(), document);
+}
+
+#[test]
+fn grant_prints_none_when_it_grants_nobody_and_the_addresses_otherwise() {
+    grant_prints(
+        &["jo@example.org"],
+        "ID                                TITLE  VERSION  GRANTED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        [\"jo@example.org\"]\n",
+        "{\"schema\":\"flare/grant/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[\"jo@example.org\"],\"responds_to\":[]}}\n",
+    );
+    grant_prints(
+        &[],
+        "ID                                TITLE  VERSION  GRANTED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        none\n",
+        "{\"schema\":\"flare/grant/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[],\"responds_to\":[]}}\n",
+    );
+}
+
+/// Runs `flare share review.md` with `options` against a server that
+/// answers `answer` at `path`, and checks its text and its `--json` output.
+fn share_prints(options: &[&str], path: &str, answer: &serde_json::Value, expected: (&str, &str)) {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let file = home.path().join("review.md");
+    run::write(&file, "# Plan\n");
+    let args = [&["share", file.to_str().unwrap()], options].concat();
+    api.route("POST", path, 201, answer);
+    prints(&home, &args, expected.0);
+    api.route("POST", path, 201, answer);
+    prints(&home, &[&args[..], &["--json"]].concat(), expected.1);
+}
+
+#[test]
+fn share_prints_none_when_it_grants_nobody_and_no_column_for_an_update() {
+    let summary = json!({"id": FLARE, "title": "Plan", "format": "markdown",
+                         "owner": "ana@example.org", "role": "owner", "version": 2,
+                         "created": "2026-11-23T10:00:00Z"});
+    let created = |people: &[&str]| json!({"share": summary, "granted": people, "responds_to": []});
+    share_prints(
+        &["--with", "jo@example.org"],
+        "/api/shares",
+        &created(&["jo@example.org"]),
+        (
+            "ID                                TITLE  VERSION  GRANTED             IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        [\"jo@example.org\"]  0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[\"jo@example.org\"],\"responds_to\":[],\"images\":0,\"checks\":[]}}\n",
+        ),
+    );
+    share_prints(
+        &["--update", FLARE],
+        &format!("/api/shares/{FLARE}/versions"),
+        &summary,
+        (
+            "ID                                TITLE  VERSION  IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":null,\"responds_to\":null,\"images\":0,\"checks\":[]}}\n",
+        ),
+    );
+    share_prints(
+        &["--with", "ana@example.org"],
+        "/api/shares",
+        &created(&[]),
+        (
+            "ID                                TITLE  VERSION  GRANTED  IMAGES\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        none     0\n",
+            "{\"schema\":\"flare/share/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[],\"responds_to\":[],\"images\":0,\"checks\":[]}}\n",
+        ),
+    );
 }

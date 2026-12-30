@@ -4,6 +4,7 @@
 use crate::cli::ListTeamsArgs;
 use crate::client::Api;
 use crate::codes::Failed;
+use crate::documents::Changed;
 use crate::documents::teams::{
     ManagedBy, MembersOut, ShownTeam, TeamDeletedRow, TeamMember, TeamRow,
 };
@@ -84,7 +85,7 @@ pub(crate) async fn members(
     Ok(MembersOut {
         team: changed.team.name,
         members: changed.team.members,
-        changed: changed.changed,
+        changed: Changed(changed.changed),
     })
 }
 

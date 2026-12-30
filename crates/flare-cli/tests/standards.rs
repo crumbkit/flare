@@ -86,7 +86,7 @@ const JOBS: [&str; 7] = [
 const FILE_SIZE_IF: &str =
     "    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/main'";
 
-/// Each profile of crumbkit 0.9.5 with the prefix of its rule ids. The
+/// Each profile of crumbkit 0.10.0 with the prefix of its rule ids. The
 /// `crumbkit` profile's ids are `KIT-<number>`, so it comes last.
 const PROFILES: [(&str, &str); 5] = [
     ("crumbkit-durable", "KIT-DUR-"),
@@ -161,7 +161,7 @@ fn profile_of(rule: &str) -> &'static str {
                 .is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit()))
         })
         .map(|(profile, _)| *profile)
-        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.9.5"))
+        .unwrap_or_else(|| panic!("{rule} belongs to no profile of crumbkit 0.10.0"))
 }
 
 /// Returns the ids of the rules that the index standards/crumbkit.toml
@@ -210,8 +210,8 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
             ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
-    // The rust-standards index is written with trew 0.9.0's
-    // scripts/write-index, which writes trew/index/v5. flare's other three
+    // The rust-standards and crumbkit indexes are written with trew 0.9.0's
+    // scripts/write-index, which writes trew/index/v5. flare's other two
     // indexes are trew/index/v3 until their standard moves to a new commit.
     // Both versions name each rule's profile.
     let schemas: Vec<(&str, String)> = adopted
@@ -222,7 +222,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
         schemas,
         [
             ("standards/rust-standards.toml", "trew/index/v5".to_owned()),
-            ("standards/crumbkit.toml", "trew/index/v3".to_owned()),
+            ("standards/crumbkit.toml", "trew/index/v5".to_owned()),
             (
                 "standards/typescript-standards.toml",
                 "trew/index/v3".to_owned()
@@ -238,7 +238,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
     let map = table("crumbkit-standards.toml");
     assert_eq!(string(&map, "schema"), "crumbkit/adoption/v1");
     let version = map_standards(&map);
-    assert_eq!(string(version, "version"), "0.9.5");
+    assert_eq!(string(version, "version"), "0.10.0");
     assert_eq!(
         string(version, "commit"),
         string(&table("standards/crumbkit.toml"), "commit"),
