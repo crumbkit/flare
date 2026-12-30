@@ -62,7 +62,8 @@ cases = ["lane", "flare", "reading", "ui", "hosted"]
 # KIT-7, KIT-8, KIT-9, KIT-DUR-1, KIT-DUR-2, KIT-PROC-1 and KIT-USE-2 and the
 # Rust standards' rules in its entry, among them the BASE-24 owners tests and
 # the owner and line tests of BASE-5, BASE-21 and BASE-50 in
-# crates/flare-cli/tests/standards.rs. The `skill` job's skill check judges
+# crates/flare-cli/tests/standards.rs and SVC-3's released schema test in
+# crates/flare-contract/tests/released. The `skill` job's skill check judges
 # KIT-SKILL-1. The `ui` job's Biome lint and tests, flare/src/owners.test.ts
 # among them, judge the TypeScript standards' BASE-7, and its schemas check
 # judges their BASE-21. crumbkit/standards'
@@ -98,6 +99,7 @@ judges = [
   "rust-standards/BASE-21",
   "rust-standards/BASE-50",
   "rust-standards/SVC-2",
+  "rust-standards/SVC-3",
   "rust-standards/SVC-4",
   "rust-standards/SVC-5",
   "gates/lane",

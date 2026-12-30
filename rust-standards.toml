@@ -153,6 +153,15 @@ checks = [
 note = "On shutdown, serve stops accepting, lets the connections in Tasks finish within Limits::drain, then aborts what remains and waits for each task to end, as the SVC-1 binding says."
 
 [[binding]]
+rule = "SVC-3"
+owners = ["crates/flare-contract/tests/released/compare.rs", "schema/released/flare-api.schema.json", "schema/released/breaks.json"]
+checks = [
+  "the_current_schema_keeps_every_shape_that_the_last_release_published in crates/flare-contract/tests/released/main.rs, which compares schema/flare-api.schema.json with schema/released/flare-api.schema.json, the copy of the newest release tag, and fails naming each break that no dated entry of schema/released/breaks.json admits. The `lane` job runs it",
+  "the planted-break tests in the same file, which change one definition of the current schema and expect a break for a lost, newly optional or retyped reply field, a new field in a reply that refuses unknown fields, a newly required request field, a refused request value and a removed definition, and no break for an added optional field",
+]
+note = "flare publishes its HTTP API's JSON Schema rather than an OpenAPI document, so a Rust test compares it with the released copy in place of oasdiff. Requests and replies differ: a reply's field may not go, become optional or change type, and gains a field only where its readers ignore unknown ones; a request may not require a new field or refuse a value it accepted. A new variant of a reply's enum is not a break, so a page that reads such an enum without a fallback is not protected by this check. A changed `const`, `format`, limit or `$ref` is a break both ways, and a schema keyword the comparison does not read fails the test. docs/releasing.md says when the copy and breaks.json change."
+
+[[binding]]
 rule = "SVC-4"
 owners = ["crates/flare-contract/src/problem.rs", "crates/flare-server/src/problem.rs"]
 checks = [
