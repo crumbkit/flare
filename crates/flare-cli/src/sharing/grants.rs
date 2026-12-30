@@ -3,7 +3,7 @@
 use super::{body, session, share_id};
 use crate::cli::{GrantsArgs, RevokeArgs};
 use crate::codes::Failed;
-use crate::documents::{GrantRow, RevokedOut};
+use crate::documents::{Changed, GrantRow, RevokedOut};
 use crate::env::Snapshot;
 use crumbkit::Listing;
 use flare_contract::{GrantEntry, GrantState, RevokeRequest, Revoked};
@@ -36,7 +36,7 @@ pub(crate) async fn revoke(args: &RevokeArgs, env: &Snapshot) -> Result<RevokedO
     let revoked = body(&api, answer)?;
     Ok(RevokedOut {
         flare: revoked.flare,
-        revoked: revoked.revoked,
+        revoked: Changed(revoked.revoked),
     })
 }
 

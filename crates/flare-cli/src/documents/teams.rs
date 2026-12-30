@@ -1,5 +1,6 @@
 //! The documents that `flare teams` prints.
 
+use super::Changed;
 use crate::codes::Failed;
 use crumbkit::{Batch, Document, Listing, Row};
 use flare_contract::TeamRole;
@@ -67,7 +68,7 @@ pub(crate) struct MembersOut {
     pub(crate) members: u32,
     /// The addresses added or removed; one already present, or already absent, is left out.
     #[row(column)]
-    pub(crate) changed: Vec<String>,
+    pub(crate) changed: Changed,
 }
 
 /// The document of `flare teams add`.

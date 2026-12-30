@@ -1,6 +1,6 @@
 //! The text that `flare grants`, `flare teams list`, `flare shares`,
-//! `flare show` and `flare activity` print, byte for byte, against a fake
-//! share API, and the `--json` output of the same runs. Their documents
+//! `flare show`, `flare activity`, `flare revoke`, `flare teams add` and
+//! `flare teams remove` print, byte for byte, against a fake share API, and the `--json` output of the same runs. Their documents
 //! hold typed values, and the text and the JSON name each value as the
 //! share API spells it.
 #![cfg(test)]
@@ -187,4 +187,93 @@ fn the_text_of_flare_activity_is_unchanged() {
     }
     prints(&home, &["activity", FLARE], ACTIVITY);
     prints(&home, &["activity", FLARE, "--json"], ACTIVITY_JSON);
+}
+
+/// The arguments of `flare revoke`, `flare teams add` and `flare teams
+/// remove`, each naming jo, with the method and path of its request.
+const CHANGES: [(&[&str], &str, &str); 3] = [
+    (
+        &["revoke", FLARE, "--with", "jo@example.org", "--yes"],
+        "DELETE",
+        "/api/grants/3f9c0a17e2b44d6f8a1c5b7e9d20f4a6",
+    ),
+    (
+        &["teams", "add", "design", "--with", "jo@example.org"],
+        "POST",
+        "/api/teams/design/members",
+    ),
+    (
+        &[
+            "teams",
+            "remove",
+            "design",
+            "--with",
+            "jo@example.org",
+            "--yes",
+        ],
+        "DELETE",
+        "/api/teams/design/members",
+    ),
+];
+
+/// Runs each command of [`CHANGES`] against a server that answers that it
+/// changed `people`, and checks its text and its `--json` output.
+fn changes_print(people: &[&str], expected: [(&str, &str); 3]) {
+    for ((args, method, path), (text, document)) in CHANGES.into_iter().zip(expected) {
+        let api = FakeApi::start();
+        let home = logged_in(&api);
+        let answer = if path.starts_with("/api/grants/") {
+            json!({"flare": FLARE, "revoked": people})
+        } else {
+            json!({"team": {"name": "design", "owner": "ana@example.org", "managed_by": "flare",
+                            "role": "owner", "members": 2, "created": "2026-11-23T10:00:00Z"},
+                   "changed": people})
+        };
+        api.route(method, path, 200, &answer);
+        prints(&home, args, text);
+        api.route(method, path, 200, &answer);
+        prints(&home, &[args, &["--json"]].concat(), document);
+    }
+}
+
+#[test]
+fn revoke_teams_add_and_teams_remove_print_none_when_they_change_nobody() {
+    changes_print(
+        &[],
+        [
+            (
+                "FLARE                             REVOKED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  none\n",
+                "{\"schema\":\"flare/revoke/v1\",\"data\":{\"flare\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"revoked\":[]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        none\n",
+                "{\"schema\":\"flare/teams-add/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        none\n",
+                "{\"schema\":\"flare/teams-remove/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[]}}\n",
+            ),
+        ],
+    );
+}
+
+#[test]
+fn revoke_teams_add_and_teams_remove_print_the_addresses_they_changed() {
+    changes_print(
+        &["jo@example.org", "kim@example.org"],
+        [
+            (
+                "FLARE                             REVOKED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/revoke/v1\",\"data\":{\"flare\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"revoked\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/teams-add/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+            (
+                "TEAM    MEMBERS  CHANGED\ndesign  2        [\"jo@example.org\",\"kim@example.org\"]\n",
+                "{\"schema\":\"flare/teams-remove/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
+            ),
+        ],
+    );
 }

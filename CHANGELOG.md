@@ -58,6 +58,8 @@ This file records the notable changes to flare. The format follows
   rows out ends with a line that names the command printing the rest.
 - A table in flare's text leaves out a column that is empty in every row,
   such as `also` in `flare activity`. `--json` still holds the field.
+- `flare revoke`, `flare teams add` and `flare teams remove` print `none`
+  in their text when they change nobody. `--json` holds an empty array.
 - At a terminal that allows colour, the label of a failure is bold red and
   the commands that flare suggests are bold. Text in a pipe has no colour.
 - `flare grants`, `flare requests` and `flare comments` take `--limit` and
