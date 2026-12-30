@@ -1,6 +1,6 @@
 //! The comparison of flare's API schema with its released copy. It reads only the keywords that
-//! schemars writes and fails on any other; a changed `const`, `format`, limit or `$ref` breaks both
-//! ways. It moves to crumbkit-test once a second repository publishes an API schema.
+//! schemars writes and fails on any other. A moved `$ref` breaks both ways; a `const`, `format` or
+//! limit breaks a request when it is added or changed, and a reply when it is removed or changed.
 
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
