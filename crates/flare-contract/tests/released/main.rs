@@ -186,32 +186,32 @@ fn a_changed_limit_breaks_and_a_request_limit_that_goes_keeps_its_shape() {
 }
 
 #[test]
-fn a_new_value_in_a_reply_breaks() {
-    let current = edited("GrantState", |state| {
-        push(
-            state,
-            "/oneOf",
-            json!({"const": "paused", "type": "string"}),
-        );
-    });
-    assert_breaks_at(&found(&current), "/$defs/GrantState/oneOf/const:paused");
+fn a_new_value_in_a_reply_keeps_its_shape_because_the_reply_rule_names_only_fields() {
+    for (name, keyword) in [
+        ("GrantState", "oneOf"),
+        ("ApiCode", "oneOf"),
+        ("Audience", "anyOf"),
+    ] {
+        let current = edited(name, |values| {
+            push(
+                values,
+                &format!("/{keyword}"),
+                json!({"const": "new", "type": "string"}),
+            );
+        });
+        assert_eq!(found(&current), BTreeMap::new(), "{name}");
+    }
 }
 
 #[test]
-fn a_new_problem_code_or_audience_keeps_its_shape_because_readers_accept_any_text() {
-    let code = edited("ApiCode", |codes| {
-        push(
-            codes,
-            "/oneOf",
-            json!({"const": "flare::new::kind", "type": "string"}),
-        );
+fn a_reply_variant_that_changes_inside_breaks() {
+    let current = edited("Recovery", |recovery| {
+        recovery["oneOf"][0]["properties"]["call"]["type"] = json!("integer");
     });
-    assert_eq!(found(&code), BTreeMap::new());
-    let audience = edited("Audience", |audiences| {
-        let variants = audiences["anyOf"].as_array_mut().unwrap();
-        variants.insert(0, json!({"const": "team", "type": "string"}));
-    });
-    assert_eq!(found(&audience), BTreeMap::new());
+    assert_breaks_at(
+        &found(&current),
+        "/$defs/Recovery/oneOf/kind=run/properties/call/type",
+    );
 }
 
 #[test]
@@ -240,17 +240,13 @@ fn a_request_name_that_the_released_schema_lacks_fails_the_comparison() {
 
 #[test]
 fn a_dated_entry_admits_the_break_at_its_place_and_nothing_else() {
-    let current = edited("GrantState", |state| {
-        push(
-            state,
-            "/oneOf",
-            json!({"const": "paused", "type": "string"}),
-        );
+    let current = edited("Format", |format| {
+        format["oneOf"].as_array_mut().unwrap().pop();
     });
     let found = found(&current);
-    let at = "/$defs/GrantState/oneOf/const:paused";
+    let at = "/$defs/Format/oneOf/const:html";
     let admitted = json!({"breaks": [
-        {"date": "2027-01-04", "at": at, "reason": "No released client reads grant states."}
+        {"date": "2027-01-04", "at": at, "reason": "No released client shares HTML."}
     ]});
     assert_eq!(compare::unadmitted(&found, &admitted), Vec::<String>::new());
     let elsewhere = json!({"breaks": [
@@ -268,15 +264,11 @@ fn a_dated_entry_admits_the_break_at_its_place_and_nothing_else() {
 
 #[test]
 fn an_entry_without_a_date_or_a_reason_fails() {
-    let current = edited("GrantState", |state| {
-        push(
-            state,
-            "/oneOf",
-            json!({"const": "paused", "type": "string"}),
-        );
+    let current = edited("Format", |format| {
+        format["oneOf"].as_array_mut().unwrap().pop();
     });
     let found = found(&current);
-    let at = "/$defs/GrantState/oneOf/const:paused";
+    let at = "/$defs/Format/oneOf/const:html";
     for entry in [
         json!({"at": at, "reason": "No date."}),
         json!({"date": "4 January", "at": at, "reason": "A date in words."}),
