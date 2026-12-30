@@ -8,10 +8,10 @@
 //! turns each line feed into a carriage return and a line feed, which the
 //! comparison undoes.
 //!
-//! flare prints no colour today: its rows give no cell a style, and it
-//! builds crumbkit without the `color` feature that styles help and the
-//! `error:` label. The tests hold that, and hold the rule for a later
-//! change that adds colour.
+//! At a terminal that allows colour, crumbkit styles the `error:` label, the
+//! commands under `Next:` and the cells of a row that reports a problem or a
+//! warning. flare gives no cell a style of its own, and it builds crumbkit
+//! without the `color` feature that styles help.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
 
