@@ -186,7 +186,7 @@ fn a_changed_limit_breaks_and_a_request_limit_that_goes_keeps_its_shape() {
 }
 
 #[test]
-fn a_new_value_in_a_reply_keeps_its_shape_because_the_reply_rule_names_only_fields() {
+fn a_new_value_in_a_reply_keeps_its_shape() {
     for (name, keyword) in [
         ("GrantState", "oneOf"),
         ("ApiCode", "oneOf"),
@@ -272,6 +272,7 @@ fn an_entry_without_a_date_a_place_or_a_reason_fails() {
     for entry in [
         json!({"at": at, "reason": "No date."}),
         json!({"date": "2027-01-04", "reason": "No place."}),
+        json!({"date": "2027-13-45", "at": at, "reason": "No such day."}),
         json!({"date": "4 January", "at": at, "reason": "A date in words."}),
         json!({"date": "2027-01-04", "at": at}),
         json!({"date": "2027-01-04", "at": at, "reason": ""}),
@@ -279,4 +280,88 @@ fn an_entry_without_a_date_a_place_or_a_reason_fails() {
         let problems = compare::unadmitted(&found, &json!({ "breaks": [entry] }));
         assert!(!problems.is_empty(), "{entry} was accepted");
     }
+}
+
+#[test]
+fn a_reply_whose_variants_become_another_type_breaks() {
+    let current = edited("GrantState", |state| *state = json!({"type": "integer"}));
+    assert_breaks_at(&found(&current), "/$defs/GrantState/oneOf");
+}
+
+#[test]
+fn a_reply_variant_that_points_elsewhere_or_changes_type_breaks() {
+    let current = edited("Comment", |comment| {
+        comment["properties"]["anchor"]["anyOf"][0] = json!({"$ref": "#/$defs/Reply"});
+    });
+    assert_breaks_at(
+        &found(&current),
+        "/$defs/Comment/properties/anchor/anyOf/ref:Reply",
+    );
+    let current = edited("Audience", |audience| {
+        audience["anyOf"][2] = json!({"type": "integer"});
+    });
+    assert_breaks_at(&found(&current), "/$defs/Audience/anyOf/type:integer");
+}
+
+#[test]
+fn a_reply_variant_that_gains_a_description_keeps_its_shape() {
+    let current = edited("Recovery", |recovery| {
+        recovery["oneOf"][0]["description"] = json!("Run a command.");
+    });
+    assert_eq!(found(&current), BTreeMap::new());
+}
+
+#[test]
+fn a_request_that_accepts_a_new_value_keeps_its_shape() {
+    let current = edited("Format", |format| {
+        push(format, "/oneOf", json!({"const": "text", "type": "string"}));
+    });
+    assert_eq!(found(&current), BTreeMap::new());
+}
+
+#[test]
+fn a_reply_that_requires_a_new_field_keeps_its_shape() {
+    let current = edited("Shared", |shared| {
+        insert(shared, "/properties", "note", json!({"type": "string"}));
+        push(shared, "/required", json!("note"));
+    });
+    assert_eq!(found(&current), BTreeMap::new());
+}
+
+#[test]
+fn a_map_schema_an_unknown_root_keyword_or_one_in_a_new_definition_fails_the_comparison() {
+    let map = edited("Shared", |shared| {
+        shared["additionalProperties"] = json!({"type": "string"});
+    });
+    let mut root = parse(CURRENT);
+    root["$id"] = json!("flare");
+    let mut added = parse(CURRENT);
+    insert(
+        &mut added,
+        "/$defs",
+        "Later",
+        json!({"type": "string", "pattern": "^a"}),
+    );
+    for (current, word) in [
+        (map, "additionalProperties"),
+        (root, "$id"),
+        (added, "pattern"),
+    ] {
+        let refused = compare::breaks(&parse(RELEASED), &current, REQUESTS, BOTH).unwrap_err();
+        assert!(refused.contains(word), "{refused}");
+    }
+}
+
+#[test]
+fn a_definition_that_refers_back_to_itself_is_compared_once() {
+    let schema = |kind: &str| {
+        json!({"$defs": {"Node": {
+            "type": "object",
+            "properties": {"next": {"$ref": "#/$defs/Node"}, "name": {"type": kind}},
+            "required": ["name"],
+        }}})
+    };
+    let found = compare::breaks(&schema("string"), &schema("integer"), &[], &[]).unwrap();
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert_breaks_at(&found, "/$defs/Node/properties/name/type");
 }

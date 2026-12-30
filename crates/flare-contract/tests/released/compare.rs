@@ -1,7 +1,6 @@
-//! The comparison of flare's API schema with the copy of its last release. RUST-10: it reads
-//! only the keywords that schemars writes, and fails on any other. A changed `const`, `format`,
-//! limit or `$ref` breaks both ways, and a new variant breaks nothing. It moves to crumbkit-test,
-//! which compares only what a command prints, once a second repository has an API schema.
+//! The comparison of flare's API schema with its released copy. It reads only the keywords that
+//! schemars writes and fails on any other; a changed `const`, `format`, limit or `$ref` breaks both
+//! ways. It moves to crumbkit-test once a second repository publishes an API schema.
 
 use serde_json::{Map, Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -13,17 +12,14 @@ type Found = Result<BTreeMap<String, String>, String>;
 const KNOWN: &str = "title description default $comment $ref additionalProperties anyOf const \
                      format items maximum minimum oneOf properties required type";
 
-/// Each place, as a JSON pointer, where `now` breaks the released `was`. Clients send `asks`, and
-/// send and get back `both`; the rest are replies, and a type is read as its users are. A reply's
-/// fields may not go, become optional or change type, and it gains a field only where readers
-/// ignore unknown ones. A request may not require a new field or refuse a value it accepted.
+/// Each place where `now` breaks `was`. Clients send `asks`, and send and get back `both`; the
+/// rest are replies. A reply's required fields may not go or become optional, no field may gain
+/// a type, and a new variant must be a value. A request may not require a field or refuse a value.
 pub(crate) fn breaks(was: &Value, now: &Value, asks: &[&str], both: &[&str]) -> Found {
+    known(was, "").and(known(now, ""))?;
     let defs = |schema: &Value| schema["$defs"].as_object().cloned().unwrap_or_default();
     let mut walk = Walk::default();
     (walk.old, walk.new) = (defs(was), defs(now));
-    for (name, schema) in walk.old.iter().chain(&walk.new) {
-        known(schema, &format!("/$defs/{name}"))?;
-    }
     let named: Vec<&str> = asks.iter().chain(both).copied().collect();
     if let Some(missing) = named.iter().find(|name| !walk.old.contains_key(**name)) {
         return Err(format!("{missing} is not a released definition"));
@@ -40,14 +36,16 @@ pub(crate) fn breaks(was: &Value, now: &Value, asks: &[&str], both: &[&str]) -> 
     Ok(walk.found)
 }
 
-/// The problems of `found` against `breaks.json`: each break no entry admits,
-/// each entry without a date, place or reason, and each that admits none.
+/// The problems of `found` against `breaks.json`: unadmitted breaks, bad entries, unused entries.
 pub(crate) fn unadmitted(found: &BTreeMap<String, String>, breaks: &Value) -> Vec<String> {
     let (mut ok, mut problems) = (BTreeSet::new(), Vec::new());
     for entry in list(breaks, "breaks") {
         let text = |key| entry[key].as_str().filter(|text| !text.is_empty());
-        let digits = |p: &str| p.bytes().all(|b| b.is_ascii_digit()).then_some(p.len());
-        let date = text("date").filter(|date| date.split('-').map(digits).eq([4, 2, 2].map(Some)));
+        let part = |(p, (len, max)): (&str, (usize, u32))| {
+            p.len() == len && p.parse().is_ok_and(|n: u32| (1..=max).contains(&n))
+        };
+        let parts = |date: &str| date.split('-').zip([(4, 9999), (2, 12), (2, 31)]).all(part);
+        let date = text("date").filter(|d| d.len() == 10 && !d.contains('+') && parts(d));
         match (text("at"), date, text("reason")) {
             (Some(at), Some(_), Some(_)) if found.contains_key(at) => _ = ok.insert(at),
             (Some(at), Some(_), Some(_)) => problems.push(format!("{at} admits no break")),
@@ -60,16 +58,20 @@ pub(crate) fn unadmitted(found: &BTreeMap<String, String>, breaks: &Value) -> Ve
     problems
 }
 
-/// Fails on a keyword outside `KNOWN`.
+/// Fails on a keyword outside `KNOWN`, on `$defs` below the root and on a map's value schema.
 fn known(schema: &Value, at: &str) -> Result<(), String> {
     for (key, value) in schema.as_object().into_iter().flatten() {
         let here = format!("{at}/{key}");
-        if !KNOWN.split_whitespace().any(|known| known == key) {
-            return Err(format!("{here}: compare.rs does not read this keyword"));
+        let root = at.is_empty() && (key == "$defs" || key == "$schema");
+        let map = key == "additionalProperties" && *value != json!(false);
+        if map || !(root || KNOWN.split_whitespace().any(|known| known == key)) {
+            return Err(format!("{here}: compare.rs cannot read this"));
         }
-        let fields = value.as_object().filter(|_| key == "properties");
-        let variants = list(schema, key).filter(|_| key.ends_with("Of"));
-        let inner = fields.into_iter().flat_map(Map::values).chain(variants);
+        let named = key == "properties" || key == "$defs";
+        for (name, field) in value.as_object().filter(|_| named).into_iter().flatten() {
+            known(field, &format!("{here}/{name}"))?;
+        }
+        let inner = list(schema, key).filter(|_| key.ends_with("Of"));
         let mut inner = inner.chain((key == "items").then_some(value));
         inner.try_for_each(|inner| known(inner, &here))?;
     }
@@ -92,17 +94,22 @@ fn key(variant: &Value, index: usize) -> String {
     found.unwrap_or_else(|| index.to_string())
 }
 
+/// The variants under `keyword` by their key; `items` is a list of one.
+fn variants<'a>(schema: &'a Value, keyword: &str) -> BTreeMap<String, &'a Value> {
+    let all = list(schema, keyword).chain(schema.get(keyword).filter(|it| it.is_object()));
+    all.enumerate().map(|(i, v)| (key(v, i), v)).collect()
+}
+
 fn target(schema: &Value) -> Option<&str> {
     schema["$ref"].as_str()?.strip_prefix("#/$defs/")
 }
 
-/// The walk that compares the definitions both schemas share.
+/// The walk that compares the definitions, in the direction `request` names.
 #[derive(Default)]
 struct Walk {
     old: Map<String, Value>,
     new: Map<String, Value>,
     found: BTreeMap<String, String>,
-    /// Each definition compared, as a request or not.
     seen: BTreeSet<(String, bool)>,
     request: bool,
 }
@@ -127,17 +134,13 @@ impl Walk {
     }
 
     fn schema(&mut self, was: &Value, now: &Value, at: &str) {
-        let types = |schema: &Value| -> Option<BTreeSet<String>> {
-            let one = Some(&schema["type"]).filter(|one| one.is_string());
-            let all = list(schema, "type").chain(one).map(Value::to_string);
-            schema.get("type").map(|_| all.collect())
+        let types = |schema: &Value| -> BTreeSet<String> {
+            let one = Some(&schema["type"]).filter(|one| !one.is_array());
+            let all = list(schema, "type").chain(one);
+            all.map(Value::to_string).collect()
         };
-        // Whether `from` allows a type `to` does not; no `type` allows all.
-        let lost = |from: &Option<BTreeSet<_>>, to: &Option<BTreeSet<_>>| match (from, to) {
-            (_, None) => false,
-            (None, Some(_)) => true,
-            (Some(from), Some(to)) => !from.is_subset(to),
-        };
+        // No `type` reads as JSON `null`, unquoted, which allows every type.
+        let lost = |a: &BTreeSet<String>, b: &BTreeSet<_>| !b.contains("null") && !a.is_subset(b);
         let (old, new, here) = (types(was), types(now), format!("{at}/type"));
         self.hit(here, lost(&old, &new), lost(&new, &old), "the type changed");
         for keyword in "$ref const format minimum maximum additionalProperties".split(' ') {
@@ -152,24 +155,21 @@ impl Walk {
         if let Some(name) = target(was).filter(|_| was.get("$ref") == now.get("$ref")) {
             self.def(name, self.request);
         }
-        let here = format!("{at}/items");
-        match (was.get("items"), now.get("items")) {
-            (Some(old), Some(new)) => self.schema(old, new, &here),
-            (old, new) => self.hit(here, new.is_some(), old.is_some(), "it changed"),
-        }
         self.object(was, now, at);
-        for keyword in ["anyOf", "oneOf"] {
-            let variants = |schema| -> BTreeMap<String, &Value> {
-                let all = list(schema, keyword).enumerate();
-                all.map(|(index, each)| (key(each, index), each)).collect()
-            };
-            let new = variants(now);
-            for (name, variant) in variants(was) {
-                let here = format!("{at}/{keyword}/{name}");
-                match new.get(&name) {
-                    Some(now) => self.schema(variant, now, &here),
-                    None => self.hit(here, true, false, "the variant is gone"),
+        for keyword in ["anyOf", "oneOf", "items"] {
+            let (old, new) = (variants(was, keyword), variants(now, keyword));
+            let here = format!("{at}/{keyword}");
+            let moved = old.is_empty() != new.is_empty();
+            self.hit(here.clone(), moved, moved, "it appeared or went");
+            for (name, variant) in &old {
+                match new.get(name) {
+                    Some(now) => self.schema(variant, now, &format!("{here}/{name}")),
+                    None => self.hit(format!("{here}/{name}"), true, false, "the variant is gone"),
                 }
+            }
+            for (name, variant) in new.iter().filter(|(name, _)| !old.contains_key(*name)) {
+                let (at, value) = (format!("{here}/{name}"), variant.get("const").is_some());
+                self.hit(at, false, !value, "only a new value is safe");
             }
         }
     }

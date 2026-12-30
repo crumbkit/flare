@@ -57,7 +57,10 @@ Only the owner cuts a release.
    The test in crates/flare-contract/tests/released/ then compares each
    later pull request with the schema that this version publishes. Until
    the next release, a dated entry in schema/released/breaks.json, with the
-   break's place `at` and a reason, admits one intended break.
+   break's place `at` and a reason, admits one intended break. Some changes that
+   leave the wire unchanged also need an entry, because the test compares
+   `$ref` names and limits exactly: a renamed Rust type, a field moved into
+   its own type, and a request number whose type or range widens.
 2. Run a full audit of the repository. Before the tag, every high or medium
    result of the audit is resolved or recorded as an accepted risk.
 3. Tag the merge commit on main:
