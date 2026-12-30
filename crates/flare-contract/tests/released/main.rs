@@ -83,7 +83,10 @@ fn the_current_schema_keeps_every_shape_that_the_last_release_published() {
 #[test]
 fn a_reply_that_loses_a_required_field_breaks() {
     let current = edited("Shared", |shared| {
-        shared["properties"].as_object_mut().unwrap().remove("granted");
+        shared["properties"]
+            .as_object_mut()
+            .unwrap()
+            .remove("granted");
         shared["required"] = json!(["share", "responds_to"]);
     });
     assert_breaks_at(&found(&current), "/$defs/Shared/properties/granted");
@@ -159,7 +162,7 @@ fn a_request_that_refuses_a_value_it_accepted_breaks() {
 }
 
 #[test]
-fn a_request_number_with_a_narrower_range_breaks_and_a_wider_one_keeps_its_shape() {
+fn a_changed_limit_breaks_and_a_request_limit_that_goes_keeps_its_shape() {
     let narrower = edited("SeenMarker", |marker| {
         marker["properties"]["version"]["minimum"] = json!(1);
     });
@@ -167,25 +170,29 @@ fn a_request_number_with_a_narrower_range_breaks_and_a_wider_one_keeps_its_shape
         &found(&narrower),
         "/$defs/SeenMarker/properties/version/minimum",
     );
-    // flare has no number that only requests use, so the twin is a schema of
+    // flare has no number that only requests use, so these are schemas of
     // one request.
-    let request = |minimum: i64| {
-        json!({"$defs": {"Count": {
-            "type": "object",
-            "properties": {"n": {"type": "integer", "minimum": minimum}},
-            "required": ["n"],
-        }}})
+    let request = |minimum: Option<i64>| {
+        let mut n = json!({"type": "integer"});
+        if let Some(minimum) = minimum {
+            n["minimum"] = json!(minimum);
+        }
+        json!({"$defs": {"Count": {"type": "object", "properties": {"n": n}, "required": ["n"]}}})
     };
-    let wider = compare::breaks(&request(0), &request(-1), &["Count"], &[]).unwrap();
-    assert_eq!(wider, BTreeMap::new());
-    let narrower = compare::breaks(&request(0), &request(1), &["Count"], &[]).unwrap();
-    assert_breaks_at(&narrower, "/$defs/Count/properties/n/minimum");
+    let gone = compare::breaks(&request(Some(0)), &request(None), &["Count"], &[]).unwrap();
+    assert_eq!(gone, BTreeMap::new());
+    let added = compare::breaks(&request(None), &request(Some(0)), &["Count"], &[]).unwrap();
+    assert_breaks_at(&added, "/$defs/Count/properties/n/minimum");
 }
 
 #[test]
 fn a_new_value_in_a_reply_breaks() {
     let current = edited("GrantState", |state| {
-        push(state, "/oneOf", json!({"const": "paused", "type": "string"}));
+        push(
+            state,
+            "/oneOf",
+            json!({"const": "paused", "type": "string"}),
+        );
     });
     assert_breaks_at(&found(&current), "/$defs/GrantState/oneOf/const:paused");
 }
@@ -193,7 +200,11 @@ fn a_new_value_in_a_reply_breaks() {
 #[test]
 fn a_new_problem_code_or_audience_keeps_its_shape_because_readers_accept_any_text() {
     let code = edited("ApiCode", |codes| {
-        push(codes, "/oneOf", json!({"const": "flare::new::kind", "type": "string"}));
+        push(
+            codes,
+            "/oneOf",
+            json!({"const": "flare::new::kind", "type": "string"}),
+        );
     });
     assert_eq!(found(&code), BTreeMap::new());
     let audience = edited("Audience", |audiences| {
@@ -230,7 +241,11 @@ fn a_request_name_that_the_released_schema_lacks_fails_the_comparison() {
 #[test]
 fn a_dated_entry_admits_the_break_at_its_place_and_nothing_else() {
     let current = edited("GrantState", |state| {
-        push(state, "/oneOf", json!({"const": "paused", "type": "string"}));
+        push(
+            state,
+            "/oneOf",
+            json!({"const": "paused", "type": "string"}),
+        );
     });
     let found = found(&current);
     let at = "/$defs/GrantState/oneOf/const:paused";
@@ -244,13 +259,21 @@ fn a_dated_entry_admits_the_break_at_its_place_and_nothing_else() {
     let problems = compare::unadmitted(&found, &elsewhere);
     assert_eq!(problems.len(), 2, "{problems:#?}");
     assert!(problems.iter().any(|problem| problem.starts_with(at)));
-    assert!(problems.iter().any(|problem| problem.contains("admits no break")));
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("admits no break"))
+    );
 }
 
 #[test]
 fn an_entry_without_a_date_or_a_reason_fails() {
     let current = edited("GrantState", |state| {
-        push(state, "/oneOf", json!({"const": "paused", "type": "string"}));
+        push(
+            state,
+            "/oneOf",
+            json!({"const": "paused", "type": "string"}),
+        );
     });
     let found = found(&current);
     let at = "/$defs/GrantState/oneOf/const:paused";
