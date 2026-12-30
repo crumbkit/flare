@@ -1,7 +1,8 @@
 //! The text that `flare grants`, `flare teams list`, `flare shares`,
-//! `flare show`, `flare activity`, `flare revoke`, `flare teams add` and
-//! `flare teams remove` print, byte for byte, against a fake share API, and the `--json` output of the same runs. Their documents
-//! hold typed values, and the text and the JSON name each value as the
+//! `flare show`, `flare activity`, `flare grant`, `flare revoke`,
+//! `flare teams add` and `flare teams remove` print, byte for byte, against
+//! a fake share API, and the `--json` output of the same runs. Their
+//! documents hold typed values, and the text and the JSON name each value as the
 //! share API spells it.
 #![cfg(test)]
 #![cfg_attr(test, allow(clippy::disallowed_methods, reason = "BASE-5: test code"))]
@@ -275,5 +276,38 @@ fn revoke_teams_add_and_teams_remove_print_the_addresses_they_changed() {
                 "{\"schema\":\"flare/teams-remove/v1\",\"data\":{\"team\":\"design\",\"members\":2,\"changed\":[\"jo@example.org\",\"kim@example.org\"]}}\n",
             ),
         ],
+    );
+}
+
+/// Runs `flare grant` against a server that answers that it granted the
+/// flare to `people`, and checks its text and its `--json` output.
+fn grant_prints(people: &[&str], text: &str, document: &str) {
+    let api = FakeApi::start();
+    let home = logged_in(&api);
+    let args = ["grant", FLARE, "--with", "ana@example.org"];
+    let answer = json!({
+        "share": {"id": FLARE, "title": "Plan", "format": "markdown", "owner": "ana@example.org",
+                  "role": "owner", "version": 2, "created": "2026-11-23T10:00:00Z"},
+        "granted": people,
+        "responds_to": [],
+    });
+    let path = format!("/api/grants/{FLARE}");
+    api.route("POST", &path, 200, &answer);
+    prints(&home, &args, text);
+    api.route("POST", &path, 200, &answer);
+    prints(&home, &[&args[..], &["--json"]].concat(), document);
+}
+
+#[test]
+fn grant_prints_none_when_it_grants_nobody_and_the_addresses_otherwise() {
+    grant_prints(
+        &["jo@example.org"],
+        "ID                                TITLE  VERSION  GRANTED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        [\"jo@example.org\"]\n",
+        "{\"schema\":\"flare/grant/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[\"jo@example.org\"],\"responds_to\":[]}}\n",
+    );
+    grant_prints(
+        &[],
+        "ID                                TITLE  VERSION  GRANTED\n3f9c0a17e2b44d6f8a1c5b7e9d20f4a6  Plan   2        none\n",
+        "{\"schema\":\"flare/grant/v1\",\"data\":{\"id\":\"3f9c0a17e2b44d6f8a1c5b7e9d20f4a6\",\"title\":\"Plan\",\"version\":2,\"granted\":[],\"responds_to\":[]}}\n",
     );
 }

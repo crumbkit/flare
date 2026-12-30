@@ -26,7 +26,7 @@ pub(crate) use written::finish_written;
 use crate::cli::{GrantArgs, ShareArgs, ShowArgs};
 use crate::client::{self, Api};
 use crate::codes::{Failed, NextRun, Refused, SharingFailed};
-use crate::documents::{ShareOut, SharedOut, Shown};
+use crate::documents::{Changed, ShareOut, SharedOut, Shown};
 use crate::env::Snapshot;
 use crate::login::saved;
 use crate::{bounded, config, keychain, token_command};
@@ -136,7 +136,7 @@ fn shared_out(shared: Shared) -> SharedOut {
         id: shared.share.id,
         title: shared.share.title,
         version: shared.share.version,
-        granted: shared.granted,
+        granted: Changed(shared.granted),
         responds_to: shared.responds_to,
     }
 }

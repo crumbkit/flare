@@ -1,5 +1,6 @@
 //! The documents that `flare share`, `show` and `grant` print.
 
+use super::Changed;
 use crumbkit::{Document, Row};
 use flare_contract::{Format, Role};
 use schemars::JsonSchema;
@@ -19,7 +20,7 @@ pub(crate) struct SharedOut {
     pub(crate) version: u32,
     /// The addresses, `team:<name>` and `everyone` that now hold a role on it.
     #[row(column)]
-    pub(crate) granted: Vec<String>,
+    pub(crate) granted: Changed,
     /// The flares it responds to.
     #[row(column)]
     pub(crate) responds_to: Vec<String>,
