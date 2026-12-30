@@ -8,7 +8,6 @@ use std::collections::{BTreeMap, BTreeSet};
 /// The breaks by place, or why the schemas cannot be compared.
 type Found = Result<BTreeMap<String, String>, String>;
 
-/// The keywords the comparison reads; the first four change no shape.
 const KNOWN: &str = "title description default $comment $ref additionalProperties anyOf const \
                      format items maximum minimum oneOf properties required type";
 
@@ -58,13 +57,15 @@ pub(crate) fn unadmitted(found: &BTreeMap<String, String>, breaks: &Value) -> Ve
     problems
 }
 
-/// Fails on a keyword outside `KNOWN`, on `$defs` below the root and on a map's value schema.
+/// Fails on an unknown keyword, `$defs` below the root, a map, an `items` list or two equal keys.
 fn known(schema: &Value, at: &str) -> Result<(), String> {
     for (key, value) in schema.as_object().into_iter().flatten() {
         let here = format!("{at}/{key}");
         let root = at.is_empty() && (key == "$defs" || key == "$schema");
-        let map = key == "additionalProperties" && *value != json!(false);
-        if map || !(root || KNOWN.split_whitespace().any(|known| known == key)) {
+        let odd = (key == "additionalProperties" && *value != json!(false))
+            || (key == "items" && !value.is_object())
+            || variants(schema, key).len() < list(schema, key).count();
+        if odd || !(root || KNOWN.split_whitespace().any(|known| known == key)) {
             return Err(format!("{here}: compare.rs cannot read this"));
         }
         let named = key == "properties" || key == "$defs";
@@ -89,8 +90,7 @@ fn key(variant: &Value, index: usize) -> String {
     let tag = |(name, field): (_, &Value)| Some(format!("{name}={}", text(field.get("const")?)));
     let pick = |key| Some(format!("{key}:{}", text(variant.get(key)?)));
     let found = pick("const").or_else(|| Some(format!("ref:{}", target(variant)?)));
-    let found = found.or_else(|| fields.find_map(tag));
-    let found = found.or_else(|| pick("type"));
+    let found = found.or_else(|| fields.find_map(tag)).or(pick("type"));
     found.unwrap_or_else(|| index.to_string())
 }
 
@@ -104,7 +104,6 @@ fn target(schema: &Value) -> Option<&str> {
     schema["$ref"].as_str()?.strip_prefix("#/$defs/")
 }
 
-/// The walk that compares the definitions, in the direction `request` names.
 #[derive(Default)]
 struct Walk {
     old: Map<String, Value>,
@@ -158,8 +157,7 @@ impl Walk {
         self.object(was, now, at);
         for keyword in ["anyOf", "oneOf", "items"] {
             let (old, new) = (variants(was, keyword), variants(now, keyword));
-            let here = format!("{at}/{keyword}");
-            let moved = old.is_empty() != new.is_empty();
+            let (here, moved) = (format!("{at}/{keyword}"), old.is_empty() != new.is_empty());
             self.hit(here.clone(), moved, moved, "it appeared or went");
             for (name, variant) in &old {
                 match new.get(name) {
@@ -167,8 +165,10 @@ impl Walk {
                     None => self.hit(format!("{here}/{name}"), true, false, "the variant is gone"),
                 }
             }
+            let had: BTreeSet<String> = old.values().flat_map(|variant| types(variant)).collect();
             for (name, variant) in new.iter().filter(|(name, _)| !old.contains_key(*name)) {
-                let (at, value) = (format!("{here}/{name}"), variant.get("const").is_some());
+                let at = format!("{here}/{name}");
+                let value = variant.get("const").is_some() && types(variant).is_subset(&had);
                 self.hit(at, false, !value, "only a new value is safe");
             }
         }

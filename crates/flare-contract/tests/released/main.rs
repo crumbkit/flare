@@ -365,3 +365,30 @@ fn a_definition_that_refers_back_to_itself_is_compared_once() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_breaks_at(&found, "/$defs/Node/properties/name/type");
 }
+
+#[test]
+fn two_variants_with_one_key_fail_the_comparison() {
+    let mut current = parse(CURRENT);
+    let tagged = |name: &str| json!({"type": "object", "properties": {name: {"type": "string"}}, "required": [name]});
+    let twins = json!({"oneOf": [tagged("Run"), tagged("Hint")]});
+    insert(&mut current, "/$defs", "Later", twins);
+    let refused = compare::breaks(&parse(RELEASED), &current, REQUESTS, BOTH).unwrap_err();
+    assert!(refused.contains("/$defs/Later/oneOf"), "{refused}");
+}
+
+#[test]
+fn a_new_reply_value_of_a_type_the_field_did_not_have_breaks() {
+    let current = edited("ApiCode", |code| {
+        push(code, "/oneOf", json!({"const": 404, "type": "integer"}));
+    });
+    assert_breaks_at(&found(&current), "/$defs/ApiCode/oneOf/const:404");
+}
+
+#[test]
+fn an_items_list_fails_the_comparison() {
+    let mut current = parse(CURRENT);
+    let list = json!({"type": "array", "items": [{"type": "string", "pattern": "^a"}]});
+    insert(&mut current, "/$defs", "Later", list);
+    let refused = compare::breaks(&parse(RELEASED), &current, REQUESTS, BOTH).unwrap_err();
+    assert!(refused.contains("/$defs/Later/items"), "{refused}");
+}
