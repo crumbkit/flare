@@ -263,7 +263,7 @@ fn a_dated_entry_admits_the_break_at_its_place_and_nothing_else() {
 }
 
 #[test]
-fn an_entry_without_a_date_or_a_reason_fails() {
+fn an_entry_without_a_date_a_place_or_a_reason_fails() {
     let current = edited("Format", |format| {
         format["oneOf"].as_array_mut().unwrap().pop();
     });
@@ -271,6 +271,7 @@ fn an_entry_without_a_date_or_a_reason_fails() {
     let at = "/$defs/Format/oneOf/const:html";
     for entry in [
         json!({"at": at, "reason": "No date."}),
+        json!({"date": "2027-01-04", "reason": "No place."}),
         json!({"date": "4 January", "at": at, "reason": "A date in words."}),
         json!({"date": "2027-01-04", "at": at}),
         json!({"date": "2027-01-04", "at": at, "reason": ""}),
