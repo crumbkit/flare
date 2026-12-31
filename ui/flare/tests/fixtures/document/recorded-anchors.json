@@ -1,0 +1,105 @@
+{
+  "text": "Sailings Read this before the crossing season starts. Each vessel has a gust limit in knots, stored as gust_limit_knots. A new forecast arrives every hour. If its peak gust for the crossing is above the limit, the sailing is held and passengers see a notice that says the sailing is under review. When a sailing is held The skipper sees the forecast and the limit. A held sailing keeps its berth. Vessel Gust limit Curlew 38 Petrel 42 fn held(peak: u32, limit: u32) -> bool { peak > limit } Figure 1. What happens to one sailing. A gust that is more than 5 knots above the limit cancels the sailing at once, with no review.",
+  "anchors": [
+    {
+      "anchor": {
+        "quote": "Sailings",
+        "prefix": "",
+        "suffix": " Read this before the crossing season starts. Each vessel has a ",
+        "version": 2
+      },
+      "start": 0,
+      "end": 8
+    },
+    {
+      "anchor": {
+        "quote": "Read this before the crossing season starts.",
+        "prefix": "Sailings ",
+        "suffix": " Each vessel has a gust limit in knots, stored as gust_limit_kno",
+        "version": 2
+      },
+      "start": 9,
+      "end": 53
+    },
+    {
+      "anchor": {
+        "quote": "gust limit in knots",
+        "prefix": " Read this before the crossing season starts. Each vessel has a ",
+        "suffix": ", stored as gust_limit_knots. A new forecast arrives every hour.",
+        "version": 2
+      },
+      "start": 72,
+      "end": 91
+    },
+    {
+      "anchor": {
+        "quote": "gust_limit_knots",
+        "prefix": "season starts. Each vessel has a gust limit in knots, stored as ",
+        "suffix": ". A new forecast arrives every hour. If its peak gust for the cr",
+        "version": 2
+      },
+      "start": 103,
+      "end": 119
+    },
+    {
+      "anchor": {
+        "quote": "If its peak gust for the crossing is above the limit, the sailing is held",
+        "prefix": " stored as gust_limit_knots. A new forecast arrives every hour. ",
+        "suffix": " and passengers see a notice that says the sailing is under revi",
+        "version": 2
+      },
+      "start": 156,
+      "end": 229
+    },
+    {
+      "anchor": {
+        "quote": "When a sailing is held",
+        "prefix": " passengers see a notice that says the sailing is under review. ",
+        "suffix": " The skipper sees the forecast and the limit. A held sailing kee",
+        "version": 2
+      },
+      "start": 297,
+      "end": 319
+    },
+    {
+      "anchor": {
+        "quote": "sees the forecast and the limit",
+        "prefix": "the sailing is under review. When a sailing is held The skipper ",
+        "suffix": ". A held sailing keeps its berth. Vessel Gust limit Curlew 38 Pe",
+        "version": 2
+      },
+      "start": 332,
+      "end": 363
+    },
+    {
+      "anchor": {
+        "quote": "peak > limit",
+        "prefix": "it Curlew 38 Petrel 42 fn held(peak: u32, limit: u32) -> bool { ",
+        "suffix": " } Figure 1. What happens to one sailing. A gust that is more th",
+        "version": 2
+      },
+      "start": 476,
+      "end": 488
+    },
+    {
+      "anchor": {
+        "quote": "more than 5 knots above the limit cancels the sailing at once",
+        "prefix": "> limit } Figure 1. What happens to one sailing. A gust that is ",
+        "suffix": ", with no review.",
+        "version": 2
+      },
+      "start": 545,
+      "end": 606
+    },
+    {
+      "anchor": {
+        "quote": "with no review.",
+        "prefix": " more than 5 knots above the limit cancels the sailing at once, ",
+        "suffix": "",
+        "version": 2
+      },
+      "start": 608,
+      "end": 623
+    }
+  ]
+}

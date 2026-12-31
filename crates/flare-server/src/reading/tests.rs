@@ -664,3 +664,26 @@ fn an_older_version_of_an_html_share_offers_the_latest_and_no_comparison() {
     assert!(!page.contains("/compare"), "{page}");
     assert!(picker(&page).is_some(), "{page}");
 }
+
+/// Writes the reading page of the browser tests' version 2 with
+/// `FLARE_RECORD` set, and otherwise checks that the page is unchanged. The
+/// comments tests read their recorded anchors from this page.
+#[test]
+fn the_recorded_page_is_the_reading_page_of_its_markdown() {
+    let fixtures = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../ui/flare/tests/fixtures/document"
+    );
+    let markdown = std::fs::read_to_string(format!("{fixtures}/version-2.md")).unwrap();
+    let shown = Reading {
+        version: 2,
+        latest: 2,
+        ..reading()
+    };
+    let page = page(&shown, &markdown, None);
+    let path = format!("{fixtures}/recorded-page.html");
+    if std::env::var_os("FLARE_RECORD").is_some() {
+        std::fs::write(&path, &page).unwrap();
+    }
+    assert_eq!(std::fs::read_to_string(path).unwrap(), page);
+}
