@@ -385,6 +385,26 @@ fn a_new_reply_value_of_a_type_the_field_did_not_have_breaks() {
 }
 
 #[test]
+fn a_new_reply_value_without_a_type_breaks_beside_a_reference() {
+    // The bare `$ref` variant has no `type` either, so an untyped value once matched it.
+    let current = edited("ProblemDocument", |problem| {
+        push(problem, "/properties/code/anyOf", json!({"const": 5}));
+    });
+    let at = "/$defs/ProblemDocument/properties/code/anyOf/const:5";
+    assert_breaks_at(&found(&current), at);
+}
+
+#[test]
+fn a_new_reply_value_of_the_null_type_keeps_its_shape_where_null_was_allowed() {
+    // The JSON null type is a type the field had, unlike a missing `type`.
+    let current = edited("Comment", |comment| {
+        let value = json!({"const": null, "type": "null"});
+        push(comment, "/properties/anchor/anyOf", value);
+    });
+    assert_eq!(found(&current), BTreeMap::new());
+}
+
+#[test]
 fn an_items_list_fails_the_comparison() {
     let mut current = parse(CURRENT);
     let list = json!({"type": "array", "items": [{"type": "string", "pattern": "^a"}]});

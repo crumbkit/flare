@@ -168,7 +168,9 @@ impl Walk {
             let had: BTreeSet<String> = old.values().flat_map(|variant| types(variant)).collect();
             for (name, variant) in new.iter().filter(|(name, _)| !old.contains_key(*name)) {
                 let at = format!("{here}/{name}");
-                let value = variant.get("const").is_some() && types(variant).is_subset(&had);
+                // A value needs a type of its own: a bare `$ref` puts the no-type `null` in `had`.
+                let (has, constant) = (types(variant), variant.get("const").is_some());
+                let value = constant && !has.contains("null") && has.is_subset(&had);
                 self.hit(at, false, !value, "only a new value is safe");
             }
         }
