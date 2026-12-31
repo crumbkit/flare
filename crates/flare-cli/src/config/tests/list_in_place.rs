@@ -252,3 +252,21 @@ fn a_null_section_reads_as_an_absent_one() {
     assert!(parse(&site).is_ok_and(|config| config.site.is_some()));
     assert!(parse(&proxied).is_ok_and(|config| config.site.is_some()));
 }
+
+#[test]
+fn an_admit_rule_given_as_null_an_empty_list_or_an_empty_object_is_refused() {
+    let rule = r#"{"domain":"example.com"}"#;
+    for (site, key) in [(oidc_site(), "oidc.admit"), (proxy_site(), "proxy.admit")] {
+        for (value, expected) in [
+            ("null", format!("{key} must be an object")),
+            ("[]", format!("{key} must be an object")),
+            (
+                "{}",
+                format!("{key} must hold exactly one of emails, domain or anyone"),
+            ),
+        ] {
+            let text = swap(&site, rule, value);
+            assert_eq!(outcome(&text), expected, "{text}");
+        }
+    }
+}
