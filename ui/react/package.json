@@ -17,6 +17,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@crumbkit/ui": "github:crumbkit/crumbkit-ui#v0.3.0",
     "@flare/headless": "workspace:*"
   },
   "peerDependencies": {

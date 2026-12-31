@@ -4,6 +4,7 @@
 // focus rule that keeps Tab inside the dialog. Each binding gives these
 // strings to the labels, live regions and buttons it renders, so every
 // front end says the same thing.
+import { counted } from "@crumbkit/ui/a11y";
 import type { IdentityKind } from "./picks.ts";
 
 export const fieldLabel = "Add people or teams";
@@ -37,10 +38,6 @@ const ROLES = { owner: "Owner", admin: "Admin", reader: "Reader" } as const;
 /** A grant's role, as the row's tag shows it. */
 export function roleLabel(role: keyof typeof ROLES): string {
   return ROLES[role];
-}
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** The dialog's title. */
@@ -82,12 +79,12 @@ function ago(then: number, now: number): string {
 export function recipientMeta(shares: number, lastShared: string, now: number): string {
   const when = ago(Date.parse(lastShared), now);
   const last = shares > 1 && when !== "last week" ? `last ${when}` : when;
-  return `${plural(shares, "flare", "flares")}, ${last}`;
+  return `${counted(shares, "flare", "flares")}, ${last}`;
 }
 
 /** A team's line in the suggestions, such as "12 members, you are a member". */
 export function teamMeta(members: number, role: "owner" | "member"): string {
-  return `${plural(members, "member", "members")}, ${role === "owner" ? "you own it" : "you are a member"}`;
+  return `${counted(members, "member", "members")}, ${role === "owner" ? "you own it" : "you are a member"}`;
 }
 
 /** The line under the title: who can read the flare besides its owner. */
@@ -97,8 +94,8 @@ export function readersLine(counts: {
   readonly everyone: string | undefined;
 }): string {
   const parts = [
-    ...(counts.people > 0 ? [plural(counts.people, "person", "people")] : []),
-    ...(counts.teams > 0 ? [plural(counts.teams, "team", "teams")] : []),
+    ...(counts.people > 0 ? [counted(counts.people, "person", "people")] : []),
+    ...(counts.teams > 0 ? [counted(counts.teams, "team", "teams")] : []),
     ...(counts.everyone === undefined ? [] : [everyoneName(counts.everyone)]),
   ];
   if (parts.length === 0) return "Only you can read it now.";
@@ -151,7 +148,7 @@ export function shareLabel(picks: number, everyone: boolean): string {
 /** What the live region says after a Share. */
 export function sharedAnnouncement(picks: number, everyone: boolean): string {
   if (picks === 0) return "Shared with everyone.";
-  const people = plural(picks, "pick", "picks");
+  const people = counted(picks, "pick", "picks");
   return everyone ? `Shared with ${people} and everyone.` : `Shared with ${people}.`;
 }
 
@@ -162,7 +159,7 @@ export function addedLine(grantedBy: string, viewer: string, when: string): stri
 
 /** A team grant's line, such as "12 members. Added by you, 24 Nov", when its member count is known. */
 export function teamRowLine(members: number | undefined, added: string): string {
-  return members === undefined ? added : `${plural(members, "member", "members")}. ${added}`;
+  return members === undefined ? added : `${counted(members, "member", "members")}. ${added}`;
 }
 
 /** The row's question before it removes a grant. */

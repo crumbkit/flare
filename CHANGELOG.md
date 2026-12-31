@@ -36,6 +36,10 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- Flare's web pages write a count of 1,000 or more with a comma, such as
+  "1,384 comments", in the comments heading, a too-long comment's reason, a
+  response's comment count and the sharing dialog's team and past-recipient
+  lines.
 - `hosted.brand` counts a null at `name`, `logo`, `logo_dark`, `accent`,
   `links` or a link's `new_tab` as absent, as flare's other sections do. A
   null `label` or `href` is still refused. Three of its refusals now use the

@@ -6,6 +6,7 @@
 // not draw, follow the wording of its refusal. Each binding gives these
 // strings to the accessible names, live regions and alerts it renders, so
 // every front end says the same thing.
+import { counted } from "@crumbkit/ui/a11y";
 import type { Failure } from "./composer.ts";
 import type { Target, Thread } from "./thread.ts";
 
@@ -19,16 +20,12 @@ export const deletedText = "Its author deleted this comment.";
 /** The hint under the page field while it holds text. */
 export const sendHint = "Ctrl or ⌘ + Enter to send";
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /** The count beside the heading, such as "2 comments, 2 replies". */
 export function threadSummary(thread: Thread): string {
   if (thread.length === 0) return "None yet";
   const replies = thread.reduce((sum, c) => sum + c.replies.length, 0);
-  const comments = plural(thread.length, "comment", "comments");
-  return replies === 0 ? comments : `${comments}, ${plural(replies, "reply", "replies")}`;
+  const comments = counted(thread.length, "comment", "comments");
+  return replies === 0 ? comments : `${comments}, ${counted(replies, "reply", "replies")}`;
 }
 
 function firstName(name: string): string {
@@ -146,7 +143,7 @@ export function sentAnnouncement(target: Target): string {
 
 /** Why Send is disabled for a text of `length` characters over `maxLength`. */
 export function tooLongReason(length: number, maxLength: number): string {
-  const over = plural(length - maxLength, "character", "characters");
+  const over = counted(length - maxLength, "character", "characters");
   return `Your text is ${over} over the limit of ${maxLength.toLocaleString("en-GB")} characters.`;
 }
 
