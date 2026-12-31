@@ -131,9 +131,8 @@ This file records the notable changes to flare. The format follows
 - The config refuses a JSON list where an object belongs: the whole file,
   `hosted`, `oidc`, `proxy`, `client`, `log`, each `admit` rule and each of
   its `emails` and `usernames` entries, and the object forms of
-  `hosted.identity`, `hosted.teams` and `hosted.usage`. A list there was
-  read as if it named the object's keys in order. The refusal names the key,
-  such as `oidc.admit must be an object`.
+  `hosted.identity`, `hosted.teams` and `hosted.usage`. The refusal names
+  the key, such as `oidc.admit must be an object`.
 
 ## [0.1.0] - 2026-12-27
 
