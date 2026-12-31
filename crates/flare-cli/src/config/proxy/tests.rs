@@ -109,7 +109,7 @@ fn an_identity_claim_and_a_sign_out_address_are_read_and_an_unknown_key_refused(
         "\"header\":\"X-Forwarded-Email\",\"cookie\"",
         1,
     );
-    assert!(matches!(parse(&unknown), Err(Problem::Invalid(_))));
+    assert!(matches!(parse(&unknown), Err(Problem::Shape(_))));
 }
 
 #[test]

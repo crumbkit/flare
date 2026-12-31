@@ -1,6 +1,6 @@
 //! `hosted.brand`: the deployment's name, logos, header links and accent
-//! colour, which every flare page shows. Every key is optional, and
-//! without the section the pages are flare's own.
+//! colour, which every flare page shows. Every key is optional, a null
+//! counts as absent, and without the section the pages are flare's own.
 //!
 //! - `name`: 1 to 40 characters with no control character.
 //! - `logo` and `logo_dark`: absolute paths of PNG, WebP or SVG files of at
@@ -11,99 +11,166 @@
 //!   (an https URL with a host and no user name or password) and an
 //!   optional `new_tab`.
 //!
-//! The section and each link refuse unknown keys. A refusal names the key,
-//! such as `hosted.brand.links[2].href`, and never repeats the value, so
-//! these keys are read from the JSON values by hand rather than through
-//! serde, whose type errors quote the value.
+//! serde reads the shape, so the section and each link refuse unknown keys
+//! and a list in place of an object, with config/shape.rs's wording. The
+//! checks of each value here are [`BrandRefusal`]s, which name the key,
+//! such as `hosted.brand.links[2].href`, and never repeat the value.
 
 use flare_server::{
-    Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, MAX_LINKS, MAX_LOGO_BYTES,
+    Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal, MAX_LINKS, MAX_LOGO_BYTES,
+    NotAccent, NotBrandName,
 };
-use serde_json::{Map, Value};
+use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
+use std::fmt;
+use std::marker::PhantomData;
 use std::path::Path;
 
-/// The keys of the section.
-const KEYS: [&str; 5] = ["name", "logo", "logo_dark", "accent", "links"];
-
-/// The keys of a link.
-const LINK_KEYS: [&str; 3] = ["label", "href", "new_tab"];
-
-/// The object at `key`, refusing a key that is not in `known`.
-fn object<'v>(
-    value: &'v Value,
-    key: &str,
-    known: &[&str],
-) -> Result<&'v Map<String, Value>, String> {
-    let Value::Object(map) = value else {
-        return Err(format!("{key} must be an object"));
-    };
-    if let Some(unknown) = map.keys().find(|name| !known.contains(&name.as_str())) {
-        return Err(format!(
-            "{key} has an unknown key {unknown:?}; it takes {}",
-            known.join(", ")
-        ));
-    }
-    Ok(map)
+/// The section as the file gives it.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Fields {
+    name: Option<String>,
+    logo: Option<String>,
+    logo_dark: Option<String>,
+    accent: Option<String>,
+    links: Option<Vec<Object<LinkFields>>>,
 }
 
-/// The string at `name` in `map`, when there is one.
-fn text<'v>(map: &'v Map<String, Value>, name: &str, key: &str) -> Result<Option<&'v str>, String> {
-    match map.get(name) {
-        None => Ok(None),
-        Some(Value::String(text)) => Ok(Some(text)),
-        Some(_) => Err(format!("{key} must be a string")),
+/// A link as the file gives it.
+#[derive(serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinkFields {
+    label: String,
+    href: String,
+    new_tab: Option<bool>,
+}
+
+/// `T`, read only from a JSON object. A derived struct also reads a list
+/// by position, which a brand and its links refuse.
+struct Object<T>(T);
+
+impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        /// Visits a map, and refuses anything else as not a map.
+        struct Only<T>(PhantomData<T>);
+
+        impl<'de, T: Deserialize<'de>> Visitor<'de> for Only<T> {
+            type Value = Object<T>;
+
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a map")
+            }
+
+            fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Object<T>, M::Error> {
+                T::deserialize(de::value::MapAccessDeserializer::new(map)).map(Object)
+            }
+        }
+
+        deserializer.deserialize_map(Only(PhantomData))
     }
+}
+
+/// The `hosted.brand` section as the file gives it.
+pub(super) struct BrandSection(Fields);
+
+impl<'de> Deserialize<'de> for BrandSection {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Object::<Fields>::deserialize(deserializer).map(|Object(fields)| Self(fields))
+    }
+}
+
+/// Which logo a refusal is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LogoKey {
+    /// `hosted.brand.logo`, the logo of the light theme.
+    Light,
+    /// `hosted.brand.logo_dark`.
+    Dark,
+}
+
+impl fmt::Display for LogoKey {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(match self {
+            Self::Light => "hosted.brand.logo",
+            Self::Dark => "hosted.brand.logo_dark",
+        })
+    }
+}
+
+/// A value of `hosted.brand` that its type refuses.
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum BrandRefusal {
+    /// `hosted.brand.name` is not a brand name.
+    #[error("hosted.brand.name is refused: {0}")]
+    Name(NotBrandName),
+    /// `hosted.brand.accent` is not a colour.
+    #[error("hosted.brand.accent is refused: {0}")]
+    Accent(NotAccent),
+    /// A logo's path is not absolute.
+    #[error("{0} must be an absolute path")]
+    LogoNotAbsolute(LogoKey),
+    /// A logo's file could not be read.
+    #[error("{key} could not be read: {error}")]
+    LogoUnreadable {
+        /// Which logo.
+        key: LogoKey,
+        /// Why.
+        error: std::io::Error,
+    },
+    /// A logo's file is not a logo.
+    #[error("{key} is refused: {refusal}")]
+    Logo {
+        /// Which logo.
+        key: LogoKey,
+        /// Why.
+        refusal: LogoRefusal,
+    },
+    /// `hosted.brand.logo_dark` without `hosted.brand.logo`.
+    #[error("hosted.brand.logo_dark needs hosted.brand.logo, the logo of the light theme")]
+    DarkWithoutLight,
+    /// More links than a brand holds.
+    #[error("hosted.brand.links holds {count} links; a brand holds at most {MAX_LINKS}")]
+    TooManyLinks {
+        /// How many links the file gives.
+        count: usize,
+    },
+    /// A link's label or address is refused.
+    #[error(
+        "hosted.brand.links[{at}].{} is refused: {refusal}",
+        match refusal { LinkRefusal::Label => "label", LinkRefusal::Href => "href" }
+    )]
+    Link {
+        /// The link's index, counted from 0.
+        at: usize,
+        /// Why.
+        refusal: LinkRefusal,
+    },
 }
 
 /// The logo file at `path`, read once.
-fn logo(path: &str, key: &str) -> Result<Logo, String> {
+fn logo(path: &str, key: LogoKey) -> Result<Logo, BrandRefusal> {
     let path = Path::new(path);
     if !path.is_absolute() {
-        return Err(format!("{key} must be an absolute path"));
+        return Err(BrandRefusal::LogoNotAbsolute(key));
     }
     let most = u64::try_from(MAX_LOGO_BYTES).unwrap_or(u64::MAX);
     let bytes = crate::bounded::up_to(path, most)
-        .map_err(|error| format!("{key} could not be read: {error}"))?;
-    Logo::try_from(bytes).map_err(|refusal| format!("{key} is refused: {refusal}"))
+        .map_err(|error| BrandRefusal::LogoUnreadable { key, error })?;
+    Logo::try_from(bytes).map_err(|refusal| BrandRefusal::Logo { key, refusal })
 }
 
-/// The link at `at`.
-fn link(value: &Value, at: usize) -> Result<BrandLink, String> {
-    let key = format!("hosted.brand.links[{at}]");
-    let map = object(value, &key, &LINK_KEYS)?;
-    let label = text(map, "label", &format!("{key}.label"))?
-        .ok_or_else(|| format!("{key} needs a label"))?;
-    let href =
-        text(map, "href", &format!("{key}.href"))?.ok_or_else(|| format!("{key} needs an href"))?;
-    let new_tab = match map.get("new_tab") {
-        None => false,
-        Some(Value::Bool(new_tab)) => *new_tab,
-        Some(_) => return Err(format!("{key}.new_tab must be true or false")),
-    };
-    BrandLink::new(label, href, new_tab).map_err(|refusal| {
-        let part = match refusal {
-            LinkRefusal::Label => "label",
-            LinkRefusal::Href => "href",
-        };
-        format!("{key}.{part} is refused: {refusal}")
-    })
-}
-
-/// The links at `hosted.brand.links`.
-fn links(value: &Value) -> Result<Vec<BrandLink>, String> {
-    let Value::Array(items) = value else {
-        return Err("hosted.brand.links must be a list".to_owned());
-    };
-    if items.len() > MAX_LINKS {
-        return Err(format!(
-            "hosted.brand.links holds {} links; a brand holds at most {MAX_LINKS}",
-            items.len()
-        ));
+/// The links of `hosted.brand.links`.
+fn links(links: Vec<Object<LinkFields>>) -> Result<Vec<BrandLink>, BrandRefusal> {
+    if links.len() > MAX_LINKS {
+        return Err(BrandRefusal::TooManyLinks { count: links.len() });
     }
-    items
-        .iter()
+    links
+        .into_iter()
         .enumerate()
-        .map(|(at, item)| link(item, at))
+        .map(|(at, Object(link))| {
+            BrandLink::new(&link.label, &link.href, link.new_tab.unwrap_or(false))
+                .map_err(|refusal| BrandRefusal::Link { at, refusal })
+        })
         .collect()
 }
 
@@ -111,41 +178,34 @@ fn links(value: &Value) -> Result<Vec<BrandLink>, String> {
 ///
 /// # Errors
 ///
-/// Returns the problem, naming the key.
-pub(crate) fn brand(section: Option<&Value>) -> Result<Brand, String> {
-    let Some(section) = section else {
+/// Returns the refusal, naming the key.
+pub(crate) fn brand(section: Option<BrandSection>) -> Result<Brand, BrandRefusal> {
+    let Some(BrandSection(fields)) = section else {
         return Ok(Brand::default());
     };
-    let map = object(section, "hosted.brand", &KEYS)?;
     let mut brand = Brand::default();
-    if let Some(name) = text(map, "name", "hosted.brand.name")? {
-        let name = BrandName::try_from(name)
-            .map_err(|refusal| format!("hosted.brand.name is refused: {refusal}"))?;
-        brand = brand.with_name(name);
+    if let Some(name) = fields.name {
+        brand = brand.with_name(BrandName::try_from(name.as_str()).map_err(BrandRefusal::Name)?);
     }
-    let light = text(map, "logo", "hosted.brand.logo")?;
-    let dark = text(map, "logo_dark", "hosted.brand.logo_dark")?;
-    if dark.is_some() && light.is_none() {
-        return Err(
-            "hosted.brand.logo_dark needs hosted.brand.logo, the logo of the light theme"
-                .to_owned(),
-        );
+    if fields.logo_dark.is_some() && fields.logo.is_none() {
+        return Err(BrandRefusal::DarkWithoutLight);
     }
-    if let Some(path) = light {
-        brand = brand.with_logo(logo(path, "hosted.brand.logo")?);
+    if let Some(path) = fields.logo {
+        brand = brand.with_logo(logo(&path, LogoKey::Light)?);
     }
-    if let Some(path) = dark {
-        brand = brand.with_logo_dark(logo(path, "hosted.brand.logo_dark")?);
+    if let Some(path) = fields.logo_dark {
+        brand = brand.with_logo_dark(logo(&path, LogoKey::Dark)?);
     }
-    if let Some(accent) = text(map, "accent", "hosted.brand.accent")? {
-        let accent = Accent::try_from(accent)
-            .map_err(|refusal| format!("hosted.brand.accent is refused: {refusal}"))?;
-        brand = brand.with_accent(accent);
+    if let Some(accent) = fields.accent {
+        brand = brand.with_accent(Accent::try_from(accent.as_str()).map_err(BrandRefusal::Accent)?);
     }
-    if let Some(value) = map.get("links") {
+    if let Some(items) = fields.links {
+        let count = items.len();
+        // links() refuses more than MAX_LINKS first, so with_links accepts
+        // what it is given; its refusal is mapped to the same variant.
         brand = brand
-            .with_links(links(value)?)
-            .map_err(|refusal| format!("hosted.brand.links is refused: {refusal}"))?;
+            .with_links(links(items)?)
+            .map_err(|_| BrandRefusal::TooManyLinks { count })?;
     }
     Ok(brand)
 }

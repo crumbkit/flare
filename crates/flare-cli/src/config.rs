@@ -25,7 +25,7 @@
 //! the file `client_secret_file` names. A refusal names the key, and no message
 //! repeats a value from the file.
 
-use flare_auth_oidc::{Admit, ClientId, Identity, IssuerUrl, OidcConfig, RedirectUri};
+use flare_auth_oidc::{Admit, ClientId, ConfigError, Identity, IssuerUrl, OidcConfig, RedirectUri};
 use flare_server::PublicOrigin;
 use serde::Deserialize;
 use serde_json::Value;
@@ -36,6 +36,7 @@ mod admit;
 mod brand;
 mod client;
 mod identity;
+mod problem;
 mod proxy;
 mod read;
 mod repeated;
@@ -49,6 +50,7 @@ mod usage;
 
 use admit::{AdmitSection, Listed, Section, admit};
 pub(crate) use client::{Client, TokenCommand};
+pub(crate) use problem::{OidcKey, Problem};
 use proxy::ProxySection;
 pub(crate) use read::{load, path};
 pub(crate) use sharing::{HostedCreators, NoAccess, Sharing};
@@ -86,38 +88,6 @@ pub(crate) struct Hosted {
     pub(crate) brand: Box<flare_server::Brand>,
 }
 
-/// Why a config's text was refused.
-#[derive(Debug, thiserror::Error)]
-pub(crate) enum Problem {
-    /// The text is not JSON.
-    #[error("it is not JSON (line {line}, column {column})")]
-    NotJson {
-        /// The line, counted from 1.
-        line: usize,
-        /// The column, counted from 1.
-        column: usize,
-    },
-    /// The file holds a `client_secret` key, at any depth.
-    #[error(
-        "it holds a client_secret key; remove it and keep the secret in the file that oidc.client_secret_file names"
-    )]
-    ClientSecret,
-    /// One object gives a key twice. The message names the key's place
-    /// and the line of the second key, and neither value.
-    #[error(
-        "it gives the key {key} twice, the second time on line {line}; keep one of them, because flare would otherwise use only the last"
-    )]
-    RepeatedKey {
-        /// The key's place, such as `oidc.admit`.
-        key: String,
-        /// The line of the second key, counted from 1.
-        line: usize,
-    },
-    /// The text is not a flare config.
-    #[error("{0}")]
-    Invalid(String),
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
@@ -150,9 +120,7 @@ struct HostedSection {
     teams: Option<teams::TeamsSection>,
     usage: Option<usage::UsageSection>,
     admins: Option<usage::AdminsSection>,
-    /// Read by hand in config/brand.rs, which names the key and the link
-    /// index of each refusal.
-    brand: Option<Value>,
+    brand: Option<brand::BrandSection>,
     no_access: Option<sharing::NoAccessSection>,
 }
 
@@ -171,9 +139,8 @@ struct OidcSection {
 ///
 /// Returns [`Problem::NotJson`], [`Problem::RepeatedKey`] for a key that
 /// one object gives twice at any depth, [`Problem::ClientSecret`], or
-/// [`Problem::Invalid`] with what is wrong.
+/// the variant that says what else is wrong.
 pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
-    let invalid = |text: &str| Problem::Invalid(text.to_owned());
     repeated::walk(text).map_err(|walked| match walked {
         repeated::Walked::NotJson { line, column } => Problem::NotJson { line, column },
         repeated::Walked::Repeated { key, line } => Problem::RepeatedKey { key, line },
@@ -185,36 +152,25 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
     if holds_client_secret(&value) {
         return Err(Problem::ClientSecret);
     }
-    let file: File = shape::read(value).map_err(Problem::Invalid)?;
+    let file: File = shape::read(value).map_err(Problem::Shape)?;
     let metrics = file.log.is_some_and(|log| log.metrics);
     let client = file
         .client
         .map(client::client)
         .transpose()
-        .map_err(Problem::Invalid)?;
+        .map_err(Problem::Client)?;
     let site = match (file.hosted, file.oidc, file.proxy) {
         (None, None, None) => None,
-        (None, Some(_), None) => {
-            return Err(invalid(
-                "the oidc section signs people in to a hosted site, and this config has no hosted section: delete the oidc section, or add a hosted section",
-            ));
-        }
-        (None, _, Some(_)) => {
-            return Err(invalid(
-                "a proxy section needs a hosted section, because only the hosted site signs people in through a proxy",
-            ));
-        }
-        (Some(hosted), Some(oidc), None) => {
-            Some(self::hosted(hosted, HostedSignIn::Oidc(oidc)).map_err(Problem::Invalid)?)
-        }
+        (None, Some(_), None) => return Err(Problem::OidcWithoutHosted),
+        (None, _, Some(_)) => return Err(Problem::ProxyWithoutHosted),
+        (Some(hosted), Some(oidc), None) => Some(self::hosted(hosted, HostedSignIn::Oidc(oidc))?),
         (Some(hosted), None, Some(proxy)) => {
-            Some(self::hosted(hosted, HostedSignIn::Proxy(proxy)).map_err(Problem::Invalid)?)
+            Some(self::hosted(hosted, HostedSignIn::Proxy(proxy))?)
         }
         (Some(_), oidc, _) => {
-            let what = if oidc.is_some() { "both" } else { "neither" };
-            return Err(invalid(&format!(
-                "a hosted section takes exactly one of oidc and proxy, and this file has {what}"
-            )));
+            return Err(Problem::SignInSections {
+                both: oidc.is_some(),
+            });
         }
     };
     Ok(Config {
@@ -231,32 +187,32 @@ enum HostedSignIn {
 }
 
 /// The secret file's path: absolute, or a refusal that names the key.
-fn secret_file(text: &str) -> Result<PathBuf, String> {
+fn secret_file(text: &str) -> Result<PathBuf, Problem> {
     let path = PathBuf::from(text);
     if path.is_absolute() {
         Ok(path)
     } else {
-        Err("oidc.client_secret_file must be an absolute path".to_owned())
+        Err(Problem::SecretFileNotAbsolute)
     }
 }
 
-fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, String> {
+fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, Problem> {
     let Some(stores) = section.stores.take() else {
-        return Err(sharing::NO_STORES.to_owned());
+        return Err(Problem::NoStores);
     };
-    let origin = PublicOrigin::try_from(section.origin.as_str())
-        .map_err(|error| format!("hosted.origin is not valid: {error}"))?;
-    let listen = section.listen.parse::<SocketAddr>().map_err(|_| {
-        "hosted.listen must be an IP address and a port, such as 0.0.0.0:8080 or [::]:8080"
-            .to_owned()
-    })?;
-    let identity = identity::identity(section.identity.as_ref())?;
+    let origin = PublicOrigin::try_from(section.origin.as_str()).map_err(Problem::Origin)?;
+    let listen = section
+        .listen
+        .parse::<SocketAddr>()
+        .map_err(|_| Problem::Listen)?;
+    let identity = identity::identity(section.identity.as_ref()).map_err(Problem::Identity)?;
     let admit = match &sign_in {
-        HostedSignIn::Oidc(oidc) => admit(&oidc.admit, Section::Oidc, Listed::Addresses)?,
-        HostedSignIn::Proxy(proxy) => proxy.admit(identity.kind())?,
-    };
-    let usage = usage::usage(&section, &admit, identity.kind())?;
-    let brand = Box::new(brand::brand(section.brand.as_ref())?);
+        HostedSignIn::Oidc(oidc) => admit(&oidc.admit, Section::Oidc, Listed::Addresses),
+        HostedSignIn::Proxy(proxy) => proxy.admit(identity.kind()),
+    }
+    .map_err(Problem::Admit)?;
+    let usage = usage::usage(&section, &admit, identity.kind()).map_err(Problem::Usage)?;
+    let brand = Box::new(brand::brand(section.brand.take()).map_err(Problem::Brand)?);
     let sharing = sharing::sharing(
         sharing::Keys {
             stores,
@@ -272,10 +228,13 @@ fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, S
         &admit,
         identity.kind(),
     )
-    .map(Box::new)?;
+    .map(Box::new)
+    .map_err(Problem::Sharing)?;
     let sign_in = match sign_in {
         HostedSignIn::Oidc(oidc_section) => hosted_oidc(&origin, oidc_section, identity, admit)?,
-        HostedSignIn::Proxy(proxy) => SignIn::Proxy(proxy::proxy(proxy, identity, admit)?),
+        HostedSignIn::Proxy(proxy) => {
+            SignIn::Proxy(proxy::proxy(proxy, identity, admit).map_err(Problem::Proxy)?)
+        }
     };
     Ok(Hosted {
         origin,
@@ -295,18 +254,13 @@ fn hosted_oidc(
     section: OidcSection,
     identity: Identity,
     admit: Admit,
-) -> Result<SignIn, String> {
-    let secret_file = match &section.client_secret_file {
-        Some(text) => secret_file(text)?,
-        None => {
-            return Err(
-                "a hosted section needs oidc.client_secret_file, the absolute path of the file that holds the client secret, because a host has no Keychain"
-                    .to_owned(),
-            );
-        }
+) -> Result<SignIn, Problem> {
+    let Some(text) = &section.client_secret_file else {
+        return Err(Problem::NoSecretFile);
     };
-    let redirect =
-        RedirectUri::try_from(origin.redirect_uri().as_str()).map_err(|error| error.to_string())?;
+    let secret_file = secret_file(text)?;
+    let redirect = RedirectUri::try_from(origin.redirect_uri().as_str())
+        .map_err(oidc_refusal(OidcKey::RedirectUri))?;
     Ok(SignIn::Oidc {
         config: oidc(&section, redirect, identity, admit)?,
         secret_file,
@@ -332,9 +286,15 @@ fn oidc(
     redirect: RedirectUri,
     identity: Identity,
     admit: Admit,
-) -> Result<OidcConfig, String> {
-    let issuer = IssuerUrl::try_from(section.issuer.as_str()).map_err(|error| error.to_string())?;
+) -> Result<OidcConfig, Problem> {
+    let issuer =
+        IssuerUrl::try_from(section.issuer.as_str()).map_err(oidc_refusal(OidcKey::Issuer))?;
     let client =
-        ClientId::try_from(section.client_id.as_str()).map_err(|error| error.to_string())?;
+        ClientId::try_from(section.client_id.as_str()).map_err(oidc_refusal(OidcKey::ClientId))?;
     Ok(OidcConfig::new(issuer, client, redirect, admit).with_identity(identity))
+}
+
+/// The refusal of the OpenID Connect value at `key`.
+fn oidc_refusal(key: OidcKey) -> impl Fn(ConfigError) -> Problem {
+    move |error| Problem::Oidc { key, error }
 }

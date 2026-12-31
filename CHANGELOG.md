@@ -36,6 +36,13 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- `hosted.brand` counts a null at `name`, `logo`, `logo_dark`, `accent`,
+  `links` or a link's `new_tab` as absent, as flare's other sections do. A
+  null `label` or `href` is still refused. Three of its refusals now use the
+  wording of every other section: an unknown key reads
+  ``hosted.brand.colour: unknown field `colour`, expected one of ...``, a
+  missing label reads ``hosted.brand.links[0]: missing field `label` ``, and
+  a key that must be text reads `hosted.brand.name must be text`.
 - The reading page holds the rendered Markdown in `<div class="rendered">`,
   and its comments read an earlier version's text from the document route.
   The page looks the same.
