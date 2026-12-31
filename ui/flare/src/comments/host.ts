@@ -6,8 +6,10 @@
 import { keepSelection } from "./pageDom.ts";
 
 export interface ReadingHost {
-  /** The article that holds the share's Markdown. */
+  /** The article that holds the page's title and the share's Markdown. */
   readonly article: HTMLElement;
+  /** The element in the article that holds the rendered Markdown alone. */
+  readonly rendered: HTMLElement;
   /** The margin beside the article, where cards on its text show on a wide page. */
   readonly margin: HTMLElement;
   /** The comments section after the article. */
@@ -19,7 +21,7 @@ export interface ReadingHost {
 /**
  * The host of `document`'s reading page, with the article and a new margin
  * put side by side in a `.with-margin` box, or undefined for a page with no
- * Markdown article, such as an uploaded HTML share's.
+ * article or no comments section.
  */
 export function readingHost(document: Document): ReadingHost | undefined {
   const article = document.querySelector<HTMLElement>("main article.doc");
@@ -28,6 +30,11 @@ export function readingHost(document: Document): ReadingHost | undefined {
   if (article === null || section === null || !Number.isInteger(version) || version < 1) {
     return undefined;
   }
+  // An uploaded HTML share's article holds a frame and no rendered
+  // Markdown, so its rendered element is an empty one outside the page,
+  // where no selection and no comment finds text.
+  const rendered =
+    article.querySelector<HTMLElement>(":scope > div.rendered") ?? document.createElement("div");
   let box = article.parentElement;
   if (!box?.classList.contains("with-margin")) {
     const made = document.createElement("div");
@@ -45,5 +52,5 @@ export function readingHost(document: Document): ReadingHost | undefined {
     margin.className = "margin";
     box.append(margin);
   }
-  return { article, margin, section, version };
+  return { article, rendered, margin, section, version };
 }

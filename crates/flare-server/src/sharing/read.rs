@@ -2,12 +2,11 @@
 //! foot links a reader to when that reader has never shared a flare.
 
 use super::convert::grant_entry;
+use super::document::Source;
 use super::{FIRST_PAGE, ResponseCount, Sharing};
-use flare_contract::Cursor;
 use flare_core::{
     AccessRequests, CommentStore, Creators, CursorStore, GrantStore, Principal, RecipientStore,
-    ResponseStore, ShareContent, ShareError, ShareId, ShareStore, ShareVersion, SharedVersion,
-    Standing, Teams, Timestamp,
+    ResponseStore, ShareError, ShareId, ShareStore, ShareVersion, Standing, Teams, Timestamp,
 };
 use flare_render::ImageSources;
 use std::fmt;
@@ -201,20 +200,18 @@ where
                     .ok_or(ReadRefusal::NotFound)
             })
             .transpose()?;
-        let shares = self.flares.shares();
-        let opened = match shares.open(who, &id, number).await {
-            Ok(opened) => opened,
+        let document = match self.document(who, &id, number).await {
+            Ok(document) => document,
             Err(ShareError::NotFound) => return Err(self.no_access(who, &id, now).await),
             Err(error) => return Err(refused(error)),
         };
-        // The head is read before the page's other reads, so the marker
-        // the page stores never covers activity the page did not read.
-        let head = self.head_cursor().await;
-        let (markdown, html) = match opened.version.content() {
-            ShareContent::Document(text) => (text.as_str().to_owned(), false),
-            ShareContent::Html(_) => (String::new(), true),
-            _ => return Err(ReadRefusal::NotFound),
+        let (markdown, images, html) = match document.source() {
+            Some(Source::Markdown { text, images }) => (text, images, false),
+            Some(Source::Html) => (String::new(), ImageSources::none(), true),
+            None => return Err(ReadRefusal::NotFound),
         };
+        let opened = &document.opened;
+        let shares = self.flares.shares();
         let with = match opened.standing {
             Standing::Owner | Standing::Admin => Some(
                 shares
@@ -236,41 +233,26 @@ where
         Ok(Reading {
             id: id.as_str().to_owned(),
             comments: self.shown_count(who, &id).await.ok(),
-            title: opened.share.title().as_str().to_owned(),
+            title: document.title().to_owned(),
             owner: opened.share.owner().as_str().to_owned(),
             own,
             asked,
             with,
-            version: opened.version.number().get(),
-            latest: opened.share.latest().get(),
+            version: document.version().get(),
+            latest: document.latest().get(),
             published: opened.version.created().as_secs(),
             markdown,
             html,
-            images: image_sources(&id, &opened.version),
+            images,
             badge: self.badge(who, opened.standing).await,
             responses: if html {
                 None
             } else {
                 self.response_count(who, &id).await
             },
-            head,
+            head: document.head.map(|cursor| cursor.to_string()),
             identity: shares.identity().as_str(),
         })
-    }
-
-    /// The activity cursor of the head, which a reading page stores as
-    /// its seen marker, or `None` when the response store did not answer.
-    async fn head_cursor(&self) -> Option<String> {
-        match self.flares.activity_head().await {
-            Ok(head) => Some(Cursor::new(head.get()).to_string()),
-            Err(error) => {
-                tracing::warn!(
-                    error = ?error,
-                    "the activity head could not be read, so the reading page stores no seen marker"
-                );
-                None
-            }
-        }
     }
 
     /// The count of the first page of the responses to `id` that `who`
@@ -291,20 +273,4 @@ where
             }
         }
     }
-}
-
-/// The file route of each image that `version` of share `id` lists, by
-/// the path its Markdown wrote.
-fn image_sources(id: &ShareId, version: &SharedVersion) -> ImageSources {
-    let number = version.number().get();
-    ImageSources::new(version.images().rows().iter().map(|row| {
-        (
-            row.path().as_str().to_owned(),
-            format!(
-                "/api/shares/{}/versions/{number}/files/{}",
-                id.as_str(),
-                row.file().as_str()
-            ),
-        )
-    }))
 }

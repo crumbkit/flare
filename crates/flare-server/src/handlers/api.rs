@@ -37,6 +37,7 @@ use std::time::UNIX_EPOCH;
 
 mod caller;
 mod delete;
+mod document;
 mod file;
 mod login;
 mod multipart;
@@ -90,6 +91,9 @@ pub(crate) enum ApiRoute {
     RemoveMembers,
     /// `GET /api/shares/{id}/responses`.
     Responses,
+    /// `GET /api/shares/{id}/document`, with `?version=n` for a version
+    /// other than the latest.
+    Document,
     /// `GET /api/activity`.
     Activity,
     /// `GET /api/comments`.
@@ -248,6 +252,13 @@ where
             };
             return Ok(served.unwrap_or_else(|refusal| refused(refusal, origin)));
         }
+        ApiRoute::Document => {
+            let served = match caller(ctx, api, credential.as_ref(), now).await {
+                Ok(who) => document::serve(ctx, api, &who, name).await,
+                Err(refusal) => Err(refusal),
+            };
+            return Ok(served.unwrap_or_else(|refusal| refused(refusal, origin)));
+        }
         ApiRoute::DeleteShare => match caller(ctx, api, credential.as_ref(), now).await {
             Ok(who) => delete::run(ctx, &who, name, now).await,
             Err(refusal) => Err(refusal),
@@ -361,6 +372,7 @@ where
         | ApiRoute::CliLogin
         | ApiRoute::CliAnswer
         | ApiRoute::ShareFile
+        | ApiRoute::Document
         | ApiRoute::DeleteShare => Err(ApiCode::BadQuery.into()),
     })
 }

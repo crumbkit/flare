@@ -11,7 +11,8 @@
 //! answers 503 `server::deadline`, and the render goes on to its end on its
 //! thread within the limits of `flare_render::article`. A panic in the
 //! render is logged as an error and answers 500 `server::fault`, as a
-//! panic in a handler does.
+//! panic in a handler does. [`render`] is the render that the document
+//! route also calls.
 
 use super::Ctx;
 use super::access;
@@ -27,6 +28,7 @@ use crate::sign_in::HostedSignIn;
 use crate::tasks;
 use flare_auth_oidc::Clock as OidcClock;
 use flare_core::{ShareId, ShareVersion};
+use flare_render::{Article, ImageSources};
 use http::StatusCode;
 use std::time::UNIX_EPOCH;
 
@@ -75,13 +77,11 @@ where
     if reading.html {
         return framed(ctx, admitted, &reading).await;
     }
-    let (markdown, images) = (reading.markdown.clone(), reading.images.clone());
-    let Some(rendered) = tasks::blocking(move || flare_render::article(&markdown, &images)).await
-    else {
-        tracing::error!("a reading page's render panicked; answered 500");
-        return Err(Code::Fault.into());
-    };
-    let article = rendered.map_err(|_| Code::CannotRender)?;
+    let rendered = render(reading.markdown.clone(), reading.images.clone()).await;
+    let article = rendered.map_err(|unrendered| match unrendered {
+        Unrendered::Panicked => Code::Fault,
+        Unrendered::TooLarge => Code::CannotRender,
+    })?;
     let reader = admitted.principal.email().map_or_else(
         || admitted.principal.id().as_str().to_owned(),
         |email| email.as_str().to_owned(),
@@ -100,6 +100,27 @@ where
     } else {
         reply
     })
+}
+
+/// Why a Markdown version has no rendered HTML.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Unrendered {
+    /// The render panicked; the panic is logged as an error.
+    Panicked,
+    /// The HTML would be larger than 4 MiB.
+    TooLarge,
+}
+
+/// Renders `markdown`, whose images load from `images`, on a blocking
+/// thread. The reading page and `GET /api/shares/{id}/document` both take
+/// their HTML from this function, so the two hold the same document.
+pub(super) async fn render(markdown: String, images: ImageSources) -> Result<Article, Unrendered> {
+    let Some(rendered) = tasks::blocking(move || flare_render::article(&markdown, &images)).await
+    else {
+        tracing::error!("a document's render panicked; answered 500");
+        return Err(Unrendered::Panicked);
+    };
+    rendered.map_err(|_| Unrendered::TooLarge)
 }
 
 /// The reading page of an uploaded HTML share: a view link for the reader,

@@ -351,6 +351,72 @@ async fn a_share_admin_outside_a_team_sees_its_grant_as_a_placeholder_in_the_lis
     );
 }
 
+#[tokio::test]
+async fn the_document_route_and_the_reading_page_admit_an_admin_a_reader_and_the_owner_and_no_stranger()
+ {
+    let person =
+        |address: &str| Principal::with_email(email(address).principal_id(), email(address));
+    let flares = Flares::new(
+        MemoryShareStore::new(),
+        MemoryGrantStore::new(),
+        MemoryResponseStore::new(),
+        MemoryCommentStore::new(),
+        MemoryCursorStore::new(),
+        AllAdmitted,
+    );
+    let ana = person("ana@example.org");
+    let id = ShareId::try_from("0123456789abcdef0123456789abcdef").unwrap();
+    let new = NewFlare::new(
+        id.clone(),
+        ShareTitle::try_from("Plan").unwrap(),
+        ShareContent::Document(DocumentText::try_from("# Plan\n").unwrap()),
+        Vec::new(),
+        Vec::new(),
+    );
+    flares.share(&ana, new, NOW).await.unwrap();
+    for (address, role) in [
+        ("bob@example.org", Role::Admin),
+        ("cy@example.org", Role::Reader),
+    ] {
+        flares
+            .shares()
+            .grant(&ana, &id, &Person::from(email(address)), role, NOW)
+            .await
+            .unwrap();
+    }
+    let api = Sharing::new(
+        flares,
+        MemoryTokenStore::default(),
+        ByIdentity(IdentityKind::Email),
+        Admit::Anyone,
+    );
+    for (address, opens) in [
+        ("ana@example.org", true),
+        ("bob@example.org", true),
+        ("cy@example.org", true),
+        ("dee@example.org", false),
+    ] {
+        let who = person(address);
+        let document = Api::document(&api, &who, &id, None).await;
+        let reading = api.read(&who, id.as_str(), None, NOW).await;
+        assert_eq!(
+            (document.is_ok(), reading.is_ok()),
+            (opens, opens),
+            "{address}"
+        );
+        match document {
+            Ok(document) => {
+                assert_eq!(document.title(), "Plan");
+                assert_eq!(document.version(), first());
+            }
+            Err(refusal) => {
+                assert_eq!(refusal, ReadRefusal::NotFound, "{address}");
+                assert_eq!(reading.err(), Some(ReadRefusal::NotFound), "{address}");
+            }
+        }
+    }
+}
+
 /// A share store that counts `owned_by` reads, and fails them while
 /// `fail_owned` is set. Every other call passes through.
 #[derive(Debug, Default, Clone)]

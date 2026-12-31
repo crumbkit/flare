@@ -587,7 +587,7 @@ async fn a_response_store_that_does_not_answer_leaves_the_page_and_the_section_f
 
 /// A flowchart in a Mermaid fence whose source is just under the 50,000
 /// bytes a diagram may have: a chain of nodes, each line one edge.
-fn long_flowchart() -> String {
+pub(crate) fn long_flowchart() -> String {
     let mut source = String::from("flowchart LR\n");
     let mut node = 0;
     loop {

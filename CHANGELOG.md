@@ -8,6 +8,12 @@ This file records the notable changes to flare. The format follows
 
 ### Added
 
+- `GET /api/shares/<id>/document` answers one version of a share as the
+  reading page shows it: the HTML of a Markdown version, or only the format
+  of an uploaded HTML version. It admits the readers that the reading page
+  admits, and refuses a version that renders to more than 4 MiB of HTML with
+  the new code `flare::documents::too_large` (422). docs/documents.md
+  describes it.
 - `flare delete <share>` deletes a share you own and everything stored
   under it, through `DELETE /api/shares/<id>`.
 - `flare delete <share> --config <path>` lets the site's operator delete
@@ -30,6 +36,9 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- The reading page holds the rendered Markdown in `<div class="rendered">`,
+  and its comments read an earlier version's text from the document route.
+  The page looks the same.
 - CI fails a pull request whose API schema breaks the one that the last
   release published, unless `schema/released/breaks.json` admits the break.
 - `flare files sweep` asks whether to finish the deletes of shares that

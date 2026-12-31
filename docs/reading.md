@@ -11,7 +11,10 @@ does not answer, the page is a 503 with a Retry link.
 ## What the server writes
 
 The server renders the Markdown itself, and the page is complete before any
-script runs. Raw HTML in the Markdown shows as text.
+script runs. Raw HTML in the Markdown shows as text. The rendered Markdown
+sits in `<div class="rendered">` after the page's own banner, line and
+title, and `GET /api/shares/<id>/document` answers the same HTML (see
+[documents.md](documents.md)).
 
 - A fenced block whose language is `mermaid` and whose first word is one of
   `flowchart`, `graph`, `sequenceDiagram`, `stateDiagram`, `classDiagram`,

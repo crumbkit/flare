@@ -664,3 +664,24 @@ fn an_older_version_of_an_html_share_offers_the_latest_and_no_comparison() {
     assert!(!page.contains("/compare"), "{page}");
     assert!(picker(&page).is_some(), "{page}");
 }
+
+#[test]
+fn the_rendered_markdown_sits_in_its_own_element_after_the_banner_the_line_and_the_title() {
+    let older = Reading {
+        version: 2,
+        latest: 3,
+        ..reading()
+    };
+    let markdown = "# Sailings\n\nTwo sail.\n";
+    let html = page(&older, markdown, None);
+    let article = flare_render::article(markdown, &flare_render::ImageSources::none()).unwrap();
+    let rendered = format!(
+        "<h1>Weather holds for the island ferry</h1>\n<div class=\"rendered\">{}</div>\n</article>",
+        article.html().as_str()
+    );
+    assert!(html.contains(&rendered), "{html}");
+    let start = html.find("<div class=\"rendered\">").unwrap();
+    for own in ["class=\"older\"", "class=\"share-meta\""] {
+        assert!(html.find(own).unwrap() < start, "{own}: {html}");
+    }
+}

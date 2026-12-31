@@ -242,6 +242,7 @@ const UNPROVOKED: &[Unprovoked<'_>] = &[
     Unprovoked::new(code("flare::activity::unavailable"), ANSWER),
     Unprovoked::area("flare", "comments", ANSWER),
     Unprovoked::area("flare", "creators", ANSWER),
+    Unprovoked::area("flare", "documents", ANSWER),
     Unprovoked::area("flare", "cursors", ANSWER),
     Unprovoked::area("flare", "grants", ANSWER),
     Unprovoked::new(code("flare::html::too_large"), SIZE),

@@ -20,6 +20,7 @@ POST /api/shares token
 GET /api/shares token
 GET /api/shares/<name>/versions/<n>/files/<file> token-or-cookie
 GET /api/shares/<name>/responses token-or-cookie
+GET /api/shares/<name>/document token-or-cookie
 GET /api/shares/<name> token
 DELETE /api/shares/<name> token
 POST /api/shares/<name>/versions token

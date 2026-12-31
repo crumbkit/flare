@@ -689,6 +689,11 @@
           "type": "string"
         },
         {
+          "const": "flare::documents::too_large",
+          "description": "This version renders to more than 4 MiB of HTML, so it cannot be shown.",
+          "type": "string"
+        },
+        {
           "const": "flare::requests::bad_body",
           "description": "The request's body is not the JSON this route takes.",
           "type": "string"
@@ -927,6 +932,42 @@
         "items"
       ],
       "type": "object"
+    },
+    "DocumentBody": {
+      "description": "What a browser shows of one version, by the version's format.",
+      "oneOf": [
+        {
+          "description": "A Markdown version, rendered.",
+          "properties": {
+            "format": {
+              "const": "markdown",
+              "type": "string"
+            },
+            "html": {
+              "description": "The rendered HTML, which the reading page shows inside its\narticle. flare escapes the author's text and writes every tag.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "format",
+            "html"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "An uploaded HTML file. The answer holds neither the file nor an\naddress of it; the reading page at `/s/{id}?version=n` shows it in\na frame.",
+          "properties": {
+            "format": {
+              "const": "html",
+              "type": "string"
+            }
+          },
+          "required": [
+            "format"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "EveryoneChoice": {
       "description": "This object tells the share's owner whether they may grant the share\nto everyone signed in. `GET /api/grants/{id}` includes it only in an\nanswer to the owner, and `kind` names each case.",
@@ -1675,6 +1716,50 @@
           "type": "object"
         }
       ]
+    },
+    "RenderedDocument": {
+      "description": "`GET /api/shares/{id}/document?version=n`: version `n` of a share the\ncaller can open, or its latest version without `n`, rendered as the\nreading page shows it.",
+      "properties": {
+        "cursor": {
+          "description": "The activity cursor read when the answer was made, which a client\nsends to `PUT /api/seen/{id}` once it shows the document. Absent\nwhen the activity store did not answer.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "document": {
+          "$ref": "#/$defs/DocumentBody",
+          "description": "The version's content as a browser shows it."
+        },
+        "latest": {
+          "description": "The number of the share's latest version.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "share": {
+          "description": "The share's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The share's title, as plain text.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The number of the version that `document` holds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "share",
+        "title",
+        "version",
+        "latest",
+        "document"
+      ],
+      "type": "object"
     },
     "Reply": {
       "description": "A reply to a comment. A reply has no replies of its own.",

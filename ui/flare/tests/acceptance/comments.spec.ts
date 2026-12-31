@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { selectInArticle } from "./select.ts";
 import { signIn } from "./session.ts";
 
 // A signed-in reader comments on a shared page and replies to the comment,
@@ -137,27 +138,6 @@ test("a signed-in reader comments on a shared page and replies, and both stay af
     fullPage: true,
   });
 });
-
-/** Selects the first run of `text` in the article, as a reader's drag would. */
-async function selectInArticle(page: Page, text: string): Promise<void> {
-  await page.evaluate((wanted) => {
-    const article = document.querySelector("main article.doc");
-    if (article === null) throw new Error("the page has no article");
-    const walker = document.createTreeWalker(article, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
-      const at = node.textContent?.indexOf(wanted) ?? -1;
-      if (at < 0) continue;
-      const range = document.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + wanted.length);
-      const selection = document.getSelection();
-      selection?.removeAllRanges();
-      selection?.addRange(range);
-      return;
-    }
-    throw new Error(`the article has no "${wanted}"`);
-  }, text);
-}
 
 /** The top of the reader's selection in the viewport. */
 async function selectionTop(page: Page): Promise<number> {

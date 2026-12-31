@@ -8,7 +8,7 @@ import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { readingHost } from "./host.ts";
-import { readPage } from "./pageDom.ts";
+import { readDocument } from "./pageDom.ts";
 import { CommentsSection } from "./Section.tsx";
 import { owner, testServer, type WireAnchor, type WireComment } from "./testServer.ts";
 
@@ -26,14 +26,14 @@ const version3 = `<h2>When a sailing is held</h2>
 
 /** The reading page the server writes around the Markdown `body` of `version`. */
 function readingPage(body: string, version: number): string {
-  return `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>${owner}</b> · version ${version}</div></div><h1>Sailings</h1>\n${body}</article><section id="comments" class="comments" data-flare="f1" data-version="${version}" data-owner="${owner}"></section></main>`;
+  return `<main class="screen"><article class="doc"><div class="share-meta"><div class="line">Shared by <b>${owner}</b> · version ${version}</div></div><h1>Sailings</h1>\n<div class="rendered">${body}</div>\n</article><section id="comments" class="comments" data-flare="f1" data-version="${version}" data-owner="${owner}"></section></main>`;
 }
 
 /** The anchor that selecting `quote` on `body` makes on `version`. */
 function anchorIn(body: string, quote: string, version: number): WireAnchor {
-  const scratch = document.createElement("article");
+  const scratch = document.createElement("div");
   scratch.innerHTML = body;
-  const page = readPage(scratch);
+  const page = readDocument(scratch);
   const start = page.text.text.indexOf(quote);
   const placeOf = (at: number) => page.text.places[at] ?? { piece: 0, offset: 0 };
   const made = selectAnchor(
@@ -80,6 +80,7 @@ interface Shown {
   readonly version?: number;
   readonly narrow?: boolean;
   readonly thread?: WireComment[];
+  /** The rendered Markdown of each version that the document route answers. */
   readonly pages?: Record<number, string>;
   /** Holds the answer to the first read of the comments until `release`. */
   readonly hold?: boolean;
@@ -99,7 +100,7 @@ function show({
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   }));
-  const server = testServer(thread, NOW, pages ?? { 2: readingPage(version2, 2) });
+  const server = testServer(thread, NOW, pages ?? { 2: version2 });
   if (hold) server.next.read.push("hold");
   vi.stubGlobal("fetch", server.fetch);
   const host = readingHost(document);
@@ -449,20 +450,17 @@ describe("artboard 10: moved, on a later version", () => {
 });
 
 describe("unchanged text, on a later version", () => {
-  it("shows no moved note when version 1 now has the banner of an older version", async () => {
-    const banner =
-      '<div class="older" role="note"><span>You are reading version 1. The latest is version 2.</span><span class="row"><a href="/s/f1">Read the latest</a><a href="/s/f1/compare?from=1&amp;to=2">Compare with the latest</a></span></div>';
-    const older = readingPage(version2, 1).replace(
-      '<article class="doc">',
-      `<article class="doc">\n${banner}\n`,
-    );
+  it("shows no moved note when the document route answers version 1 with the same text", async () => {
     const thread = comments()
       .slice(0, 1)
       .map((comment) => ({ ...comment, anchor: anchorIn(version2, held, 1) }));
-    show({ version: 2, thread, pages: { 1: older } });
+    const server = show({ version: 2, thread, pages: { 1: version2 } });
     const aside = await waitFor(() => margin("Comments on this page's text"));
     // The mark shows once version 1's text has loaded and placed the comment.
     await waitFor(() => expect(marks("anchor")).toBe(held));
+    expect(server.fetch).toHaveBeenCalledWith("/api/shares/f1/document?version=1", {
+      credentials: "same-origin",
+    });
     expect(aside).toHaveTextContent("mei.tanaka@example.com");
     expect(within(aside).queryByText(/The text has moved/)).toBeNull();
   });
@@ -519,5 +517,42 @@ describe("artboard 13: phone, outdated", () => {
     expect(cards[0]).toContain("priya.nair@example.com");
     expect(cards[0]).toContain(`"${knots}"`);
     expect(cards[1]).toContain("This reads well.");
+  });
+});
+
+describe("an uploaded HTML share", () => {
+  it("lists its comments and matches no text to them, since its page holds no rendered Markdown", async () => {
+    const [anchored, , whole] = comments();
+    if (anchored?.anchor === undefined || whole === undefined) throw new Error("no comments");
+    const thread = [{ ...anchored, anchor: { ...anchored.anchor, version: 1 } }, whole];
+    document.body.innerHTML = `<main class="screen"><article class="doc"><h1>Plan</h1><div class="mat"><div class="cap"><span>Page content, uploaded by its owner</span><span>Version 1, 2 KB</span></div><iframe sandbox="allow-scripts" class="frame" title="Uploaded page"></iframe></div></article><section id="comments" class="comments" data-flare="f1" data-version="1" data-owner="${owner}"></section></main>`;
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: () => undefined,
+      removeEventListener: () => undefined,
+    }));
+    const server = testServer(thread, NOW, {});
+    vi.stubGlobal("fetch", server.fetch);
+    const host = readingHost(document);
+    if (host === undefined) throw new Error("the page has no article");
+    render(
+      <QueryClientProvider
+        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+      >
+        <CommentsSection
+          flare="f1"
+          owner={owner}
+          page={host}
+          now={() => Date.parse(NOW)}
+          timeZone="UTC"
+        />
+      </QueryClientProvider>,
+      { container: host.section },
+    );
+    await screen.findByText("This reads well.");
+    expect(await screen.findByText("mei.tanaka@example.com")).toBeInTheDocument();
+    expect(document.querySelector("section#comments")).toHaveTextContent("2 comments");
+    expect(document.querySelectorAll("mark")).toHaveLength(0);
   });
 });

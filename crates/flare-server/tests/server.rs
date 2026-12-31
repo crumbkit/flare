@@ -97,6 +97,8 @@ mod comments;
 mod compare;
 #[path = "server/delete.rs"]
 mod delete;
+#[path = "server/document.rs"]
+mod document;
 #[path = "server/domain_rule.rs"]
 mod domain_rule;
 #[path = "server/headers.rs"]

@@ -65,6 +65,8 @@ fn the_schema_names_every_request_response_and_problem_type() {
         "NewComment",
         "CommentEdit",
         "NamedCursor",
+        "RenderedDocument",
+        "DocumentBody",
     ] {
         assert!(defs.contains_key(name), "{name} is missing");
     }
@@ -236,4 +238,72 @@ fn the_schema_names_the_audiences_and_reading_accepts_an_audience_a_later_server
             audience: "a-later-audience".to_owned()
         }
     );
+}
+
+#[test]
+fn a_rendered_document_holds_the_html_of_a_markdown_version_and_only_the_format_of_an_html_one() {
+    use flare_contract::{Cursor, DocumentBody, RenderedDocument};
+    let markdown = RenderedDocument {
+        share: "f1".to_owned(),
+        title: "Sailings".to_owned(),
+        version: 1,
+        latest: 2,
+        cursor: Some(Cursor::new(42)),
+        document: DocumentBody::Markdown {
+            html: "<p>One sails.</p>\n".to_owned(),
+        },
+    };
+    let written = serde_json::to_value(&markdown).unwrap();
+    assert_eq!(
+        written,
+        serde_json::json!({
+            "share": "f1",
+            "title": "Sailings",
+            "version": 1,
+            "latest": 2,
+            "cursor": "fc1.AAAAAAAAACo",
+            "document": {"format": "markdown", "html": "<p>One sails.</p>\n"},
+        })
+    );
+    assert_eq!(
+        serde_json::from_value::<RenderedDocument>(written).unwrap(),
+        markdown
+    );
+    let html = RenderedDocument {
+        cursor: None,
+        document: DocumentBody::Html {},
+        ..markdown
+    };
+    let written = serde_json::to_value(&html).unwrap();
+    assert_eq!(written["document"], serde_json::json!({"format": "html"}));
+    assert!(written.get("cursor").is_none(), "{written}");
+}
+
+#[test]
+fn the_schema_of_a_rendered_document_names_each_format_and_writes_the_cursor_as_text() {
+    let generated: serde_json::Value = serde_json::from_str(&schema::generate()).unwrap();
+    let defs = &generated["$defs"];
+    let document = &defs["RenderedDocument"];
+    let mut required: Vec<&str> = document["required"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(serde_json::Value::as_str)
+        .collect();
+    required.sort_unstable();
+    assert_eq!(
+        required,
+        ["document", "latest", "share", "title", "version"]
+    );
+    assert_eq!(
+        document["properties"]["cursor"]["type"],
+        serde_json::json!(["string", "null"])
+    );
+    let formats: Vec<&str> = defs["DocumentBody"]["oneOf"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|variant| variant["properties"]["format"]["const"].as_str())
+        .collect();
+    assert_eq!(formats, ["markdown", "html"]);
 }
