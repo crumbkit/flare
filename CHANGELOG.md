@@ -115,6 +115,13 @@ This file records the notable changes to flare. The format follows
   stored person id that starts with `team:`, and a grant item of a shape
   flare never writes, read as malformed.
 
+### Fixed
+
+- The sharing dialog keeps a row's "Remove access for …?" question, and a
+  removal under way, when it reads the list of grants again after a Share.
+  A row being removed stays in its place until a later read, and a person
+  shared with again after a removal shows as an ordinary row.
+
 ## [0.1.0] - 2026-12-27
 
 The first release.
