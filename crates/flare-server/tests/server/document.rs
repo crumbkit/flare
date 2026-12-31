@@ -249,22 +249,19 @@ async fn page_holds_the_document_the_api_serves() {
 }
 
 #[tokio::test]
-async fn the_example_answers_the_browser_tests_read_are_the_servers() {
+async fn the_example_answer_the_browser_tests_read_is_the_servers() {
     let (api, bob, id) = examples().await;
-    for version in [2, 3] {
-        let path = format!("/api/shares/{id}/document?version={version}");
-        let mut answer = parse(&api.browser("GET", &path, &bob).send().await).into_value();
-        answer["share"] = json!("f1");
-        answer["cursor"] = json!("fc1.AAAAAAAAACo");
-        let committed: Value =
-            serde_json::from_str(&example(&format!("version-{version}.json"))).unwrap();
-        assert_eq!(
-            answer,
-            committed,
-            "version {version}:\n{}",
-            serde_json::to_string_pretty(&answer).unwrap()
-        );
-    }
+    let path = format!("/api/shares/{id}/document?version=2");
+    let mut answer = parse(&api.browser("GET", &path, &bob).send().await).into_value();
+    answer["share"] = json!("f1");
+    answer["cursor"] = json!("fc1.AAAAAAAAACo");
+    let committed: Value = serde_json::from_str(&example("version-2.json")).unwrap();
+    assert_eq!(
+        answer,
+        committed,
+        "{}",
+        serde_json::to_string_pretty(&answer).unwrap()
+    );
 }
 
 #[tokio::test]

@@ -165,6 +165,46 @@ fn an_article_holds_only_the_elements_and_attributes_that_a_page_may_insert() {
         "circle", "defs", "ellipse", "g", "line", "marker", "path", "polygon", "polyline", "rect",
         "style", "svg", "text", "tspan",
     ];
+    // Every attribute the renderer and the diagrams write today. A new one
+    // fails this test until it is read and added here.
+    const ATTRIBUTES: [&str; 36] = [
+        "alt",
+        "aria-label",
+        "aria-roledescription",
+        "class",
+        "d",
+        "data-copy",
+        "data-diagram",
+        "data-id",
+        "data-lang",
+        "fill",
+        "fill-opacity",
+        "font-size",
+        "font-weight",
+        "height",
+        "hidden",
+        "href",
+        "role",
+        "rx",
+        "src",
+        "start",
+        "stroke",
+        "stroke-dasharray",
+        "stroke-linecap",
+        "stroke-linejoin",
+        "stroke-width",
+        "style",
+        "tabindex",
+        "text-anchor",
+        "title",
+        "type",
+        "viewbox",
+        "width",
+        "x",
+        "xml:space",
+        "xmlns",
+        "y",
+    ];
     const LINKING: [&str; 2] = ["href", "src"];
     let mut markdown = EVERY_ELEMENT.to_owned();
     let diagrams = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/diagrams");
@@ -197,12 +237,11 @@ fn an_article_holds_only_the_elements_and_attributes_that_a_page_may_insert() {
         .filter(|name| !PROSE.contains(&name.as_str()) && !DRAWING.contains(&name.as_str()))
         .collect();
     assert!(other.is_empty(), "{other:?} of {elements:?}");
-    assert!(
-        !attributes
-            .iter()
-            .any(|name| name.starts_with("on") || name == "srcdoc"),
-        "{attributes:?}"
-    );
+    let other: Vec<_> = attributes
+        .iter()
+        .filter(|name| !ATTRIBUTES.contains(&name.as_str()))
+        .collect();
+    assert!(other.is_empty(), "{other:?} of {attributes:?}");
     assert_eq!(
         addresses,
         [

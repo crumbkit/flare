@@ -35,10 +35,18 @@ A Markdown version answers its HTML:
 }
 ```
 
-A version that is an uploaded HTML file answers only its format:
+A version that is an uploaded HTML file answers only its format in
+`document`, with no file and no address of one:
 
 ```json
-{ "format": "html" }
+{
+  "share": "4f1c2a9b7d3e4f60a1b2c3d4e5f60718",
+  "title": "Plan",
+  "version": 1,
+  "latest": 1,
+  "cursor": "fc1.AAAAAAAAACo",
+  "document": { "format": "html" }
+}
 ```
 
 - `version` is the version that `document` holds, and `latest` is the
