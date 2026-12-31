@@ -280,25 +280,19 @@ impl StateFile {
 /// The text of `file` at `path`, at most its limit in bytes, or `None`
 /// when there is no file.
 fn read_capped(file: StateFile, path: &Path) -> Result<Option<String>, Failed> {
-    use std::io::{ErrorKind, Read as _};
+    use std::io::ErrorKind;
     let limit = file.limit();
-    let opened = match std::fs::File::open(path) {
-        Ok(opened) => opened,
+    let bytes = match crumbkit_durable::read_capped(path, limit) {
+        Ok(bytes) => bytes,
         Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) if error.kind() == ErrorKind::FileTooLarge => {
+            return Err(file.refused(path, format!("it is longer than {limit} bytes")));
+        }
         Err(error) => return Err(file.unusable(path, error)),
     };
-    let mut text = String::new();
-    opened
-        .take(limit + 1)
-        .read_to_string(&mut text)
-        .map_err(|error| match error.kind() {
-            ErrorKind::InvalidData => file.refused(path, error),
-            _ => file.unusable(path, error),
-        })?;
-    if u64::try_from(text.len()).unwrap_or(u64::MAX) > limit {
-        return Err(file.refused(path, format!("it is longer than {limit} bytes")));
-    }
-    Ok(Some(text))
+    String::from_utf8(bytes)
+        .map(Some)
+        .map_err(|_| file.refused(path, "it is not UTF-8 text"))
 }
 
 /// Replaces `file` at `path` with `bytes`, mode 0600, creating its
