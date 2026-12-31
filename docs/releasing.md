@@ -46,6 +46,24 @@ Only the owner cuts a release.
    `RELEASED_SHAPES=freeze cargo test -p flare-cli --test conventions released`
    and commits the files it changes under crates/flare-cli/tests/, so
    tests/released/ holds the document shapes that the new version publishes.
+   It also copies the API schema to the released copy and empties the list
+   of agreed breaks:
+
+   ```sh
+   cp schema/flare-api.schema.json schema/released/flare-api.schema.json
+   printf '{\n  "breaks": []\n}\n' > schema/released/breaks.json
+   ```
+
+   The test in crates/flare-contract/tests/released/ then compares each
+   later pull request with the schema that this version publishes. Until
+   the next release, a dated entry in schema/released/breaks.json, with the
+   break's place `at` and a reason, admits one intended break. Some changes that
+   leave the wire unchanged also need an entry, because the test compares
+   `$ref` names and limits exactly: a renamed Rust type, a field moved into
+   its own type, and a request number whose type or range widens. Two
+   harmless request widenings also need an entry: a request enum that becomes
+   a free value, and a request variant or array item that gains a type, such
+   as an item of type string that may now be null.
 2. Run a full audit of the repository. Before the tag, every high or medium
    result of the audit is resolved or recorded as an accepted risk.
 3. Tag the merge commit on main:

@@ -1,0 +1,2590 @@
+{
+  "$defs": {
+    "AccessRequestList": {
+      "description": "`GET /api/access-requests`: the live requests on every flare the\ncaller owns, newest first, at most 100.",
+      "properties": {
+        "items": {
+          "description": "The requests, newest first.",
+          "items": {
+            "$ref": "#/$defs/AccessRequestRow"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Whether more live requests exist than the 100 newest that the list\nholds.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "more"
+      ],
+      "type": "object"
+    },
+    "AccessRequestRow": {
+      "description": "One person's live request for access to a flare the caller owns.",
+      "properties": {
+        "asked": {
+          "description": "When the person asked, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "flare": {
+          "description": "The id of the flare the person asked to read.",
+          "type": "string"
+        },
+        "requester": {
+          "description": "The identifier of the person who asked.",
+          "type": "string"
+        },
+        "title": {
+          "description": "The flare's title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "requester",
+        "flare",
+        "title",
+        "asked"
+      ],
+      "type": "object"
+    },
+    "ActivityItem": {
+      "description": "One item of the activity feed, tagged by `kind`.",
+      "oneOf": [
+        {
+          "description": "A share that responds to a flare with `--re`.",
+          "properties": {
+            "also": {
+              "description": "The other flares it responds to that the caller can open.",
+              "items": {
+                "$ref": "#/$defs/FlareRef"
+              },
+              "type": "array"
+            },
+            "at": {
+              "description": "When it named the flare, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "flare": {
+              "description": "The flare it responds to.",
+              "type": "string"
+            },
+            "format": {
+              "$ref": "#/$defs/Format",
+              "description": "Its markup."
+            },
+            "kind": {
+              "const": "response",
+              "type": "string"
+            },
+            "owner": {
+              "description": "Its owner's identifier.",
+              "type": "string"
+            },
+            "response": {
+              "description": "The id of the response: the flare that answers `flare`.",
+              "type": "string"
+            },
+            "title": {
+              "description": "Its title.",
+              "type": "string"
+            },
+            "version": {
+              "description": "The version of the flare it responds to.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "kind",
+            "flare",
+            "response",
+            "title",
+            "format",
+            "owner",
+            "version",
+            "at",
+            "also"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A comment on a flare.",
+          "properties": {
+            "at": {
+              "description": "When it was written, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "body": {
+              "description": "Its text.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The identifier of the person who wrote it.",
+              "type": "string"
+            },
+            "comment": {
+              "description": "The comment's id.",
+              "type": "string"
+            },
+            "flare": {
+              "description": "The flare.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "comment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "flare",
+            "comment",
+            "by",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A reply to a comment.",
+          "properties": {
+            "at": {
+              "description": "When it was written, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "body": {
+              "description": "Its text.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The identifier of the person who wrote it.",
+              "type": "string"
+            },
+            "comment": {
+              "description": "The reply's id.",
+              "type": "string"
+            },
+            "flare": {
+              "description": "The flare.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "reply",
+              "type": "string"
+            },
+            "parent": {
+              "description": "The comment it answers.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "flare",
+            "comment",
+            "parent",
+            "by",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A comment or reply whose author changed its text.",
+          "properties": {
+            "at": {
+              "description": "When it changed, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "body": {
+              "description": "Its text now.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The identifier of the person who wrote it.",
+              "type": "string"
+            },
+            "comment": {
+              "description": "The comment's id.",
+              "type": "string"
+            },
+            "flare": {
+              "description": "The flare.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "edited",
+              "type": "string"
+            },
+            "parent": {
+              "description": "The comment a reply answers; none for a comment.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "flare",
+            "comment",
+            "by",
+            "body",
+            "at"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A comment or reply whose author deleted it.",
+          "properties": {
+            "at": {
+              "description": "When it was deleted, in RFC 3339 UTC.",
+              "type": "string"
+            },
+            "by": {
+              "description": "The identifier of the person who wrote it.",
+              "type": "string"
+            },
+            "comment": {
+              "description": "The comment's id.",
+              "type": "string"
+            },
+            "flare": {
+              "description": "The flare.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "deleted",
+              "type": "string"
+            },
+            "parent": {
+              "description": "The comment a reply answers; none for a comment.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "flare",
+            "comment",
+            "by",
+            "at"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ActivityPage": {
+      "description": "`GET /api/activity?flare=<id>&since=<cursor>&since_last=<name>&limit=N`.",
+      "properties": {
+        "cursor": {
+          "description": "The cursor to pass as `since` next time.",
+          "type": "string"
+        },
+        "items": {
+          "description": "The items, oldest first.",
+          "items": {
+            "$ref": "#/$defs/ActivityItem"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Whether more items follow the cursor now.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "cursor",
+        "more"
+      ],
+      "type": "object"
+    },
+    "Anchor": {
+      "additionalProperties": false,
+      "description": "The text on a Markdown flare that a comment is about.",
+      "properties": {
+        "prefix": {
+          "description": "Up to 64 characters of page text just before the quote.",
+          "type": "string"
+        },
+        "quote": {
+          "description": "The selected page text, 3 to 500 characters, with each run of\nwhitespace as one space.",
+          "type": "string"
+        },
+        "suffix": {
+          "description": "Up to 64 characters of page text just after the quote.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of the flare the text was selected on.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "quote",
+        "prefix",
+        "suffix",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ApiCode": {
+      "description": "The codes of the JSON API's refusals.",
+      "oneOf": [
+        {
+          "const": "flare::shares::not_found",
+          "description": "No flare with this id is shared with you.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::not_a_creator",
+          "description": "Only the deployment's creators may share.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::invalid",
+          "description": "The share's title or content is not valid.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_large",
+          "description": "A Markdown share holds at most 256 KiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::forbidden",
+          "description": "Your role on this flare does not let you make this change.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_many",
+          "description": "You own as many shares as one person may.",
+          "type": "string"
+        },
+        {
+          "const": "flare::versions::too_many",
+          "description": "A share holds at most 100 versions.",
+          "type": "string"
+        },
+        {
+          "const": "flare::versions::kind_changed",
+          "description": "A new version holds the kind of file that its share holds: Markdown or HTML.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::too_many_flares",
+          "description": "A request names at most 16 flares.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::partly_shared",
+          "description": "The share was created, and some of its grants or responses were not written.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::no_email",
+          "description": "Your sign-in has no verified email address.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::no_username",
+          "description": "Your sign-in has no username, and this deployment names people by username.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::bad_cursor",
+          "description": "The cursor is not one this flare wrote for this list of shares.",
+          "type": "string"
+        },
+        {
+          "const": "flare::shares::unavailable",
+          "description": "The share stores did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::everyone_unbounded",
+          "description": "This deployment admits anyone to sign in, so a flare cannot be opened to everyone.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_found",
+          "description": "No team with this name has you as a member.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::invalid_name",
+          "description": "A team's name is 1 to 40 lowercase letters, digits and dashes.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::name_taken",
+          "description": "A team with this name exists, or is being deleted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_a_member",
+          "description": "A team passes only to one of its members.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::not_a_creator",
+          "description": "Only the deployment's creators may create a team.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::forbidden",
+          "description": "Only the team's owner may make this change.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::owner_cannot_leave",
+          "description": "The team's owner cannot leave the team.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_members",
+          "description": "A team has at most 256 members.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_owned",
+          "description": "One person owns at most 20 teams.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::too_many_joined",
+          "description": "One person belongs to at most 32 teams.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::managed_elsewhere",
+          "description": "This deployment manages its teams in its own directory, so flare cannot change them.",
+          "type": "string"
+        },
+        {
+          "const": "flare::teams::unavailable",
+          "description": "The team store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::too_many",
+          "description": "A flare is shared with at most 256 people.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::changed",
+          "description": "A grant changed while yours was written.",
+          "type": "string"
+        },
+        {
+          "const": "flare::grants::through_team",
+          "description": "This flare reaches you through a team or an everyone grant, so you hold no grant of your own to leave.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::not_an_address",
+          "description": "Each --with names an email address on this deployment.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::not_a_username",
+          "description": "Each --with names a username on this deployment.",
+          "type": "string"
+        },
+        {
+          "const": "flare::recipients::unavailable",
+          "description": "The recipients directory did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::creators::unavailable",
+          "description": "The directory that says who may share did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::sign_in_needed",
+          "description": "Your token is missing, unknown, expired or revoked, or this server no longer admits its owner.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::code_refused",
+          "description": "This server refused the login code. It may be unknown, already used or expired, or its owner may no longer be admitted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::not_found",
+          "description": "You hold no token with this id.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::unavailable",
+          "description": "The token store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::activity::bad_cursor",
+          "description": "The cursor is not one this flare wrote.",
+          "type": "string"
+        },
+        {
+          "const": "flare::responses::bad_cursor",
+          "description": "The cursor is not one this flare wrote for this flare's responses.",
+          "type": "string"
+        },
+        {
+          "const": "flare::activity::unavailable",
+          "description": "The activity store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::inbox::unavailable",
+          "description": "A store did not answer, so the Inbox could not say what is new.",
+          "type": "string"
+        },
+        {
+          "const": "flare::markers::unavailable",
+          "description": "The seen store did not answer, so the flare may still show as new.",
+          "type": "string"
+        },
+        {
+          "const": "flare::suggestions::unavailable",
+          "description": "Your list of past recipients did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::not_found",
+          "description": "No comment with this id is visible to you.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::not_author",
+          "description": "Only a comment's author edits or deletes it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::reply_depth",
+          "description": "A reply has no replies.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::invalid",
+          "description": "A comment is 1 to 8,000 characters of plain text.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_on_reply",
+          "description": "A reply quotes no text of the page; only a comment does.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_kind",
+          "description": "Only a Markdown flare's text can be quoted.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::anchor_invalid",
+          "description": "A quote is 3 to 500 characters with at most 64 characters of page text on each side, from a version of the flare.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::too_many",
+          "description": "A flare holds at most 2,000 comments and replies.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::too_many_yours",
+          "description": "One person writes at most 200 comments and replies on a flare; its owner has no such limit.",
+          "type": "string"
+        },
+        {
+          "const": "flare::comments::unavailable",
+          "description": "The comment store did not answer.",
+          "type": "string"
+        },
+        {
+          "const": "flare::cursors::not_found",
+          "description": "You have saved no cursor with this name.",
+          "type": "string"
+        },
+        {
+          "const": "flare::cursors::too_many",
+          "description": "A person keeps at most 32 named cursors.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_large",
+          "description": "An image holds at most 5 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_many",
+          "description": "A document carries at most 10 images.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::bad_path",
+          "description": "An image's name is a relative path inside the document's folder.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::duplicate",
+          "description": "Two images in one request have the same path.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::unused",
+          "description": "The request carries an image that the document does not show.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::format_refused",
+          "description": "flare accepts PNG, JPEG, GIF and WebP images.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::unreadable",
+          "description": "An image's file is damaged or cut short.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::not_an_image",
+          "description": "An image's file does not decode as the format it starts as.",
+          "type": "string"
+        },
+        {
+          "const": "flare::images::too_many_pixels",
+          "description": "An image is at most 16,384 pixels on a side and 40 million pixels in all, and decodes in at most 256 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::no_content_host",
+          "description": "This deployment has no content host, so it cannot serve uploaded HTML.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::too_large",
+          "description": "An uploaded HTML file holds at most 4 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::not_utf8",
+          "description": "An uploaded HTML file must be valid UTF-8.",
+          "type": "string"
+        },
+        {
+          "const": "flare::html::needs_form",
+          "description": "An HTML share is uploaded as a multipart form with an html part.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::bad_body",
+          "description": "The request's body is not the JSON this route takes.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::bad_query",
+          "description": "The request's query is missing a value or holds a malformed one.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::not_found",
+          "description": "This server has no API at this path.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::method_not_allowed",
+          "description": "This API path does not take that method.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::wrong_host",
+          "description": "The request's Host header is not this server's address.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::not_this_machine",
+          "description": "The request did not come from this machine.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::wrong_origin",
+          "description": "The request's Origin, Sec-Fetch or Content-Type headers do not show that a page of this site sent it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::headers_too_large",
+          "description": "The request's headers are larger than 32 KiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::body_too_large",
+          "description": "The request's body is larger than 1 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::upload_too_large",
+          "description": "The request's body, a document with its images or an HTML file, is larger than 4 MiB.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::slow_body",
+          "description": "The request's body took longer than 10 seconds to arrive.",
+          "type": "string"
+        },
+        {
+          "const": "flare::requests::unreadable_body",
+          "description": "The request's body could not be read to its end.",
+          "type": "string"
+        },
+        {
+          "const": "flare::tokens::bad_credential",
+          "description": "The request's credential is malformed or repeated.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::busy",
+          "description": "The server is busy, so it did not start the request.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::deadline",
+          "description": "The request took longer than 30 seconds, and the server stopped it.",
+          "type": "string"
+        },
+        {
+          "const": "flare::server::fault",
+          "description": "The server failed while answering. The failure is in its log.",
+          "type": "string"
+        },
+        {
+          "const": "flare::search::invalid",
+          "description": "The search has an error, so it did not run.",
+          "type": "string"
+        },
+        {
+          "const": "flare::search::unknown_person",
+          "description": "The search names a person this server does not know.",
+          "type": "string"
+        }
+      ]
+    },
+    "Audience": {
+      "anyOf": [
+        {
+          "const": "admitted",
+          "description": "The audience is every person on the deployment's email list.",
+          "type": "string"
+        },
+        {
+          "const": "signed-in",
+          "description": "The audience is every person with an account on the deployment.",
+          "type": "string"
+        },
+        {
+          "description": "The audience is every signed-in person whose address is at this mail domain, such as `example.com`.",
+          "type": "string"
+        }
+      ],
+      "description": "An everyone grant opens a share to the people of its audience: a mail domain, `admitted` or `signed-in`."
+    },
+    "Comment": {
+      "description": "A top-level comment with its replies.",
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The page text it is about; absent for a comment on the whole flare\nand once deleted."
+        },
+        "at": {
+          "description": "When it was written, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "body": {
+          "description": "This field contains the comment's text. If its author deleted the\ncomment, the field is absent, and that absence means the comment\nwas deleted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "description": "The identifier of the person who wrote it.",
+          "type": "string"
+        },
+        "edited": {
+          "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flare": {
+          "description": "The flare it is on.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The comment's id.",
+          "type": "string"
+        },
+        "replies": {
+          "description": "Its replies, oldest first.",
+          "items": {
+            "$ref": "#/$defs/Reply"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "flare",
+        "by",
+        "at",
+        "replies"
+      ],
+      "type": "object"
+    },
+    "CommentEdit": {
+      "additionalProperties": false,
+      "description": "`PATCH /api/comments/{id}`: the new text.",
+      "properties": {
+        "body": {
+          "description": "The text, 1 to 8,000 characters.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object"
+    },
+    "CommentOrReply": {
+      "description": "The answer to writing, editing or deleting one comment or reply, tagged\nby `kind`.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/Comment",
+          "description": "A comment, with no replies in a write's answer.",
+          "properties": {
+            "kind": {
+              "const": "comment",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "$ref": "#/$defs/Reply",
+          "description": "A reply.",
+          "properties": {
+            "kind": {
+              "const": "reply",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CommentThread": {
+      "description": "`GET /api/comments?flare=<id>`: a flare's comments with their replies,\noldest first.",
+      "properties": {
+        "flare": {
+          "description": "The flare.",
+          "type": "string"
+        },
+        "items": {
+          "description": "Its comments, oldest first.",
+          "items": {
+            "$ref": "#/$defs/Comment"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "items"
+      ],
+      "type": "object"
+    },
+    "EveryoneChoice": {
+      "description": "This object tells the share's owner whether they may grant the share\nto everyone signed in. `GET /api/grants/{id}` includes it only in an\nanswer to the owner, and `kind` names each case.",
+      "oneOf": [
+        {
+          "description": "The owner can grant this share to everyone signed in on this\ndeployment.",
+          "properties": {
+            "audience": {
+              "$ref": "#/$defs/Audience",
+              "description": "This field gives the audience that an everyone grant would\nrecord: a mail domain, `admitted` for the deployment's email\nlist, or `signed-in`."
+            },
+            "kind": {
+              "const": "available",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "audience"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "This deployment refuses an everyone grant.",
+          "properties": {
+            "code": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/ApiCode"
+                },
+                {
+                  "description": "A code that a newer server added.",
+                  "type": "string"
+                }
+              ],
+              "description": "This field gives the code of the refusal that an everyone grant\nwould get, such as `flare::grants::everyone_unbounded`."
+            },
+            "kind": {
+              "const": "refused",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "code"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ExchangeRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/tokens/exchange`: a login code for a token.",
+      "properties": {
+        "code": {
+          "description": "The one-use code the browser handed to the CLI.",
+          "type": "string"
+        },
+        "label": {
+          "description": "The token's label, such as the name of the Mac.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "label"
+      ],
+      "type": "object"
+    },
+    "FieldKind": {
+      "description": "What a field's values are.",
+      "oneOf": [
+        {
+          "const": "keyword",
+          "description": "One of the listed values.",
+          "type": "string"
+        },
+        {
+          "const": "person",
+          "description": "A person: `me`, an email address or a name the server knows.",
+          "type": "string"
+        }
+      ]
+    },
+    "FlareRef": {
+      "description": "A flare that a response also responds to, which the caller can open.",
+      "properties": {
+        "id": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "title"
+      ],
+      "type": "object"
+    },
+    "Format": {
+      "description": "The markup of a share's content.",
+      "oneOf": [
+        {
+          "const": "markdown",
+          "description": "Markdown, which every deployment serves.",
+          "type": "string"
+        },
+        {
+          "const": "html",
+          "description": "An uploaded HTML file, which a deployment with a content host serves\nin a sandboxed frame. It travels as a multipart upload, never as the\nJSON `content` field.",
+          "type": "string"
+        }
+      ]
+    },
+    "GrantEntry": {
+      "description": "One grant of a share.",
+      "properties": {
+        "audience": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Audience"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "This field gives the audience of an everyone grant: a mail domain,\n`admitted` for the deployment's email list, or `signed-in` for\nevery account holder."
+        },
+        "created": {
+          "description": "When the grant was first written, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "granted_by": {
+          "description": "Who wrote the grant's current role.",
+          "type": "string"
+        },
+        "grantee": {
+          "description": "The person's identifier, `team:<name>` or `everyone`. A grant to a\nteam that the caller, a share admin, does not belong to shows\n`team:*`, so no one outside a team learns its name.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/GranteeKind",
+          "description": "Who the grant is to."
+        },
+        "role": {
+          "$ref": "#/$defs/GrantRole",
+          "description": "The grant's role; a team or everyone grant is always `reader`."
+        },
+        "state": {
+          "$ref": "#/$defs/GrantState",
+          "description": "Whether the grant opens the share."
+        }
+      },
+      "required": [
+        "grantee",
+        "kind",
+        "role",
+        "state",
+        "granted_by",
+        "created"
+      ],
+      "type": "object"
+    },
+    "GrantList": {
+      "description": "`GET /api/grants/{id}`: a share's grants, for its owner and its admins.",
+      "properties": {
+        "everyone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/EveryoneChoice"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the owner may choose about everyone signed in. Only the share's\nowner gets it; an admin's list leaves it out."
+        },
+        "flare": {
+          "description": "The id of the flare the grants are on.",
+          "type": "string"
+        },
+        "items": {
+          "description": "The grants, oldest first.",
+          "items": {
+            "$ref": "#/$defs/GrantEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "items"
+      ],
+      "type": "object"
+    },
+    "GrantRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/grants/{id}`: more people, teams or everyone, or more flares\nthe share responds to.",
+      "properties": {
+        "re": {
+          "default": [],
+          "description": "The ids of more flares the share responds to. Only its owner names\nthem.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "with": {
+          "default": [],
+          "description": "Who to share with: each a person's identifier, `team:<name>` for a\nteam the caller belongs to, or `everyone`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "GrantRole": {
+      "description": "This field names the role that a grant gives. The owner has no grant,\nso `owner` is never a grant role.",
+      "oneOf": [
+        {
+          "const": "admin",
+          "description": "An admin can read the share, list its grants, and grant or revoke\nreader access.",
+          "type": "string"
+        },
+        {
+          "const": "reader",
+          "description": "A reader can read the share.",
+          "type": "string"
+        }
+      ]
+    },
+    "GrantState": {
+      "description": "Whether a grant opens the share.",
+      "oneOf": [
+        {
+          "const": "active",
+          "description": "The grant opens the share to its grantee.",
+          "type": "string"
+        },
+        {
+          "const": "dormant",
+          "description": "The grant is to a team that is being deleted, or to a name no team\nhas, and opens nothing. The team's delete removes it, and the\nshare's owner may remove it with `flare revoke`.",
+          "type": "string"
+        }
+      ]
+    },
+    "GranteeKind": {
+      "description": "Who a grant is to.",
+      "oneOf": [
+        {
+          "const": "person",
+          "description": "One person.",
+          "type": "string"
+        },
+        {
+          "const": "team",
+          "description": "The members of a team.",
+          "type": "string"
+        },
+        {
+          "const": "everyone",
+          "description": "Everyone signed in whom the grant's audience covers.",
+          "type": "string"
+        }
+      ]
+    },
+    "InboxList": {
+      "description": "`GET /api/inbox`: every flare granted to the caller directly or through\na team, newest activity first. Flares open to everyone signed in are\nleft out.",
+      "properties": {
+        "items": {
+          "description": "The rows, newest activity first.",
+          "items": {
+            "$ref": "#/$defs/InboxRow"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Whether more flares are shared with the caller than the 500 most\nrecently shared that the list holds.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "items",
+        "more"
+      ],
+      "type": "object"
+    },
+    "InboxNew": {
+      "description": "This object says what is new on a row since the caller last opened\nits flare, and `kind` names each case.",
+      "oneOf": [
+        {
+          "description": "The caller has never opened the flare.",
+          "properties": {
+            "kind": {
+              "const": "share",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A response the caller can open, by someone else, arrived.",
+          "properties": {
+            "kind": {
+              "const": "response",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Comments or replies by others arrived.",
+          "properties": {
+            "count": {
+              "description": "This field counts the comments and replies by other people since\nthe caller last opened the flare, up to 51.",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "comments",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "count"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A version newer than the one the caller opened exists.",
+          "properties": {
+            "kind": {
+              "const": "version",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "InboxRow": {
+      "description": "One flare shared with the caller.",
+      "properties": {
+        "at": {
+          "description": "The time of its newest activity, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "comments": {
+          "description": "The comments and replies that are not deleted, counted to 51.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "Its markup."
+        },
+        "id": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "new": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/InboxNew"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What is new since the caller last opened it, absent when nothing is."
+        },
+        "owner": {
+          "description": "Its owner's identifier.",
+          "type": "string"
+        },
+        "responds_to": {
+          "description": "The flares the caller owns that this flare responds to.",
+          "items": {
+            "$ref": "#/$defs/FlareRef"
+          },
+          "type": "array"
+        },
+        "team": {
+          "description": "The team it was shared with the caller through, absent when a grant\nnames the caller.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "Its latest version.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "format",
+        "owner",
+        "version",
+        "comments",
+        "responds_to",
+        "at"
+      ],
+      "type": "object"
+    },
+    "MembersChanged": {
+      "description": "The answer to adding or removing members.",
+      "properties": {
+        "changed": {
+          "description": "The addresses added or removed. One already present, or already\nabsent, is left out.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamSummary",
+          "description": "The team after the change."
+        }
+      },
+      "required": [
+        "team",
+        "changed"
+      ],
+      "type": "object"
+    },
+    "MembersRequest": {
+      "additionalProperties": false,
+      "description": "`POST` and `DELETE /api/teams/{name}/members`: the people to add or\nremove.",
+      "properties": {
+        "with": {
+          "description": "Each person's identifier, which the deployment resolves to an\naddress.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "with"
+      ],
+      "type": "object"
+    },
+    "NamedCursor": {
+      "additionalProperties": false,
+      "description": "`GET` and `PUT /api/cursors/{name}`: a named position in the activity\nfeed, kept for the caller.",
+      "properties": {
+        "cursor": {
+          "description": "The activity cursor. A `PUT` moves the saved one only when this is\nfurther on, and the answer holds the cursor saved.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "cursor"
+      ],
+      "type": "object"
+    },
+    "NewComment": {
+      "additionalProperties": false,
+      "description": "`POST /api/comments`: a comment on a flare, or a reply to one of its\ncomments.",
+      "properties": {
+        "anchor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Anchor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The page text a comment is about; absent for a comment on the whole\nflare. A reply and a comment on a flare that is not Markdown are\nrefused with one."
+        },
+        "body": {
+          "description": "The text, 1 to 8,000 characters.",
+          "type": "string"
+        },
+        "flare": {
+          "description": "The flare.",
+          "type": "string"
+        },
+        "key": {
+          "description": "The client's key for this write, 1 to 64 characters of letters,\ndigits, `.`, `_` and `-`. Sending the same key again answers the\nfirst comment and writes nothing.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The comment to reply to; absent for a comment.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "flare",
+        "body",
+        "key"
+      ],
+      "type": "object"
+    },
+    "OpenedShare": {
+      "description": "`GET /api/shares/{id}?version=n`: version `n` of a share the caller can\nopen, or its latest version without `n`.",
+      "properties": {
+        "content": {
+          "description": "That version's content.",
+          "type": "string"
+        },
+        "share": {
+          "$ref": "#/$defs/ShareSummary",
+          "description": "The share, whose `version` is its latest."
+        },
+        "version": {
+          "description": "The number of the version whose content this answer holds.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "share",
+        "version",
+        "content"
+      ],
+      "type": "object"
+    },
+    "ProblemDocument": {
+      "description": "An RFC 9457 problem document with flare's code and recovery.",
+      "properties": {
+        "changed": {
+          "description": "The members that a team change added or removed before a store\nrefusal stopped it, as the success answer's `changed` names them.\nA repeat of the same change is safe: it changes only the others.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ApiCode"
+            },
+            {
+              "description": "A code that a newer server added.",
+              "type": "string"
+            }
+          ],
+          "description": "The stable code, `flare::<area>::<kind>`. A newer server may send a\ncode that this list does not hold."
+        },
+        "detail": {
+          "description": "What exactly is wrong, when the title does not say. It never holds\nan address or a secret.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "errors": {
+          "description": "Each error of a search that did not run, in the order of its text.",
+          "items": {
+            "$ref": "#/$defs/SearchError"
+          },
+          "type": "array"
+        },
+        "flare": {
+          "description": "The id of the flare that a partly finished share created.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recovery": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Recovery"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the caller does next."
+        },
+        "status": {
+          "description": "The HTTP status.",
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "title": {
+          "description": "The one-line title.",
+          "type": "string"
+        },
+        "type": {
+          "description": "Always `about:blank`: the code names the problem.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "type",
+        "title",
+        "status",
+        "code"
+      ],
+      "type": "object"
+    },
+    "RecipientEntry": {
+      "description": "One person the caller shared with.",
+      "properties": {
+        "last_shared": {
+          "description": "When the caller last shared a flare with them, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "person": {
+          "description": "The person's identifier on this deployment: an email address or a\nusername.",
+          "type": "string"
+        },
+        "shares": {
+          "description": "How many times the caller has shared a flare with them.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "person",
+        "last_shared",
+        "shares"
+      ],
+      "type": "object"
+    },
+    "RecipientForgotten": {
+      "description": "The answer to `DELETE /api/recipients/{person}`. Forgetting a person\nchanges no grant.",
+      "properties": {
+        "forgotten": {
+          "description": "Whether the caller's list held them. A repeat answers false.",
+          "type": "boolean"
+        },
+        "person": {
+          "description": "The person's identifier.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "person",
+        "forgotten"
+      ],
+      "type": "object"
+    },
+    "RecipientList": {
+      "description": "`GET /api/recipients`: the people in the caller's own list whose\nidentifier contains `q`, most recently shared first, then most shared.\nThe list holds at most 200 people, and an answer at most `limit`.",
+      "properties": {
+        "items": {
+          "description": "The people, most recently shared first.",
+          "items": {
+            "$ref": "#/$defs/RecipientEntry"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "Recovery": {
+      "description": "What the caller does next, in the shape of crumbkit's JSON failure\ndocument: an object tagged by `kind`.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Run this command line.",
+          "properties": {
+            "call": {
+              "description": "The command line, such as `flare login https://flare.example.org`.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "run",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "call"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Run the same command again later.",
+          "properties": {
+            "kind": {
+              "const": "retry",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Follow this advice.",
+          "properties": {
+            "kind": {
+              "const": "hint",
+              "type": "string"
+            },
+            "text": {
+              "description": "The advice.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Reply": {
+      "description": "A reply to a comment. A reply has no replies of its own.",
+      "properties": {
+        "at": {
+          "description": "When it was written, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "body": {
+          "description": "This field contains the reply's text. If its author deleted the\nreply, the field is absent, and that absence means the reply was\ndeleted.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "description": "The identifier of the person who wrote it.",
+          "type": "string"
+        },
+        "edited": {
+          "description": "When its text last changed, in RFC 3339 UTC; absent when it never did.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flare": {
+          "description": "The flare it is on.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The reply's id.",
+          "type": "string"
+        },
+        "parent": {
+          "description": "The comment it answers.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "flare",
+        "parent",
+        "by",
+        "at"
+      ],
+      "type": "object"
+    },
+    "ResponseList": {
+      "description": "`GET /api/shares/{id}/responses?before=<cursor>&limit=N`: the shares\nthat respond to a flare and that the caller can open, newest first. A\nresponse the caller cannot open is left out with no count and no gap.",
+      "properties": {
+        "before": {
+          "description": "The cursor to pass as `before` for the page that follows, present\nonly when more responses may follow. A page can hold fewer than\n`limit` responses and still name one, when the call read past many\nresponses the caller cannot open.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "flare": {
+          "description": "The flare's id.",
+          "type": "string"
+        },
+        "items": {
+          "description": "The responses, newest first.",
+          "items": {
+            "$ref": "#/$defs/ResponseRow"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "items"
+      ],
+      "type": "object"
+    },
+    "ResponseRow": {
+      "description": "One share that responds to a flare, as the flare's page lists it.",
+      "properties": {
+        "also": {
+          "description": "The other flares it responds to that the caller can open.",
+          "items": {
+            "$ref": "#/$defs/FlareRef"
+          },
+          "type": "array"
+        },
+        "at": {
+          "description": "When it named the flare, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "comments": {
+          "description": "How many top-level comments its own comments section shows.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "Its markup."
+        },
+        "id": {
+          "description": "The response's id.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "Its owner's identifier.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Its title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version of the flare it responds to.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "format",
+        "owner",
+        "version",
+        "at",
+        "also",
+        "comments"
+      ],
+      "type": "object"
+    },
+    "RevokeRequest": {
+      "additionalProperties": false,
+      "description": "`DELETE /api/grants/{id}`: the grants to end.",
+      "properties": {
+        "with": {
+          "default": [],
+          "description": "Whose grant to end: each a person's identifier, which the deployment\nresolves, or `team:<name>`, or `everyone`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "type": "object"
+    },
+    "Revoked": {
+      "description": "The answer to `DELETE /api/grants/{id}`.",
+      "properties": {
+        "flare": {
+          "description": "The id of the flare whose grants ended.",
+          "type": "string"
+        },
+        "revoked": {
+          "description": "The addresses, `team:<name>` and `everyone` whose grant ended. One\nthat held no grant is left out.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "flare",
+        "revoked"
+      ],
+      "type": "object"
+    },
+    "Role": {
+      "description": "What the caller is to a share.",
+      "oneOf": [
+        {
+          "const": "owner",
+          "description": "The caller owns it.",
+          "type": "string"
+        },
+        {
+          "const": "admin",
+          "description": "The caller holds an Admin grant.",
+          "type": "string"
+        },
+        {
+          "const": "reader",
+          "description": "The caller holds a Reader grant.",
+          "type": "string"
+        }
+      ]
+    },
+    "SearchAnswer": {
+      "description": "`GET /api/search?q=<text>&limit=N`: the shares the caller can open that\nmatch the query.",
+      "properties": {
+        "items": {
+          "description": "The matching shares, newest first.",
+          "items": {
+            "$ref": "#/$defs/ShareSummary"
+          },
+          "type": "array"
+        },
+        "parsed": {
+          "description": "The query's parts, in the order they were typed.",
+          "items": {
+            "$ref": "#/$defs/SearchPart"
+          },
+          "type": "array"
+        },
+        "partial": {
+          "description": "Whether the caller's own shares or the shares granted to the caller\npassed the 500 that one search reads, so a match may be missing.",
+          "type": "boolean"
+        },
+        "query": {
+          "description": "The query's canonical text.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "query",
+        "parsed",
+        "items",
+        "partial"
+      ],
+      "type": "object"
+    },
+    "SearchError": {
+      "description": "One error in a search's text, which a problem document lists.",
+      "properties": {
+        "code": {
+          "description": "The stable code, such as `flare::search::unknown_field`: flare's\nprefix before the code the case file spells.",
+          "type": "string"
+        },
+        "message": {
+          "description": "How to fix it, in one sentence.",
+          "type": "string"
+        },
+        "span": {
+          "$ref": "#/$defs/SearchSpan",
+          "description": "The characters it covers."
+        }
+      },
+      "required": [
+        "code",
+        "span",
+        "message"
+      ],
+      "type": "object"
+    },
+    "SearchField": {
+      "description": "One field a search can filter on.",
+      "properties": {
+        "about": {
+          "description": "What it matches, in one sentence.",
+          "type": "string"
+        },
+        "kind": {
+          "$ref": "#/$defs/FieldKind",
+          "description": "What its values are."
+        },
+        "name": {
+          "description": "The field's name, such as `type`.",
+          "type": "string"
+        },
+        "values": {
+          "description": "The values a builder offers.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "kind",
+        "values",
+        "about"
+      ],
+      "type": "object"
+    },
+    "SearchFields": {
+      "description": "`GET /api/search/fields`: every field a search can filter on.",
+      "properties": {
+        "items": {
+          "description": "The fields, in the order a builder offers them.",
+          "items": {
+            "$ref": "#/$defs/SearchField"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "SearchPart": {
+      "description": "One parsed part of a search, tagged by `kind`.",
+      "oneOf": [
+        {
+          "description": "A word, which matches inside a title in any case.",
+          "properties": {
+            "kind": {
+              "const": "word",
+              "type": "string"
+            },
+            "negated": {
+              "description": "Whether a leading minus excludes what it matches.",
+              "type": "boolean"
+            },
+            "span": {
+              "$ref": "#/$defs/SearchSpan",
+              "description": "Where it was typed, minus included."
+            },
+            "text": {
+              "description": "The word.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text",
+            "negated",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A quoted phrase, which matches as one string.",
+          "properties": {
+            "kind": {
+              "const": "phrase",
+              "type": "string"
+            },
+            "negated": {
+              "description": "Whether a leading minus excludes what it matches.",
+              "type": "boolean"
+            },
+            "span": {
+              "$ref": "#/$defs/SearchSpan",
+              "description": "Where it was typed, minus and quotes included."
+            },
+            "text": {
+              "description": "The phrase, without quotes.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "text",
+            "negated",
+            "span"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A filter, which matches when any of its values does.",
+          "properties": {
+            "field": {
+              "description": "The field, such as `from`.",
+              "type": "string"
+            },
+            "kind": {
+              "const": "filter",
+              "type": "string"
+            },
+            "negated": {
+              "description": "Whether a leading minus excludes what it matches.",
+              "type": "boolean"
+            },
+            "span": {
+              "$ref": "#/$defs/SearchSpan",
+              "description": "Where it was typed, minus included."
+            },
+            "values": {
+              "description": "The values, at least one.",
+              "items": {
+                "$ref": "#/$defs/SearchValue"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "field",
+            "values",
+            "negated",
+            "span"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SearchSpan": {
+      "description": "The characters a part or an error covers in the query, counted in\nUnicode scalar values from 0. `end` is exclusive.",
+      "properties": {
+        "end": {
+          "description": "The character after the last one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "start": {
+          "description": "The first character.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "type": "object"
+    },
+    "SearchValue": {
+      "description": "One value of a filter, with its span. A quoted value's span includes\nits quotes.",
+      "properties": {
+        "span": {
+          "$ref": "#/$defs/SearchSpan",
+          "description": "Where it was typed."
+        },
+        "text": {
+          "description": "The value, without quotes.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "span"
+      ],
+      "type": "object"
+    },
+    "SeenMarker": {
+      "additionalProperties": false,
+      "description": "`PUT /api/seen/{flare}`: what the caller's reading page showed of a\nflare. The answer is the marker held after, in the same shape.",
+      "properties": {
+        "cursor": {
+          "description": "The activity cursor the page showed. A cursor above the head is\ntaken as the head.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The version the page showed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "cursor",
+        "version"
+      ],
+      "type": "object"
+    },
+    "ShareList": {
+      "description": "`GET /api/shares?scope=mine|with-me&limit=N&cursor=<cursor>`.",
+      "properties": {
+        "items": {
+          "description": "The shares, newest first.",
+          "items": {
+            "$ref": "#/$defs/ShareSummary"
+          },
+          "type": "array"
+        },
+        "more": {
+          "description": "Whether more shares follow this page; true exactly when `next` is\npresent.",
+          "type": "boolean"
+        },
+        "next": {
+          "description": "The cursor to pass as `cursor` for the page that follows, present\nonly when more shares follow. A page can hold fewer than `limit`\nshares and still name one, when a share granted to the caller no\nlonger exists.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "items",
+        "more"
+      ],
+      "type": "object"
+    },
+    "ShareRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/shares`: a new share.",
+      "properties": {
+        "content": {
+          "description": "The Markdown, at most 256 KiB. An HTML share sends it empty and puts the\nfile in the form's `html` part.",
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "The markup of `content`."
+        },
+        "re": {
+          "default": [],
+          "description": "The ids of the flares this share responds to.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "title": {
+          "description": "The title, 1 to 200 bytes.",
+          "type": "string"
+        },
+        "with": {
+          "default": [],
+          "description": "Who to share with: each an identifier that the deployment resolves,\nwhich by default is an email address, or `team:<name>` for a team\nthe caller belongs to, or `everyone`.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "title",
+        "format",
+        "content"
+      ],
+      "type": "object"
+    },
+    "ShareSummary": {
+      "description": "One share as a list or a reply shows it.",
+      "properties": {
+        "comments": {
+          "description": "How many live comments and replies the flare holds. Only an opened\nshare carries it.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "created": {
+          "description": "When the share was created, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "The markup."
+        },
+        "id": {
+          "description": "The share's id.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The owner's identifier.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/Role",
+          "description": "What the caller is to the share."
+        },
+        "title": {
+          "description": "The title.",
+          "type": "string"
+        },
+        "version": {
+          "description": "The latest version.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "format",
+        "owner",
+        "role",
+        "version",
+        "created"
+      ],
+      "type": "object"
+    },
+    "Shared": {
+      "description": "The answer to `POST /api/shares` and `POST /api/grants/{id}`.",
+      "properties": {
+        "granted": {
+          "description": "The addresses, `team:<name>` and `everyone` granted Reader by this\nrequest.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "responds_to": {
+          "description": "The flares the share responds to that this request named.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "share": {
+          "$ref": "#/$defs/ShareSummary",
+          "description": "The share."
+        }
+      },
+      "required": [
+        "share",
+        "granted",
+        "responds_to"
+      ],
+      "type": "object"
+    },
+    "TeamDeleted": {
+      "description": "The answer to `DELETE /api/teams/{name}`. One call removes at most 200\nof the team's grants; a team with more answers `finished` false, and\nthe owner repeats the call to go on.",
+      "properties": {
+        "finished": {
+          "description": "Whether the team is gone: its grant removed from every share, its\nmembers removed and its name free for a new team. When false the\nteam opens nothing and keeps its name until a repeat finishes.",
+          "type": "boolean"
+        },
+        "grants_removed": {
+          "description": "How many share grants this call removed.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "team": {
+          "description": "The team's name.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "team",
+        "finished",
+        "grants_removed"
+      ],
+      "type": "object"
+    },
+    "TeamList": {
+      "description": "`GET /api/teams`: the teams the caller belongs to.",
+      "properties": {
+        "items": {
+          "description": "The teams, by name.",
+          "items": {
+            "$ref": "#/$defs/TeamSummary"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "items"
+      ],
+      "type": "object"
+    },
+    "TeamRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/teams`: a new team.",
+      "properties": {
+        "name": {
+          "description": "The name: 1 to 40 lowercase letters, digits and dashes, which no\nteam in the deployment has.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "TeamRole": {
+      "description": "What the caller is to a team.",
+      "oneOf": [
+        {
+          "const": "owner",
+          "description": "The caller owns the team and alone manages it.",
+          "type": "string"
+        },
+        {
+          "const": "member",
+          "description": "The caller is a member.",
+          "type": "string"
+        }
+      ]
+    },
+    "TeamShown": {
+      "description": "`GET /api/teams/{name}`: a team and its members, for a member.",
+      "properties": {
+        "members": {
+          "description": "The members' addresses, in address order.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "team": {
+          "$ref": "#/$defs/TeamSummary",
+          "description": "The team."
+        }
+      },
+      "required": [
+        "team",
+        "members"
+      ],
+      "type": "object"
+    },
+    "TeamSummary": {
+      "description": "This object describes one team as a list or a reply shows it. Its\n`managed_by` says who keeps the team, and a team that flare keeps has\n`owner` and `created` beside it.",
+      "oneOf": [
+        {
+          "description": "flare keeps the team, and its owner changes it.",
+          "properties": {
+            "created": {
+              "description": "This field gives the time when flare created the team, in RFC\n3339 UTC.",
+              "type": "string"
+            },
+            "managed_by": {
+              "const": "flare",
+              "type": "string"
+            },
+            "owner": {
+              "description": "This field holds the owner's identifier.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by",
+            "owner",
+            "created"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "The deployment's directory keeps the team. It has no owner and no\ncreation time, and flare cannot change it.",
+          "properties": {
+            "managed_by": {
+              "const": "directory",
+              "type": "string"
+            }
+          },
+          "required": [
+            "managed_by"
+          ],
+          "type": "object"
+        }
+      ],
+      "properties": {
+        "members": {
+          "description": "How many members the team has, its owner included.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "The team's name.",
+          "type": "string"
+        },
+        "role": {
+          "$ref": "#/$defs/TeamRole",
+          "description": "What the caller is to the team. A directory team has only members."
+        }
+      },
+      "required": [
+        "name",
+        "role",
+        "members"
+      ],
+      "type": "object"
+    },
+    "TokenIssued": {
+      "description": "The answer to an exchange. The token appears here once and nowhere\nelse; the server keeps only its digest.",
+      "properties": {
+        "expires": {
+          "description": "When it stops working, in RFC 3339 UTC.",
+          "type": "string"
+        },
+        "id": {
+          "description": "The token's id, which `flare logout` revokes.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Its label.",
+          "type": "string"
+        },
+        "owner": {
+          "description": "The address it authenticates as.",
+          "type": "string"
+        },
+        "token": {
+          "description": "The bearer token.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "token",
+        "owner",
+        "label",
+        "expires"
+      ],
+      "type": "object"
+    },
+    "TransferRequest": {
+      "additionalProperties": false,
+      "description": "The body of `PUT /api/teams/{name}/owner`: the member who becomes the\nteam's owner.",
+      "properties": {
+        "to": {
+          "description": "The new owner's identifier, which the deployment resolves to an\naddress. The person must be a member of the team.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "to"
+      ],
+      "type": "object"
+    },
+    "UsageReport": {
+      "additionalProperties": false,
+      "description": "The counts of a deployment's usage page, as the stores held them when\nthey were counted.",
+      "properties": {
+        "comments": {
+          "description": "Comments and replies that exist and are not deleted.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "counted_at": {
+          "description": "When the stores were counted, in UTC, such as\n`2026-12-13T21:05:00Z`. A count is kept for one hour per server.",
+          "type": "string"
+        },
+        "documents": {
+          "description": "Shares that exist, whatever their version.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "people_who_shared": {
+          "description": "Distinct owners of the shares that exist.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "responses": {
+          "description": "Shares linked as a response to another share.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shared_with_everyone": {
+          "description": "Shares with a grant to everyone signed in.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "teams": {
+          "description": "Active teams that flare keeps, or null when the deployment's\nteams come from a teams document that flare does not count.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "versions_published": {
+          "description": "Every version of every share, the first included.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "weeks": {
+          "description": "The last 12 complete weeks, Monday to Sunday in UTC, oldest first.",
+          "items": {
+            "$ref": "#/$defs/UsageWeek"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "counted_at",
+        "documents",
+        "versions_published",
+        "people_who_shared",
+        "shared_with_everyone",
+        "comments",
+        "responses",
+        "weeks"
+      ],
+      "type": "object"
+    },
+    "UsageWeek": {
+      "additionalProperties": false,
+      "description": "The counts of one week.",
+      "properties": {
+        "documents_shared": {
+          "description": "Shares created in the week.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "people_who_shared": {
+          "description": "Distinct owners of the shares created in the week.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "week_of": {
+          "description": "The week's Monday, such as `2026-11-30`.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "week_of",
+        "documents_shared",
+        "people_who_shared"
+      ],
+      "type": "object"
+    },
+    "VersionRequest": {
+      "additionalProperties": false,
+      "description": "`POST /api/shares/{id}/versions`: the next version of a share, which\nonly its owner may publish. A new version changes the content and\nnothing else.",
+      "properties": {
+        "content": {
+          "description": "The Markdown, at most 256 KiB. An HTML share sends it empty and puts the\nfile in the form's `html` part.",
+          "type": "string"
+        },
+        "format": {
+          "$ref": "#/$defs/Format",
+          "description": "The markup of `content`."
+        }
+      },
+      "required": [
+        "format",
+        "content"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "flare API"
+}

@@ -22,7 +22,7 @@ use std::process::Command;
 /// too, the `ui` job's Biome lint and tests judge typescript-standards'
 /// BASE-7 and its schemas check judges BASE-21, and the `file-size` job
 /// judges repo-standards' REPO-12.
-const JOB_RULES: [(&str, &[&str]); 27] = [
+const JOB_RULES: [(&str, &[&str]); 28] = [
     ("crumbkit/KIT-2", &["lane"]),
     ("crumbkit/KIT-4", &["lane"]),
     ("crumbkit/KIT-5", &["lane"]),
@@ -44,6 +44,7 @@ const JOB_RULES: [(&str, &[&str]); 27] = [
     ("rust-standards/BASE-21", &["lane"]),
     ("rust-standards/BASE-50", &["lane"]),
     ("rust-standards/SVC-2", &["lane"]),
+    ("rust-standards/SVC-3", &["lane"]),
     ("rust-standards/SVC-4", &["lane"]),
     ("rust-standards/SVC-5", &["lane"]),
     ("crumbkit/KIT-SKILL-1", &["skill"]),

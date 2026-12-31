@@ -30,6 +30,8 @@ This file records the notable changes to flare. The format follows
 
 ### Changed
 
+- CI fails a pull request whose API schema breaks the one that the last
+  release published, unless `schema/released/breaks.json` admits the break.
 - `flare files sweep` asks whether to finish the deletes of shares that
   stopped part way, as well as whether to delete unlisted image files.
 - A response link to or from a share that is being deleted is refused as
