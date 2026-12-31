@@ -115,7 +115,8 @@ again.
   phone each card shows under the paragraph that holds its text, and an
   outdated card shows in Comments at the end of the page.
 - To tell anchored from re-anchored on a later version, the page reads the
-  comment's own version with `GET /s/<id>?version=<n>`. Until that answers,
+  comment's own version with `GET /api/shares/<id>/document?version=<n>`
+  (see [documents.md](documents.md)). Until that answers,
   the card shows its quote with no mark and no note. When it fails, the
   search alone places the card, so a quote found once shows as moved.
 

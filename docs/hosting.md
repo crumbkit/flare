@@ -333,6 +333,8 @@ Routes:
 - `GET /api/shares/<id>` reads a share. The owner of a share whose delete
   stopped part way gets 410 `flare::shares::deleting`, and everyone else
   404 `flare::shares::not_found`.
+- `GET /api/shares/<id>/document?version=<n>` answers one version as the
+  reading page shows it. [documents.md](documents.md) describes it.
 - `DELETE /api/shares/<id>` deletes a share and everything stored under
   it. Only the owner may; an admin, a reader and a stranger get 404
   `flare::shares::not_found`. [Deleting a share](#deleting-a-share) says
@@ -369,7 +371,8 @@ Routes:
 
 - Every `/api/` route except the exchange accepts a bearer token. These
   routes also accept a session cookie from a same-origin browser request: a
-  share's file, responses, and grants (`GET`, `POST`, and `DELETE`),
+  share's file, responses, rendered document, and grants (`GET`, `POST`,
+  and `DELETE`),
   recipients (`GET` and `DELETE`), the teams list, activity, comment
   routes, the Inbox, and the seen marker. A missing,
   expired or revoked token answers 401 `flare::tokens::sign_in_needed`.
