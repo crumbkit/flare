@@ -4,8 +4,8 @@
 use super::{Api, MAX_ANSWER, MIB, boundary, form, longer_than};
 use crate::origin::ServerOrigin;
 use crate::sharing::LocalPart;
-use flare_core::ImagePath;
 use crumbkit::Failure as _;
+use flare_core::ImagePath;
 use reqwest::Method;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
@@ -39,7 +39,11 @@ fn a_form_holds_the_share_part_then_one_image_part_per_image_named_by_its_path()
 
 #[test]
 fn a_filename_escapes_its_quotes_and_backslashes() {
-    let body = form("b", b"{}", &[image("a\"b.png", b""), html("a\"b\\c.html", b"")]);
+    let body = form(
+        "b",
+        b"{}",
+        &[image("a\"b.png", b""), html("a\"b\\c.html", b"")],
+    );
     let text = String::from_utf8(body).unwrap();
     assert!(text.contains(r#"filename="a\"b.png""#), "{text}");
     assert!(text.contains(r#"filename="a\"b\\c.html""#), "{text}");

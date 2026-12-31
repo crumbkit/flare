@@ -3,6 +3,7 @@
 
 use super::*;
 use crumbkit::Failure as _;
+use flare_core::ImagePath;
 use std::io::Write as _;
 
 /// A new folder for one test.
@@ -28,7 +29,7 @@ fn the_command_and_the_server_share_one_image_limit() {
     let file = dir.join("doc.md");
     gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES);
     let read = images(&file, Format::Markdown, "![a](a.gif)\n").unwrap();
-    assert_eq!(read[0].bytes.len(), flare_core::MAX_IMAGE_BYTES);
+    assert_eq!(read[0].bytes().len(), flare_core::MAX_IMAGE_BYTES);
     gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES + 1);
     let Err(refused) = images(&file, Format::Markdown, "![a](a.gif)\n") else {
         panic!("an image one byte over the limit was read");

@@ -259,7 +259,7 @@ pub(crate) fn boundary(share: &[u8], images: &[LocalPart]) -> String {
     let appears = |boundary: &str| {
         let needle = boundary.as_bytes();
         std::iter::once(share)
-            .chain(images.iter().map(|image| image.bytes.as_slice()))
+            .chain(images.iter().map(LocalPart::bytes))
             .any(|part| part.windows(needle.len()).any(|window| window == needle))
     };
     (0_u64..)
@@ -277,16 +277,16 @@ pub(crate) fn form(boundary: &str, share: &[u8], images: &[LocalPart]) -> Vec<u8
     .into_bytes();
     body.extend_from_slice(share);
     for image in images {
-        let name = image.path.replace('\\', "\\\\").replace('"', "\\\"");
+        let name = image.filename().replace('\\', "\\\\").replace('"', "\\\"");
         body.extend_from_slice(
             format!(
                 "\r\n--{boundary}\r\nContent-Disposition: form-data; name=\"{}\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n",
-                image.part.name(),
-                image.part.content_type(),
+                image.name(),
+                image.content_type(),
             )
             .as_bytes(),
         );
-        body.extend_from_slice(&image.bytes);
+        body.extend_from_slice(image.bytes());
     }
     body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
     body

@@ -82,18 +82,17 @@ fn an_article_with_no_listed_images_shows_every_image_as_its_alt_text() {
 #[test]
 fn the_image_paths_of_a_document_are_its_relative_sources_in_order_each_once() {
     let markdown = "![a](img/a.png) ![b](https://x.example/b.png) ![c](c.gif)\n\n![a again](img/a.png) ![d](//host/d.png) ![e](data:image/png;base64,AA)\n";
-    let shown: Vec<&str> = image_paths(markdown)
-        .iter()
-        .map(ShownImage::as_str)
-        .collect();
+    let shown = image_paths(markdown);
+    let shown: Vec<&str> = shown.iter().map(ShownImage::as_str).collect();
     assert_eq!(shown, ["img/a.png", "c.gif"]);
     assert!(image_paths("No images.\n").is_empty());
 }
 
 #[test]
 fn the_image_paths_of_a_document_are_parsed_paths_and_the_relative_text_a_path_refuses_in_order_each_once()
-{
-    let markdown = "![a](img/a.png) ![b](./b.png) ![c](../c.png) ![d](/d.png) ![a again](img/a.png)\n";
+ {
+    let markdown =
+        "![a](img/a.png) ![b](./b.png) ![c](../c.png) ![d](/d.png) ![a again](img/a.png)\n";
     assert_eq!(
         image_paths(markdown),
         [

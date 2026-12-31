@@ -10,46 +10,12 @@
 //! treat as relative, such as a path with a space, is refused, because the
 //! reading page would show it as its alternative text.
 
+use super::LocalPart;
 use crate::codes::{Failed, Refused, SharingFailed};
 use flare_contract::{ApiCode, Format};
-use flare_core::{ImageKind, ImagePath, MAX_IMAGE_BYTES, MAX_IMAGES, SNIFF_BYTES};
+use flare_core::{ImageKind, MAX_IMAGE_BYTES, MAX_IMAGES, SNIFF_BYTES};
+use flare_render::ShownImage;
 use std::path::Path;
-
-/// The form part a [`LocalPart`] travels as.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Part {
-    /// An image a Markdown document shows.
-    Image,
-    /// The file of an HTML share.
-    Html,
-}
-
-impl Part {
-    /// The part's `name` in the form.
-    pub(crate) const fn name(self) -> &'static str {
-        match self {
-            Self::Image => "image",
-            Self::Html => "html",
-        }
-    }
-
-    /// The part's `Content-Type`.
-    pub(crate) const fn content_type(self) -> &'static str {
-        match self {
-            Self::Image => "application/octet-stream",
-            Self::Html => "text/html",
-        }
-    }
-}
-
-/// One file that travels in a form with its share: an image a document
-/// shows, named by its path as the Markdown wrote it, or the HTML file of an
-/// HTML share, named by its file name.
-pub(crate) struct LocalPart {
-    pub(crate) part: Part,
-    pub(crate) path: String,
-    pub(crate) bytes: Vec<u8>,
-}
 
 /// The refusal `code` that the server would send for `image`, which
 /// carries the image's path in its `image` field.
@@ -109,7 +75,8 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
     // `MAX_IMAGE_BYTES`, which the server also checks.
     let most = u64::try_from(MAX_IMAGE_BYTES).unwrap_or(u64::MAX);
     let mut images = Vec::with_capacity(paths.len());
-    for path in paths {
+    for shown in paths {
+        let path = shown.as_str().to_owned();
         let joined = folder.join(&path);
         let real = match joined.canonicalize() {
             Ok(real) => real,
@@ -121,13 +88,13 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
         if !real.starts_with(&root) {
             return Err(SharingFailed::ImageOutsideFolder { image: path }.into());
         }
-        if ImagePath::try_from(path.as_str()).is_err() {
+        let ShownImage::Path(parsed) = shown else {
             return Err(refused(
                 ApiCode::ImageBadPath,
                 &path,
                 "is not a plain relative path; write it with no ./, .. or leading /",
             ));
-        }
+        };
         let length = std::fs::metadata(&real)
             .map_err(|error| unreadable(&joined, error))?
             .len();
@@ -151,9 +118,8 @@ pub(super) fn images(file: &Path, format: Format, content: &str) -> Result<Vec<L
                 "does not start as a PNG, JPEG, GIF or WebP file",
             ));
         }
-        images.push(LocalPart {
-            part: Part::Image,
-            path,
+        images.push(LocalPart::Image {
+            path: parsed,
             bytes,
         });
     }
