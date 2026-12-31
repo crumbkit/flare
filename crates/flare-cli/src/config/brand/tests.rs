@@ -280,11 +280,14 @@ fn an_unknown_key_a_missing_label_and_a_key_that_is_not_text_take_the_shared_wor
     }
 }
 
+/// Whether a brand refusal is the expected one.
+type Expected = fn(&BrandRefusal) -> bool;
+
 #[test]
 fn each_brand_value_refusal_is_its_own_variant() {
     let link = r#"{"label":"Help","href":"https://help.example.com/"}"#;
     let seven = [link; 7].join(",");
-    let cases: [(String, fn(&BrandRefusal) -> bool); 7] = [
+    let cases: [(String, Expected); 7] = [
         (r#"{"name":""}"#.to_owned(), |refusal| {
             matches!(refusal, BrandRefusal::Name(_))
         }),
