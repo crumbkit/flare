@@ -1,9 +1,10 @@
 //! Unit tests of `hosted.brand`: each limit and refusal names its key, and
 //! each refused value has an accepted twin.
 
-use super::super::parse;
 use super::super::tests::{HOSTED, hosted_with};
-use flare_server::{Accent, Brand, BrandLink, BrandName, Logo};
+use super::super::{Problem, parse};
+use super::{BrandRefusal, LogoKey};
+use flare_server::{Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal};
 
 /// The absolute path of the brand fixture `name`.
 fn fixture(name: &str) -> String {
@@ -184,4 +185,167 @@ fn a_dark_logo_without_a_logo_is_refused_naming_both_keys() {
 fn no_refusal_repeats_the_refused_value() {
     let message = brand(&branded(r##"{"accent":"secret-looking-value"}"##)).unwrap_err();
     assert!(!message.contains("secret-looking-value"), "{message}");
+}
+
+/// The refusal of `text`, which must be refused.
+fn problem(text: &str) -> Problem {
+    match parse(text) {
+        Err(problem) => problem,
+        Ok(_) => panic!("{text} was accepted"),
+    }
+}
+
+#[test]
+fn a_brand_or_a_link_given_as_a_list_is_refused_as_not_an_object() {
+    for brand in [
+        r#"["Acme"]"#,
+        r##"["Acme Research",null,null,"#2b7a63",[]]"##,
+    ] {
+        let refused = problem(&branded(brand));
+        assert!(matches!(refused, Problem::Shape(_)), "{brand}: {refused}");
+        assert_eq!(
+            refused.to_string(),
+            "hosted.brand must be an object",
+            "{brand}"
+        );
+    }
+    let refused = problem(&branded(
+        r#"{"links":[["Help","https://help.example.com/"]]}"#,
+    ));
+    assert!(matches!(refused, Problem::Shape(_)), "{refused}");
+    assert_eq!(
+        refused.to_string(),
+        "hosted.brand.links[0] must be an object"
+    );
+}
+
+#[test]
+fn a_null_at_an_optional_brand_key_counts_as_absent() {
+    assert_eq!(brand(&branded("null")).unwrap(), Brand::default());
+    assert_eq!(
+        brand(&branded(
+            r#"{"name":null,"logo":null,"logo_dark":null,"accent":null,"links":null}"#
+        ))
+        .unwrap(),
+        Brand::default()
+    );
+    let expected = Brand::default()
+        .with_links(vec![
+            BrandLink::new("Help", "https://help.example.com/", false).unwrap(),
+        ])
+        .unwrap();
+    assert_eq!(
+        brand(&branded(
+            r#"{"links":[{"label":"Help","href":"https://help.example.com/","new_tab":null}]}"#
+        ))
+        .unwrap(),
+        expected
+    );
+}
+
+#[test]
+fn a_null_label_or_href_is_refused_naming_it() {
+    for (link, message) in [
+        (
+            r#"{"label":null,"href":"https://help.example.com/"}"#,
+            "hosted.brand.links[0].label must be text",
+        ),
+        (
+            r#"{"label":"Help","href":null}"#,
+            "hosted.brand.links[0].href must be text",
+        ),
+    ] {
+        let refused = problem(&branded(&format!("{{\"links\":[{link}]}}")));
+        assert!(matches!(refused, Problem::Shape(_)), "{link}: {refused}");
+        assert_eq!(refused.to_string(), message, "{link}");
+    }
+}
+
+#[test]
+fn an_unknown_key_a_missing_label_and_a_key_that_is_not_text_take_the_shared_wording() {
+    for (brand, message) in [
+        (
+            r##"{"colour":"#2b7a63"}"##,
+            "hosted.brand.colour: unknown field `colour`, expected one of `name`, `logo`, `logo_dark`, `accent`, `links`",
+        ),
+        (
+            r#"{"links":[{"href":"https://help.example.com/"}]}"#,
+            "hosted.brand.links[0]: missing field `label`",
+        ),
+        (r#"{"name":7}"#, "hosted.brand.name must be text"),
+    ] {
+        let refused = problem(&branded(brand));
+        assert!(matches!(refused, Problem::Shape(_)), "{brand}: {refused}");
+        assert_eq!(refused.to_string(), message, "{brand}");
+    }
+}
+
+#[test]
+fn each_brand_value_refusal_is_its_own_variant() {
+    let link = r#"{"label":"Help","href":"https://help.example.com/"}"#;
+    let seven = [link; 7].join(",");
+    let cases: [(String, fn(&BrandRefusal) -> bool); 7] = [
+        (r#"{"name":""}"#.to_owned(), |refusal| {
+            matches!(refusal, BrandRefusal::Name(_))
+        }),
+        (r#"{"accent":"red"}"#.to_owned(), |refusal| {
+            matches!(refusal, BrandRefusal::Accent(_))
+        }),
+        (r#"{"logo":"logo.svg"}"#.to_owned(), |refusal| {
+            matches!(refusal, BrandRefusal::LogoNotAbsolute(LogoKey::Light))
+        }),
+        (
+            format!("{{\"logo\":\"{}\"}}", fixture("missing.svg")),
+            |refusal| {
+                matches!(
+                    refusal,
+                    BrandRefusal::LogoUnreadable {
+                        key: LogoKey::Light,
+                        ..
+                    }
+                )
+            },
+        ),
+        (
+            format!(
+                "{{\"logo\":\"{}\",\"logo_dark\":\"{}\"}}",
+                fixture("acme.svg"),
+                fixture("not-a-logo.gif")
+            ),
+            |refusal| {
+                matches!(
+                    refusal,
+                    BrandRefusal::Logo {
+                        key: LogoKey::Dark,
+                        refusal: LogoRefusal::Type
+                    }
+                )
+            },
+        ),
+        (
+            format!("{{\"logo_dark\":\"{}\"}}", fixture("acme.svg")),
+            |refusal| matches!(refusal, BrandRefusal::DarkWithoutLight),
+        ),
+        (format!("{{\"links\":[{seven}]}}"), |refusal| {
+            matches!(refusal, BrandRefusal::TooManyLinks { count: 7 })
+        }),
+    ];
+    for (brand, expected) in cases {
+        match problem(&branded(&brand)) {
+            Problem::Brand(refusal) => assert!(expected(&refusal), "{brand}: {refusal}"),
+            other => panic!("{brand}: {other}"),
+        }
+    }
+    let bad = r#"{"label":"Help","href":"http://help.example.com/"}"#;
+    let refused = problem(&branded(&format!("{{\"links\":[{link},{bad}]}}")));
+    assert!(
+        matches!(
+            refused,
+            Problem::Brand(BrandRefusal::Link {
+                at: 1,
+                refusal: LinkRefusal::Href
+            })
+        ),
+        "{refused}"
+    );
 }

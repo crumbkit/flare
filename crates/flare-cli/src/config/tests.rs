@@ -1,4 +1,4 @@
-use super::{HostedCreators, NoAccess, Problem, SignIn, TeamsSource, parse};
+use super::{HostedCreators, NoAccess, OidcKey, Problem, SignIn, TeamsSource, parse};
 use flare_server::PublicOrigin;
 
 /// An `oidc` section with a domain rule and no `hosted` section.
@@ -44,7 +44,7 @@ fn an_unknown_key_is_refused_at_every_level() {
         &DOMAIN.replacen("\"domain\"", "\"extra\":1,\"domain\"", 1),
         &EMAILS.replacen("\"principal\"", "\"extra\":1,\"principal\"", 1),
     ] {
-        assert!(matches!(parse(text), Err(Problem::Invalid(_))), "{text}");
+        assert!(matches!(parse(text), Err(Problem::Shape(_))), "{text}");
     }
 }
 
@@ -73,7 +73,7 @@ fn a_config_with_oidc_and_no_hosted_section_is_refused() {
     for text in [OIDC_DOMAIN, OIDC_EMAILS] {
         let problem =
             parse(text).expect_err("an oidc section without a hosted section was accepted");
-        assert!(matches!(problem, Problem::Invalid(_)), "{problem}");
+        assert!(matches!(problem, Problem::OidcWithoutHosted), "{problem}");
         assert_eq!(
             problem.to_string(),
             "the oidc section signs people in to a hosted site, and this config has no hosted section: delete the oidc section, or add a hosted section"
@@ -111,13 +111,23 @@ fn a_wrongly_shaped_hand_read_key_is_refused_naming_it_without_its_value() {
 #[test]
 fn values_that_the_oidc_types_refuse_are_refused() {
     for text in [
-        DOMAIN.replace("https://accounts.google.com", "http://accounts.google.com"),
         DOMAIN.replace("\"example.com\"", "\"\""),
         EMAILS.replace("a@example.com", "not-an-email"),
         EMAILS.replace("google:a", "bad principal"),
     ] {
-        assert!(matches!(parse(&text), Err(Problem::Invalid(_))), "{text}");
+        assert!(matches!(parse(&text), Err(Problem::Admit(_))), "{text}");
     }
+    let http = DOMAIN.replace("https://accounts.google.com", "http://accounts.google.com");
+    assert!(
+        matches!(
+            parse(&http),
+            Err(Problem::Oidc {
+                key: OidcKey::Issuer,
+                ..
+            })
+        ),
+        "{http}"
+    );
 }
 
 #[test]
@@ -126,7 +136,7 @@ fn text_that_is_not_json_is_invalid() {
         parse("{ not json"),
         Err(Problem::NotJson { line: 1, .. })
     ));
-    assert!(matches!(parse("[]"), Err(Problem::Invalid(_))));
+    assert!(matches!(parse("[]"), Err(Problem::Shape(_))));
 }
 
 pub(super) const HOSTED: &str = r#"{"hosted":{"origin":"https://Flare.Example.com","listen":"0.0.0.0:8080","stores":{"region":"eu-west-1","table":"flare-shares","bucket":"flare-files"}},"oidc":{"issuer":"https://accounts.google.com","client_id":"abc","client_secret_file":"/run/secrets/google","admit":{"domain":"example.com"}}}"#;
@@ -206,7 +216,7 @@ fn a_relative_client_secret_file_is_refused_and_an_absolute_one_is_admitted() {
 #[test]
 fn an_unknown_key_in_the_hosted_section_is_refused() {
     let text = HOSTED.replace(r#""listen""#, r#""tls":true,"listen""#);
-    assert!(matches!(parse(&text), Err(Problem::Invalid(_))));
+    assert!(matches!(parse(&text), Err(Problem::Shape(_))));
 }
 
 /// The hosted config with `extra` added to its hosted section.
@@ -256,7 +266,7 @@ fn a_hosted_section_without_stores_is_refused_whatever_other_keys_it_holds() {
         with(r#""everyone_signed_in":true"#),
     ] {
         let problem = parse(&text).expect_err("a hosted section without stores was accepted");
-        assert!(matches!(&problem, Problem::Invalid(_)), "{problem}");
+        assert!(matches!(&problem, Problem::NoStores), "{problem}");
         assert_eq!(problem.to_string(), NO_STORES);
     }
 }
@@ -300,7 +310,7 @@ fn a_credential_in_the_stores_section_is_refused() {
         r#""bucket":"flare-files","secret_access_key":"x""#,
         1,
     );
-    assert!(matches!(parse(&text), Err(Problem::Invalid(_))));
+    assert!(matches!(parse(&text), Err(Problem::Shape(_))));
 }
 
 fn creators_of(extra: &str) -> HostedCreators {
@@ -454,7 +464,7 @@ fn a_misspelt_log_key_or_a_metrics_value_that_is_not_a_boolean_is_refused_naming
             "log.metrics must be true or false",
         ),
     ] {
-        let Err(Problem::Invalid(message)) = parse(text) else {
+        let Err(Problem::Shape(message)) = parse(text) else {
             panic!("{text} was accepted");
         };
         assert!(message.contains(named), "{message}");
@@ -828,7 +838,7 @@ fn an_admit_rule_that_holds_a_reach_key_is_refused_naming_reach_and_one_without_
         let loaded = parse(&site.replace("RULE", without));
         assert!(loaded.is_ok(), "{without}: {:?}", loaded.err());
         let refused = parse(&site.replace("RULE", with)).expect_err(with);
-        assert!(matches!(refused, Problem::Invalid(_)), "{with}: {refused}");
+        assert!(matches!(refused, Problem::Shape(_)), "{with}: {refused}");
         assert!(refused.to_string().contains("reach"), "{with}: {refused}");
     }
 }
@@ -853,3 +863,4 @@ fn an_admit_rule_with_two_rules_or_none_is_refused_naming_oidc_admit_and_one_rul
 
 mod admit_guards;
 mod refusal_text;
+mod variants;
