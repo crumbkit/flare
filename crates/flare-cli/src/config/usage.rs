@@ -13,6 +13,7 @@
 //! usernames under the username kind.
 
 use super::HostedSection;
+use super::object::Object;
 use flare_auth_oidc::Admit;
 use flare_core::{IdentityKind, Person};
 use flare_server::{MAX_ADMINS, UsageReaders};
@@ -26,7 +27,7 @@ use serde::de::IgnoredAny;
 #[serde(untagged)]
 pub(super) enum UsageSection {
     /// `{"readers": ...}`.
-    Readers(ReadersSection),
+    Readers(Object<ReadersSection>),
     /// Anything else.
     Other(IgnoredAny),
 }
@@ -81,7 +82,7 @@ pub(super) fn usage(
         return Ok(None);
     };
     let readers = match usage {
-        UsageSection::Readers(ReadersSection { readers }) => Some(readers),
+        UsageSection::Readers(Object(ReadersSection { readers })) => Some(readers),
         UsageSection::Other(_) => None,
     };
     match (readers, admins) {

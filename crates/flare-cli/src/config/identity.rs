@@ -4,6 +4,7 @@
 //! sign-in's token, and keeps the verified email beside it when there is
 //! one. Every grant, team and token of the deployment uses the same kind.
 
+use super::object::Object;
 use flare_auth_oidc::{Identity, IdentityClaim};
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -17,7 +18,7 @@ pub(super) enum IdentitySection {
     /// `"email"`.
     Email(EmailWord),
     /// `{"username_claim": "<claim>"}`.
-    Claim(ClaimSection),
+    Claim(Object<ClaimSection>),
     /// Anything else.
     Other(IgnoredAny),
 }
@@ -48,7 +49,7 @@ pub(super) fn identity(section: Option<&IdentitySection>) -> Result<Identity, St
     };
     match section {
         None | Some(IdentitySection::Email(EmailWord::Email)) => Ok(Identity::Email),
-        Some(IdentitySection::Claim(claim)) => {
+        Some(IdentitySection::Claim(Object(claim))) => {
             IdentityClaim::try_from(claim.username_claim.as_str())
                 .map(Identity::Username)
                 .map_err(|_| bad())

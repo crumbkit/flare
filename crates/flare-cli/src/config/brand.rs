@@ -16,13 +16,13 @@
 //! checks of each value here are [`BrandRefusal`]s, which name the key,
 //! such as `hosted.brand.links[2].href`, and never repeat the value.
 
+use super::object::Object;
 use flare_server::{
     Accent, Brand, BrandLink, BrandName, LinkRefusal, Logo, LogoRefusal, MAX_LINKS, MAX_LOGO_BYTES,
     NotAccent, NotBrandName,
 };
-use serde::de::{self, Deserialize, Deserializer, MapAccess, Visitor};
+use serde::de::{Deserialize, Deserializer};
 use std::fmt;
-use std::marker::PhantomData;
 use std::path::Path;
 
 /// The section as the file gives it.
@@ -43,31 +43,6 @@ struct LinkFields {
     label: String,
     href: String,
     new_tab: Option<bool>,
-}
-
-/// `T`, read only from a JSON object. A derived struct also reads a list
-/// by position, which a brand and its links refuse.
-struct Object<T>(T);
-
-impl<'de, T: Deserialize<'de>> Deserialize<'de> for Object<T> {
-    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        /// Visits a map, and refuses anything else as not a map.
-        struct Only<T>(PhantomData<T>);
-
-        impl<'de, T: Deserialize<'de>> Visitor<'de> for Only<T> {
-            type Value = Object<T>;
-
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a map")
-            }
-
-            fn visit_map<M: MapAccess<'de>>(self, map: M) -> Result<Object<T>, M::Error> {
-                T::deserialize(de::value::MapAccessDeserializer::new(map)).map(Object)
-            }
-        }
-
-        deserializer.deserialize_map(Only(PhantomData))
-    }
 }
 
 /// The `hosted.brand` section as the file gives it.

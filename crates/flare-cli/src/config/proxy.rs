@@ -3,6 +3,7 @@
 //! holds no secret. A refusal names the key.
 
 use super::admit::{AdmitSection, Listed, Section, admit};
+use super::object::Object;
 use flare_auth_oidc::{
     Admit, Audience, CookieName, Identity, IdentityClaim, KeySetUrl, ProxyAlgorithm,
     ProxyAlgorithms, ProxyConfig, ProxyIssuer, ProxyLink,
@@ -19,7 +20,7 @@ pub(super) struct ProxySection {
     cookie: String,
     algorithms: Vec<String>,
     identity_claim: Option<String>,
-    admit: AdmitSection,
+    admit: Object<AdmitSection>,
     sign_in_url: Option<String>,
     sign_out_url: Option<String>,
 }
@@ -27,7 +28,7 @@ pub(super) struct ProxySection {
 impl ProxySection {
     /// The admit rule, which lists people of `kind`.
     pub(super) fn admit(&self, kind: IdentityKind) -> Result<Admit, String> {
-        admit(&self.admit, Section::Proxy, Listed::from(kind))
+        admit(&self.admit.0, Section::Proxy, Listed::from(kind))
     }
 }
 

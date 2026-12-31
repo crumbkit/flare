@@ -20,10 +20,11 @@
 //! in the hosted section sets the deployment's name, logos, header links and
 //! accent colour, as config/brand.rs says. A `log` section with `"metrics":
 //! true` turns on the metric lines of docs/metrics.md; they are off without it.
-//! Every object refuses unknown keys and a key given twice, and a
-//! `client_secret` key anywhere is refused, because the secret lives only in
-//! the file `client_secret_file` names. A refusal names the key, and no message
-//! repeats a value from the file.
+//! Every object refuses unknown keys, a key given twice and a JSON list in
+//! its place, as config/object.rs says. A `client_secret` key anywhere is
+//! refused, because the secret lives only in the file `client_secret_file`
+//! names. A refusal names the key, and no message repeats a value from the
+//! file.
 
 use flare_auth_oidc::{Admit, ClientId, ConfigError, Identity, IssuerUrl, OidcConfig, RedirectUri};
 use flare_server::PublicOrigin;
@@ -36,6 +37,7 @@ mod admit;
 mod brand;
 mod client;
 mod identity;
+mod object;
 mod problem;
 mod proxy;
 mod read;
@@ -50,6 +52,7 @@ mod usage;
 
 use admit::{AdmitSection, Listed, Section, admit};
 pub(crate) use client::{Client, TokenCommand};
+use object::Object;
 pub(crate) use problem::{OidcKey, Problem};
 use proxy::ProxySection;
 pub(crate) use read::{load, path};
@@ -91,11 +94,11 @@ pub(crate) struct Hosted {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct File {
-    hosted: Option<HostedSection>,
-    oidc: Option<OidcSection>,
-    proxy: Option<ProxySection>,
-    client: Option<client::ClientSection>,
-    log: Option<LogSection>,
+    hosted: Option<Object<HostedSection>>,
+    oidc: Option<Object<OidcSection>>,
+    proxy: Option<Object<ProxySection>>,
+    client: Option<Object<client::ClientSection>>,
+    log: Option<Object<LogSection>>,
 }
 
 #[derive(Deserialize)]
@@ -130,7 +133,7 @@ struct OidcSection {
     issuer: String,
     client_id: String,
     client_secret_file: Option<String>,
-    admit: AdmitSection,
+    admit: Object<AdmitSection>,
 }
 
 /// Parses a config's text.
@@ -152,14 +155,18 @@ pub(crate) fn parse(text: &str) -> Result<Config, Problem> {
     if holds_client_secret(&value) {
         return Err(Problem::ClientSecret);
     }
-    let file: File = shape::read(value).map_err(Problem::Shape)?;
-    let metrics = file.log.is_some_and(|log| log.metrics);
+    let Object(file) = shape::read::<Object<File>>(value).map_err(Problem::Shape)?;
+    let metrics = file.log.is_some_and(|Object(log)| log.metrics);
     let client = file
         .client
-        .map(client::client)
+        .map(|Object(section)| client::client(section))
         .transpose()
         .map_err(Problem::Client)?;
-    let site = match (file.hosted, file.oidc, file.proxy) {
+    let site = match (
+        file.hosted.map(|Object(hosted)| hosted),
+        file.oidc.map(|Object(oidc)| oidc),
+        file.proxy.map(|Object(proxy)| proxy),
+    ) {
         (None, None, None) => None,
         (None, Some(_), None) => return Err(Problem::OidcWithoutHosted),
         (None, _, Some(_)) => return Err(Problem::ProxyWithoutHosted),
@@ -207,7 +214,7 @@ fn hosted(mut section: HostedSection, sign_in: HostedSignIn) -> Result<Hosted, P
         .map_err(|_| Problem::Listen)?;
     let identity = identity::identity(section.identity.as_ref()).map_err(Problem::Identity)?;
     let admit = match &sign_in {
-        HostedSignIn::Oidc(oidc) => admit(&oidc.admit, Section::Oidc, Listed::Addresses),
+        HostedSignIn::Oidc(oidc) => admit(&oidc.admit.0, Section::Oidc, Listed::Addresses),
         HostedSignIn::Proxy(proxy) => proxy.admit(identity.kind()),
     }
     .map_err(Problem::Admit)?;

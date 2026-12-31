@@ -128,6 +128,11 @@ This file records the notable changes to flare. The format follows
   removal under way, when it reads the list of grants again after a Share.
   A row being removed stays in its place until a later read, and a person
   shared with again after a removal shows as an ordinary row.
+- The config refuses a JSON list where an object belongs: the whole file,
+  `hosted`, `oidc`, `proxy`, `client`, `log`, each `admit` rule and each of
+  its `emails` and `usernames` entries, and the object forms of
+  `hosted.identity`, `hosted.teams` and `hosted.usage`. The refusal names
+  the key, such as `oidc.admit must be an object`.
 
 ## [0.1.0] - 2026-12-27
 
