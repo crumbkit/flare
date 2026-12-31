@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Locator, type Page, test } from "@playwright/test";
+import { selectInArticle } from "./select.ts";
 import { signIn } from "./session.ts";
 import { openAndSettle } from "./settle.ts";
 
@@ -198,4 +199,42 @@ test("a reader picks from fifteen versions and compares the first with the lates
     path: info.outputPath(`compare-15-versions-${info.project.name}.png`),
     fullPage: true,
   });
+});
+
+// The last version inserts two words before the paragraph about dogs, and
+// changes nothing before the paragraph about the islands. The other projects
+// comment on the same flare at once, so each comment names its project.
+test("a comment made on version 1 says that its text moved only where the latest version moved it", async ({
+  page,
+  context,
+}, info) => {
+  await signIn(context, origin, readerCookie);
+  const kept = { quote: "It calls at two islands.", body: `Which two? (${info.project.name})` };
+  const moved = { quote: "Dogs travel on a lead.", body: `Cats too? (${info.project.name})` };
+  const cardOf = (body: string) =>
+    page.locator("aside.margin article.card").filter({ hasText: body });
+
+  await openAndSettle(page, () => page.goto(`${origin}/s/${long}?version=1`));
+  for (const { quote, body } of [kept, moved]) {
+    await selectInArticle(page, quote);
+    const field = page.getByRole("textbox", { name: "Your comment on this text" });
+    await field.fill(body);
+    await field.press("Control+Enter");
+    await expect(cardOf(body)).toBeVisible();
+    await expect(field).toHaveCount(0);
+  }
+
+  const earlier = page.waitForResponse(
+    (each) => new URL(each.url()).pathname === `/api/shares/${long}/document`,
+  );
+  await openAndSettle(page, () => page.goto(`${origin}/s/${long}`));
+  expect((await earlier).status()).toBe(200);
+  await expect(cardOf(moved.body)).toContainText(
+    "Made on version 1. The text has moved since then.",
+  );
+  await expect(cardOf(kept.body)).toBeVisible();
+  await expect(cardOf(kept.body)).not.toContainText("The text has moved");
+  const marks = page.locator("main article.doc mark.anchor");
+  await expect(marks.filter({ hasText: kept.quote }).first()).toBeVisible();
+  await expect(marks.filter({ hasText: moved.quote }).first()).toBeVisible();
 });

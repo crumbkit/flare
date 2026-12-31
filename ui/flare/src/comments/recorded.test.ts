@@ -1,52 +1,63 @@
-// The page text of one reading page and the anchors that selecting on it
-// makes, recorded in tests/fixtures/document/recorded-anchors.json. A stored
-// comment holds such an anchor, so a page that reads other text would move
-// the comment.
-import { readFileSync, writeFileSync } from "node:fs";
-import { selectAnchor } from "@flare/headless/comments/anchor";
-import { expect, it } from "vitest";
-import { readPage } from "./pageDom.ts";
+// recorded-anchors.json holds the page text of a reading page that an
+// earlier flare served for tests/fixtures/document/version-2.md, and the
+// anchors that selecting on that page made. Stored comments hold such
+// anchors. The document that flare serves now must give the same text, so
+// that each stored comment stays at its place. version-2.json is the
+// server's answer for that version, which a server test keeps equal to
+// what the server answers.
+import { readFileSync } from "node:fs";
+import { z } from "@crumbkit/web/zod";
+import { locate, selectAnchor } from "@flare/headless/comments/anchor";
+import { describe, expect, it } from "vitest";
+import { renderedDocumentSchema } from "../api/generated/renderedDocumentSchema.ts";
+import { readDocument } from "./pageDom.ts";
 
 const fixtures = "tests/fixtures/document";
-const quotes = [
-  "Sailings",
-  "Read this before the crossing season starts.",
-  "gust limit in knots",
-  "gust_limit_knots",
-  "If its peak gust for the crossing is above the limit, the sailing is held",
-  "When a sailing is held",
-  "sees the forecast and the limit",
-  "peak > limit",
-  "more than 5 knots above the limit cancels the sailing at once",
-  "with no review.",
-];
+const anchor = z.object({
+  quote: z.string(),
+  prefix: z.string(),
+  suffix: z.string(),
+  version: z.number(),
+});
+const recorded = z
+  .object({
+    text: z.string(),
+    anchors: z.array(z.object({ anchor, start: z.number(), end: z.number() })).min(1),
+  })
+  .parse(JSON.parse(readFileSync(`${fixtures}/recorded-anchors.json`, "utf8")));
 
-function read() {
-  const html = readFileSync(`${fixtures}/recorded-page.html`, "utf8");
-  const article = new DOMParser()
-    .parseFromString(html, "text/html")
-    .querySelector("article.doc");
-  if (article === null) throw new Error("the page has no article");
-  const page = readPage(article);
-  const anchors = quotes.map((quote) => {
-    const at = page.text.text.indexOf(quote);
-    const from = page.text.places[at];
-    // A selection ends just after the quote's last character, in that
-    // character's own piece.
-    const last = page.text.places[at + quote.length - 1];
-    const to = last && { ...last, offset: last.offset + 1 };
-    if (at < 0 || from === undefined || to === undefined) throw new Error(`no ${quote}`);
-    const made = selectAnchor(page.text, page.pieces, from, to, 2);
-    if (made.outcome !== "anchor") throw new Error(`${quote}: ${made.outcome}`);
-    return { anchor: made.anchor, start: made.start, end: made.end };
-  });
-  return { text: page.text.text, anchors };
+/** The rendered element of version 2 as the document route answers it. */
+function rendered(): HTMLElement {
+  const answer = renderedDocumentSchema.parse(
+    JSON.parse(readFileSync(`${fixtures}/version-2.json`, "utf8")),
+  );
+  if (answer.document.format !== "markdown") throw new Error("version 2 is Markdown");
+  const element = document.createElement("div");
+  element.innerHTML = answer.document.html;
+  return element;
 }
 
-it("reads the recorded page text and makes the recorded anchors", () => {
-  const made = read();
-  if (process.env.FLARE_RECORD) {
-    writeFileSync(`${fixtures}/recorded-anchors.json`, `${JSON.stringify(made, null, 2)}\n`);
-  }
-  expect(made).toEqual(JSON.parse(readFileSync(`${fixtures}/recorded-anchors.json`, "utf8")));
+describe("the recorded comment anchors", () => {
+  it("have the page text of the document that the server answers now", () => {
+    expect(readDocument(rendered()).text.text).toBe(recorded.text);
+  });
+
+  it.each(recorded.anchors)("are found at their place: $anchor.quote", ({ anchor, start, end }) => {
+    const text = readDocument(rendered()).text.text;
+    expect(locate(anchor, text, 2)).toEqual({ state: "anchored", start, end });
+  });
+
+  it.each(recorded.anchors)("are the anchors a selection makes now: $anchor.quote", (made) => {
+    const page = readDocument(rendered());
+    const from = page.text.places[made.start];
+    // A selection ends just after the quote's last character, in that
+    // character's own piece.
+    const last = page.text.places[made.end - 1];
+    const to = last && { ...last, offset: last.offset + 1 };
+    if (from === undefined || to === undefined) throw new Error("the place is not in the text");
+    expect(selectAnchor(page.text, page.pieces, from, to, 2)).toEqual({
+      outcome: "anchor",
+      ...made,
+    });
+  });
 });

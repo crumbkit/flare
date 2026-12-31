@@ -1,12 +1,13 @@
-// The reading page's article as the headless core's pieces, and the marks
-// that show a comment's text on it. The article holds the banner of an
-// older version, the line under the title and the title before the
-// Markdown, a code block holds its language and Copy button, and on a
-// phone the cards on page text sit between its paragraphs; none of them is
-// the Markdown's text, so the pieces leave them out.
+// The rendered Markdown of a version as the headless core's pieces, and the
+// marks that show a comment's text on it. The reading page holds it in
+// `<div class="rendered">` after the page's own banner, line and title, and
+// `GET /api/shares/<id>/document` answers the same HTML. A code block holds
+// its language and Copy button, and on a phone the cards on page text sit
+// between its paragraphs; neither is the Markdown's text, so the pieces
+// leave them out.
 import { type PageText, type Piece, type Point, pageText } from "@flare/headless/comments/anchor";
 
-/** The pieces of one article, the text nodes they came from, and their page text. */
+/** The pieces of one document, the text nodes they came from, and their page text. */
 export interface Page {
   readonly pieces: readonly Piece[];
   readonly nodes: readonly Text[];
@@ -18,33 +19,22 @@ const PROSE = "p, li, h1, h2, h3, h4, h5, h6, pre";
 /** The blocks whose text is on the page but may not be quoted. */
 const OTHER = "td, th, figure, caption";
 /** Elements whose text is not the Markdown's. */
-const SKIPPED =
-  ".older, .share-meta, .code-head, .margin, button, script, style, svg, .visually-hidden";
+const SKIPPED = ".code-head, .margin, button, script, style, svg, .visually-hidden";
 
-function isTitle(element: Element, article: Element): boolean {
-  return (
-    element.parentElement === article &&
-    element.matches("h1") &&
-    article.querySelector(":scope > h1") === element
-  );
-}
-
-/** Reads the text of `article` in reading order. */
-export function readPage(article: Element): Page {
+/** Reads the text of the rendered Markdown `rendered` in reading order. */
+export function readDocument(rendered: Element): Page {
   const pieces: Piece[] = [];
   const nodes: Text[] = [];
   const blocks = new Map<Element, number>();
-  const walker = article.ownerDocument.createTreeWalker(article, NodeFilter.SHOW_TEXT);
+  const walker = rendered.ownerDocument.createTreeWalker(rendered, NodeFilter.SHOW_TEXT);
   for (let node = walker.nextNode(); node !== null; node = walker.nextNode()) {
     if (!(node instanceof Text)) continue;
     const parent = node.parentElement;
     if (parent === null || parent.closest(SKIPPED) !== null) continue;
-    const titled = parent.closest("h1");
-    if (titled !== null && isTitle(titled, article)) continue;
     const other = parent.closest(OTHER);
     const prose = other === null ? parent.closest(PROSE) : null;
     const block = other ?? prose;
-    if (block === null || !article.contains(block)) {
+    if (block === null || !rendered.contains(block)) {
       if (node.data.trim() === "") continue;
     }
     const key = block ?? parent;
