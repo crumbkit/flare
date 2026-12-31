@@ -1,7 +1,13 @@
 //! Unit tests of the reading page's article.
 
 use super::*;
-use crate::markdown::{image_paths, unsendable_image_paths};
+use crate::markdown::{ShownImage, image_paths, unsendable_image_paths};
+use flare_core::ImagePath;
+
+/// The image path `text`, which the test knows `ImagePath` admits.
+fn image_path(text: &str) -> ImagePath {
+    ImagePath::try_from(text).unwrap()
+}
 
 fn article(markdown: &str) -> Result<Article, RenderError> {
     super::article(markdown, &ImageSources::none())
@@ -41,7 +47,7 @@ fn an_article_over_4_mib_is_refused() {
 #[test]
 fn an_image_its_version_lists_shows_from_its_route_and_an_unlisted_one_shows_its_alt_text() {
     let sources = ImageSources::new([(
-        "img/chart.png".to_owned(),
+        image_path("img/chart.png"),
         "/api/shares/ab/versions/1/files/cd".to_owned(),
     )]);
     let markdown = "![The chart](img/chart.png) and ![Missing](img/gone.png) and ![Remote](https://x.example/a.png)\n";
@@ -76,8 +82,45 @@ fn an_article_with_no_listed_images_shows_every_image_as_its_alt_text() {
 #[test]
 fn the_image_paths_of_a_document_are_its_relative_sources_in_order_each_once() {
     let markdown = "![a](img/a.png) ![b](https://x.example/b.png) ![c](c.gif)\n\n![a again](img/a.png) ![d](//host/d.png) ![e](data:image/png;base64,AA)\n";
-    assert_eq!(image_paths(markdown), ["img/a.png", "c.gif"]);
+    let shown: Vec<&str> = image_paths(markdown)
+        .iter()
+        .map(ShownImage::as_str)
+        .collect();
+    assert_eq!(shown, ["img/a.png", "c.gif"]);
     assert!(image_paths("No images.\n").is_empty());
+}
+
+#[test]
+fn the_image_paths_of_a_document_are_parsed_paths_and_the_relative_text_a_path_refuses_in_order_each_once()
+{
+    let markdown = "![a](img/a.png) ![b](./b.png) ![c](../c.png) ![d](/d.png) ![a again](img/a.png)\n";
+    assert_eq!(
+        image_paths(markdown),
+        [
+            ShownImage::Path(image_path("img/a.png")),
+            ShownImage::Refused("./b.png".to_owned()),
+            ShownImage::Refused("../c.png".to_owned()),
+            ShownImage::Refused("/d.png".to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn the_image_paths_of_a_document_of_plain_paths_are_all_parsed_paths() {
+    let markdown = "![a](img/a.png) ![b](b.gif)\n";
+    assert_eq!(
+        image_paths(markdown),
+        [
+            ShownImage::Path(image_path("img/a.png")),
+            ShownImage::Path(image_path("b.gif")),
+        ]
+    );
+}
+
+#[test]
+fn a_shown_image_that_a_path_refuses_gives_only_its_length_in_debug_output() {
+    let shown = ShownImage::Refused("../secret-name.png".to_owned());
+    assert_eq!(format!("{shown:?}"), "Refused(<18 bytes>)");
 }
 
 #[test]
@@ -218,7 +261,7 @@ fn an_article_holds_only_the_elements_and_attributes_that_a_page_may_insert() {
         }
     }
     let images = ImageSources::new([(
-        "a.png".to_owned(),
+        image_path("a.png"),
         "/api/shares/a/versions/1/files/b".to_owned(),
     )]);
     let article = super::article(&markdown, &images).unwrap();

@@ -3,15 +3,22 @@
 
 use super::{Api, MAX_ANSWER, MIB, boundary, form, longer_than};
 use crate::origin::ServerOrigin;
-use crate::sharing::{LocalPart, Part};
+use crate::sharing::LocalPart;
+use flare_core::ImagePath;
 use crumbkit::Failure as _;
 use reqwest::Method;
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 fn image(path: &str, bytes: &[u8]) -> LocalPart {
-    LocalPart {
-        part: Part::Image,
-        path: path.to_owned(),
+    LocalPart::Image {
+        path: ImagePath::try_from(path).unwrap(),
+        bytes: bytes.to_vec(),
+    }
+}
+
+fn html(name: &str, bytes: &[u8]) -> LocalPart {
+    LocalPart::Html {
+        name: name.to_owned(),
         bytes: bytes.to_vec(),
     }
 }
@@ -32,9 +39,10 @@ fn a_form_holds_the_share_part_then_one_image_part_per_image_named_by_its_path()
 
 #[test]
 fn a_filename_escapes_its_quotes_and_backslashes() {
-    let body = form("b", b"{}", &[image("a\"b\\c.png", b"")]);
+    let body = form("b", b"{}", &[image("a\"b.png", b""), html("a\"b\\c.html", b"")]);
     let text = String::from_utf8(body).unwrap();
-    assert!(text.contains(r#"filename="a\"b\\c.png""#), "{text}");
+    assert!(text.contains(r#"filename="a\"b.png""#), "{text}");
+    assert!(text.contains(r#"filename="a\"b\\c.html""#), "{text}");
 }
 
 #[test]
@@ -50,16 +58,25 @@ fn the_boundary_is_one_that_no_part_holds() {
 
 #[test]
 fn an_html_file_is_the_part_named_html_with_the_content_type_text_html() {
-    let file = LocalPart {
-        part: Part::Html,
-        path: "plan.html".to_owned(),
-        bytes: b"<p>x</p>".to_vec(),
-    };
-    let body = String::from_utf8(form("b", b"{}", &[file])).unwrap();
+    let body = String::from_utf8(form("b", b"{}", &[html("plan.html", b"<p>x</p>")])).unwrap();
     assert!(
         body.contains(
             "name=\"html\"; filename=\"plan.html\"\r\nContent-Type: text/html\r\n\r\n<p>x</p>"
         ),
+        "{body}"
+    );
+}
+
+#[test]
+fn the_form_names_an_html_part_by_its_file_name_and_an_image_by_its_path() {
+    let parts = [html("plan.html", b"H"), image("img/a.png", b"I")];
+    let body = String::from_utf8(form("b", b"{}", &parts)).unwrap();
+    assert!(
+        body.contains("name=\"html\"; filename=\"plan.html\"\r\nContent-Type: text/html\r\n\r\nH"),
+        "{body}"
+    );
+    assert!(
+        body.contains("name=\"image\"; filename=\"img/a.png\"\r\nContent-Type: application/octet-stream\r\n\r\nI"),
         "{body}"
     );
 }
