@@ -68,6 +68,13 @@ fn malformed(flare: &str) -> Vec<Row> {
             share,
         ),
         row(
+            "GET",
+            format!("/api/shares/{BAD_ID}/document"),
+            None,
+            404,
+            share,
+        ),
+        row(
             "POST",
             format!("/api/grants/{BAD_ID}"),
             Some(with.clone()),
