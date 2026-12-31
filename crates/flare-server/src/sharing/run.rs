@@ -4,8 +4,8 @@ pub(super) use super::convert::shared;
 use super::convert::{share_error, standing, summary};
 use super::upload::{Timing, Upload, Uploaded};
 use super::{
-    Answer, Api, AskRefusal, Asking, Boxed, Call, Owned, OwnedRefusal, ReadRefusal, Reading,
-    Refusal, Sharing, TokenCheck, Versions,
+    Answer, Api, AskRefusal, Asking, Boxed, Call, Document, Owned, OwnedRefusal, ReadRefusal,
+    Reading, Refusal, Sharing, TokenCheck, Versions,
 };
 use crumbkit_clock::{Clock, SystemClock};
 use flare_auth_oidc::AdmitRefusal;
@@ -205,6 +205,22 @@ where
         now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>> {
         Box::pin(self.reading(who, id, version, now))
+    }
+
+    fn document<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a ShareId,
+        version: Option<ShareVersion>,
+    ) -> Boxed<'a, Result<Document, ReadRefusal>> {
+        Box::pin(async move {
+            Sharing::document(self, who, id, version)
+                .await
+                .map_err(|error| match error {
+                    ShareError::Unavailable => ReadRefusal::Unavailable,
+                    _ => ReadRefusal::NotFound,
+                })
+        })
     }
 
     fn ask<'a>(

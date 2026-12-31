@@ -10,7 +10,7 @@ const TOKEN: Need = Need::Token;
 const BROWSER: Need = Need::TokenOrCookie;
 
 /// The table.
-pub(crate) static ROUTES: [Route; 49] = [
+pub(crate) static ROUTES: [Route; 50] = [
     route(Method::GET, "/up", OPEN, Handler::Up),
     route(Method::GET, "/ready", OPEN, Handler::Ready),
     route(Method::GET, "/auth/oidc/start", OPEN, Handler::OidcStart),
@@ -87,13 +87,20 @@ pub(crate) static ROUTES: [Route; 49] = [
         BROWSER,
         Handler::Api(ApiRoute::ShareFile),
     ),
-    // The responses route comes before the share's own, whose pattern
-    // ends in <name> and would otherwise take `abc/responses` as the name.
+    // The responses and document routes come before the share's own, whose
+    // pattern ends in <name> and would otherwise take `abc/responses` or
+    // `abc/document` as the name.
     route(
         Method::GET,
         "/api/shares/<name>/responses",
         BROWSER,
         Handler::Api(ApiRoute::Responses),
+    ),
+    route(
+        Method::GET,
+        "/api/shares/<name>/document",
+        BROWSER,
+        Handler::Api(ApiRoute::Document),
     ),
     route(
         Method::GET,

@@ -116,7 +116,7 @@ fn the_publish_route_takes_one_segment_for_the_id_and_only_post() {
 }
 
 #[test]
-fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_the_sharing_dialogs_routes_take_the_session_cookie()
+fn only_the_comment_routes_activity_responses_the_inbox_seen_the_document_and_file_routes_and_the_sharing_dialogs_routes_take_the_session_cookie()
  {
     let mut taking: Vec<(String, &str)> = ROUTES
         .iter()
@@ -135,6 +135,7 @@ fn only_the_comment_routes_activity_responses_the_inbox_seen_the_file_route_and_
             ("GET".to_owned(), "/api/grants/<name>"),
             ("GET".to_owned(), "/api/inbox"),
             ("GET".to_owned(), "/api/recipients"),
+            ("GET".to_owned(), "/api/shares/<name>/document"),
             ("GET".to_owned(), "/api/shares/<name>/responses"),
             (
                 "GET".to_owned(),
@@ -274,4 +275,23 @@ fn the_routes_that_the_admit_rule_is_tested_on_are_every_route_of_the_site() {
         })
         .collect();
     assert_eq!(served, listed.lines().collect::<Vec<_>>());
+}
+
+#[test]
+fn a_share_id_followed_by_document_finds_the_document_route_and_takes_one_segment_for_the_id() {
+    let found = find(&Method::GET, "/api/shares/abc/document");
+    assert!(
+        matches!(found, Found::Route(route, "abc") if route.handler == Handler::Api(ApiRoute::Document) && route.credential == Need::TokenOrCookie),
+        "{found:?}"
+    );
+    for other in ["/api/shares//document", "/api/shares/a/b/document"] {
+        assert!(
+            !matches!(find(&Method::GET, other), Found::Route(route, _) if route.handler == Handler::Api(ApiRoute::Document)),
+            "{other}"
+        );
+    }
+    assert!(matches!(
+        find(&Method::POST, "/api/shares/abc/document"),
+        Found::MethodNotAllowed
+    ));
 }

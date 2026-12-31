@@ -89,3 +89,126 @@ fn a_local_looking_image_source_that_is_not_relative_is_listed_as_unsendable_and
     );
     assert!(unsendable_image_paths("![b](img/b.png)\n").is_empty());
 }
+
+/// Markdown that writes every element an article can hold, and raw HTML, a
+/// link and a language that try to add others.
+const EVERY_ELEMENT: &str = r#"# One
+
+## Two
+
+> Quote *em* **strong** ~~del~~ `code` [link](https://x.example "Title")
+> <a@example.com> [run](javascript:alert(1)) ![Chart](a.png)
+
+3. Three
+   - [x] Done
+
+---
+
+| l | c | r | n |
+|:--|:-:|--:|---|
+| 1 | 2 | 3 | 4 |
+
+Table 1. A table.
+
+```rust" onclick="x
+fn x() {}
+```
+
+Figure 1. A listing.
+
+A hard\
+break.
+
+<script>alert(1)</script>
+
+<iframe src="https://x.example"></iframe> <b onclick="x">bold</b>
+"#;
+
+#[test]
+fn an_article_holds_only_the_elements_and_attributes_that_a_page_may_insert() {
+    const PROSE: [&str; 33] = [
+        "a",
+        "blockquote",
+        "br",
+        "button",
+        "code",
+        "del",
+        "div",
+        "em",
+        "figcaption",
+        "figure",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "hr",
+        "img",
+        "li",
+        "ol",
+        "p",
+        "pre",
+        "span",
+        "strong",
+        "sub",
+        "sup",
+        "table",
+        "tbody",
+        "td",
+        "th",
+        "thead",
+        "tr",
+        "ul",
+    ];
+    const DRAWING: [&str; 14] = [
+        "circle", "defs", "ellipse", "g", "line", "marker", "path", "polygon", "polyline", "rect",
+        "style", "svg", "text", "tspan",
+    ];
+    const LINKING: [&str; 2] = ["href", "src"];
+    let mut markdown = EVERY_ELEMENT.to_owned();
+    let diagrams = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/diagrams");
+    for entry in std::fs::read_dir(diagrams).unwrap() {
+        let path = entry.unwrap().path();
+        if path.extension().is_some_and(|extension| extension == "mmd") {
+            let source = std::fs::read_to_string(path).unwrap();
+            markdown.push_str(&format!("\n```mermaid\n{source}\n```\n"));
+        }
+    }
+    let images = ImageSources::new([(
+        "a.png".to_owned(),
+        "/api/shares/a/versions/1/files/b".to_owned(),
+    )]);
+    let article = super::article(&markdown, &images).unwrap();
+    let mut elements = std::collections::BTreeSet::new();
+    let mut attributes = std::collections::BTreeSet::new();
+    let mut addresses = Vec::new();
+    for (name, held) in crate::test_support::start_tags(article.html().as_str()) {
+        for (attribute, value) in held {
+            if LINKING.iter().any(|linking| attribute.ends_with(linking)) {
+                addresses.push(value);
+            }
+            attributes.insert(attribute);
+        }
+        elements.insert(name);
+    }
+    let other: Vec<_> = elements
+        .iter()
+        .filter(|name| !PROSE.contains(&name.as_str()) && !DRAWING.contains(&name.as_str()))
+        .collect();
+    assert!(other.is_empty(), "{other:?} of {elements:?}");
+    assert!(
+        !attributes
+            .iter()
+            .any(|name| name.starts_with("on") || name == "srcdoc"),
+        "{attributes:?}"
+    );
+    assert_eq!(
+        addresses,
+        [
+            "https://x.example",
+            "mailto:a@example.com",
+            "/api/shares/a/versions/1/files/b"
+        ]
+    );
+}

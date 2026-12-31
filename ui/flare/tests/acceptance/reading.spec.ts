@@ -128,7 +128,7 @@ test("a reader opens artboard 01's sample share with its diagram, caption and co
   // The code text is .92em of the block's 13 px, as the mockup draws it.
   await expect(page.locator(".code pre.shiki > code")).toHaveCSS("font-size", "11.96px");
 
-  const table = page.locator(".doc > .scroll").first();
+  const table = page.locator(".doc > .rendered > .scroll").first();
   if (info.project.name === "phone") {
     const widths = await table.evaluate((box) => ({
       scroll: box.scrollWidth,

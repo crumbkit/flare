@@ -256,7 +256,9 @@ pub(crate) fn loads_script(reading: &Reading, article: &Article, entries: Entrie
 }
 
 /// The whole reading page for `reader`, loading the scripts of `entries`
-/// that it needs.
+/// that it needs. The rendered Markdown sits in `<div class="rendered">`
+/// after the page's own banner, line and title, as the document route
+/// answers it.
 pub(crate) fn document(
     (look, reading): (&Look<'_>, &Reading),
     reader: &str,
@@ -266,7 +268,10 @@ pub(crate) fn document(
     page(
         (look, reading),
         reader,
-        article.html().as_str(),
+        &format!(
+            "<div class=\"rendered\">{}</div>\n",
+            article.html().as_str()
+        ),
         &scripts(reading, article, entries),
     )
 }

@@ -5,9 +5,9 @@ use crate::{
     AccessRequestList, ActivityPage, Comment, CommentEdit, CommentOrReply, CommentThread,
     ExchangeRequest, GrantList, GrantRequest, InboxList, MembersChanged, MembersRequest,
     NamedCursor, NewComment, OpenedShare, ProblemDocument, RecipientForgotten, RecipientList,
-    RenderedDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields, SeenMarker,
-    ShareDeleted, ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest, TeamShown,
-    TokenIssued, TransferRequest, UsageReport, VersionRequest,
+    RenderedDocument, Reply, ResponseList, RevokeRequest, Revoked, SearchAnswer, SearchFields,
+    SeenMarker, ShareDeleted, ShareList, ShareRequest, Shared, TeamDeleted, TeamList, TeamRequest,
+    TeamShown, TokenIssued, TransferRequest, UsageReport, VersionRequest,
 };
 use schemars::generate::SchemaSettings;
 use std::fmt;

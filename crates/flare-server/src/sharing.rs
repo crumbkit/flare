@@ -4,13 +4,15 @@
 //!
 //! The handlers reach it through [`Api`], a trait with boxed futures, so
 //! the app keeps its four type parameters and no handler names a store
-//! type. `run.rs` holds the generic implementation, `read.rs` the reading
-//! page's read and its get flare address, `owned.rs` the Shared by me
-//! page's read, `compare.rs` the compare page's read, `convert.rs` turns
-//! flare-core's values and refusals into the contract's, and `tokens.rs`
-//! mints and reads tokens and login codes. `upload.rs` runs a share or a
-//! version sent with its images, and `files.rs` holds the file store a
-//! site without one uses and the file route's read.
+//! type. `run.rs` holds the generic implementation, `document.rs` the one
+//! read of a version that the reading page and the document route share,
+//! `read.rs` the reading page's read and its get flare address, `owned.rs`
+//! the Shared by me page's read, `compare.rs` the compare page's read,
+//! `convert.rs` turns flare-core's values and refusals into the
+//! contract's, and `tokens.rs` mints and reads tokens and login codes.
+//! `upload.rs` runs a share or a version sent with its images, and
+//! `files.rs` holds the file store a site without one uses and the file
+//! route's read.
 //!
 //! [`check_share`] and [`check_version`] are the checks that a create and a
 //! new version apply to their body before any store call. The `flare share
@@ -30,6 +32,7 @@ mod comments;
 mod compare;
 mod convert;
 mod deletes;
+mod document;
 mod files;
 mod grants;
 mod inbox;
@@ -56,6 +59,7 @@ pub use checks::{
     check_version,
 };
 pub(crate) use compare::Versions;
+pub(crate) use document::{Document, Source};
 pub use files::NoFiles;
 pub use inbox::NoSeen;
 pub(crate) use list::list_after;
@@ -285,6 +289,17 @@ pub(crate) trait Api: Send + Sync {
         version: Option<&'a str>,
         now: Timestamp,
     ) -> Boxed<'a, Result<Reading, ReadRefusal>>;
+
+    /// Opens version `version` of share `id`, or its latest, for the
+    /// document route, through the read that the reading page makes. Every
+    /// refusal but a store failure is `NotFound`, whatever the site shows on
+    /// its reading page.
+    fn document<'a>(
+        &'a self,
+        who: &'a Principal,
+        id: &'a ShareId,
+        version: Option<ShareVersion>,
+    ) -> Boxed<'a, Result<Document, ReadRefusal>>;
 
     /// Asks the owner of share `id` for access for `who` at `now`, from
     /// the no-access page's button.
