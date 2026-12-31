@@ -293,6 +293,45 @@ describe("grantList when the list is read again", () => {
     expect(keys()).toEqual(["cat@example.org"]);
   });
 
+  it("keeps a row being removed in its place between the rows a read still lists", async () => {
+    const { list, answer, keys } = heldList();
+    list.start();
+    await answer(0, listed([ana, ben, cat]));
+    list.ask("ben@example.org");
+    list.confirm("ben@example.org");
+    list.reload();
+    await answer(1, listed([ana, cat]));
+    expect(keys()).toEqual(["ana@example.org", "ben@example.org", "cat@example.org"]);
+  });
+
+  it("marks a row removed when its removal ends after a read failed and a later read still lists it", async () => {
+    const { list, answer, finish } = heldList();
+    list.start();
+    await answer(0, listed([ana]));
+    list.ask("ana@example.org");
+    list.confirm("ana@example.org");
+    list.reload();
+    await answer(1, { kind: "failed" });
+    list.retry();
+    await finish(0, { kind: "revoked" });
+    await answer(2, listed([ana]));
+    expect(list.removal("ana@example.org")).toBe("removed");
+  });
+
+  it("marks a row removed when its removal ends after an earlier read failed and the later read still lists it", async () => {
+    const { list, answer, finish } = heldList();
+    list.start();
+    await answer(0, listed([ana]));
+    list.ask("ana@example.org");
+    list.confirm("ana@example.org");
+    list.reload();
+    list.reload();
+    await answer(1, { kind: "failed" });
+    await finish(0, { kind: "revoked" });
+    await answer(2, listed([ana]));
+    expect(list.removal("ana@example.org")).toBe("removed");
+  });
+
   it("drops a row that a read no longer lists when nothing is removing it", async () => {
     const { list, answer, keys } = heldList();
     list.start();

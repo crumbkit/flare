@@ -129,10 +129,12 @@ export function grantList(load: LoadGrants, revoke: Revoke, own: boolean): Grant
   };
   /** The state of row `key` that read `number` keeps, given whether it lists the row. */
   const kept = (key: string, number: number, listed: boolean): RemoveState | undefined => {
+    // A removal that ended after the read began stands even when it ended
+    // while a failed read left no rows to mark.
+    if ((finished.get(key) ?? 0) >= number) return "removed";
     const now = state.state === "listed" ? state.removals.get(key) : undefined;
     if (now === "removing") return now;
-    if (now === "removed") return (finished.get(key) ?? 0) >= number ? now : undefined;
-    return listed ? now : undefined;
+    return listed && now !== "removed" ? now : undefined;
   };
   /**
    * The state once read `number` lists `list`. Each listed row keeps its
