@@ -46,10 +46,12 @@ const MAX_OUTPUT: usize = 16 * 1024;
 /// # Errors
 ///
 /// Returns [`SharingFailed::TokenCommandFailed`] when the command does not
-/// start or exits with a status other than 0,
+/// start, or when it exits with a status other than 0 or a signal ends it
+/// and its output is at most 16 KiB,
 /// [`SharingFailed::TokenCommandTimeout`] when it runs past its deadline,
-/// and [`SharingFailed::TokenCommandOutput`] when its output is empty,
-/// longer than 16 KiB or not one token on its first line.
+/// and [`SharingFailed::TokenCommandOutput`] when its output is empty or
+/// not one token on its first line, or is longer than 16 KiB whatever the
+/// status.
 #[expect(
     clippy::disallowed_methods,
     reason = "PROC-1: token_command.rs is one of the flare command's three process modules"
