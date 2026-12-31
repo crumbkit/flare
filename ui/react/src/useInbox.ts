@@ -4,6 +4,7 @@
 // for the loading status, the failure alert, the summary, the filter
 // buttons, the list, Show more, the 500 limit note and the live region that
 // announces what Show more added.
+import { usePressed } from "@crumbkit/ui/react";
 import {
   addedAnnouncement,
   emptyFilterMessage,
@@ -87,6 +88,11 @@ export function useInbox(load: LoadInbox, onFresh: (fresh: number) => void): Inb
   const [inbox] = useState(() => inboxList(load));
   const state = useSyncExternalStore(inbox.subscribe, inbox.getSnapshot);
   useEffect(() => inbox.start(), [inbox]);
+  const pressed = usePressed<InboxFilter>({
+    mode: "one",
+    value: state.state === "listed" ? state.filter : "all",
+    onChange: inbox.filter,
+  });
   const tally = state.state === "listed" ? counts(state.rows) : undefined;
   const fresh = tally?.new ?? (state.state === "empty" ? 0 : undefined);
   useEffect(() => {
@@ -121,9 +127,7 @@ export function useInbox(load: LoadInbox, onFresh: (fresh: number) => void): Inb
         filtersProps: { role: "group", "aria-label": filtersLabel },
         filters: FILTERS.map((filter) => ({
           filter,
-          type: "button",
-          "aria-pressed": state.filter === filter,
-          onClick: () => inbox.filter(filter),
+          ...pressed.getButtonProps(filter),
           children: filterLabel(filter, all[filter]),
         })),
         rows: visible.rows,

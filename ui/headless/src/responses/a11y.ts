@@ -4,6 +4,7 @@
 // artboard does not draw, follow the comments section's wording. Each
 // binding gives these strings to the headings, live regions and buttons it
 // renders, so every front end says the same thing.
+import { counted } from "@crumbkit/ui/a11y";
 import type { ResponseFormat } from "./list.ts";
 
 export const responsesHeading = "Responses";
@@ -21,10 +22,6 @@ export const cliLabel = "Respond from the command line";
 export const copyText = "Copy";
 export const copiedText = "Copied";
 export const copyFailedText = "Copy failed";
-
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
 
 /**
  * The count beside the heading, such as "3 shares respond to this page", or
@@ -47,12 +44,12 @@ export function versionLabel(version: number): string {
 
 /** The comment count at the side of a row, such as "2 comments". */
 export function commentCount(comments: number): string {
-  return comments === 0 ? "No comments" : plural(comments, "comment", "comments");
+  return comments === 0 ? "No comments" : counted(comments, "comment", "comments");
 }
 
 /** What the live region says after Show more added `added` rows. */
 export function addedAnnouncement(added: number): string {
-  return added === 0 ? "Added no responses" : `Added ${plural(added, "response", "responses")}`;
+  return added === 0 ? "Added no responses" : `Added ${counted(added, "response", "responses")}`;
 }
 
 /** The command that shares a file in response to the page `id`. */

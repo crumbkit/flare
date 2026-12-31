@@ -5,6 +5,7 @@
 // draw, follow the responses section's wording. Each binding gives these
 // strings to the headings, live regions and buttons it renders, so every
 // front end says the same thing.
+import { counted } from "@crumbkit/ui/a11y";
 import type { InboxFilter, InboxNew } from "./list.ts";
 
 export const inboxHeading = "Inbox";
@@ -26,13 +27,9 @@ export const limitNote =
 /** The most comments a row counts before it says 50+. */
 const COUNTED = 50;
 
-function plural(count: number, one: string, many: string): string {
-  return `${count} ${count === 1 ? one : many}`;
-}
-
 /** A count of comments, written 50+ past 50. */
-function counted(count: number, one: string, many: string): string {
-  return count > COUNTED ? `${COUNTED}+ ${many}` : plural(count, one, many);
+function capped(count: number, one: string, many: string): string {
+  return count > COUNTED ? `${COUNTED}+ ${many}` : counted(count, one, many);
 }
 
 /** The line under the heading, such as "7 flares are shared with you. 3 have something new." */
@@ -72,7 +69,7 @@ export function freshChip(
     case "response":
       return { text: "new response", tone: "green" };
     case "comments":
-      return { text: counted(newComments, "new comment", "new comments"), tone: "blue" };
+      return { text: capped(newComments, "new comment", "new comments"), tone: "blue" };
     case "version":
       return { text: "new version", tone: "blue" };
   }
@@ -80,7 +77,7 @@ export function freshChip(
 
 /** The comment count at the side of a row with nothing new, such as "4 comments". */
 export function commentCount(comments: number): string {
-  return comments === 0 ? "No comments" : counted(comments, "comment", "comments");
+  return comments === 0 ? "No comments" : capped(comments, "comment", "comments");
 }
 
 /** Who a row was shared with: the reader, or the team the grant names. */
@@ -95,5 +92,5 @@ export function navCount(fresh: number): string {
 
 /** What the live region says after Show more added `added` rows. */
 export function addedAnnouncement(added: number): string {
-  return `Added ${plural(added, "flare", "flares")}`;
+  return `Added ${counted(added, "flare", "flares")}`;
 }

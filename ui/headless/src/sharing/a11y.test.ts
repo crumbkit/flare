@@ -7,6 +7,7 @@ import {
   recipientMeta,
   refusalMessage,
   shareLabel,
+  teamMeta,
   teamRowLine,
 } from "./a11y.ts";
 
@@ -92,5 +93,13 @@ describe("the sharing dialog's words", () => {
   it("puts a team's member count before who added it, when the count is known", () => {
     expect(teamRowLine(12, "Added by you, 24 Nov")).toBe("12 members. Added by you, 24 Nov");
     expect(teamRowLine(undefined, "Added by you, 24 Nov")).toBe("Added by you, 24 Nov");
+  });
+
+  it("writes a team of 1,000 or more members, and 1,000 or more shares, with a comma", () => {
+    expect(teamMeta(1200, "member")).toBe("1,200 members, you are a member");
+    expect(teamRowLine(1200, "Added by you, 24 Nov")).toBe("1,200 members. Added by you, 24 Nov");
+    expect(recipientMeta(1204, new Date(now - 2 * DAY).toISOString(), now)).toBe(
+      "1,204 flares, last 2 days ago",
+    );
   });
 });
