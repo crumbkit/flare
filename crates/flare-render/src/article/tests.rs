@@ -165,8 +165,10 @@ fn an_article_holds_only_the_elements_and_attributes_that_a_page_may_insert() {
         "circle", "defs", "ellipse", "g", "line", "marker", "path", "polygon", "polyline", "rect",
         "style", "svg", "text", "tspan",
     ];
-    // Every attribute the renderer and the diagrams write today. A new one
-    // fails this test until it is read and added here.
+    // Every attribute that the input above makes the renderer and the
+    // diagrams write. Other diagrams can write more, such as font-style for
+    // an italic class member; an attribute this input newly writes fails
+    // the test until it is read and added here.
     const ATTRIBUTES: [&str; 36] = [
         "alt",
         "aria-label",
