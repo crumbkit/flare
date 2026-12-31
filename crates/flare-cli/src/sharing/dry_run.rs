@@ -6,7 +6,7 @@
 //! one of its images.
 
 use super::outgoing::Outgoing;
-use super::{LocalPart, MAX_FILE, Part};
+use super::{LocalPart, MAX_FILE};
 use crate::cli::ShareArgs;
 use crate::codes::{Failed, Refused, SharingFailed};
 use crate::documents::ShareOut;
@@ -44,7 +44,7 @@ pub(super) fn check(
     if let Some(out) = &args.out {
         keep_shared(out, &args.file, files)?;
     }
-    if let Some(file) = files.iter().find(|file| file.part == Part::Html) {
+    if let Some(file) = files.iter().find(|file| file.image_path().is_none()) {
         return check_html(args, outgoing, file);
     }
     let images = files.len();
@@ -157,11 +157,11 @@ fn keep_shared(out: &Path, document: &Path, files: &[LocalPart]) -> Result<(), F
     if same_file(&there, document)? {
         return Err(refused("the file being shared".to_owned()));
     }
-    for image in files.iter().filter(|file| file.part == Part::Image) {
-        if same_file(&there, &document.with_file_name(&image.path))? {
+    for image in files.iter().filter_map(LocalPart::image_path) {
+        if same_file(&there, &document.with_file_name(image.as_str()))? {
             return Err(refused(format!(
                 "the image {} of the file being shared",
-                image.path
+                image.as_str()
             )));
         }
     }
@@ -212,13 +212,13 @@ fn check_html(args: &ShareArgs, outgoing: Outgoing, file: &LocalPart) -> Result<
         "the ending names HTML, which the server serves from its content host".to_owned(),
         format!(
             "the file is {} bytes of UTF-8 text, within the {MAX_HTML} an HTML share holds",
-            file.bytes.len()
+            file.bytes().len()
         ),
         "not checked: whether the server has a content host, which only the server knows"
             .to_owned(),
     ];
     if let Some(path) = &args.out {
-        write_atomically(path, &file.bytes, Mode::Umask).map_err(|error| {
+        write_atomically(path, file.bytes(), Mode::Umask).map_err(|error| {
             SharingFailed::FileUnwritable {
                 path: path.display().to_string(),
                 problem: error.to_string(),

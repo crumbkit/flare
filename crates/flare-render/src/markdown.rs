@@ -16,7 +16,7 @@ mod blocks;
 mod code;
 mod images;
 
-pub use images::{ImageSources, image_paths, unsendable_image_paths};
+pub use images::{ImageSources, ShownImage, image_paths, unsendable_image_paths};
 
 use blocks::{captionable, is_caption, top_level_blocks};
 use code::CodeBlock;

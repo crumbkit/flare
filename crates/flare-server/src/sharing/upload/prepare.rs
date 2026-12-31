@@ -10,6 +10,7 @@ use crate::tasks;
 use flare_contract::ApiCode;
 use flare_core::MAX_IMAGE_BYTES;
 use flare_core::{ImagePath, MAX_IMAGES};
+use flare_render::ShownImage;
 use tokio::sync::Semaphore;
 
 /// One image ready to store: its path, format and stripped bytes.
@@ -73,7 +74,10 @@ fn checked(markdown: &str, parts: &[ImagePart]) -> Result<Vec<ImagePath>, Refusa
         if paths.contains(&path) {
             return Err(refused(ApiCode::ImageDuplicate, index));
         }
-        if !shown.iter().any(|shown| shown == path.as_str()) {
+        if !shown
+            .iter()
+            .any(|shown| matches!(shown, ShownImage::Path(shown) if *shown == path))
+        {
             return Err(refused(ApiCode::ImageUnused, index));
         }
         paths.push(path);

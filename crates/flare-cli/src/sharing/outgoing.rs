@@ -1,7 +1,7 @@
 //! What `flare share` sends: the request that its file describes, and for an
 //! HTML file the file itself as the part that carries it.
 
-use super::{LocalPart, MAX_FILE, Part, format, read_bytes, read_file};
+use super::{LocalPart, MAX_FILE, format, read_bytes, read_file};
 use crate::cli::ShareArgs;
 use crate::codes::{Failed, Refused};
 use flare_contract::{Format, ShareRequest, VersionRequest};
@@ -85,11 +85,7 @@ fn outgoing_html(args: &ShareArgs) -> Result<(Outgoing, Option<LocalPart>), Fail
         check_html_share(&request, &bytes).map_err(refused)?;
         Outgoing::Create(request)
     };
-    let file = LocalPart {
-        part: Part::Html,
-        path: name,
-        bytes,
-    };
+    let file = LocalPart::Html { name, bytes };
     Ok((outgoing, Some(file)))
 }
 

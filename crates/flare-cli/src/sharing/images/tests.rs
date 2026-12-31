@@ -3,6 +3,7 @@
 
 use super::*;
 use crumbkit::Failure as _;
+use flare_core::ImagePath;
 use std::io::Write as _;
 
 /// A new folder for one test.
@@ -28,7 +29,7 @@ fn the_command_and_the_server_share_one_image_limit() {
     let file = dir.join("doc.md");
     gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES);
     let read = images(&file, Format::Markdown, "![a](a.gif)\n").unwrap();
-    assert_eq!(read[0].bytes.len(), flare_core::MAX_IMAGE_BYTES);
+    assert_eq!(read[0].bytes().len(), flare_core::MAX_IMAGE_BYTES);
     gif(&dir.join("a.gif"), flare_core::MAX_IMAGE_BYTES + 1);
     let Err(refused) = images(&file, Format::Markdown, "![a](a.gif)\n") else {
         panic!("an image one byte over the limit was read");
@@ -99,4 +100,44 @@ fn an_image_that_grows_past_the_limit_is_refused_in_one_sentence() {
             .contains("the image a.gif is longer than 5242880 bytes"),
         "{refused}"
     );
+}
+
+#[test]
+fn an_image_the_command_reads_carries_its_parsed_path() {
+    let dir = folder("parsed");
+    std::fs::create_dir_all(dir.join("img")).unwrap();
+    gif(&dir.join("img/a.gif"), 16);
+    let read = images(&dir.join("doc.md"), Format::Markdown, "![a](img/a.gif)\n").unwrap();
+    let [LocalPart::Image { path, bytes }] = read.as_slice() else {
+        panic!("the document's one image was not read as one image part");
+    };
+    assert_eq!(*path, ImagePath::try_from("img/a.gif").unwrap());
+    assert_eq!(bytes.len(), 16);
+}
+
+#[test]
+fn an_image_outside_the_folder_written_with_dot_dot_is_refused_as_outside_not_as_a_bad_path() {
+    let dir = folder("outside");
+    std::fs::create_dir_all(dir.join("doc")).unwrap();
+    gif(&dir.join("above.gif"), 16);
+    let Err(refused) = images(
+        &dir.join("doc").join("doc.md"),
+        Format::Markdown,
+        "![a](../above.gif)\n",
+    ) else {
+        panic!("an image above the document's folder was read");
+    };
+    assert_eq!(refused.code().as_str(), "flare::images::outside_folder");
+}
+
+#[test]
+fn a_dot_slash_path_inside_the_folder_is_refused_as_a_bad_path() {
+    let dir = folder("dot-slash");
+    gif(&dir.join("a.gif"), 16);
+    let file = dir.join("doc.md");
+    let Err(refused) = images(&file, Format::Markdown, "![a](./a.gif)\n") else {
+        panic!("an image written with ./ was read");
+    };
+    assert_eq!(refused.code().as_str(), "flare::images::bad_path");
+    assert!(images(&file, Format::Markdown, "![a](a.gif)\n").is_ok());
 }

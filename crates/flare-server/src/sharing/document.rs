@@ -71,7 +71,7 @@ pub(super) fn image_sources(id: &ShareId, version: &SharedVersion) -> ImageSourc
     let number = version.number().get();
     ImageSources::new(version.images().rows().iter().map(|row| {
         (
-            row.path().as_str().to_owned(),
+            row.path().clone(),
             format!(
                 "/api/shares/{}/versions/{number}/files/{}",
                 id.as_str(),

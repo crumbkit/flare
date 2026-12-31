@@ -13,13 +13,14 @@ mod dry_run;
 mod grants;
 mod images;
 mod outgoing;
+mod part;
 mod shares;
 mod written;
 
 pub(crate) use grants::{grants, revoke};
 
-pub(crate) use images::{LocalPart, Part};
 use outgoing::{Outgoing, outgoing};
+pub(crate) use part::LocalPart;
 pub(crate) use shares::{row, shares};
 pub(crate) use written::finish_written;
 
@@ -58,14 +59,14 @@ fn images_of(args: &ShareArgs, outgoing: &Outgoing) -> Result<Vec<LocalPart>, Fa
 /// image that alone passes it, or else the largest image. No images go
 /// as JSON, which this does not bound.
 fn fits(outgoing: &Outgoing, images: &[LocalPart]) -> Result<(), Failed> {
-    let Some(largest) = images.iter().max_by_key(|image| image.bytes.len()) else {
+    let Some(largest) = images.iter().max_by_key(|image| image.bytes().len()) else {
         return Ok(());
     };
     let limit = format!("{} MiB", MAX_UPLOAD_BYTES / (1024 * 1024));
-    if largest.bytes.len() > MAX_UPLOAD_BYTES {
+    if largest.bytes().len() > MAX_UPLOAD_BYTES {
         return Err(SharingFailed::ImageOverUpload {
-            image: largest.path.clone(),
-            bytes: largest.bytes.len(),
+            image: largest.filename().to_owned(),
+            bytes: largest.bytes().len(),
             limit,
         }
         .into());
@@ -80,7 +81,7 @@ fn fits(outgoing: &Outgoing, images: &[LocalPart]) -> Result<(), Failed> {
     let bytes = client::form(&client::boundary(&share, images), &share, images).len();
     if bytes > MAX_UPLOAD_BYTES {
         return Err(SharingFailed::UploadTooLarge {
-            image: largest.path.clone(),
+            image: largest.filename().to_owned(),
             bytes,
             limit,
         }
@@ -221,7 +222,10 @@ pub(crate) async fn share(
 /// How many of `files` are images, which the command reports; the HTML file
 /// of an HTML share is not one.
 fn image_count(files: &[LocalPart]) -> usize {
-    files.iter().filter(|file| file.part == Part::Image).count()
+    files
+        .iter()
+        .filter(|file| file.image_path().is_some())
+        .count()
 }
 
 /// Posts `request` to `target`: as JSON when there are no images, and as

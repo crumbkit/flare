@@ -38,6 +38,6 @@ pub use check::{Flaw, FlawKind, TemplateFlaws, check_page};
 pub use diff::{Comparison, compare};
 pub use heading::first_heading;
 pub use html::{Html, stylesheet};
-pub use markdown::{ImageSources, image_paths, unsendable_image_paths};
+pub use markdown::{ImageSources, ShownImage, image_paths, unsendable_image_paths};
 pub use render::{PageDocument, RenderError, render_page};
 pub use token::FormToken;
