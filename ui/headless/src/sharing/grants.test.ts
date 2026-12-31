@@ -143,4 +143,23 @@ describe("grantList", () => {
     await flush();
     expect(list.removal("ana@example.org")).toBe("failed");
   });
+
+  it("keeps the question about removing access when the list is read again", async () => {
+    const reads = [deferred<GrantListResult>(), deferred<GrantListResult>()];
+    let next = 0;
+    const list = grantList(
+      () => (reads[next++] as { promise: Promise<GrantListResult> }).promise,
+      async () => ({ kind: "revoked" }),
+      true,
+    );
+    list.start();
+    reads[0]?.settle(listed([entry({})]));
+    await flush();
+    list.reload();
+    list.ask("ana@example.org");
+    expect(list.removal("ana@example.org")).toBe("confirming");
+    reads[1]?.settle(listed([entry({})]));
+    await flush();
+    expect(list.removal("ana@example.org")).toBe("confirming");
+  });
 });
