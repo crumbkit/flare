@@ -4,7 +4,8 @@
 
 use crate::api::{Api, parse};
 use crate::harness::Reply;
-use serde_json::{Value, json};
+use crate::harness::body::Json;
+use serde_json::json;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 
@@ -252,16 +253,10 @@ async fn page_holds_the_document_the_api_serves() {
 async fn the_example_answer_the_browser_tests_read_is_the_servers() {
     let (api, bob, id) = examples().await;
     let path = format!("/api/shares/{id}/document?version=2");
-    let mut answer = parse(&api.browser("GET", &path, &bob).send().await).into_value();
+    let mut answer = parse(&api.browser("GET", &path, &bob).send().await);
     answer["share"] = json!("f1");
     answer["cursor"] = json!("fc1.AAAAAAAAACo");
-    let committed: Value = serde_json::from_str(&example("version-2.json")).unwrap();
-    assert_eq!(
-        answer,
-        committed,
-        "{}",
-        serde_json::to_string_pretty(&answer).unwrap()
-    );
+    assert_eq!(answer, Json::of(&example("version-2.json")));
 }
 
 #[tokio::test]
@@ -303,7 +298,7 @@ async fn an_activity_store_that_does_not_answer_leaves_the_cursor_out() {
     let path = format!("/api/shares/{id}/document");
     let reply = api.browser("GET", &path, &bob).send().await;
     assert_eq!(reply.status, 200, "{}", reply.body);
-    assert_eq!(parse(&reply).into_value().get("cursor"), None);
+    assert_eq!(parse(&reply).get("cursor"), None);
 }
 
 /// A table of a few kilobytes whose rows of one cell are each filled out
@@ -374,7 +369,7 @@ async fn a_document_answer_carries_no_view_token() {
         .send()
         .await;
     assert_eq!(reply.status, 200, "{}", reply.body);
-    let answer = parse(&reply).into_value();
+    let answer = parse(&reply);
     assert_eq!(answer["document"], json!({"format": "html"}));
     assert_eq!(answer["title"], "Plan");
     for leak in ["/v/", "content.", "Secret plan", "token"] {
