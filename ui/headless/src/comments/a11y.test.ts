@@ -11,7 +11,7 @@ import {
   threadSummary,
   tooLongReason,
 } from "./a11y.ts";
-import { comment, mockupThread, tomas } from "./testThread.ts";
+import { ana, comment, mockupThread, reply, tomas } from "./testThread.ts";
 import type { Target } from "./thread.ts";
 
 const page: Target = { kind: "comment" };
@@ -23,6 +23,14 @@ describe("copy", () => {
     expect(threadSummary([])).toBe("None yet");
     expect(threadSummary([comment("c1", tomas, "x")])).toBe("1 comment");
     expect(threadSummary(mockupThread())).toBe("2 comments, 2 replies");
+  });
+
+  it("the summary writes a count of 1,000 or more with a comma", () => {
+    const many = Array.from({ length: 1384 }, (_, i) => comment(`c${i}`, tomas, "x"));
+    expect(threadSummary(many)).toBe("1,384 comments");
+    const replies = Array.from({ length: 1204 }, (_, i) => reply(`r${i}`, "c0", ana, "x"));
+    const few = [comment("c0", tomas, "x", replies), ...many.slice(1, 12)];
+    expect(threadSummary(few)).toBe("12 comments, 1,204 replies");
   });
 
   it("a reply field is named after the first name of the person it answers", () => {
@@ -115,6 +123,12 @@ describe("copy", () => {
     );
     expect(tooLongReason(2001, 2000)).toBe(
       "Your text is 1 character over the limit of 2,000 characters.",
+    );
+  });
+
+  it("a text 1,000 or more characters over the limit writes the excess with a comma", () => {
+    expect(tooLongReason(9500, 8000)).toBe(
+      "Your text is 1,500 characters over the limit of 8,000 characters.",
     );
   });
 });

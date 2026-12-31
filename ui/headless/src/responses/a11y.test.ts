@@ -27,6 +27,7 @@ describe("the words of the responses section", () => {
     expect(commentCount(0)).toBe("No comments");
     expect(commentCount(1)).toBe("1 comment");
     expect(commentCount(5)).toBe("5 comments");
+    expect(commentCount(1384)).toBe("1,384 comments");
   });
 
   it("Show more announces how many rows it added", () => {
