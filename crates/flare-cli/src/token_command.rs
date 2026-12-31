@@ -22,8 +22,10 @@
 //! - **End.** crumbkit-process starts the program in a process group of
 //!   its own and reaps it. Past the deadline, or when the output passes
 //!   16 KiB, it sends the group SIGTERM, waits one second and kills the
-//!   group. A status other than 0 is a failure, and the output is then not
-//!   read.
+//!   group. Output that passes 16 KiB fails as too long whatever the
+//!   status, even when it passes the limit after the command exits.
+//!   Otherwise a status other than 0 is a failure, and the output is then
+//!   not read.
 
 use crate::codes::{Failed, SharingFailed};
 use crate::config::{Client, TokenCommand};
@@ -89,8 +91,9 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
         .escalation(Escalation::default().step(Signal::Terminate, Duration::from_secs(1)));
     let finished = crumbkit_process::run(command, &options)
         .map_err(|error| failed(format!("did not start: {error}")))?;
-    let over_limit = finished.stdout().over_limit();
-    let outcome = finished.outcome();
+    // An exit counts as over the limit when the output passed 16 KiB,
+    // even when the output passed it after the exit.
+    let outcome = finished.ended();
     let printed = Zeroizing::new(finished.into_output().0.into_bytes());
     match outcome {
         Outcome::TimedOut => {
@@ -101,9 +104,6 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
             .into());
         }
         Outcome::Stopped(StopReason::OverLimit) => {
-            return Err(output("more than 16 KiB"));
-        }
-        Outcome::Ended(Status::Code(0)) if over_limit => {
             return Err(output("more than 16 KiB"));
         }
         Outcome::Ended(Status::Code(0)) => {}
