@@ -4,6 +4,7 @@
 //! site under `hosted.identity`'s `username_claim` takes. Both lists build
 //! the same [`Admit::Emails`] allow-list.
 
+use super::object::Object;
 use flare_auth_oidc::{Admit, AllowEntry, AllowList, DomainRule, WorkspaceDomain};
 use flare_core::{IdentityKind, PrincipalId};
 use serde::Deserialize;
@@ -14,8 +15,8 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct AdmitSection {
-    emails: Option<Vec<EmailSection>>,
-    usernames: Option<Vec<UsernameSection>>,
+    emails: Option<Vec<Object<EmailSection>>>,
+    usernames: Option<Vec<Object<UsernameSection>>>,
     domain: Option<String>,
     anyone: Option<bool>,
 }
@@ -125,12 +126,12 @@ pub(super) fn admit(
     let entries = match (&admit.emails, &admit.usernames, listed) {
         (Some(list), None, Listed::Addresses) => Some(
             list.iter()
-                .map(|entry| (entry.email.as_str(), entry.principal.as_str()))
+                .map(|Object(entry)| (entry.email.as_str(), entry.principal.as_str()))
                 .collect::<Vec<_>>(),
         ),
         (None, Some(list), Listed::Usernames) => Some(
             list.iter()
-                .map(|entry| (entry.username.as_str(), entry.principal.as_str()))
+                .map(|Object(entry)| (entry.username.as_str(), entry.principal.as_str()))
                 .collect(),
         ),
         (None, None, _) => None,

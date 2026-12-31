@@ -14,6 +14,12 @@ const OIDC: &str = r#""oidc":{"issuer":"https://accounts.google.com","client_id"
 /// A `proxy` section with a domain rule.
 const PROXY: &str = r#""proxy":{"issuer":"https://sso.example.com","audience":"flare","jwks_url":"https://sso.example.com/.well-known/jwks.json","cookie":"proxy_token","algorithms":["RS256"],"admit":{"domain":"example.com"}}"#;
 
+/// The refusal of a `hosted.identity` that is neither form.
+const IDENTITY_REFUSAL: &str = r#"hosted.identity must be "email" or {"username_claim": "<claim>"}, where the claim is 1 to 64 letters, digits, dots, hyphens, underscores or colons"#;
+
+/// The refusal of a `hosted.teams` that is none of its forms.
+const TEAMS_REFUSAL: &str = r#"hosted.teams must be "stored", {"file": "<absolute path>"} or {"object": "teams/<name>"}, where the object is in the stores bucket"#;
+
 /// What parsing `text` gives: `accepted`, or the refusal's text.
 fn outcome(text: &str) -> String {
     match parse(text) {
@@ -76,20 +82,26 @@ fn a_names_key_given_as_a_list_is_refused() {
 
 #[test]
 fn an_identity_given_as_a_list_is_refused() {
-    let refused = outcome(&hosted_with(r#""identity":["preferred_username"]"#));
-    assert!(refused.starts_with("hosted.identity must be"), "{refused}");
+    assert_eq!(
+        outcome(&hosted_with(r#""identity":["preferred_username"]"#)),
+        IDENTITY_REFUSAL
+    );
 }
 
 #[test]
 fn a_teams_key_given_as_a_list_is_refused() {
-    let refused = outcome(&hosted_with(r#""teams":["/etc/flare/teams.json"]"#));
-    assert!(refused.starts_with("hosted.teams must be"), "{refused}");
+    for list in [r#"["/etc/flare/teams.json"]"#, r#"["teams/staff.json"]"#] {
+        let text = hosted_with(&format!(r#""teams":{list}"#));
+        assert_eq!(outcome(&text), TEAMS_REFUSAL, "{list}");
+    }
 }
 
 #[test]
 fn a_usage_key_given_as_a_list_is_refused() {
-    let refused = outcome(&hosted_with(r#""usage":["signed in"]"#));
-    assert!(refused.starts_with("hosted.usage must be"), "{refused}");
+    assert_eq!(
+        outcome(&hosted_with(r#""usage":["signed in"]"#)),
+        r#"hosted.usage must be {"readers": "signed in"} or {"readers": "admins"}"#
+    );
 }
 
 #[test]
@@ -165,4 +177,78 @@ fn a_client_section_given_as_a_list_is_refused() {
 #[test]
 fn a_log_section_given_as_a_list_is_refused() {
     refused_as_not_an_object(r#"{"log":[true]}"#, "log");
+}
+
+#[test]
+fn an_unknown_key_in_an_admit_rule_or_an_email_entry_keeps_its_refusal() {
+    let rule = "expected one of `emails`, `usernames`, `domain`, `anyone`";
+    for (text, expected) in [
+        (
+            swap(&oidc_site(), r#"{"domain""#, r#"{"extra":1,"domain""#),
+            format!("oidc.admit.extra: unknown field `extra`, {rule}"),
+        ),
+        (
+            swap(&proxy_site(), r#"{"domain""#, r#"{"extra":1,"domain""#),
+            format!("proxy.admit.extra: unknown field `extra`, {rule}"),
+        ),
+        (
+            swap(
+                &oidc_site(),
+                r#"{"domain":"example.com"}"#,
+                r#"{"emails":[{"email":"ana@example.com","extra":1,"principal":"google:ana"}]}"#,
+            ),
+            "oidc.admit.emails[0].extra: unknown field `extra`, expected `email` or `principal`"
+                .to_owned(),
+        ),
+    ] {
+        assert_eq!(outcome(&text), expected, "{text}");
+    }
+}
+
+/// What parsing `text` gives, with every detail of a parsed config.
+fn read(text: &str) -> String {
+    format!("{:?}", parse(text))
+}
+
+#[test]
+fn a_null_section_reads_as_an_absent_one() {
+    let site = oidc_site();
+    let proxied = proxy_site();
+    let rule = r#"{"domain":"example.com"}"#;
+    for (absent, null) in [
+        ("{}".to_owned(), r#"{"hosted":null}"#.to_owned()),
+        ("{}".to_owned(), r#"{"oidc":null}"#.to_owned()),
+        ("{}".to_owned(), r#"{"proxy":null}"#.to_owned()),
+        ("{}".to_owned(), r#"{"client":null}"#.to_owned()),
+        ("{}".to_owned(), r#"{"log":null}"#.to_owned()),
+        (site.clone(), format!("{{{SITE},{OIDC},\"proxy\":null}}")),
+        (proxied.clone(), format!("{{{SITE},{PROXY},\"oidc\":null}}")),
+        (
+            site.clone(),
+            format!("{{{SITE},{OIDC},\"client\":null,\"log\":null}}"),
+        ),
+        (site.clone(), hosted_with(r#""identity":null"#)),
+        (site.clone(), hosted_with(r#""teams":null"#)),
+        (site.clone(), hosted_with(r#""usage":null"#)),
+        (
+            site.clone(),
+            swap(
+                &site,
+                rule,
+                r#"{"emails":null,"usernames":null,"domain":"example.com"}"#,
+            ),
+        ),
+        (
+            proxied.clone(),
+            swap(
+                &proxied,
+                rule,
+                r#"{"emails":null,"usernames":null,"domain":"example.com"}"#,
+            ),
+        ),
+    ] {
+        assert_eq!(read(&null), read(&absent), "{null}");
+    }
+    assert!(parse(&site).is_ok_and(|config| config.site.is_some()));
+    assert!(parse(&proxied).is_ok_and(|config| config.site.is_some()));
 }

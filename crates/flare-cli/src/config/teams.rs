@@ -8,6 +8,7 @@
 //! its directory, and flare only reads it: every team change then answers
 //! `flare::teams::managed_elsewhere`.
 
+use super::object::Object;
 use flare_aws::TeamsObjectKey;
 use serde::Deserialize;
 use serde::de::IgnoredAny;
@@ -22,9 +23,9 @@ pub(crate) enum TeamsSection {
     /// `"stored"`.
     Stored(StoredWord),
     /// `{"file": "<path>"}`.
-    File(FileSection),
+    File(Object<FileSection>),
     /// `{"object": "teams/<name>"}`.
-    Object(ObjectSection),
+    Object(Object<ObjectSection>),
     /// Anything else.
     Other(IgnoredAny),
 }
@@ -69,7 +70,7 @@ pub(crate) enum TeamsSource {
 pub(crate) fn teams(section: Option<&TeamsSection>) -> Result<TeamsSource, String> {
     match section {
         None | Some(TeamsSection::Stored(StoredWord::Stored)) => Ok(TeamsSource::Stored),
-        Some(TeamsSection::File(FileSection { file })) => {
+        Some(TeamsSection::File(Object(FileSection { file }))) => {
             let path = PathBuf::from(file);
             if path.is_absolute() {
                 Ok(TeamsSource::File(path))
@@ -77,7 +78,7 @@ pub(crate) fn teams(section: Option<&TeamsSection>) -> Result<TeamsSource, Strin
                 Err("hosted.teams.file must be an absolute path".to_owned())
             }
         }
-        Some(TeamsSection::Object(ObjectSection { object })) => {
+        Some(TeamsSection::Object(Object(ObjectSection { object }))) => {
             TeamsObjectKey::try_from(object.as_str())
                 .map(TeamsSource::Object)
                 .map_err(|error| format!("hosted.teams.object is not valid: {error}"))
