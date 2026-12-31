@@ -38,7 +38,7 @@ pub use time::utc;
 pub use usage::{UsageReport, UsageWeek};
 pub use wire::{
     ActivityItem, ActivityPage, Anchor, Comment, CommentEdit, CommentOrReply, CommentThread,
-    ExchangeRequest, FlareRef, Format, GrantRequest, NamedCursor, NewComment, OpenedShare, Reply,
-    ResponseList, ResponseRow, Role, ShareDeleted, ShareList, ShareRequest, ShareSummary, Shared,
-    TokenIssued, VersionRequest,
+    DocumentBody, ExchangeRequest, FlareRef, Format, GrantRequest, NamedCursor, NewComment,
+    OpenedShare, RenderedDocument, Reply, ResponseList, ResponseRow, Role, ShareDeleted, ShareList,
+    ShareRequest, ShareSummary, Shared, TokenIssued, VersionRequest,
 };

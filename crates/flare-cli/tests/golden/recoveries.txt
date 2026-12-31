@@ -126,6 +126,8 @@ codes that no start provokes:
     flare::comments::unavailable
   flare::creators::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::creators::unavailable
+  flare::documents::*: Only a flare server's answer carries it, and the suite runs no server.
+    flare::documents::too_large
   flare::cursors::*: Only a flare server's answer carries it, and the suite runs no server.
     flare::cursors::not_found
     flare::cursors::too_many

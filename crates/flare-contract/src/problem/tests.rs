@@ -20,6 +20,7 @@ fn every_code_is_spelled_flare_area_kind_with_a_domain_noun_as_its_area() {
         "images",
         "search",
         "html",
+        "documents",
         "inbox",
         "markers",
         "suggestions",
@@ -397,4 +398,18 @@ fn a_share_being_deleted_answers_410_and_names_the_delete_that_finishes_it() {
         panic!("{code:?}");
     };
     assert!(text.contains("flare delete"), "{text}");
+}
+
+#[test]
+fn a_version_too_large_to_show_answers_422_in_the_documents_area_and_says_how_to_shorten_it() {
+    let code = ApiCode::DocumentTooLarge;
+    assert_eq!(
+        (code.text(), code.status()),
+        ("flare::documents::too_large", 422)
+    );
+    assert!(code.title().contains("4 MiB"), "{}", code.title());
+    let Recovery::Hint { text } = code.recovery("https://f.example") else {
+        panic!("{code:?}");
+    };
+    assert!(text.contains("shorter version"), "{text}");
 }
