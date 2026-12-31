@@ -211,9 +211,10 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
             ("repo-standards.toml", "standards/repo-standards.toml"),
         ]
     );
-    // The rust-standards and crumbkit indexes are written with trew 0.9.0's
-    // scripts/write-index, which writes trew/index/v5. flare's other two
-    // indexes are trew/index/v3 until their standard moves to a new commit.
+    // The rust-standards, crumbkit and repo-standards indexes are written
+    // with trew 0.9.0's scripts/write-index, which writes trew/index/v5.
+    // The typescript-standards index is trew/index/v3 until its standard
+    // moves to a new commit.
     // Both versions name each rule's profile.
     let schemas: Vec<(&str, String)> = adopted
         .iter()
@@ -228,7 +229,7 @@ fn standards_toml_adopts_the_rust_typescript_and_crumbkit_standards_with_their_i
                 "standards/typescript-standards.toml",
                 "trew/index/v3".to_owned()
             ),
-            ("standards/repo-standards.toml", "trew/index/v3".to_owned()),
+            ("standards/repo-standards.toml", "trew/index/v5".to_owned()),
         ]
     );
     assert_eq!(
@@ -634,12 +635,13 @@ fn the_standards_job_gates_each_pull_request_on_the_jobs_results_and_compliance_
 }
 
 #[test]
-fn repo_standards_toml_binds_repo_1_and_repo_12_with_no_exception() {
+fn repo_standards_toml_binds_repo_1_to_agents_md_repo_12_to_the_file_size_job_and_both_secrets_rules_to_secrets_toml()
+ {
     let map = table("repo-standards.toml");
     assert_eq!(string(&map, "schema"), "repo-standards/adoption/v1");
     let bindings = tables(&map, "binding");
-    let [repo_1, repo_12] = bindings.as_slice() else {
-        panic!("repo-standards.toml binds two rules: {bindings:?}");
+    let [repo_1, repo_12, repo_10, repo_11] = bindings.as_slice() else {
+        panic!("repo-standards.toml binds four rules: {bindings:?}");
     };
     assert_eq!(string(repo_1, "rule"), "REPO-1");
     assert_eq!(
@@ -654,9 +656,22 @@ fn repo_standards_toml_binds_repo_1_and_repo_12_with_no_exception() {
             "every source file".to_owned()
         ])
     );
+    // No workflow here reads a stored secret, so secrets.toml is absent and
+    // both secrets rules pass; the first secret that a workflow reads needs
+    // its record there.
+    assert_eq!(string(repo_10, "rule"), "REPO-10");
+    assert!(
+        strings(repo_10, "owners").contains("secrets.toml"),
+        "REPO-10 is owned by secrets.toml: {repo_10:?}"
+    );
+    assert_eq!(string(repo_11, "rule"), "REPO-11");
+    assert_eq!(
+        strings(repo_11, "owners"),
+        BTreeSet::from(["secrets.toml".to_owned()])
+    );
     assert!(
         tables(&map, "exception").is_empty(),
-        "REPO-1 holds every AGENTS.md to its limit, and REPO-12 every source file to 400 lines"
+        "no binding of repo-standards.toml has an exception"
     );
 }
 
