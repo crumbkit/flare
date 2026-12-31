@@ -63,7 +63,15 @@ Only the owner cuts a release.
    its own type, and a request number whose type or range widens. Two
    harmless request widenings also need an entry: a request enum that becomes
    a free value, and a request variant or array item that gains a type, such
-   as an item of type string that may now be null.
+   as an item of type string that may now be null. Two more changes need an
+   entry: a reply field that goes from `Option<T>` to `T`, or a request field
+   that goes from `T` to `Option<T>`, where `T` is a struct, because its
+   schema moves between a `$ref` and an `anyOf` of that `$ref` and null; and
+   a reply number that narrows, such as `u64` to `u32`, because its `format`
+   changes. A failure that says "compare.rs cannot read this" cannot be
+   admitted in breaks.json, because the test stops before it reads the
+   entries. Such a failure needs compare.rs taught the new shape, or the Rust
+   type changed to a shape that compare.rs reads.
 2. Run a full audit of the repository. Before the tag, every high or medium
    result of the audit is resolved or recorded as an accepted risk.
 3. Tag the merge commit on main:
