@@ -65,8 +65,9 @@ Only the owner cuts a release.
    a free value, and a request variant or array item that gains a type, such
    as an item of type string that may now be null. Two more changes need an
    entry: a reply field that goes from `Option<T>` to `T`, or a request field
-   that goes from `T` to `Option<T>`, where `T` is a struct, because its
-   schema moves between a `$ref` and an `anyOf` of that `$ref` and null; and
+   that goes from `T` to `Option<T>`, where the schema names `T` with a
+   `$ref`, such as a struct or an enum, because its schema moves between a
+   `$ref` and an `anyOf` of that `$ref` and null; and
    a reply number that narrows, such as `u64` to `u32`, because its `format`
    changes. A failure that says "compare.rs cannot read this" cannot be
    admitted in breaks.json, because the test stops before it reads the
