@@ -22,8 +22,10 @@
 //! - **End.** crumbkit-process starts the program in a process group of
 //!   its own and reaps it. Past the deadline, or when the output passes
 //!   16 KiB, it sends the group SIGTERM, waits one second and kills the
-//!   group. A status other than 0 is a failure, and the output is then not
-//!   read.
+//!   group. Output that passes 16 KiB fails as too long whatever the
+//!   status, even when it passes the limit after the command exits.
+//!   Otherwise a status other than 0 is a failure, and the output is then
+//!   not read.
 
 use crate::codes::{Failed, SharingFailed};
 use crate::config::{Client, TokenCommand};
@@ -44,10 +46,12 @@ const MAX_OUTPUT: usize = 16 * 1024;
 /// # Errors
 ///
 /// Returns [`SharingFailed::TokenCommandFailed`] when the command does not
-/// start or exits with a status other than 0,
+/// start, or when it exits with a status other than 0 or a signal ends it
+/// and its output is at most 16 KiB,
 /// [`SharingFailed::TokenCommandTimeout`] when it runs past its deadline,
-/// and [`SharingFailed::TokenCommandOutput`] when its output is empty,
-/// longer than 16 KiB or not one token on its first line.
+/// and [`SharingFailed::TokenCommandOutput`] when its output is empty or
+/// not one token on its first line, or is longer than 16 KiB whatever the
+/// status.
 #[expect(
     clippy::disallowed_methods,
     reason = "PROC-1: token_command.rs is one of the flare command's three process modules"
@@ -89,8 +93,9 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
         .escalation(Escalation::default().step(Signal::Terminate, Duration::from_secs(1)));
     let finished = crumbkit_process::run(command, &options)
         .map_err(|error| failed(format!("did not start: {error}")))?;
-    let over_limit = finished.stdout().over_limit();
-    let outcome = finished.outcome();
+    // An exit counts as over the limit when the output passed 16 KiB,
+    // even when the output passed it after the exit.
+    let outcome = finished.ended();
     let printed = Zeroizing::new(finished.into_output().0.into_bytes());
     match outcome {
         Outcome::TimedOut => {
@@ -101,9 +106,6 @@ pub(crate) fn token(client: &Client, env: &Snapshot) -> Result<SecretString, Fai
             .into());
         }
         Outcome::Stopped(StopReason::OverLimit) => {
-            return Err(output("more than 16 KiB"));
-        }
-        Outcome::Ended(Status::Code(0)) if over_limit => {
             return Err(output("more than 16 KiB"));
         }
         Outcome::Ended(Status::Code(0)) => {}

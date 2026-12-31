@@ -207,9 +207,9 @@ helper is named in the `client` section of flare's config file,
 
 | Code | When |
 | --- | --- |
-| `flare::login::token_command_failed` | The helper did not start, or exited with a status other than 0. The message names the program and the status. |
+| `flare::login::token_command_failed` | The helper did not start, or it exited with a status other than 0 or a signal ended it. The message names the program and the status. Output over 16 KiB gives `flare::login::token_command_output` whatever the status. |
 | `flare::login::token_command_timeout` | The helper ran past its deadline. flare stops it within one second of the deadline. |
-| `flare::login::token_command_output` | The output was empty, over 16 KiB, or its first line was not one token of visible ASCII characters. The output is never printed. |
+| `flare::login::token_command_output` | The output was empty, over 16 KiB whatever the status, or its first line was not one token of visible ASCII characters. The output is never printed. |
 | `flare::tokens::sign_in_needed` | The server refused the token. The next step names the helper. |
 
 ## Checking a deployment

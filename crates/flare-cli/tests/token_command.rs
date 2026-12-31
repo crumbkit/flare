@@ -230,6 +230,32 @@ fn empty_output_too_much_output_and_two_words_fail_with_token_command_output_and
 }
 
 #[test]
+fn a_helper_that_prints_more_than_16_kib_and_then_exits_3_fails_with_token_command_output() {
+    let api = FakeApi::start();
+    // The first helper prints its 20 KiB and exits. The second exits at
+    // once and leaves a process that holds its output open and prints the
+    // 20 KiB 0.3 seconds after the exit, so its status alone would read as
+    // a failed command. That process moves to a process group of its own,
+    // because flare kills what is left of the helper's group once the
+    // helper exits, and reads the output for one second more. The helper
+    // exits only once the file `moved` shows that the process has moved.
+    let late = "rm -f \"$HOME/../moved\"\nperl -e 'setpgrp(0, 0); open(my $f, q(>), \"$ENV{HOME}/../moved\"); close($f); select(undef, undef, undef, 0.3); print q(x) x 20480' &\nuntil [ -e \"$HOME/../moved\" ]; do sleep 0.05; done";
+    for body in [
+        "head -c 20480 /dev/zero | tr '\\0' 'x'\nexit 3\n".to_owned(),
+        format!("{late}\nexit 3\n"),
+    ] {
+        let (home, _helper) = with_helper(&api, &body, None);
+        let ran = home.sharing(&["shares"]);
+        ran.assert_failed("flare::login::token_command_output");
+        assert!(ran.all().contains("more than 16 KiB"), "{}", ran.all());
+    }
+    let (home, _helper) = with_helper(&api, "echo short\nexit 3\n", None);
+    home.sharing(&["shares"])
+        .assert_failed("flare::login::token_command_failed");
+    assert!(api.requests().is_empty());
+}
+
+#[test]
 fn only_the_first_line_of_the_helpers_output_is_the_token() {
     let api = FakeApi::start();
     let body = format!("printf '%s\\n%s\\n' '{PROXY_TOKEN}' 'a second line'\n");

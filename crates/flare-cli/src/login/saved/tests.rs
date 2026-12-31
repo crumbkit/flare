@@ -121,6 +121,48 @@ fn a_login_file_that_is_not_json_is_refused_with_a_message_that_starts_with_its_
 }
 
 #[test]
+fn a_login_file_that_is_not_utf8_is_refused_with_a_message_that_starts_with_its_path() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    let file = flare.join("login.json");
+    put(&file, &[b'{', 0xff, 0xfe, b'}']);
+    let name = file.display().to_string();
+    let refused = load(&env).unwrap_err();
+    assert!(
+        matches!(refused, Failed::StateFileRefused { .. }),
+        "{refused:?}"
+    );
+    assert_eq!(
+        shown(&refused),
+        (
+            format!("the saved login {name} could not be used: it is not UTF-8 text"),
+            vec![Field::new("path", name.as_str())]
+        )
+    );
+}
+
+#[test]
+fn a_login_file_longer_than_4096_bytes_that_is_not_utf8_is_refused_with_the_length_reason() {
+    let scratch = Scratch::new();
+    let (env, flare) = state(&scratch);
+    let file = flare.join("login.json");
+    put(&file, &[0xff; 4097]);
+    let name = file.display().to_string();
+    let refused = load(&env).unwrap_err();
+    assert!(
+        matches!(refused, Failed::StateFileRefused { .. }),
+        "{refused:?}"
+    );
+    assert_eq!(
+        shown(&refused),
+        (
+            format!("the saved login {name} could not be used: it is longer than 4096 bytes"),
+            vec![Field::new("path", name.as_str())]
+        )
+    );
+}
+
+#[test]
 fn a_labels_file_that_is_not_json_is_refused_as_the_login_labels_file_and_not_the_saved_login() {
     let scratch = Scratch::new();
     let (env, flare) = state(&scratch);

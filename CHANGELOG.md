@@ -85,6 +85,16 @@ This file records the notable changes to flare. The format follows
   add or remove nobody. `--json` holds an empty array.
 - At a terminal that allows colour, the label of a failure is bold red and
   the commands that flare suggests are bold. Text in a pipe has no colour.
+- A token command whose output passes 16 KiB fails with
+  `flare::login::token_command_output`, whatever its status. Before, a
+  command that exited with a status other than 0, or that a signal ended,
+  after its output passed 16 KiB but before flare stopped it, failed with
+  `flare::login::token_command_failed`.
+- A saved login, labels or cursors file within its limit that is not
+  UTF-8 is refused with the reason `it is not UTF-8 text`. A file past its
+  limit is always refused with the length reason. Before, one whose bytes
+  up to the limit were not UTF-8 text, or whose cut at the limit split a
+  character, gave the UTF-8 reason.
 - `flare grants`, `flare requests` and `flare comments` take `--limit` and
   `--all`. Their text prints at most 20 rows, and `--json` keeps every row
   the server sends.

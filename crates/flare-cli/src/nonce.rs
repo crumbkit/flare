@@ -21,7 +21,7 @@ impl Nonce {
     pub(crate) fn new() -> Result<Self, NonceError> {
         let mut bytes = [0_u8; 16];
         rand::fill(&mut bytes).map_err(|_| NonceError::NoRandomness)?;
-        Ok(Self(hex(&bytes)))
+        Ok(Self(crumbkit::hex(&bytes)))
     }
 
     /// The nonce as text.
@@ -37,18 +37,4 @@ pub(crate) enum NonceError {
     /// The operating system gave no random bytes.
     #[error("the operating system gave no random bytes")]
     NoRandomness,
-}
-
-/// `bytes` as lower-case hex.
-fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8; 16] = b"0123456789abcdef";
-    let mut text = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        for nibble in [byte >> 4, byte & 0x0f] {
-            text.push(char::from(
-                DIGITS.get(usize::from(nibble)).copied().unwrap_or(b'0'),
-            ));
-        }
-    }
-    text
 }

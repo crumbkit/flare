@@ -28,8 +28,9 @@ pub const LOGIN_FAILED: Code<'static> = Code::from_spelling("flare::login::faile
 pub const LOGIN_INVALID_SERVER: Code<'static> = Code::from_spelling("flare::login::invalid_server");
 /// The label of `flare login --label` is not one that a token can have.
 pub const LOGIN_INVALID_LABEL: Code<'static> = Code::from_spelling("flare::login::invalid_label");
-/// The config's token command did not start or exited with a status other
-/// than 0.
+/// The config's token command did not start, or it exited with a status
+/// other than 0 or a signal ended it. Output past 16 KiB gives
+/// `flare::login::token_command_output` whatever the status.
 pub const LOGIN_TOKEN_COMMAND_FAILED: Code<'static> =
     Code::from_spelling("flare::login::token_command_failed");
 /// The config's token command ran past its deadline.
@@ -117,8 +118,9 @@ pub enum SharingFailed {
         /// What is wrong with it.
         problem: String,
     },
-    /// The config's token command did not start or exited with a status
-    /// other than 0.
+    /// The config's token command did not start, or it exited with a status
+    /// other than 0 or a signal ended it. Output past 16 KiB gives
+    /// [`SharingFailed::TokenCommandOutput`] whatever the status.
     #[error("the token command {program} {problem}")]
     #[failure(
         code = LOGIN_TOKEN_COMMAND_FAILED,
