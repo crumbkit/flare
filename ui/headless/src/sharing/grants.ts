@@ -115,23 +115,64 @@ export interface GrantListController {
 export function grantList(load: LoadGrants, revoke: Revoke, own: boolean): GrantListController {
   let state: GrantsState = { state: "loading" };
   let started = false;
+  // Reads are numbered as they start. `begun` is the newest read started and
+  // `shown` the newest read whose answer stands; an older answer changes nothing.
+  let begun = 0;
+  let shown = 0;
+  // For each finished removal, the newest read started when it finished. A
+  // read numbered higher began after the removal and lists what it left.
+  const finished = new Map<string, number>();
   const listeners = new Set<() => void>();
   const set = (next: GrantsState) => {
     state = next;
     for (const listener of listeners) listener();
   };
+  /** The state of row `key` that read `number` keeps, given whether it lists the row. */
+  const kept = (key: string, number: number, listed: boolean): RemoveState | undefined => {
+    // A removal that ended after the read began stands even when it ended
+    // while a failed read left no rows to mark.
+    if ((finished.get(key) ?? 0) >= number) return "removed";
+    const now = state.state === "listed" ? state.removals.get(key) : undefined;
+    if (now === "removing") return now;
+    return listed && now !== "removed" ? now : undefined;
+  };
+  /**
+   * The state once read `number` lists `list`. Each listed row keeps its
+   * removal, and a row the read no longer lists stays in its place while
+   * its removal runs or when the removal ended after the read began.
+   */
+  const merged = (list: GrantListing, number: number): GrantsState => {
+    const rows = [...rowsOf(list.items, own)];
+    const removals = new Map<string, RemoveState>();
+    for (const row of rows) {
+      const removal = kept(row.key, number, true);
+      if (removal !== undefined) removals.set(row.key, removal);
+    }
+    let at = 0;
+    for (const row of state.state === "listed" ? state.rows : []) {
+      const index = rows.findIndex((each) => each.key === row.key);
+      const removal = index === -1 ? kept(row.key, number, false) : undefined;
+      if (index !== -1) at = index + 1;
+      else if (removal !== undefined) {
+        rows.splice(at, 0, row);
+        at += 1;
+        removals.set(row.key, removal);
+      }
+    }
+    return {
+      state: "listed",
+      rows,
+      ...(list.everyone === undefined ? {} : { everyone: list.everyone }),
+      removals,
+    };
+  };
   const read = async () => {
+    begun += 1;
+    const number = begun;
     const result = await load();
-    set(
-      result.kind === "listed"
-        ? {
-            state: "listed",
-            rows: rowsOf(result.list.items, own),
-            ...(result.list.everyone === undefined ? {} : { everyone: result.list.everyone }),
-            removals: new Map(),
-          }
-        : { state: "failed" },
-    );
+    if (number < shown) return;
+    shown = number;
+    set(result.kind === "listed" ? merged(result.list, number) : { state: "failed" });
   };
   const removal = (key: string): RemoveState =>
     state.state === "listed" ? (state.removals.get(key) ?? "idle") : "idle";
@@ -174,9 +215,10 @@ export function grantList(load: LoadGrants, revoke: Revoke, own: boolean): Grant
       const row = state.rows.find((each) => each.key === key);
       if (!row) return;
       mark(key, "removing");
-      void revoke(revokeBody(row)).then((result) =>
-        mark(key, result.kind === "revoked" ? "removed" : "failed"),
-      );
+      void revoke(revokeBody(row)).then((result) => {
+        if (result.kind === "revoked") finished.set(key, begun);
+        mark(key, result.kind === "revoked" ? "removed" : "failed");
+      });
     },
     removal,
   };
