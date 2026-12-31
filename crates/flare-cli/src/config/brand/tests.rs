@@ -273,6 +273,12 @@ fn an_unknown_key_a_missing_label_and_a_key_that_is_not_text_take_the_shared_wor
             "hosted.brand.links[0]: missing field `label`",
         ),
         (r#"{"name":7}"#, "hosted.brand.name must be text"),
+        (r#"{"logo":7}"#, "hosted.brand.logo must be text"),
+        (
+            r#"{"logo_dark":true}"#,
+            "hosted.brand.logo_dark must be text",
+        ),
+        (r#"{"accent":[]}"#, "hosted.brand.accent must be text"),
     ] {
         let refused = problem(&branded(brand));
         assert!(matches!(refused, Problem::Shape(_)), "{brand}: {refused}");

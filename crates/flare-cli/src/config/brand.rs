@@ -201,6 +201,8 @@ pub(crate) fn brand(section: Option<BrandSection>) -> Result<Brand, BrandRefusal
     }
     if let Some(items) = fields.links {
         let count = items.len();
+        // links() refuses more than MAX_LINKS first, so with_links accepts
+        // what it is given; its refusal is mapped to the same variant.
         brand = brand
             .with_links(links(items)?)
             .map_err(|_| BrandRefusal::TooManyLinks { count })?;
